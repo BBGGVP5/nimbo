@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import com.danila.nimbo.ui.components.*
 import com.danila.nimbo.ui.theme.*
+import com.danila.nimbo.network.ProjectNewsClient
 import com.danila.nimbo.utils.PreferencesManager
 import com.danila.nimbo.BuildConfig
 import android.content.Context
@@ -42,6 +43,7 @@ fun AboutScreen(
     val context = LocalContext.current
     val application = context.applicationContext as Application
     val preferencesManager = remember { PreferencesManager(application) }
+    val projectNewsClient = remember { ProjectNewsClient(application) }
     val nebulaColors = LocalNebulaColors.current
 
     var killSwitch by remember { mutableStateOf(preferencesManager.killSwitch) }
@@ -318,6 +320,10 @@ fun AboutScreen(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(16.dp))
+
+                ProjectNewsSection(client = projectNewsClient)
 
                 Spacer(Modifier.height(16.dp))
 

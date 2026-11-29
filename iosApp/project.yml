@@ -68,6 +68,8 @@ targets:
     sources:
       - path: Nimbo
       - path: Shared
+      - path: Resources/news-fallback.json
+        buildPhase: resources
       - path: NativeNotices
         type: folder
         buildPhase: resources

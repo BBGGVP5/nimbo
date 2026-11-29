@@ -19,6 +19,7 @@ struct AboutView: View {
                     Divider()
                     AboutRow(title: "Сборка", value: NimboPlatformInfo.buildNumber)
                 }
+                ProjectNewsSectionView()
                 NimboSection(title: "УСТРОЙСТВО") {
                     AboutRow(title: "Система", value: NimboPlatformInfo.system)
                     Divider()

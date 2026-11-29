@@ -49,3 +49,32 @@ body[data-ui-style] .settings-page .parity-settings-detail .settings-row-title {
 /* Правый край настроек — по линии шапки, как на главной: старый отступ под
    скроллбар сдвигал колонки внутрь на ~35px. */
 body[data-ui-style] .settings-page { width: auto; margin: 0; padding-right: 0; scrollbar-gutter: auto; }
+
+/* Новости проекта в About: карточка со списком релизов GitHub. */
+.news-card { padding: 6px 8px; }
+.news-note { margin: 8px 8px 2px; font-size: 12px; color: var(--color-text-dim); }
+.news-list { display: flex; flex-direction: column; }
+.news-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; border-radius: 12px; color: inherit; text-decoration: none; transition: background-color 140ms ease; }
+.news-item + .news-item { border-top: 1px solid var(--color-border); border-radius: 0; }
+.news-item:hover { background: var(--color-glass-bg, rgba(127, 127, 127, 0.08)); }
+.news-item:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.news-item-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.news-item-title { font-size: 14px; font-weight: 600; color: var(--color-text); }
+.news-item-tag { font-size: 11px; color: var(--color-text-dim); font-variant-numeric: tabular-nums; }
+.news-item-badge { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-dim); }
+.news-item-summary { display: -webkit-box; overflow: hidden; font-size: 12.5px; line-height: 1.5; color: var(--color-text-dim); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.news-item-date { font-size: 11px; color: var(--color-text-dim); opacity: 0.8; font-variant-numeric: tabular-nums; }
+.news-empty { margin: 14px 10px; font-size: 13px; color: var(--color-text-dim); }
+.news-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 10px; font-size: 13px; color: var(--color-text-dim); }
+.news-retry { min-height: 32px; padding: 4px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: transparent; color: var(--color-text); font: inherit; font-size: 12px; cursor: pointer; }
+.news-retry:hover { background: var(--color-glass-bg, rgba(127, 127, 127, 0.08)); }
+.news-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 10px; }
+.news-skeleton-row { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--color-border) 0%, var(--color-glass-bg, rgba(127, 127, 127, 0.12)) 50%, var(--color-border) 100%); background-size: 200% 100%; animation: news-shimmer 1.4s ease-in-out infinite; }
+.news-skeleton-row:nth-child(3) { width: 72%; }
+.news-skeleton-row:nth-child(4) { width: 88%; }
+@keyframes news-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .news-skeleton-row { animation: none; } }
+
+/* Заголовок внутри карточки: пара настроек скрывает внешний .settings-section-title. */
+.news-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 10px 6px; }
+.news-card-title { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-dim); }

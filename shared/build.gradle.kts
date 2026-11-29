@@ -49,6 +49,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(compose.runtime)
             implementation(compose.components.resources)
             implementation(compose.foundation)
@@ -58,6 +59,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.core)
         }
         if (!iosOnlyBuild) {
             getByName("desktopTest").dependencies {

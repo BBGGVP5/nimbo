@@ -2,6 +2,7 @@ import { matchesSettingsEntry, readSettingsAdvanced, writeSettingsAdvanced } fro
 import { newYearSeasonActive } from "../lib/newYearTheme";
 import { AppearanceThemePreview } from "../components/AppearanceThemePreview";
 import { SeasonalThemePreview } from "../components/SeasonalThemePreview";
+import { ProjectNewsSection } from "../components/ProjectNewsSection";
 import { OnDemandSetting } from "../components/OnDemandSetting";
 import { CorePreferenceSetting } from "../components/CorePreferenceSetting";
 import { useCoreStore } from "../coreStore";
@@ -1589,6 +1590,10 @@ function AboutSection({
         <ValueRow label={m.settings.os} value={device ? `${device.os} · ${device.os_version}` : "—"} />
         <ValueRow label="Hostname" value={device?.hostname ?? "—"} />
       </SettingsCard>
+
+      <Section title={m.settings.newsTitle} nested>
+        <ProjectNewsSection />
+      </Section>
 
       <Section title={m.settings.usefulLinks} nested>
         <SettingsCard>
