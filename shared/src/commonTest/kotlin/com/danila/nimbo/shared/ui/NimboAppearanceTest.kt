@@ -1,6 +1,7 @@
 package com.danila.nimbo.shared.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,5 +50,41 @@ class NimboAppearanceTest {
         assertEquals(normal.background, bright.background)
         assertEquals(normal.accent, bright.accent)
         assertTrue(bright.surface.red > normal.surface.red)
+    }
+
+    @Test fun seasonalThemeNormalizesToKnownPackOnly() {
+        assertEquals(NimboSeasonalTheme.NEW_YEAR, NimboAppearance(seasonalTheme = "new_year").normalized().seasonalTheme)
+        assertEquals(NimboSeasonalTheme.DEFAULT, NimboAppearance(seasonalTheme = "marble").normalized().seasonalTheme)
+        assertEquals(NimboSeasonalTheme.DEFAULT, NimboAppearance().normalized().seasonalTheme)
+    }
+
+    @Test fun newYearRolesReplaceSurfacesButKeepDefaultTokensUntouched() {
+        val standardDark = nimboColors(NimboAppearance(), true)
+        assertEquals(Color(0xFF121212), standardDark.background)
+        assertEquals(Color(0xFF1C1C1C), standardDark.surface)
+        assertEquals(Color(0xFFF1F1F1), standardDark.text)
+        assertEquals(Color(0xFFE8E8E8), standardDark.accent)
+
+        listOf(true, false).forEach { dark ->
+            val colors = nimboColors(NimboAppearance(seasonalTheme = "new_year"), dark)
+            val tokens = NimboSeasonalThemes.palette(dark)
+            assertEquals(tokens.background, colors.background)
+            assertEquals(tokens.surface, colors.surface)
+            assertEquals(tokens.text, colors.text)
+            assertEquals(tokens.accent, colors.accent)
+        }
+    }
+
+    @Test fun newYearKeepsBodyContrastInBothModes() {
+        fun ratio(a: Color, b: Color): Float =
+            (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+
+        listOf(true, false).forEach { dark ->
+            val colors = nimboColors(NimboAppearance(seasonalTheme = "new_year"), dark)
+            assertTrue(ratio(colors.text, colors.background) >= 4.5f)
+            assertTrue(ratio(colors.text, colors.surface) >= 4.5f)
+            assertTrue(ratio(colors.text, colors.soft) >= 4.5f)
+            assertTrue(ratio(colors.accent, colors.surface) >= 4.5f)
+        }
     }
 }

@@ -42,6 +42,7 @@ class QuickControlsActivity : ComponentActivity() {
                 isCustomAccent = prefs.isCustomAccent, customAccentColor = Color(prefs.customAccentColor),
                 useSubscriptionTheme = prefs.useSubscriptionThemeState.value,
                 subscriptionThemeSpec = prefs.subscriptionThemeSpecState.value,
+                seasonalTheme = prefs.seasonalThemeState.value,
                 useDynamicColor = prefs.useDynamicColor, highContrastUi = prefs.highContrastUi,
                 reducedTransparency = prefs.reducedTransparency, pureBlackMode = prefs.pureBlackMode,
                 textScale = prefs.textScale, globalCorners = prefs.globalCorners,

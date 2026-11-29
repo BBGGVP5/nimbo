@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 data class NimboAppearance(
     val themeMode: String = "system",
     val accentHex: String = "E8E8E8",
+    /** "default" or "new_year" — a seasonal role pack layered over light/dark. */
+    val seasonalTheme: String = NimboSeasonalTheme.DEFAULT,
     val brightness: Float = 1f,
     val transparency: Float = 0f,
     val corners: Float = 1f,
@@ -19,6 +21,7 @@ data class NimboAppearance(
         accentHex = accentHex.removePrefix("#").uppercase().takeIf {
             it.length == 6 && it.toLongOrNull(16) != null
         } ?: "E8E8E8",
+        seasonalTheme = NimboSeasonalTheme.normalize(seasonalTheme),
         brightness = brightness.bounded(0.5f, 2f, 1f),
         transparency = transparency.bounded(0f, 1f, 0f),
         corners = corners.bounded(0.25f, 2f, 1f),
@@ -54,7 +57,29 @@ internal fun nimboColors(appearance: NimboAppearance, systemDark: Boolean): Nimb
         (color.green * settings.brightness).coerceIn(0f, 1f),
         (color.blue * settings.brightness).coerceIn(0f, 1f), color.alpha
     )
-    val accent = if (settings.accentHex == "E8E8E8" && !dark) Color(0xFF202020)
+    val untouchedAccent = settings.accentHex == "E8E8E8"
+    val seasonal = NimboSeasonalTheme.normalize(settings.seasonalTheme) == NimboSeasonalTheme.NEW_YEAR
+    if (seasonal) {
+        val tokens = NimboSeasonalThemes.palette(dark)
+        return NimboColors(
+            background = if (settings.themeMode == "oled") Color.Black else tokens.background,
+            backgroundDeep = if (settings.themeMode == "oled") Color.Black else tokens.backgroundDeep,
+            surface = panel(tokens.surface),
+            surfaceStrong = panel(tokens.surfaceStrong),
+            control = tokens.control,
+            soft = tokens.soft,
+            border = tokens.border,
+            accent = if (untouchedAccent) tokens.accent else Color(0xFF000000 or settings.accentHex.toLong(16)),
+            text = tokens.text,
+            green = tokens.green,
+            amber = tokens.amber,
+            red = tokens.red,
+            paper = panel(tokens.surfaceStrong),
+            paperDeep = panel(tokens.backgroundDeep),
+            ink = tokens.text
+        )
+    }
+    val accent = if (untouchedAccent && !dark) Color(0xFF202020)
         else Color(0xFF000000 or settings.accentHex.toLong(16))
     return NimboColors(
         background = if (settings.themeMode == "oled") Color.Black else if (dark) Color(0xFF121212) else Color(0xFFF5F4F1),

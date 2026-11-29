@@ -383,6 +383,8 @@ import com.danila.nimbo.ui.components.tick
 import com.danila.nimbo.ui.navigation.BottomBarScrollTracker
 import com.danila.nimbo.shared.ui.backgroundPaletteColors
 import com.danila.nimbo.shared.ui.drawNimboBackgroundMotion
+import com.danila.nimbo.shared.ui.NewYearBackdrop
+import com.danila.nimbo.shared.ui.NimboSeasonalTheme
 import com.danila.nimbo.ui.components.dotPatternOverlay
 import com.danila.nimbo.ui.components.dottedOutline
 import com.danila.nimbo.ui.components.nimboControlBorderColor
@@ -1500,7 +1502,15 @@ private const val BACKGROUND_STATIC_PHASE = 0.12f
 
 @Composable
 private fun NimboBackdrop() {
-    Box(Modifier.fillMaxSize().background(LocalNebulaColors.current.background))
+    val preferences = LocalPreferencesManager.current
+    val seasonalTheme by preferences.seasonalThemeState
+    val motionEnabled by preferences.backgroundAnimationEnabledState
+    val dark = LocalNebulaColors.current.background.luminance() < 0.5f
+    if (seasonalTheme == NimboSeasonalTheme.NEW_YEAR) {
+        NewYearBackdrop(dark = dark, motionEnabled = motionEnabled, modifier = Modifier.fillMaxSize())
+    } else {
+        Box(Modifier.fillMaxSize().background(LocalNebulaColors.current.background))
+    }
 }
 
 @Composable

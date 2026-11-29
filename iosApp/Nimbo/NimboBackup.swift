@@ -28,6 +28,7 @@ enum NimboBackup {
         "com.nimbo.appearance.showMemoryWidget",
         "com.nimbo.appearance.themeMode",
         "com.nimbo.appearance.accentHex",
+        "com.nimbo.appearance.seasonalTheme",
         "com.nimbo.appearance.textScale",
         "com.nimbo.appearance.haptics",
         "com.nimbo.appearance.navIconMotion",
@@ -162,7 +163,7 @@ enum NimboBackup {
         for (key, raw) in payload.settings {
             guard settingKeys.contains(key) else { continue }
             let suffix = key.components(separatedBy: ".").last ?? ""
-            if ["accentHex", "themeMode", "serverSort", "dns", "protocol", "display", "url", "channel", "vpnCore"].contains(suffix) {
+            if ["accentHex", "themeMode", "seasonalTheme", "serverSort", "dns", "protocol", "display", "url", "channel", "vpnCore"].contains(suffix) {
                 defaults.set(raw, forKey: key)
                 continue
             }

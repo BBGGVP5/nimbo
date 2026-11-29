@@ -16,6 +16,7 @@ import com.danila.nimbo.ui.screens.SubscriptionProfile
 import com.danila.nimbo.model.HomeWidget
 import com.danila.nimbo.model.WidgetRegistry
 import com.danila.nimbo.model.WidgetType
+import com.danila.nimbo.shared.ui.NimboSeasonalTheme
 import com.danila.nimbo.ui.theme.DEFAULT_COLOR_THEME_INDEX
 import com.danila.nimbo.ui.theme.ElementStyleMode
 import com.danila.nimbo.ui.theme.legacyBackgroundPaletteForStyle
@@ -81,6 +82,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_WEBSITE_URL = "website_url"
         private const val KEY_SUPPORT_URL = "support_url"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_SEASONAL_THEME = "seasonal_theme"
+        private const val KEY_SEASONAL_HINT_DISMISSED = "seasonal_hint_dismissed"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_HAPTIC_FEEDBACK_ENABLED = "haptic_feedback_enabled"
         private const val KEY_HAPTIC_FEEDBACK_STRENGTH = "haptic_feedback_strength"
@@ -252,6 +255,10 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     // State для отслеживания изменений темы (инициализация из SP)
     val colorThemeState = mutableStateOf(sharedPreferences.getInt(KEY_COLOR_THEME, DEFAULT_COLOR_THEME_INDEX))
     val themeModeState = mutableStateOf(sharedPreferences.getInt(KEY_THEME_MODE, sharedPreferences.getInt("theme_mode_override", 0)).coerceIn(0, 2))
+    val seasonalThemeState = mutableStateOf(
+        NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
+    )
+    val seasonalHintDismissedState = mutableStateOf(sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false))
     val textScaleState = mutableStateOf(sharedPreferences.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f))
     val hapticFeedbackEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_HAPTIC_FEEDBACK_ENABLED, true))
     val hapticFeedbackStrengthState = mutableIntStateOf(sharedPreferences.getInt(KEY_HAPTIC_FEEDBACK_STRENGTH, 1).coerceIn(0, 2))
@@ -589,6 +596,10 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             KEY_NOTIFICATION_HISTORY -> notificationHistoryState.value = getNotificationHistory()
             KEY_COLOR_THEME -> colorThemeState.value = prefs.getInt(KEY_COLOR_THEME, DEFAULT_COLOR_THEME_INDEX)
             KEY_THEME_MODE -> themeModeState.value = prefs.getInt(KEY_THEME_MODE, 0).coerceIn(0, 2)
+            KEY_SEASONAL_THEME -> seasonalThemeState.value =
+                NimboSeasonalTheme.normalize(prefs.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
+            KEY_SEASONAL_HINT_DISMISSED -> seasonalHintDismissedState.value =
+                prefs.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
             KEY_TEXT_SCALE -> textScaleState.value = prefs.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f)
             KEY_SHOW_SPEED -> showSpeedState.value = prefs.getBoolean(KEY_SHOW_SPEED, true)
             KEY_SERVICE_STATUS_ON_HOME -> serviceStatusOnHomeState.value = prefs.getBoolean(KEY_SERVICE_STATUS_ON_HOME, true)
@@ -671,6 +682,9 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         // Инициализируем состояние темы из SharedPreferences
         colorThemeState.value = sharedPreferences.getInt(KEY_COLOR_THEME, DEFAULT_COLOR_THEME_INDEX)
         themeModeState.value = sharedPreferences.getInt(KEY_THEME_MODE, sharedPreferences.getInt("theme_mode_override", 0)).coerceIn(0, 2)
+        seasonalThemeState.value =
+            NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
+        seasonalHintDismissedState.value = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
         textScaleState.value = sharedPreferences.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f)
         showSpeedState.value = sharedPreferences.getBoolean(KEY_SHOW_SPEED, true)
         serviceStatusOnHomeState.value = sharedPreferences.getBoolean(KEY_SERVICE_STATUS_ON_HOME, true)
@@ -1928,6 +1942,24 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             themeMode = value
         }
 
+    /** "default" or the seasonal "new_year" role pack. */
+    var seasonalTheme: String
+        get() = NimboSeasonalTheme.normalize(
+            sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT)
+        )
+        set(value) {
+            val safe = NimboSeasonalTheme.normalize(value)
+            sharedPreferences.edit().putString(KEY_SEASONAL_THEME, safe).apply()
+            seasonalThemeState.value = safe
+        }
+
+    var seasonalHintDismissed: Boolean
+        get() = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
+        set(value) {
+            sharedPreferences.edit().putBoolean(KEY_SEASONAL_HINT_DISMISSED, value).apply()
+            seasonalHintDismissedState.value = value
+        }
+
     var textScale: Float
         get() = sharedPreferences.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f)
         set(value) {
@@ -2376,6 +2408,9 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             }
             editor.apply()
             colorThemeState.value = sharedPreferences.getInt(KEY_COLOR_THEME, DEFAULT_COLOR_THEME_INDEX)
+            seasonalThemeState.value =
+                NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
+            seasonalHintDismissedState.value = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
             val legacyStyle = sharedPreferences.getInt(KEY_VISUAL_STYLE, 0)
             backgroundStyleState.value = sharedPreferences.getInt(KEY_BACKGROUND_STYLE, if (sharedPreferences.contains(KEY_VISUAL_STYLE)) legacyStyle else 15)
             backgroundPaletteState.value = readBackgroundPalette()

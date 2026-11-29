@@ -17,6 +17,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.danila.nimbo.ui.components.LiquidGlassTilt
 import com.danila.nimbo.ui.components.rememberLiquidGlassTilt
+import com.danila.nimbo.shared.ui.NimboSeasonalTheme
+import com.danila.nimbo.shared.ui.NimboSeasonalThemes
 
 
 
@@ -459,7 +461,8 @@ fun getNebulaColors(
     elementStyle: Int = 0,
     colorScheme: ColorScheme? = null,
     globalBrightness: Float = 1.0f,
-    globalTransparency: Float = 0.0f
+    globalTransparency: Float = 0.0f,
+    seasonalTheme: String = NimboSeasonalTheme.DEFAULT
 ): NebulaColors {
     val isDark = isDarkTheme(themeIndex)
     val resolvedColorScheme = colorScheme ?: getColorScheme(themeIndex)
@@ -468,9 +471,12 @@ fun getNebulaColors(
     val finalAccent = if (useDynamicColor) resolvedColorScheme.primary else resolveUniversalAccent(
         themeIndex = themeIndex,
         isCustomAccent = isCustomAccent,
-        customAccentColor = customAccentColor
+        customAccentColor = customAccentColor,
+        seasonalTheme = seasonalTheme
     )
-    val neutral = universalColorScheme(isDark)
+    val seasonal = if (seasonalTheme == NimboSeasonalTheme.NEW_YEAR)
+        NimboSeasonalThemes.palette(isDark) else null
+    val neutral = universalColorScheme(isDark, null, seasonalTheme)
     val ink = neutral.onSurface
     return NebulaColors(
         accent = finalAccent, background = if (pureBlackMode && isDark) Color.Black else neutral.background,
@@ -478,8 +484,9 @@ fun getNebulaColors(
         onBackground = ink, onSurface = ink, textPrimary = ink,
         textSecondary = if (highContrastUi) ink else neutral.onSurfaceVariant,
         textTertiary = if (highContrastUi) ink else neutral.onSurfaceVariant,
-        glow = Color.Transparent, statusConnected = if (isDark) Color(0xFF79C9A3) else Color(0xFF26714D),
-        statusError = neutral.error, statusConnecting = finalAccent,
+        glow = Color.Transparent,
+        statusConnected = seasonal?.green ?: if (isDark) Color(0xFF79C9A3) else Color(0xFF26714D),
+        statusError = seasonal?.red ?: neutral.error, statusConnecting = finalAccent,
         primaryGradientStart = Color.Transparent, primaryGradientMiddle = Color.Transparent,
         primaryGradientEnd = Color.Transparent, isLiquidGlass = false, isMaterialYou = false, isManga = false,
         panelFill = neutral.surface, controlFill = neutral.surfaceContainerHigh,
@@ -523,6 +530,7 @@ fun NebulaGuardTheme(
     liquidRefractionEnabled: Boolean = true,
     useSubscriptionTheme: Boolean = false,
     subscriptionThemeSpec: String? = null,
+    seasonalTheme: String = NimboSeasonalTheme.DEFAULT,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -538,9 +546,10 @@ fun NebulaGuardTheme(
         customAccentColor = customAccentColor,
         dynamicAccent = dynamicAccent,
         useSubscriptionTheme = useSubscriptionTheme,
-        subscriptionThemeSpec = subscriptionThemeSpec
+        subscriptionThemeSpec = subscriptionThemeSpec,
+        seasonalTheme = seasonalTheme
     )
-    val colorScheme = universalColorScheme(darkTheme, accent).let {
+    val colorScheme = universalColorScheme(darkTheme, accent, seasonalTheme).let {
         if (pureBlackMode && darkTheme) it.copy(background = Color.Black) else it
     }
 
@@ -560,7 +569,8 @@ fun NebulaGuardTheme(
         elementStyle = elementStyle,
         colorScheme = colorScheme,
         globalBrightness = globalBrightness,
-        globalTransparency = globalTransparency
+        globalTransparency = globalTransparency,
+        seasonalTheme = seasonalTheme
     )
     val backgroundMode = BackgroundStyleMode.NONE
     val backgroundPaletteMode = backgroundPaletteModeForIndex(backgroundPalette)

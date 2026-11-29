@@ -34,6 +34,33 @@ internal fun NimboAppearanceDetails(state: NimboUiState, actions: NimboUiActions
             NimboDropdownOption("dark", "Тёмная"), NimboDropdownOption("oled", "OLED")
         ), settings.themeMode) { actions.onSetAppearance("themeMode", it) }
     }
+    SettingsSection("Сезонное оформление") {
+        if (state.seasonalHintVisible && settings.seasonalTheme != NimboSeasonalTheme.NEW_YEAR) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NewYearPreviewStrip(Modifier.fillMaxWidth().height(44.dp))
+                BasicText("Новогоднее оформление", style = NimboBodyStyle.copy(
+                    color = NimboPalette.Text, fontWeight = FontWeight.Medium
+                ))
+                BasicText("Полуночный синий, лёд и золото — доступно до 15 января.",
+                    style = NimboBodyStyle.copy(fontSize = 12.sp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NimboSettingsAction("Включить") {
+                        actions.onSetAppearance("seasonalTheme", NimboSeasonalTheme.NEW_YEAR)
+                        actions.onDismissSeasonalHint()
+                    }
+                    NimboSettingsAction("Скрыть") { actions.onDismissSeasonalHint() }
+                }
+            }
+            SettingsDivider()
+        }
+        NimboSettingsSelector("Оформление", listOf(
+            NimboDropdownOption(NimboSeasonalTheme.DEFAULT, "Стандартное"),
+            NimboDropdownOption(NimboSeasonalTheme.NEW_YEAR, "Новый год")
+        ), settings.seasonalTheme) { actions.onSetAppearance("seasonalTheme", it) }
+        SettingsDivider()
+        BasicText("Меняет фон, поверхности и акцент. Светлый и тёмный режимы сохраняются.",
+            style = NimboBodyStyle.copy(fontSize = 12.sp))
+    }
     SettingsSection("Акцентный цвет") {
         val presets = listOf("E8E8E8" to "Чёрно-белая", "7298EE" to "Кобальт",
             "55B8B0" to "Лагуна", "C77E67" to "Терракота")

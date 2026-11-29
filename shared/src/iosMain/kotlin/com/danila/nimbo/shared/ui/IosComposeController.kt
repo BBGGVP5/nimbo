@@ -17,9 +17,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.encodeToString
+import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarUnitDay
+import platform.Foundation.NSCalendarUnitMonth
+import platform.Foundation.NSDate
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUUID
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIViewController
 
 private const val ToggleVpnAction = "com.nimbo.action.toggle-vpn"
@@ -73,10 +78,34 @@ private fun appearanceFloat(key: String, default: Float): Float {
 private fun loadAppearance(): NimboAppearance = NimboAppearance(
     themeMode = appearanceText("themeMode", "system"),
     accentHex = appearanceText("accentHex", "E8E8E8"),
+    seasonalTheme = appearanceText("seasonalTheme", NimboSeasonalTheme.DEFAULT),
     textScale = appearanceFloat("textScale", 1f),
     refraction = appearanceFlag("refraction", true),
     haptics = appearanceFlag("haptics", true)
 ).normalized()
+
+/** Dec 1–Jan 15 offer; a dismissed or already-enabled theme hides it. */
+private fun seasonalHintVisible(): Boolean {
+    val defaults = NSUserDefaults.standardUserDefaults
+    if (defaults.boolForKey(AppearanceDefaultsPrefix + "seasonalHintDismissed")) return false
+    if (appearanceText("seasonalTheme", NimboSeasonalTheme.DEFAULT) == NimboSeasonalTheme.NEW_YEAR) return false
+    val calendar = NSCalendar.currentCalendar
+    val now = NSDate()
+    val month = calendar.component(NSCalendarUnitMonth, fromDate = now).toInt()
+    val day = calendar.component(NSCalendarUnitDay, fromDate = now).toInt()
+    return isNewYearSeason(month, day)
+}
+
+private fun dismissSeasonalHint() {
+    NSUserDefaults.standardUserDefaults.setBool(
+        true,
+        AppearanceDefaultsPrefix + "seasonalHintDismissed"
+    )
+    iosUiState.value = iosUiState.value.copy(seasonalHintVisible = false)
+}
+
+/** Snow is decorative; Reduce Motion freezes it without changing layout. */
+private fun motionAllowed(): Boolean = !UIAccessibilityIsReduceMotionEnabled()
 
 private fun loadHomeLayout(): String =
     appearanceText("homeLayout", "button").takeIf { it in setOf("button", "map") } ?: "button"
@@ -168,7 +197,7 @@ private fun applyUpdateChange(key: String, value: String) {
 }
 
 private fun applyAppearanceChange(key: String, value: String) {
-    if (key !in setOf("themeMode", "accentHex", "textScale", "haptics", "navIconMotion",
+    if (key !in setOf("themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
             "showSpeedWidget", "showMemoryWidget", "settingsAdvanced", "serverSort", "favoritesFirst",
             "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout")) return
     val defaults = NSUserDefaults.standardUserDefaults
@@ -180,6 +209,11 @@ private fun applyAppearanceChange(key: String, value: String) {
         }
         "serverSort", "themeMode", "accentHex" ->
             defaults.setObject(value, AppearanceDefaultsPrefix + key)
+        "seasonalTheme" -> {
+            if (value !in setOf(NimboSeasonalTheme.DEFAULT, NimboSeasonalTheme.NEW_YEAR)) return
+            defaults.setObject(value, AppearanceDefaultsPrefix + key)
+            defaults.setBool(true, AppearanceDefaultsPrefix + "seasonalHintDismissed")
+        }
         "connectStyle" -> {
             if (value !in setOf("classic", "compact")) return
             defaults.setObject(value, AppearanceDefaultsPrefix + key)
@@ -193,12 +227,13 @@ private fun applyAppearanceChange(key: String, value: String) {
     }
     iosUiState.value = iosUiState.value.copy(
         appearance = loadAppearance(),
+        seasonalHintVisible = seasonalHintVisible(),
         pingOnLaunch = appearanceFlag("pingOnLaunch", true),
         pingAfterRefresh = appearanceFlag("pingAfterRefresh", true),
         refreshOnLaunch = appearanceFlag("refreshOnLaunch", false),
         backgroundStyle = 0,
         backgroundPalette = 0,
-        backgroundMotion = false,
+        backgroundMotion = motionAllowed(),
         navIconMotion = appearanceFlag("navIconMotion", true),
         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
@@ -840,9 +875,10 @@ fun NimboUpdateIosUiState(
         pingAfterRefresh = appearanceFlag("pingAfterRefresh", true),
         refreshOnLaunch = appearanceFlag("refreshOnLaunch", false),
         appearance = loadAppearance(),
+        seasonalHintVisible = seasonalHintVisible(),
         backgroundStyle = 0,
         backgroundPalette = 0,
-        backgroundMotion = false,
+        backgroundMotion = motionAllowed(),
         navIconMotion = appearanceFlag("navIconMotion", true),
         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
@@ -992,6 +1028,7 @@ fun NimboComposeViewController(screenName: String): UIViewController =
                 onSetRouting = { key, value -> applyRoutingChange(key, value) },
                 onSetAdBlocking = { enabled -> applyRoutingChange("adBlocking", enabled.toString()) },
                 onSetAppearance = { key, value -> applyAppearanceChange(key, value) },
+                onDismissSeasonalHint = { dismissSeasonalHint() },
                 onSetPing = { key, value -> applyPingChange(key, value) },
                 onSaveModule = { id, name, text -> saveModule(id, name, text) },
                 onToggleModule = { toggleModule(it) },

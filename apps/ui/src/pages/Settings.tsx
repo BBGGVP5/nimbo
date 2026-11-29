@@ -1,11 +1,13 @@
 import { matchesSettingsEntry, readSettingsAdvanced, writeSettingsAdvanced } from "../lib/settingsDiscovery";
+import { newYearSeasonActive } from "../lib/newYearTheme";
 import { AppearanceThemePreview } from "../components/AppearanceThemePreview";
+import { SeasonalThemePreview } from "../components/SeasonalThemePreview";
 import { OnDemandSetting } from "../components/OnDemandSetting";
 import { CorePreferenceSetting } from "../components/CorePreferenceSetting";
 import { useCoreStore } from "../coreStore";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { showAppUpdateDialog } from "../App";
 import { Surface } from "../components/Universal";
@@ -583,11 +585,45 @@ function AppearanceSection({ preferences, previewSubscription, onChange }: {
   const ru = m.common.locale.startsWith("ru");
   const logo = useCachedSubscriptionLogo(previewSubscription, true);
   const theme = cachedSubscriptionTheme(previewSubscription);
+  const systemLight = useSyncExternalStore(
+    (callback) => {
+      const media = window.matchMedia("(prefers-color-scheme: light)");
+      media.addEventListener("change", callback);
+      return () => media.removeEventListener("change", callback);
+    },
+    () => window.matchMedia("(prefers-color-scheme: light)").matches,
+    () => false,
+  );
+  const darkBase = preferences.theme_mode === "dark" || preferences.theme_mode === "black"
+    || (preferences.theme_mode === "system" && !systemLight);
+  const [hintDismissed, setHintDismissed] = useState(
+    () => window.localStorage.getItem("nimbo.seasonalHintDismissed") === "1",
+  );
+  const dismissHint = () => {
+    window.localStorage.setItem("nimbo.seasonalHintDismissed", "1");
+    setHintDismissed(true);
+  };
+  const seasonal = preferences.seasonal_theme === "new_year" ? "new_year" : "default";
+  const hintVisible = !hintDismissed && seasonal !== "new_year" && newYearSeasonActive();
   return <Section title={m.settings.appearance}>
     <SettingsCard>
       <div className="parity-appearance-block"><h3>{m.settings.theme}</h3><div className="parity-theme-options" role="radiogroup" aria-label={m.settings.theme}>
         {([ ["system", m.settings.systemTheme], ["light", m.settings.lightTheme], ["dark", m.settings.darkTheme], ["black", m.settings.blackTheme] ] as const).map(([value,label]) => <AppearanceThemePreview key={value} title={label} value={value} selected={preferences.theme_mode === value} onClick={() => void onChange({theme_mode:value})}/>)}
       </div></div>
+      <div className="parity-appearance-block"><h3>{m.settings.seasonalTheme}</h3>
+        <p className="parity-appearance-note">{m.settings.seasonalThemeDescription}</p>
+        {hintVisible && <div className="parity-season-hint">
+          <div className="parity-season-hint-copy"><strong>{m.settings.seasonalHintTitle}</strong><span>{m.settings.seasonalHintBody}</span></div>
+          <div className="parity-season-hint-actions">
+            <button type="button" className="parity-season-hint-enable" onClick={() => { void onChange({seasonal_theme:"new_year"}); dismissHint(); }}>{m.settings.seasonalHintEnable}</button>
+            <button type="button" className="parity-season-hint-dismiss" onClick={dismissHint}>{m.settings.seasonalHintDismiss}</button>
+          </div>
+        </div>}
+        <div className="parity-theme-options" role="radiogroup" aria-label={m.settings.seasonalTheme}>
+          <SeasonalThemePreview dark={darkBase} value="default" title={m.settings.seasonalDefault} selected={seasonal === "default"} onClick={() => void onChange({seasonal_theme:"default"})}/>
+          <SeasonalThemePreview dark={darkBase} value="new_year" title={m.settings.seasonalNewYear} selected={seasonal === "new_year"} onClick={() => { void onChange({seasonal_theme:"new_year"}); if (!hintDismissed) dismissHint(); }}/>
+        </div>
+      </div>
       <div className="parity-appearance-block"><h3>{m.settings.accentColor}</h3><div className="parity-palette" role="radiogroup" aria-label={m.settings.accentColor}>
         {[{color:DEFAULT_ACCENT_COLOR,label:ru ? "Чёрно-белая" : "Monochrome"},{color:"#7298ee",label:ru ? "Кобальт" : "Cobalt"},{color:"#55b8b0",label:ru ? "Лагуна" : "Lagoon"},{color:"#c77e67",label:ru ? "Терракота" : "Terracotta"}].map(({color,label},i) => <button type="button" role="radio" aria-checked={preferences.accent_mode === "preset" && preferences.accent_color === color} key={color} onClick={() => void onChange({accent_mode:"preset",accent_color:color})}><i style={{background:i===0 ? "linear-gradient(135deg,#333 50%,#eee 50%)" : color}}/><span>{label}</span><span className="parity-selection-mark" aria-hidden="true">{preferences.accent_mode === "preset" && preferences.accent_color === color ? "✓" : ""}</span></button>)}
       </div><label className={`parity-custom-color${preferences.accent_mode === "custom" ? " is-selected" : ""}`}><span className="parity-color-swatch" style={{background:preferences.accent_color}}/><span>{m.settings.customAccent}<small>{preferences.accent_mode === "custom" ? preferences.accent_color.toUpperCase() : (ru ? "Выбрать цвет" : "Choose colour")}</small></span><span className="parity-selection-mark" aria-hidden="true">{preferences.accent_mode === "custom" ? "✓" : "+"}</span><input type="color" aria-label={m.settings.customAccent} value={preferences.accent_color} onChange={event => void onChange({accent_mode:"custom",accent_color:event.target.value})}/></label></div>

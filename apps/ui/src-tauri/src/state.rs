@@ -295,6 +295,9 @@ pub struct AppPreferences {
     #[serde(default = "default_interface_rounding")]
     pub interface_rounding: u32,
     pub theme_mode: ThemeMode,
+    /// "default" or the seasonal "new_year" role pack.
+    #[serde(default = "default_seasonal_theme")]
+    pub seasonal_theme: String,
     pub accent_mode: AccentMode,
     pub accent_color: String,
     pub language: Language,
@@ -387,6 +390,10 @@ fn default_ui_style() -> String {
 
 fn default_nav_icon_motion() -> bool {
     true
+}
+
+fn default_seasonal_theme() -> String {
+    "default".into()
 }
 
 fn default_interface_panel_brightness() -> u32 {
@@ -490,6 +497,7 @@ impl Default for AppPreferences {
             interface_blur: default_interface_blur(),
             interface_rounding: default_interface_rounding(),
             theme_mode: ThemeMode::System,
+            seasonal_theme: default_seasonal_theme(),
             accent_mode: AccentMode::Preset,
             accent_color: "#75a7ff".into(),
             language: Language::Ru,

@@ -13,6 +13,8 @@ struct NimboTabBar: View {
     @AppStorage("com.nimbo.appearance.navIconMotion") private var navIconMotion = true
     @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
     @AppStorage("com.nimbo.appearance.accentHex") private var accentHex = "E8E8E8"
+    @AppStorage("com.nimbo.appearance.seasonalTheme") private var seasonalTheme = "default"
+    @Environment(\.colorScheme) private var colorScheme
 
     private var expanded: Bool { dynamicTypeSize >= .xxxLarge || textScale > 1.15 }
 
@@ -22,14 +24,22 @@ struct NimboTabBar: View {
         return UInt32(hex, radix: 16)
     }
 
+    /// New Year chrome uses the same gold as the Compose role pack.
+    private var seasonalAccent: UInt32? {
+        guard seasonalTheme == "new_year" else { return nil }
+        return colorScheme == .dark ? 0xF4CE7A : 0x7A5200
+    }
+
+    private var activeAccent: UInt32? { customAccent ?? seasonalAccent }
+
     private var selectedFill: Color {
-        guard let hex = customAccent else { return NimboNative.ink.opacity(0.12) }
+        guard let hex = activeAccent else { return NimboNative.ink.opacity(0.12) }
         return Color(red: Double((hex >> 16) & 255) / 255,
                      green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
 
     private var selectedInk: Color {
-        guard let hex = customAccent else { return NimboNative.ink }
+        guard let hex = activeAccent else { return NimboNative.ink }
         let channels = [Double((hex >> 16) & 255), Double((hex >> 8) & 255), Double(hex & 255)].map { value in
             let c = value / 255
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)

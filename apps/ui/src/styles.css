@@ -919,6 +919,43 @@ body.has-app-bg::before {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
 }
 
+/* Seasonal pack: a garland strand and drifting snow behind the workspace. */
+body[data-season="new_year"] .app-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 0, color-mix(in srgb, var(--season-accent) 12%, transparent), transparent 54%),
+    radial-gradient(circle, var(--season-garland) 2.2px, transparent 2.6px) 0 0 / 38px 16px repeat-x,
+    radial-gradient(circle, var(--season-accent-ice) 1.8px, transparent 2.2px) 19px 8px / 38px 16px repeat-x,
+    radial-gradient(1.6px 1.6px at 8% 26%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 23% 44%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(2px 2px at 37% 18%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 54% 38%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 68% 12%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 81% 34%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 92% 20%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 14% 66%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 44% 74%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 72% 62%, var(--season-snow) 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 88% 78%, var(--season-snow) 50%, transparent 51%);
+  background-size: 100% 100%, 38px 16px, 38px 16px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat, repeat-x, repeat-x, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat;
+  opacity: 0.9;
+  animation: season-snow-drift 32s linear infinite;
+}
+
+@keyframes season-snow-drift {
+  from { transform: translate3d(0, -10px, 0); }
+  to { transform: translate3d(0, 10px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-season="new_year"] .app-shell::after { animation: none; }
+}
+
 @keyframes nimbo-orb-drift {
   0% {
     background-position: 18% 22%, 82% 14%, 50% 92%;

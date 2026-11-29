@@ -9,6 +9,12 @@ import {
 } from "./api";
 import { resolveLanguage } from "./i18n";
 import { rememberBootAppearance } from "./bootAppearance";
+import {
+  applyNewYearPalette,
+  clearNewYearPalette,
+  normalizeSeasonalTheme,
+  seasonalPalette,
+} from "./newYearTheme";
 
 interface VisualPreferenceOptions {
   includeUiScale?: boolean;
@@ -68,11 +74,17 @@ export function applyVisualPreferences(
     const styleAccent = effectiveUiStyle === "signal" && untouchedAccent
       ? (isLightTheme ? SIGNAL_ACCENT_LIGHT : SIGNAL_ACCENT_COLOR)
       : null;
+    // Seasonal packs own the canvas; an untouched accent becomes the pack's
+    // gold, while a deliberate user/provider colour always wins.
+    const seasons = normalizeSeasonalTheme(preferences.seasonal_theme) === "new_year";
+    const seasonalTokens = seasons ? seasonalPalette(!isLightTheme) : null;
     const accent = themeAccent
-      ?? styleAccent
-      ?? (preferences.accent_mode === "system"
-        ? readSystemAccentColor()
-        : preferences.accent_color);
+      ?? (seasonalTokens && untouchedAccent
+        ? seasonalTokens.accent
+        : styleAccent
+          ?? (preferences.accent_mode === "system"
+            ? readSystemAccentColor()
+            : preferences.accent_color));
     const usesDefaultAccent = accent.toLowerCase() === DEFAULT_ACCENT_COLOR;
     const bright = usesDefaultAccent
       ? (isLightTheme ? DEFAULT_ACCENT_STRONG : DEFAULT_ACCENT_SOFT)
@@ -85,6 +97,9 @@ export function applyVisualPreferences(
     const bgAura2 = hexToRgba(themeOrb2 ?? bright, isLightTheme ? 0.10 : isBlackTheme ? 0.06 : 0.12);
     const bgAura3 = hexToRgba(soft, isLightTheme ? 0.09 : isBlackTheme ? 0.07 : 0.13);
     const root = document.documentElement;
+    // Drop last run's seasonal overrides first; the normal token pass below
+    // then starts from a known baseline.
+    clearNewYearPalette(root);
     const panelBrightness = clampVisual(preferences.interface_panel_brightness, 100, 60, 140);
     const transparency = clampVisual(preferences.interface_transparency, 0, 0, 80);
     const blur = clampVisual(themeBlur ?? preferences.interface_blur, 25, 0, 48);
@@ -172,6 +187,10 @@ export function applyVisualPreferences(
     root.style.setProperty("--color-bg-aura-2", bgAura2);
     root.style.setProperty("--color-bg-aura-3", bgAura3);
     root.style.setProperty("--app-ui-scale", String(preferences.servers_ui_scale / 100));
+
+    if (seasonalTokens) {
+      applyNewYearPalette(root, seasonalTokens, accent, isLightTheme);
+    }
 
     if (includeUiScale) {
       document.body.style.setProperty("zoom", String(preferences.servers_ui_scale / 100));

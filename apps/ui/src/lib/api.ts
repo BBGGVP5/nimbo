@@ -295,6 +295,8 @@ export interface AppPreferences {
   interface_blur: number;
   interface_rounding: number;
   theme_mode: ThemeMode;
+  /** "default" or the seasonal New Year role pack. */
+  seasonal_theme: "default" | "new_year";
   accent_mode: AccentMode;
   accent_color: string;
   language: AppLanguage;
@@ -680,6 +682,7 @@ export const defaultAppPreferences: AppPreferences = {
   interface_blur: 25,
   interface_rounding: 100,
   theme_mode: "system",
+  seasonal_theme: "default",
   accent_mode: "preset",
   accent_color: DEFAULT_ACCENT_COLOR,
   language: "ru",
@@ -787,6 +790,7 @@ function normalizePreferences(value: Partial<AppPreferences> | null | undefined)
     ...defaultAppPreferences,
     ...(value ?? {}),
     theme_mode: theme,
+    seasonal_theme: value?.seasonal_theme === "new_year" ? "new_year" : "default",
     accent_mode: accentMode,
     language,
     accent_color: accent,

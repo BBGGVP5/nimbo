@@ -17,9 +17,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.danila.nimbo.ui.components.*
 import com.danila.nimbo.ui.i18n.t
+import com.danila.nimbo.shared.ui.NimboSeasonalTheme
+import com.danila.nimbo.shared.ui.isNewYearSeason
 import com.danila.nimbo.ui.theme.LocalNebulaColors
 import com.danila.nimbo.ui.theme.subscriptionAccent
 import com.danila.nimbo.utils.PreferencesManager
+import java.time.LocalDate
 
 /** Theme choices change color, never the production layout or its geometry. */
 @Composable
@@ -33,6 +36,8 @@ internal fun ColumnScope.UniversalAppearanceContent(
     val custom by preferences.isCustomAccentState
     val accent by preferences.customAccentColorState
     val palette by preferences.colorThemeState
+    val seasonal by preferences.seasonalThemeState
+    val seasonalHintDismissed by preferences.seasonalHintDismissedState
     val providerSpec by preferences.subscriptionThemeSpecState
     val subscriptionTheme by preferences.useSubscriptionThemeState
     val showLogo by preferences.showSubscriptionLogoState
@@ -51,11 +56,30 @@ internal fun ColumnScope.UniversalAppearanceContent(
     NimboThemePreviewGrid(
         selectedIndex = if (oled) 3 else mode.coerceIn(0, 2),
         accent = if (!providerActive && !systemColorActive && !custom && palette.mod(9) == 8) null else colors.accent,
+        seasonalTheme = seasonal,
         onSelect = { index ->
             preferences.pureBlackMode = index == 3
             preferences.themeMode = if (index == 3) 2 else index
         }
     )
+    Spacer(Modifier.height(20.dp))
+    SubPageSectionHeader(t("СЕЗОННОЕ ОФОРМЛЕНИЕ", "SEASONAL"))
+    val today = remember { LocalDate.now() }
+    val showSeasonalHint = !seasonalHintDismissed && seasonal != NimboSeasonalTheme.NEW_YEAR &&
+        isNewYearSeason(today.monthValue, today.dayOfMonth)
+    if (showSeasonalHint) {
+        SeasonalHintCard(
+            onEnable = {
+                preferences.seasonalTheme = NimboSeasonalTheme.NEW_YEAR
+                preferences.seasonalHintDismissed = true
+            },
+            onDismiss = { preferences.seasonalHintDismissed = true }
+        )
+        Spacer(Modifier.height(10.dp))
+    }
+    NimboSeasonalThemeChooser(selected = seasonal, dark = colors.background.luminance() < 0.5f) {
+        preferences.seasonalTheme = it
+    }
     Spacer(Modifier.height(20.dp))
     SubPageSectionHeader(t("АКЦЕНТНЫЙ ЦВЕТ", "ACCENT COLOR"))
     Text(
@@ -149,6 +173,39 @@ internal fun ColumnScope.UniversalAppearanceContent(
             t("Иконка на домашнем экране устройства", "Icon on your device’s home screen"), onAppIconClick)
     }
     if (customDialog) UniversalAccentColorDialog(preferences, onDismiss = { customDialog = false })
+}
+
+/** Dismissible Dec 1–Jan 15 offer; enabling it also counts as dismissing it. */
+@Composable
+private fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
+    val colors = LocalNebulaColors.current
+    Surface(
+        color = colors.surface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Default.Star, null, Modifier.size(22.dp), tint = colors.accent)
+                Column(Modifier.weight(1f)) {
+                    Text(t("Новогоднее оформление", "New Year theme"),
+                        style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text(t("Полуночный синий, лёд и золото — доступно до 15 января.",
+                        "Midnight blue, ice and gold — available until January 15."),
+                        style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onEnable, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(t("Включить", "Enable"))
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(t("Не сейчас", "Not now"))
+                }
+            }
+        }
+    }
 }
 
 /** A small live sample of the applied accent, independent of icon or background presets. */

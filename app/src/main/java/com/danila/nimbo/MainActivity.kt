@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeIndex by preferencesManager.colorThemeState
             val themeMode by preferencesManager.themeModeState
+            val seasonalTheme by preferencesManager.seasonalThemeState
             val textScale by preferencesManager.textScaleState
             val isCustomAccent by preferencesManager.isCustomAccentState
             val customAccentColorInt by preferencesManager.customAccentColorState
@@ -200,7 +201,8 @@ class MainActivity : ComponentActivity() {
                     globalCorners = globalCorners,
                     liquidRefractionEnabled = liquidRefractionEnabled,
                     useSubscriptionTheme = useSubscriptionTheme,
-                    subscriptionThemeSpec = subscriptionThemeSpec
+                    subscriptionThemeSpec = subscriptionThemeSpec,
+                    seasonalTheme = seasonalTheme
                 ) {
                     val viewModel: MainViewModel = viewModel()
                     val profiles by viewModel.profilesState.collectAsState()

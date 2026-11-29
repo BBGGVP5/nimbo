@@ -63,6 +63,8 @@ import androidx.compose.ui.semantics.stateDescription
 
 data class NimboUiState(
     val appearance: NimboAppearance = NimboAppearance(),
+    /** Seasonal offer in appearance settings; host decides the window. */
+    val seasonalHintVisible: Boolean = false,
     val vpnState: String = "idle",
     /** Measured native overlay height in points; content scrolls clear of the floating bar. */
     val nativeBottomClearance: Float = 0f,
@@ -256,6 +258,8 @@ data class NimboUiActions(
     val onOpenScreen: (String) -> Unit = {},
     /** Настройка оформления: ключ и новое значение строкой. */
     val onSetAppearance: (String, String) -> Unit = { _, _ -> },
+    /** Скрыть сезонную подсказку в настройках оформления. */
+    val onDismissSeasonalHint: () -> Unit = {},
     /** Настройка замера задержки: protocol, timeoutMs или url. */
     val onSetPing: (String, String) -> Unit = { _, _ -> },
     /** Сохранить модуль: идентификатор, имя и текст правил. */
@@ -364,7 +368,15 @@ fun NimboAppShell(
             }
         }) {
             // Universal-v2 has one matte canvas; persisted legacy styles cannot replace it.
-            Box(Modifier.fillMaxSize().background(NimboPalette.Background))
+            if (appearance.seasonalTheme == NimboSeasonalTheme.NEW_YEAR) {
+                NewYearBackdrop(
+                    dark = dark,
+                    motionEnabled = state.backgroundMotion,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(NimboPalette.Background))
+            }
 
             Row(Modifier.align(Alignment.TopCenter)
                 .widthIn(max = if (wideNavigation) 1080.dp else 840.dp).fillMaxSize()) {

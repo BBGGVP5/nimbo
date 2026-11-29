@@ -118,6 +118,18 @@ body[data-ui-style] .settings-choice-row .settings-choice-label {white-space:nor
 .parity-theme-mini--light {--mini-bg:#f5f4f1;--mini-panel:#fff;--mini-line:#dddcd8;--mini-ink:#555;}
 .parity-theme-mini--black {--mini-bg:#000;--mini-panel:#101010;--mini-line:#242424;--mini-ink:#ccc;}
 .parity-theme-mini--system {--mini-bg:light-dark(#f5f4f1,#121212);--mini-panel:light-dark(#fff,#202020);--mini-line:light-dark(#dddcd8,#393939);--mini-ink:light-dark(#555,#d8d8d8);color-scheme:light dark;}
+.parity-appearance-note {margin:-6px 0 12px;color:var(--color-text-faint);font-size:12px;}
+.parity-season-mini {position:relative;display:block;aspect-ratio:1.7;width:100%;border:1px solid var(--color-border);border-radius:8px;overflow:hidden;background:linear-gradient(180deg,var(--color-card),var(--color-bg));}
+.parity-season-lights {position:absolute;inset:9px 6px auto;display:flex;justify-content:space-around;}
+.parity-season-lights i {display:block;width:7px;height:7px;border-radius:50%;box-shadow:0 0 7px currentColor;color:inherit;}
+.parity-season-plain {position:absolute;inset:11px;border-radius:5px;border:1px dashed var(--color-border);background:linear-gradient(135deg,var(--color-card),var(--color-bg));}
+.parity-season-hint {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--color-accent) 55%,transparent);border-radius:12px;background:color-mix(in srgb,var(--color-accent) 8%,var(--color-card));}
+.parity-season-hint-copy {display:flex;flex-direction:column;gap:2px;min-width:220px;font-size:12px;}
+.parity-season-hint-copy strong {font-size:13px;}
+.parity-season-hint-copy span {color:var(--color-text-dim);}
+.parity-season-hint-actions {display:flex;gap:8px;}
+.parity-season-hint-actions button {min-height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--color-border-strong);background:var(--color-card);color:var(--color-text);font-size:12px;cursor:pointer;}
+.parity-season-hint-enable {background:var(--universal-primary);color:var(--universal-on-primary);border-color:transparent;}
 .parity-mini-rail {width:21%;display:flex;flex-direction:column;align-items:center;gap:7%;padding:7% 4%;border-right:1px solid var(--mini-line);background:var(--mini-panel);}
 .parity-mini-rail svg {width:100%;height:14px;margin-bottom:10%;}
 .parity-mini-rail i {width:100%;height:4px;min-height:3px;border-radius:3px;background:var(--mini-line);}
