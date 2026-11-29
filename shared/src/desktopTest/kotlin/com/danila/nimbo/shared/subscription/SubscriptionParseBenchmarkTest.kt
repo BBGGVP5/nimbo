@@ -65,6 +65,8 @@ class SubscriptionParseBenchmarkTest {
 
     private companion object {
         const val ITERATIONS = 100
-        const val WARMUP = 20
+        // The JVM needs a long warm profile before C2 stops recompiling the
+        // parser; with 20–200 warm parses the same code measured 1.5–3.2 ms.
+        const val WARMUP = 500
     }
 }

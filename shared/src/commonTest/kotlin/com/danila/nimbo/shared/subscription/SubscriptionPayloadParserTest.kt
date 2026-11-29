@@ -172,6 +172,18 @@ class SubscriptionPayloadParserTest {
     }
 
     @Test
+    fun decodesBase64JsonThatStartsWithWhitespace() {
+        val json = "\n\n{\"remarks\":\"Remote\",\"outbounds\":[{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example\",\"port\":443}]}}]}"
+        val encoded = SubscriptionPayloadParser.encodeBase64ForTest(json, urlSafe = false)
+
+        val result = SubscriptionPayloadParser.parse(encoded)
+
+        assertEquals(SubscriptionPayloadFormat.XRAY_JSON, result.format)
+        assertEquals(1, result.servers.size)
+        assertTrue(result.servers.single().isNativeXrayJson)
+    }
+
+    @Test
     fun malformedPayloadReturnsDiagnosticAndNoFakeServer() {
         val result = SubscriptionPayloadParser.parse("not a subscription")
 

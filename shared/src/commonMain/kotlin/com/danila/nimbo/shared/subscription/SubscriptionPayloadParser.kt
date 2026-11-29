@@ -27,21 +27,32 @@ object SubscriptionPayloadParser {
         val clean = payload.trim().removePrefix("\uFEFF")
         if (clean.isEmpty()) return emptyResult(source)
 
-        parseJson(clean, source)?.let { return it }
+        // JSON must start with '{' or '[' after trimming. Checking first avoids a
+        // real kotlinx parser throw (and its stack trace) for every share-link payload.
+        if (clean.first() == '{' || clean.first() == '[') {
+            parseJson(clean, source)?.let { return it }
+        }
 
-        val plainLinks = extractShareLinks(clean)
-        if (plainLinks.isNotEmpty()) {
-            return resultFromLinks(plainLinks, source, SubscriptionPayloadFormat.PLAIN_LINKS)
+        // The link regex cannot match without "://", so a base64 payload never
+        // pays for a full scan; this is the common panel response.
+        if (clean.contains("://")) {
+            val plainLinks = extractShareLinks(clean)
+            if (plainLinks.isNotEmpty()) {
+                return resultFromLinks(plainLinks, source, SubscriptionPayloadFormat.PLAIN_LINKS)
+            }
         }
 
         val decoded = decodeBase64(clean)
         if (decoded != null) {
-            parseJson(decoded, source)?.let { parsed ->
-                return if (parsed.format == SubscriptionPayloadFormat.JSON_LINKS) parsed else parsed
+            val decodedStart = decoded.firstOrNull { !it.isWhitespace() }
+            if (decodedStart == '{' || decodedStart == '[') {
+                parseJson(decoded.trimStart(), source)?.let { parsed -> return parsed }
             }
-            val decodedLinks = extractShareLinks(decoded)
-            if (decodedLinks.isNotEmpty()) {
-                return resultFromLinks(decodedLinks, source, SubscriptionPayloadFormat.BASE64_LINKS)
+            if (decoded.contains("://")) {
+                val decodedLinks = extractShareLinks(decoded)
+                if (decodedLinks.isNotEmpty()) {
+                    return resultFromLinks(decodedLinks, source, SubscriptionPayloadFormat.BASE64_LINKS)
+                }
             }
         }
 
@@ -341,10 +352,12 @@ object SubscriptionPayloadParser {
     }
 
     private fun decodeBase64(raw: String, requirePayloadMarkers: Boolean = true): String? {
-        val compact = raw.filterNot(Char::isWhitespace).trim()
+        val compact = if (raw.any(Char::isWhitespace)) raw.filterNot(Char::isWhitespace) else raw
         if (compact.length < 8 || compact.any { it !in BASE64_CHARS }) return null
-        val padded = compact + "=".repeat((4 - compact.length % 4) % 4)
-        val bytes = ArrayList<Byte>((padded.length / 4) * 3)
+        val padding = (4 - compact.length % 4) % 4
+        val padded = if (padding == 0) compact else compact + "=".repeat(padding)
+        val out = ByteArray((padded.length / 4) * 3)
+        var count = 0
         var index = 0
         while (index < padded.length) {
             val c0 = base64Value(padded[index])
@@ -352,12 +365,12 @@ object SubscriptionPayloadParser {
             val c2 = base64Value(padded[index + 2])
             val c3 = base64Value(padded[index + 3])
             if (c0 < 0 || c1 < 0 || c2 < -1 || c3 < -1) return null
-            bytes += ((c0 shl 2) or (c1 ushr 4)).toByte()
-            if (c2 >= 0) bytes += (((c1 and 15) shl 4) or (c2 ushr 2)).toByte()
-            if (c3 >= 0 && c2 >= 0) bytes += (((c2 and 3) shl 6) or c3).toByte()
+            out[count++] = ((c0 shl 2) or (c1 ushr 4)).toByte()
+            if (c2 >= 0) out[count++] = (((c1 and 15) shl 4) or (c2 ushr 2)).toByte()
+            if (c3 >= 0 && c2 >= 0) out[count++] = (((c2 and 3) shl 6) or c3).toByte()
             index += 4
         }
-        val decoded = runCatching { bytes.toByteArray().decodeToString() }.getOrNull() ?: return null
+        val decoded = runCatching { out.decodeToString(0, count) }.getOrNull() ?: return null
         if (!requirePayloadMarkers) return decoded
         return decoded.takeIf { text -> text.any { it == ':' || it == '{' || it == '[' } }
     }
@@ -372,15 +385,26 @@ object SubscriptionPayloadParser {
         else -> -2
     }
 
-    private fun parseQuery(raw: String, plusAsSpace: Boolean = true): Map<String, String> = raw
-        .split('&')
-        .mapNotNull { part ->
-            if (part.isBlank()) null else {
-                val key = percentDecode(part.substringBefore('=')).lowercase()
-                key to percentDecode(part.substringAfter('=', ""), plusAsSpace)
+    private fun parseQuery(raw: String, plusAsSpace: Boolean = true): Map<String, String> {
+        if (raw.isEmpty()) return emptyMap()
+        val result = LinkedHashMap<String, String>(8)
+        var start = 0
+        while (start <= raw.length) {
+            val separator = raw.indexOf('&', start)
+            val end = if (separator < 0) raw.length else separator
+            if (end > start) {
+                val part = raw.substring(start, end)
+                if (part.isNotBlank()) {
+                    val equals = part.indexOf('=')
+                    val key = percentDecode(if (equals < 0) part else part.substring(0, equals))
+                    val value = if (equals < 0) "" else percentDecode(part.substring(equals + 1), plusAsSpace)
+                    result[key.lowercase()] = value
+                }
             }
+            start = end + 1
         }
-        .toMap()
+        return result
+    }
 
     private fun parseHost(hostPort: String): String {
         val clean = hostPort.substringAfterLast('@')
@@ -400,32 +424,49 @@ object SubscriptionPayloadParser {
      * замена делала из него нечитаемый мусор.
      */
     private fun percentDecode(raw: String, plusAsSpace: Boolean = true): String {
-        val bytes = ArrayList<Byte>(raw.length)
+        val hasEscape = raw.indexOf('%') >= 0 || (plusAsSpace && raw.indexOf('+') >= 0)
+        if (!hasEscape) return raw
+        val bytes = ByteArray(raw.length * 3)
+        var count = 0
         var index = 0
         while (index < raw.length) {
             val char = raw[index]
             when {
                 char == '%' && index + 2 < raw.length -> {
-                    val value = raw.substring(index + 1, index + 3).toIntOrNull(16)
-                    if (value != null) {
-                        bytes += value.toByte()
+                    val high = hexValue(raw[index + 1])
+                    val low = hexValue(raw[index + 2])
+                    if (high >= 0 && low >= 0) {
+                        bytes[count++] = ((high shl 4) or low).toByte()
                         index += 3
                     } else {
-                        bytes += char.code.toByte()
+                        bytes[count++] = char.code.toByte()
                         index++
                     }
                 }
                 char == '+' && plusAsSpace -> {
-                    bytes += ' '.code.toByte()
+                    bytes[count++] = ' '.code.toByte()
+                    index++
+                }
+                char.code < 0x80 -> {
+                    bytes[count++] = char.code.toByte()
                     index++
                 }
                 else -> {
-                    bytes += char.toString().encodeToByteArray().toList()
+                    val encoded = char.toString().encodeToByteArray()
+                    encoded.copyInto(bytes, count)
+                    count += encoded.size
                     index++
                 }
             }
         }
-        return runCatching { bytes.toByteArray().decodeToString() }.getOrDefault(raw)
+        return runCatching { bytes.decodeToString(0, count) }.getOrDefault(raw)
+    }
+
+    private fun hexValue(char: Char): Int = when (char) {
+        in '0'..'9' -> char.code - '0'.code
+        in 'a'..'f' -> char.code - 'a'.code + 10
+        in 'A'..'F' -> char.code - 'A'.code + 10
+        else -> -1
     }
 
     private fun findXrayEndpoint(outbound: JsonObject?): Pair<String, Int> {
