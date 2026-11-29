@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "scope": "Modules compiled into the four-ABI merged Android LibXray AAR",
   "libXrayVersion": "26.11.9",
-  "aarSHA256": "ed75a3f92bf18cfc2112d4b4721c4839e9399d7fabf79761d8e92955e2b69b17",
-  "goVersion": "go1.27.3",
-  "goModSHA256": "e64218c712bdc7393b980bf3060d49483aeb7fb7fd7448dbdb0a61865f3fdd20",
-  "goSumSHA256": "44277a73937180d5d775fd9ef32319521c001effcdd2901d5ed49ff248698d50",
-  "verifiedSourceManifestSHA256": "c505c1a8af73605aeff33f2d6b8650eb9c47b081d6e0e409af3031fc992449b3",
+  "aarSHA256": "ff5db63b67421aef5133280a644c5b47f98ecd4fab34e3676f7d94f6181e5683",
+  "goVersion": "go1.27.4",
+  "goModSHA256": "ac6d3b5151d3bebb056bb6bd9460f6e277abba01b37df340489fba7e96ab983a",
+  "goSumSHA256": "336962bbccfec2295c5b2837367228e8af7bcd4d3b8fb160fa57882b8a9fd724",
+  "verifiedSourceManifestSHA256": "eb991317d9d4393eec8dd54718d7968aae5104fdad443c7e1f9aca1c71ce4aa8",
   "modules": [
     {
       "module": "github.com/RyuaNerin/go-krypto",
@@ -192,29 +192,29 @@
     },
     {
       "module": "github.com/enfein/mieru/v3",
-      "version": "v3.38.1",
+      "version": "v3.39.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:UZ5zAJi0caSmaOniVy33pyY7ANxyf4PmPeLSuYZpDro=",
+      "sum": "h1:22WJN9i7I4FrY1cTAVp5KfKOFm4sWrXVOXhqf5fkdr8=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.38.1/LICENSE",
-          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
-        },
-        {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.38.1/pkg/deque/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.39.0/internal/deque/LICENSE",
           "sha256": "33b7614d6cb1f09eb73b72656228375212267f74ea4719768dc8aef5aad288a7"
         },
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.38.1/pkg/log/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.39.0/LICENSE",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        },
+        {
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.39.0/pkg/log/LICENSE",
           "sha256": "51a0c9ec7f8b7634181b8d4c03e5b5d204ac21d6e72f46c313973424664b2e6b"
         },
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.38.1/pkg/socks5/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.39.0/pkg/socks5/LICENSE",
           "sha256": "1827290f11d53a54d744cd21550fc18a2562cbdafd3056476b15f239e7254ecb"
         }
       ]
@@ -1143,7 +1143,7 @@
     },
     {
       "module": "github.com/metacubex/mihomo",
-      "version": "v1.19.33",
+      "version": "v1.19.34",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
@@ -1153,15 +1153,15 @@
       "sum": "",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.33/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.34/LICENSE",
           "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
         },
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.33/transport/hysteria/conns/faketcp/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.34/transport/hysteria/conns/faketcp/LICENSE",
           "sha256": "efeb1f4690b9c00796d4304271e95e0a1a5468f40808771d70ef921777163ffc"
         },
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.33/transport/kcptun/LICENSE.md",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.34/transport/kcptun/LICENSE.md",
           "sha256": "0013dccd233c44fdf6878ed92e23b230be685b5477cef0e821ad113b7e583783"
         }
       ],
@@ -1314,17 +1314,17 @@
     },
     {
       "module": "github.com/metacubex/sing",
-      "version": "v0.5.8",
+      "version": "v0.5.9",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:OwJDSPP+pza6Ywt7NMR4kEYq+UNrsIywSk/eAMlqxz8=",
+      "sum": "h1:R4JVFIHnkbRsvvrZs/sYAdoZ9K/P6DqlD8ZoSQAejFs=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_sing@v0.5.8/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_sing@v0.5.9/LICENSE",
           "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
         }
       ]
@@ -1399,7 +1399,7 @@
     },
     {
       "module": "github.com/metacubex/sing-tun",
-      "version": "v0.4.28",
+      "version": "v0.4.29",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
@@ -1409,7 +1409,7 @@
       "sum": "",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_sing-tun@v0.4.28/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_sing-tun@v0.4.29/LICENSE",
           "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
         }
       ],
@@ -1486,17 +1486,17 @@
     },
     {
       "module": "github.com/metacubex/tfo-go",
-      "version": "v0.0.0-20260623020846-376a77860b8c",
+      "version": "v0.0.0-20261026151606-08d83ec08c84",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:+2C1UshSLzaogLY/IDz1XhOLxjhs3rkhVHB4eCN9Zto=",
+      "sum": "h1:mWjqcMU28lJ1+J9lkk/INJ1TIJbYvtarrsYiLlmEo48=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_tfo-go@v0.0.0-20260623020846-376a77860b8c/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_tfo-go@v0.0.0-20261026151606-08d83ec08c84/LICENSE",
           "sha256": "092daaeb0ef37d1e9870febdaa8e2e19f263128bf4351f811bd5181d0f4a1081"
         }
       ]
@@ -1520,21 +1520,21 @@
     },
     {
       "module": "github.com/metacubex/utls",
-      "version": "v1.8.8",
+      "version": "v1.9.0-alpha.1",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:7fiMYahL+tT1I/vG1MWidv88r/3A5NnPrurjzApZGyQ=",
+      "sum": "h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_utls@v1.8.8/dicttls/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_utls@v1.9.0-alpha.1/dicttls/LICENSE",
           "sha256": "ac089a3cb515b32ba1c8c2b401646527f55815a9022013693d515f2e2e4fb6ec"
         },
         {
-          "path": "licenses/modules/github.com_metacubex_utls@v1.8.8/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_utls@v1.9.0-alpha.1/LICENSE",
           "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
         }
       ]
@@ -2640,7 +2640,8 @@
         "x86_64"
       ],
       "sum": "",
-      "replacement": "repository-source",
+      "notices": [],
+      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261129-215312-6c26c115/adapters/mihomo-core",
       "replacementVersion": "(devel)",
       "repositoryOwned": true
     },
@@ -2654,7 +2655,8 @@
         "x86_64"
       ],
       "sum": "",
-      "replacement": "repository-source",
+      "notices": [],
+      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261129-215312-6c26c115/adapters/trusttunnel-core",
       "replacementVersion": "(devel)",
       "repositoryOwned": true
     }

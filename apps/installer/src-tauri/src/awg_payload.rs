@@ -2,7 +2,7 @@
 //! exact pinned sidecar for its target, never a host-architecture fallback.
 use sha2::{Digest, Sha256};
 
-pub const VERSION: &str = "v3.1.20260828";
+pub const VERSION: &str = "v3.1.20261116";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target {

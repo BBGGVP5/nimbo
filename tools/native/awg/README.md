@@ -1,6 +1,6 @@
 # Nimbo Android AmneziaWG bridge
 
-Core pinned to `github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260828`.
+Core pinned to `github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116`.
 The Go and JNI bridge originate from amnezia-vpn/amneziawg-android commit
 `5c16489e2cd9ed3a0a7a27c7445bba5238132f86`, `tunnel/tools/libwg-go` (Apache-2.0).
 Copyright notices are retained in both sources. The core is MIT licensed.

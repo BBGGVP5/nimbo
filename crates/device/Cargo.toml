@@ -9,8 +9,6 @@ description = "Stable device identifier (HWID) + OS info"
 
 [dependencies]
 serde.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
 tracing.workspace = true
 dirs.workspace = true
 uuid.workspace = true

@@ -5,8 +5,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LIBXRAY_COMMIT=5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3
 LIBXRAY_SOURCE_SHA256=10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8
-GO_VERSION=go1.27.3
-AWG_VERSION=v3.1.20260828
+GO_VERSION=go1.27.4
+AWG_VERSION=v3.1.20261116
 BRIDGE_DIR="${ROOT_DIR}/iosApp/GoBridge"
 AWG_DIR="${ROOT_DIR}/tools/native/awg-core"
 MIHOMO_DIR="${ROOT_DIR}/tools/native/mihomo-core"
@@ -58,7 +58,7 @@ cp go.mod go.sum "${WORK_DIR}/verify/"
   go mod verify
 )
 [[ "$(go list -m -f '{{.Version}}' github.com/amnezia-vpn/amneziawg-go/v3)" == "${AWG_VERSION}" ]]
-[[ "$(go list -m -f '{{.Version}}' github.com/metacubex/mihomo)" == 'v1.19.33' ]]
+[[ "$(go list -m -f '{{.Version}}' github.com/metacubex/mihomo)" == 'v1.19.34' ]]
 python3 "${ROOT_DIR}/scripts/ci/prepare-xray-apple-tun.py" --dependency-dir "${WORK_DIR}/xray-apple"
 go test -mod=readonly -race -count=1 -timeout=90s -run '^TestNimboBorrowedDescriptorReconnect$' github.com/xtls/xray-core/proxy/tun
 go test -mod=readonly -race -count=1 -timeout=120s -run '^TestNimboSticky' github.com/xtls/xray-core/app/router github.com/xtls/xray-core/app/observatory
@@ -178,7 +178,7 @@ ditto "${WORK_DIR}/LibXray.xcframework" "${DESTINATION}"
     "${ROOT_DIR}/tools/native/xray-apple-tun/descriptor_darwin_test.go"
   echo 'native_api3_awg_contract_test=passed'
   echo 'native_mihomo_v1_contract_test=passed'
-  echo 'mihomo_version=v1.19.33'
+  echo 'mihomo_version=v1.19.34'
   echo 'mihomo_ios_tun=public-packet-flow-source-linked-device-unverified'
   echo "apple_slices=${SELECTED_SLICES}"
   echo "swift_awg_link_check=${SELECTED_SLICES}"

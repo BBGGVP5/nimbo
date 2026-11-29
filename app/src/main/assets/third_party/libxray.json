@@ -9,13 +9,13 @@
   "archiveUrl": "https://codeload.github.com/XTLS/libXray/tar.gz/5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3",
   "archiveSha256": "10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8",
   "archiveSize": 99621,
-  "aarSha256": "ed75a3f92bf18cfc2112d4b4721c4839e9399d7fabf79761d8e92955e2b69b17",
-  "goVersion": "1.27.3",
+  "aarSha256": "ff5db63b67421aef5133280a644c5b47f98ecd4fab34e3676f7d94f6181e5683",
+  "goVersion": "1.27.4",
   "xrayCore": "v1.260327.1-0.20261109052709-676eaf66f8f0",
   "bundled": {
     "armeabi-v7a": {
       "file": "libgojni.so",
-      "sha256": "ca6156ac6655541af9209d2302933a2c181686a3328b4ffc78532b8587593a01",
+      "sha256": "91abf46ddef55b87a42c56efaa5ef8c5433a6adba49c4ce216d7a30d0b3bf531",
       "loadSegments": [
         {
           "offset": 0,
@@ -23,25 +23,25 @@
           "alignment": 16384
         },
         {
-          "offset": 26798496,
-          "vaddr": 26814880,
+          "offset": 26881264,
+          "vaddr": 26897648,
           "alignment": 16384
         },
         {
-          "offset": 59906080,
-          "vaddr": 59938848,
+          "offset": 60122720,
+          "vaddr": 60155488,
           "alignment": 16384
         },
         {
-          "offset": 65716144,
-          "vaddr": 65765296,
+          "offset": 65949440,
+          "vaddr": 65998592,
           "alignment": 16384
         }
       ]
     },
     "arm64-v8a": {
       "file": "libgojni.so",
-      "sha256": "8994c7a1b245d6fff31864330a583075e9e209068ba1679e32a5b9443b28542d",
+      "sha256": "1da2dbc512e86564db8d52b892e9d53ab6fad8a9840aa53a63dc43e90fd75745",
       "loadSegments": [
         {
           "offset": 0,
@@ -49,25 +49,25 @@
           "alignment": 16384
         },
         {
-          "offset": 33892608,
-          "vaddr": 33908992,
+          "offset": 34000704,
+          "vaddr": 34017088,
           "alignment": 16384
         },
         {
-          "offset": 60391104,
-          "vaddr": 60423872,
+          "offset": 60608544,
+          "vaddr": 60641312,
           "alignment": 16384
         },
         {
-          "offset": 68477968,
-          "vaddr": 68527120,
+          "offset": 68720640,
+          "vaddr": 68769792,
           "alignment": 16384
         }
       ]
     },
     "x86": {
       "file": "libgojni.so",
-      "sha256": "9a16f64a5f7e3795aafe44c4e0677a4f3ac17387b9fb846f4b79cc516b64fc63",
+      "sha256": "dd34bcfe0c3830ac8151488e747876d7d30fafb392af098edba927941974e242",
       "loadSegments": [
         {
           "offset": 0,
@@ -75,25 +75,25 @@
           "alignment": 16384
         },
         {
-          "offset": 27714176,
-          "vaddr": 27730560,
+          "offset": 27796608,
+          "vaddr": 27812992,
           "alignment": 16384
         },
         {
-          "offset": 60032288,
-          "vaddr": 60065056,
+          "offset": 60246720,
+          "vaddr": 60279488,
           "alignment": 16384
         },
         {
-          "offset": 65849696,
-          "vaddr": 65898848,
+          "offset": 66080816,
+          "vaddr": 66129968,
           "alignment": 16384
         }
       ]
     },
     "x86_64": {
       "file": "libgojni.so",
-      "sha256": "f01ee5ec32ba2fc7e3c0be96bc1f64f369d0b4357f96ecc449d0d85c7feceee6",
+      "sha256": "615a2569166a1d1d7cf041379e4936d130f0ae304bb9480932bfabfd3b639bd4",
       "loadSegments": [
         {
           "offset": 0,
@@ -101,18 +101,18 @@
           "alignment": 16384
         },
         {
-          "offset": 34779904,
-          "vaddr": 34796288,
+          "offset": 34888576,
+          "vaddr": 34904960,
           "alignment": 16384
         },
         {
-          "offset": 65947616,
-          "vaddr": 65980384,
+          "offset": 66187520,
+          "vaddr": 66220288,
           "alignment": 16384
         },
         {
-          "offset": 74040816,
-          "vaddr": 74089968,
+          "offset": 74305984,
+          "vaddr": 74355136,
           "alignment": 16384
         }
       ]
@@ -132,5 +132,5 @@
     "forcedGcTimer": false
   },
   "sourceLicenseManifest": "libxray/source-license-manifest.json",
-  "sourceLicenseManifestSHA256": "e13b20407b0357937dbc2d7a44d31bbc452d0b0ee2c502b94d4a0425deaaaa36"
+  "sourceLicenseManifestSHA256": "70bc9cd99b99f79da3f7dd0898a8d8a10ae0490da42b121ed37e1f70030ae5d8"
 }

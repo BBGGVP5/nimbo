@@ -209,12 +209,12 @@ def main():
         return subprocess.check_output([args.go, *arguments], cwd=cwd, env=environment, text=True)
     # The merged LibXray graph follows its own reviewed Go toolchain. The
     # standalone Mihomo --stage-only path above retains pins['toolchain'].
-    if go('env', 'GOVERSION').strip() != 'go1.27.3':
+    if go('env', 'GOVERSION').strip() != 'go1.27.4':
         raise RuntimeError('Existing pinned Go toolchain required')
     dependencies.mkdir(parents=True, exist_ok=True)
     pin_root = dependencies / 'pin-download'
     pin_root.mkdir(exist_ok=True)
-    (pin_root / 'go.mod').write_text('module nimbo/sourcepins\n\ngo 1.27.3\n', encoding='utf-8')
+    (pin_root / 'go.mod').write_text('module nimbo/sourcepins\n\ngo 1.27.4\n', encoding='utf-8')
     verified = []
     for pin in (pins, pins['protobuf'], pins['singTun'], pins['netlink']):
         metadata = json.loads(go('mod', 'download', '-json', pin['module'] + '@' + pin['version'], cwd=pin_root))
@@ -255,7 +255,7 @@ def main():
     requirements = {r['Path']: r['Version'] for r in graph['Require']}
     for module, version in {
         'github.com/xtls/xray-core': 'v1.260327.1-0.20261109052709-676eaf66f8f0',
-        'github.com/amnezia-vpn/amneziawg-go/v3': 'v3.1.20260828',
+        'github.com/amnezia-vpn/amneziawg-go/v3': 'v3.1.20261116',
         # iOS GoBridge stays on 20261010: the 20261031 and 20261108 snapshots
         # ship pkg/tcpip/stack/bridge_test.go as package bridge_test, which
         # breaks loading gonet under `go test`. Upstream libXray (Android)

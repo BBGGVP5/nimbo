@@ -1,7 +1,7 @@
 {
-  "sourceRoot": "C:\\Users\\Danila\\AndroidStudioProjects\\Nimbo\\.codex-tmp\\github-ios-build-20260928\\tools\\native\\mihomo-core",
+  "sourceRoot": "C:\\Users\\Danila\\AndroidStudioProjects\\Nimbo\\tools\\native\\mihomo-core",
   "target": "windows/amd64",
-  "binarySHA256": "94dd25fbbc6918215c11d7970be5c0806713882d683d32fab6a57bca1dd92bed",
+  "binarySHA256": "31613916e5196e614616444f6693e6f8d0c1b12777d1f999c774d878ed89e604",
   "buildSourceFiles": [
     {
       "path": "ad_blocking_test.go",
@@ -105,11 +105,11 @@
     },
     {
       "path": "go.mod",
-      "sha256": "548e63999b7672300d463086c956214412265fe983db3f1fd7508b4fa50913c5"
+      "sha256": "7ad53de41c754bc949354a9224d13931d840e8f44d7a9354af4dcadc33d11ace"
     },
     {
       "path": "go.sum",
-      "sha256": "bf159aa1fbbdced5ba49be1d3486f403aae75239bb4f65352a1bc000ad61456b"
+      "sha256": "02b9830572e3692cfced90344f86a018a2676c50655cb3697cd26612ce653fce"
     },
     {
       "path": "hardening_test.go",
@@ -126,6 +126,10 @@
     {
       "path": "listeners.go",
       "sha256": "909c006fb7f6479289bb789f43b812026b2808a1a7fc85335b87fca162977716"
+    },
+    {
+      "path": "managed_protocols_test.go",
+      "sha256": "1c21f271bd4e301e673037038308ed2e85512545cb9169500288968d700dbe7b"
     },
     {
       "path": "mihomo-reality-client-version.patch",
@@ -161,7 +165,7 @@
     },
     {
       "path": "mobile_test.go",
-      "sha256": "923f3e309589aa13b79efdc2c94a4015d6700e083da8ca3b88b9c9a15a5978ee"
+      "sha256": "93a222cb407570754e7c6b7f208399e51589dfa06857d77509de0166ba12d0dc"
     },
     {
       "path": "mobile_tun_android.go",
@@ -169,7 +173,7 @@
     },
     {
       "path": "mobile.go",
-      "sha256": "900a3ddce80826909d4d280633e3a39dc29d43b6fee557aba77042415b002f92"
+      "sha256": "7b23f76bd4fa75a3ebc0ee57030ce3e6ffc1788f6b680fd4619c5a92406f9ebe"
     },
     {
       "path": "netlink-rule-identity.patch",
@@ -201,7 +205,7 @@
     },
     {
       "path": "pins.json",
-      "sha256": "20c291a40cc3fe38c7dfd53ea89c22f0a33f3a5961ec042177ecd5c8d9c79d6c"
+      "sha256": "69c6bc1afcfea1098b45c5a062ef90b10e0fccebb90c77688a7f84a1c7594c85"
     },
     {
       "path": "platform.go",
@@ -249,7 +253,7 @@
     },
     {
       "path": "runtime.go",
-      "sha256": "5f65bf3a3cfcc84557f28e03215695de0675271bee151fb95cbf92eb05aac420"
+      "sha256": "5f9798501e3ab48d5a50422b0c9b5ab838caf5136c01571165e2504f6d4caee6"
     },
     {
       "path": "selection_test.go",
@@ -292,6 +296,6 @@
       "sha256": "75b9ee63389b8c1c53357c58e8eae592240b59a4fb59ff4faaa1fcfc7b620aca"
     }
   ],
-  "sourceLicenseManifestSHA256": "e44df71632dba5e746091d3d55d754f95d07eba78204d411de2a06a9326dd4ac",
+  "sourceLicenseManifestSHA256": "da829a8c3aff959d8ea936147244557cec9562cd5cc44cae70460af858813f66",
   "releaseGate": "Corresponding-source/license review remains mandatory; no deployment performed"
 }

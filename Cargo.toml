@@ -17,7 +17,6 @@ edition = "2021"
 rust-version = "1.80"
 authors = ["BBGGVP5"]
 license = "Proprietary"
-repository = "https://github.com/BBGGVP5/nimbo"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }

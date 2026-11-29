@@ -93,12 +93,12 @@ pub fn prepare() {
     );
     assert_eq!(
         metadata["coreVersion"].as_str(),
-        Some("v1.19.33"),
+        Some("v1.19.34"),
         "Mihomo pin mismatch"
     );
     assert_eq!(
         metadata["coreCommit"].as_str(),
-        Some("3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8"),
+        Some("0455d0d28c4526937380505153e65a843d8612e8"),
         "Mihomo commit mismatch"
     );
     assert_eq!(
@@ -113,7 +113,7 @@ pub fn prepare() {
     assert!(
         metadata["toolchain"]
             .as_str()
-            .is_some_and(|s| s.contains("go1.27.1")),
+            .is_some_and(|s| s.contains("go1.27.4")),
         "Mihomo toolchain mismatch"
     );
     assert_eq!(

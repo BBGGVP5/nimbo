@@ -59,7 +59,7 @@ def main():
         installer = ROOT / f"target/release/bundle/custom/{family}/NimboSetup_{version}_{arch}{suffix}"
         awg = ROOT / f"apps/ui/src-tauri/resources/awg/{platform}/nimbo-awg{suffix}"
         manifest = json.loads(Path(str(awg) + ".manifest.json").read_text())
-        assert manifest["target"] == target and manifest["version"] == "v3.1.20260828"
+        assert manifest["target"] == target and manifest["version"] == "v3.1.20261116"
         awg_bytes = awg.read_bytes()
         assert hashlib.sha256(awg_bytes).hexdigest() == manifest["sha256"], "AWG digest mismatch"
         parts = [("AWG", awg_bytes)]

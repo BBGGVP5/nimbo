@@ -1,12 +1,12 @@
 {
   "apiVersion": 1,
   "module": "github.com/metacubex/mihomo",
-  "version": "v1.19.33",
-  "commit": "3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8",
-  "sum": "h1:hwqYMItk3Jaeq8Sw2PBAtyHQh157ccUtWS7rXrBOMCU=",
-  "goModSum": "h1:bzTZ70b83bz4enuwxrjHYg1Iqze8XqTP72OHmulMhYA=",
-  "sourceZipSHA256": "1db79dc04d44ba288d187748a583c938d82acfbfb292182fa28411841f3d6fdb",
-  "toolchain": "go1.27.1",
+  "version": "v1.19.34",
+  "commit": "0455d0d28c4526937380505153e65a843d8612e8",
+  "sum": "h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno=",
+  "goModSum": "h1:Hlv3FJhuInvgHLuaSRkBpn5+at5eFS5QlybKlZ5RJP4=",
+  "sourceZipSHA256": "4db7532b3338a4c1a249a24f3b456a6374b05fac158b6997dd5364c27afc9dca",
+  "toolchain": "go1.27.4",
   "protobuf": {
     "module": "github.com/metacubex/protobuf-go",
     "version": "v0.0.0-20260306035419-7ceee0674686",
@@ -20,11 +20,11 @@
   "binaryManifest": ".build/bin/build-manifest.json",
   "singTun": {
     "module": "github.com/metacubex/sing-tun",
-    "version": "v0.4.28",
-    "commit": "a128d0c3c8001e041725fa67ff3b521502298f17",
-    "sum": "h1:IWcH13jEbsxzM5SZrRat3IeJG31WiF9fOj3r18yGHw4=",
-    "goModSum": "h1:t2cK1AjogLda3/XxesmG0l7r1HzagLaUPBdNovhsb4Q=",
-    "sourceZipSHA256": "3175f8ddfac241b546e58d99a495c6efbcde5ef8b675013b303baf7428cbecfb"
+    "version": "v0.4.29",
+    "commit": "e454d9c11e5a41ee348dd22fda93e9bb441ea2d8",
+    "sum": "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=",
+    "goModSum": "h1:eCWMOzQLc804EJBORaOxUOHzqTjb8qbCnO2tbsQF1vA=",
+    "sourceZipSHA256": "c1eba366feaf7bb19049ccaa2e517e8649df69844f29c0d40c7da93fcd17cb7c"
   },
   "netlink": {
     "module": "github.com/sagernet/netlink",

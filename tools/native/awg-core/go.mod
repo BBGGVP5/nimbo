@@ -1,12 +1,14 @@
 module nimbo/awgcore
 
-go 1.25.0
+go 1.27.4
 
-require github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260828
+require (
+	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
+	golang.org/x/crypto v0.42.0
+)
 
 require (
 	github.com/google/btree v1.1.3 // indirect
-	golang.org/x/crypto v0.42.0 // indirect
 	golang.org/x/net v0.44.0 // indirect
 	golang.org/x/sys v0.36.0 // indirect
 	golang.org/x/time v0.9.0 // indirect

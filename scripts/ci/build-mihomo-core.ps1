@@ -1,9 +1,9 @@
 param([string]$GoRoot, [string]$Python = 'python', [switch]$PrepareOnly, [switch]$Resolve)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../tools/native/mihomo-core'))
-if (!$GoRoot) { $GoRoot = Join-Path $env:USERPROFILE 'go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.1.windows-amd64' }
+if (!$GoRoot) { $GoRoot = Join-Path $env:USERPROFILE 'go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.windows-amd64' }
 $go = Join-Path $GoRoot 'bin/go.exe'
-if (!(Test-Path -LiteralPath $go)) { throw 'Existing Go 1.27.1 required; no toolchain/binary download performed.' }
+if (!(Test-Path -LiteralPath $go)) { throw 'Existing Go 1.27.4 required; no toolchain/binary download performed.' }
 $env:GOROOT=$GoRoot; $env:GOTOOLCHAIN='local'; $env:GOWORK='off'; $env:GOENV='off'
 $env:GOPROXY='https://proxy.golang.org'; $env:GOSUMDB='sum.golang.org'
 $env:GOPRIVATE=''; $env:GONOPROXY=''; $env:GONOSUMDB=''; $env:GOINSECURE=''
@@ -13,7 +13,7 @@ $env:GOPATH=Join-Path $root '.build/gopath'; $env:GOMODCACHE=Join-Path $root '.b
 $env:GOCACHE=Join-Path $root '.build/cache'; $env:GOTMPDIR=Join-Path $root '.build/tmp'
 $env:TEMP=$env:GOTMPDIR; $env:TMP=$env:GOTMPDIR
 foreach ($p in @($env:GOPATH,$env:GOMODCACHE,$env:GOCACHE,$env:GOTMPDIR,(Join-Path $root '.build/bin'),(Join-Path $root 'licenses'))) { New-Item -ItemType Directory -Force -Path $p | Out-Null }
-if ((& $go version) -notmatch 'go1\.27\.1 windows/amd64') { throw 'Toolchain pin mismatch' }
+if ((& $go version) -notmatch 'go1\.27\.4 windows/amd64') { throw 'Toolchain pin mismatch' }
 $pins=Get-Content -Raw (Join-Path $root 'pins.json') | ConvertFrom-Json
 $mihomoSource=$null
 Push-Location $root

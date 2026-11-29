@@ -152,7 +152,7 @@ def main():
                                           check=True, capture_output=True, text=True).stdout
                 for module, version in (
                     ("github.com/xtls/xray-core", "v1.260327.1-0.20261109052709-676eaf66f8f0"),
-                    ("github.com/metacubex/mihomo", "v1.19.33"),
+                    ("github.com/metacubex/mihomo", "v1.19.34"),
                 ):
                     replacement = dependency(metadata, module, version)
                     if replacement is None and module == "github.com/metacubex/mihomo":
@@ -173,7 +173,7 @@ def main():
                         actual_source = Path(replacement).resolve() if replacement else None
                         if actual_source != expected_source:
                             raise ValueError(f"Compiled Mihomo source is not the verified staged pin in {abi}")
-                if "go1.27.3" not in metadata or "with_gvisor" not in metadata:
+                if "go1.27.4" not in metadata or "with_gvisor" not in metadata:
                     raise ValueError(f"Unexpected toolchain/TUN build tag in {abi}")
                 for tag in ("no_tailscale", "no_zerotier", "no_easytier"):
                     if tag not in metadata:

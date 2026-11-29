@@ -10,7 +10,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
-pub const VERSION: &str = "v3.1.20260828";
+pub const VERSION: &str = "v3.1.20261116";
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct AwgRuntime {
@@ -295,7 +295,7 @@ mod tests {
             43210
         );
         for bad in [
-            "{\"port\":0,\"version\":\"v3.1.20260828\"}\n",
+            "{\"port\":0,\"version\":\"v3.1.20261116\"}\n",
             "{\"port\":70000}\n",
             "SECRET config",
             "{\"port\":1,\"version\":\"old\"}\n",

@@ -3,7 +3,7 @@ import Foundation
 /// Lightweight import metadata only. The Go runtime validates the full AWG 3.1
 /// grammar. Keep the original INI: reconstructing it would lose I1-I5/H1-H4.
 struct NimboAWGConfiguration {
-    static let version = "v3.1.20260828"
+    static let version = "v3.1.20261116"
     let rawText: String
     let host: String
     let port: Int

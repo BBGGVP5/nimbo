@@ -2078,8 +2078,6 @@ version = "1.4.0-beta.1"
 dependencies = [
  "dirs 5.0.1",
  "serde",
- "serde_json",
- "thiserror 2.0.18",
  "tracing",
  "uuid",
  "winreg",

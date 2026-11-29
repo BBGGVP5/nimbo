@@ -74,7 +74,7 @@ def main():
     assert response(library.NimboAWGStart(b"{}"))["ok"] is False
     for reconnect in range(8):
         awg = response(library.NimboAWGStart(awg_request))
-        assert awg["ok"] and awg["port"] > 0 and awg["version"] == "v3.1.20260828", awg
+        assert awg["ok"] and awg["port"] > 0 and awg["version"] == "v3.1.20261116", awg
         try:
             assert response(library.NimboAWGStart(awg_request))["ok"] is False
             assert response(library.NimboAWGStats())["running"] is True

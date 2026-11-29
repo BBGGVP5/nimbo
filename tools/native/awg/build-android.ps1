@@ -4,7 +4,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $compilerDir = Join-Path (Resolve-Path $NdkPath) 'toolchains/llvm/prebuilt/windows-x86_64/bin'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
-$outputDir = Join-Path $projectRoot 'artifacts/native/awg-v3.1.20260828'
+$outputDir = Join-Path $projectRoot 'artifacts/native/awg-v3.1.20261116'
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 $previous = @{}
 foreach ($name in @('GOOS','GOARCH','GOARM','CGO_ENABLED','CC','CGO_CFLAGS','CGO_LDFLAGS')) {
@@ -31,7 +31,7 @@ try {
         go build -trimpath -buildvcs=false -buildmode=c-shared -ldflags '-s -w' -o $library .
         if ($LASTEXITCODE -ne 0) { throw "Native build failed: $($arch.abi)" }
         $metadata = go version -m $library
-        if (($metadata -join "`n") -notmatch 'amneziawg-go/v3\s+v3.1.20260828') { throw 'Unexpected core version' }
+        if (($metadata -join "`n") -notmatch 'amneziawg-go/v3\s+v3.1.20261116') { throw 'Unexpected core version' }
         $symbols = & (Join-Path $compilerDir 'llvm-nm.exe') -D --defined-only $library
         foreach ($method in @('awgTurnOn','awgTurnOff','awgGetConfig','awgGetSocketV4','awgGetSocketV6','awgVersion')) {
             if (($symbols -join "`n") -notmatch "Java_com_danila_nimbo_awg_AmneziaWgLibrary_$method\b") {

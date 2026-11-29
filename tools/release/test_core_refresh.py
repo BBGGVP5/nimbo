@@ -21,18 +21,18 @@ class CoreRefreshTests(unittest.TestCase):
         self.assertEqual(metadata["commit"], COMMIT)
         self.assertEqual(metadata["sourceSha256"], SOURCE_SHA)
         self.assertEqual(metadata["xrayCore"], CORE)
-        self.assertEqual(metadata["goVersion"], "1.27.3")
+        self.assertEqual(metadata["goVersion"], "1.27.4")
         lock = (ROOT / "iosApp/GoBridge/go.mod").read_text(encoding="utf-8")
         self.assertRegex(lock, rf"(?m)^\s*github.com/xtls/xray-core {re.escape(CORE)}$")
-        self.assertRegex(lock, r"(?m)^go 1\.27\.3$")
+        self.assertRegex(lock, r"(?m)^go 1\.27\.4$")
         for module in ("nimbo/awgcore", "nimbo/mihomocore", "nimbo/naivecore"):
             self.assertIn(module + " v0.0.0", lock)
         apple = (ROOT / "scripts/ci/build-libxray-awg-apple.sh").read_text(encoding="utf-8")
         self.assertIn("LIBXRAY_COMMIT=" + COMMIT, apple)
         self.assertIn("LIBXRAY_SOURCE_SHA256=" + SOURCE_SHA, apple)
-        self.assertIn("GO_VERSION=go1.27.3", apple)
+        self.assertIn("GO_VERSION=go1.27.4", apple)
         merged = (ROOT / "scripts/ci/prepare-mihomo-merged.py").read_text(encoding="utf-8")
-        self.assertIn("go('env', 'GOVERSION').strip() != 'go1.27.3'", merged)
+        self.assertIn("go('env', 'GOVERSION').strip() != 'go1.27.4'", merged)
         self.assertIn("pinned_go('env','GOVERSION').strip() != pins['toolchain']", merged)
 
     def test_desktop_uses_a_reviewed_xray_release(self):
@@ -46,8 +46,8 @@ class CoreRefreshTests(unittest.TestCase):
 
     def test_other_release_lines_are_not_downgraded_or_replaced_by_alpha(self):
         mihomo = json.loads((ROOT / "tools/native/mihomo-core/pins.json").read_text(encoding="utf-8-sig"))
-        self.assertEqual(mihomo["version"], "v1.19.33")
-        for name, version in (("amneziawg", "v3.1.20260828"), ("naiveproxy", "v154.0.8037.49-5")):
+        self.assertEqual(mihomo["version"], "v1.19.34")
+        for name, version in (("amneziawg", "v3.1.20261116"), ("naiveproxy", "v154.0.8037.49-5")):
             metadata = json.loads((ROOT / f"app/src/main/assets/third_party/{name}.json").read_text(encoding="utf-8-sig"))
             self.assertEqual(metadata["version"], version)
 

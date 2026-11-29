@@ -87,10 +87,10 @@ class MergedMihomoSourceTests(unittest.TestCase):
 
     def test_root_lock_and_native_gate(self):
         lock = (ROOT / 'iosApp/GoBridge/go.mod').read_text()
-        for pin in ['nimbo/mihomocore v0.0.0', 'github.com/metacubex/mihomo v1.19.33',
+        for pin in ['nimbo/mihomocore v0.0.0', 'github.com/metacubex/mihomo v1.19.34',
                     'replace nimbo/mihomocore => ../../tools/native/mihomo-core',
                     'replace google.golang.org/protobuf => ../../tools/native/mihomo-core/.build/protobuf',
-                    'github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260828',
+                    'github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116',
                     'github.com/xtls/xray-core v1.260327.1-0.20261109052709-676eaf66f8f0']:
             self.assertIn(pin, lock)
         adapter = (ROOT / 'iosApp/GoBridge/nimbo_mihomo.go').read_text()

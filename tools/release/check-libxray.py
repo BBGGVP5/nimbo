@@ -18,12 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = "26.11.9"
 COMMIT = "5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3"
 SOURCE_SHA = "10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8"
-AAR_SHA = "ed75a3f92bf18cfc2112d4b4721c4839e9399d7fabf79761d8e92955e2b69b17"
+AAR_SHA = "ff5db63b67421aef5133280a644c5b47f98ecd4fab34e3676f7d94f6181e5683"
 ARCHIVE_SHA = "10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8"
 CORE = "v1.260327.1-0.20261109052709-676eaf66f8f0"
 CORE_SUM = "h1:p2uoadP+ulClbJ9dn+QioF2SfBqRly6VoKJosHqwcRo="
 CORE_MOD_SUM = "h1:qOpfp0I7DlfhmEHyiv0OV+6jbalzb41EFGegv0UfzBE="
-AWG = "v3.1.20260828"
+AWG = "v3.1.20261116"
 ABIS = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183),
         "x86": (1, 3), "x86_64": (2, 62)}
 
@@ -100,7 +100,7 @@ def main():
         metadata = json.loads((ROOT / "app/src/main/assets/third_party/libxray.json").read_text())
         for key, expected in {"version": VERSION, "commit": COMMIT, "aarSha256": AAR_SHA,
                               "archiveSha256": ARCHIVE_SHA, "sourceSha256": SOURCE_SHA,
-                              "goVersion": "1.27.3", "xrayCore": CORE, "apiVersion": 3}.items():
+                              "goVersion": "1.27.4", "xrayCore": CORE, "apiVersion": 3}.items():
             require(metadata.get(key) == expected, f"libxray.json: stale {key}")
         require(metadata["bundled"] == bundled, "Native library hashes/segments differ from metadata")
         notice_path = ROOT / "app/src/main/assets/third_party/libxray/source-license-manifest.json"
@@ -140,7 +140,7 @@ def main():
     require("defer { CGoFree(responsePointer) }" in swift, "Swift must free every C response")
     script = (ROOT / "scripts/ci/build-libxray-awg-apple.sh").read_text()
     for key, value in {"LIBXRAY_COMMIT": COMMIT, "LIBXRAY_SOURCE_SHA256": SOURCE_SHA,
-                       "GO_VERSION": "go1.27.3", "AWG_VERSION": AWG}.items():
+                       "GO_VERSION": "go1.27.4", "AWG_VERSION": AWG}.items():
         require(f"{key}={value}\n" in script, f"Stale Apple {key}")
     require(f"libxray_version={VERSION}" in script, "Stale Apple kernel version")
     require(script.count("-buildmode=c-archive") == 1 and 'cp "${BRIDGE_DIR}/"*.go' in script,
@@ -157,7 +157,7 @@ def main():
             "Combined Go module source checksum missing")
     require(f"github.com/xtls/xray-core {CORE}/go.mod {CORE_MOD_SUM}" in sums,
             "Combined Go module metadata checksum missing")
-    for pattern in (r"^go 1\.27\.3$", rf"^\s*github.com/xtls/xray-core {re.escape(CORE)}$",
+    for pattern in (r"^go 1\.27\.4$", rf"^\s*github.com/xtls/xray-core {re.escape(CORE)}$",
                     rf"^\s*github.com/amnezia-vpn/amneziawg-go/v3 {re.escape(AWG)}(?: // indirect)?$",
                     r"^replace nimbo/awgcore => ../../tools/native/awg-core$"):
         require(re.search(pattern, lock, re.M), f"Combined Go module pin missing: {pattern}")

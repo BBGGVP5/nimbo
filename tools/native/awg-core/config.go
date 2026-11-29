@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-const Version = "v3.1.20260828"
+const Version = "v3.1.20261116"
 const MaxConfigBytes = 128 * 1024
 
 // Config contains validated input only. Never print it: UAPI contains private keys.

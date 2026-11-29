@@ -5,7 +5,7 @@ import LibXray
 /// exposed as an authenticated loopback SOCKS5 that Xray's `proxy` outbound uses.
 /// Extension-originated sockets never enter this tunnel, so no protector is needed.
 final class TrustTunnelBridge {
-    static let version = "mihomo-v1.19.32"
+    static let version = "mihomo-v1.19.34"
     private(set) var isConfigured = false
 
     func start(_ configuration: NimboTrustTunnelConfiguration) throws -> Data {
