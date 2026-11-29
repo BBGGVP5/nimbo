@@ -241,7 +241,7 @@ pub async fn fetch_subscription(url: &str, opts: &FetchOptions) -> Result<Fetche
     let tls_fragment = extract_tls_fragment_config(resp.headers());
     let mirrors = extract_subscription_mirrors(resp.headers());
     if !mirrors.is_empty() {
-        println!("subscription advertises {} mirror domain(s)", mirrors.len());
+        tracing::debug!("subscription advertises {} mirror domain(s)", mirrors.len());
     }
 
     let mut bytes = Vec::new();
@@ -277,7 +277,7 @@ pub async fn fetch_subscription(url: &str, opts: &FetchOptions) -> Result<Fetche
     let applied_server_descriptions =
         apply_server_descriptions(&mut servers, &remnawave.server_descriptions);
     if !remnawave.server_descriptions.is_empty() {
-        println!(
+        tracing::debug!(
             "subscription server descriptions: candidates={}, applied to {}/{} servers",
             remnawave.server_descriptions.len(),
             applied_server_descriptions,
@@ -365,7 +365,7 @@ async fn fetch_subscription_with_mirrors_inner(
         match fetch_subscription(candidate, opts).await {
             Ok(mut fetched) => {
                 if !is_primary {
-                    println!(
+                    tracing::debug!(
                         "subscription loaded from mirror {}",
                         crate::mirrors::host_of(candidate).unwrap_or_default()
                     );
@@ -897,7 +897,7 @@ async fn fetch_subscription_api_info(
             .get(&info_url)
             .header(reqwest::header::ACCEPT, "application/json");
         let Ok(resp) = request.send().await else {
-            println!("subscription api probe: {info_url} -> request failed");
+            tracing::debug!("subscription api probe: {info_url} -> request failed");
             continue;
         };
         let status = resp.status();
@@ -910,7 +910,7 @@ async fn fetch_subscription_api_info(
 
         if !status.is_success() {
             if status.as_u16() != 404 {
-                println!(
+                tracing::debug!(
                     "subscription api probe: {} -> {} ({})",
                     info_url,
                     status.as_u16(),
@@ -921,23 +921,24 @@ async fn fetch_subscription_api_info(
         }
         let Ok(text) = resp.text().await else {
             if status.as_u16() != 404 {
-                println!("subscription api probe: {info_url} -> body read failed");
+                tracing::debug!("subscription api probe: {info_url} -> body read failed");
             }
             continue;
         };
         let Ok(json) = serde_json::from_str::<Value>(&text) else {
             if status.as_u16() != 404 {
-                println!(
-                    "subscription api probe: {} -> not json: {}",
+                tracing::debug!(
+                    "subscription api probe: {} -> not json: {} bytes",
                     info_url,
-                    truncate(&text, 120)
+                    text.len()
                 );
             }
             continue;
         };
-        println!(
+        tracing::debug!(
             "subscription api probe: {} -> 200 ({})",
-            info_url, content_type
+            info_url,
+            content_type
         );
         let info = parse_remnawave_info(&json);
         if !info.is_empty() {
@@ -2560,14 +2561,6 @@ fn now_unix() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
-}
-
-fn truncate(s: &str, max: usize) -> String {
-    if s.len() <= max {
-        s.to_string()
-    } else {
-        format!("{}…", &s[..max])
-    }
 }
 
 #[cfg(test)]

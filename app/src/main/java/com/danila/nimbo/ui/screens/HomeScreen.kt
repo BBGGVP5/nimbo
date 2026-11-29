@@ -61,6 +61,7 @@ import com.danila.nimbo.model.WidgetRegistry
 import com.danila.nimbo.model.WidgetType
 import com.danila.nimbo.model.WidgetConfig
 import com.danila.nimbo.network.PingManager
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.ui.components.AnimatedGradientBackground
 import com.danila.nimbo.ui.components.DeleteProfileDialog
 import com.danila.nimbo.ui.components.EditableWidgetCard
@@ -1390,16 +1391,26 @@ fun HomeScreen(
                                 WidgetType.EXPIRY_STATS -> if (currentActiveProfile != null) {
                                     val days = currentActiveProfile.daysUntilExpiry
                                     val totalDays = 30f
-                                    val progress =
-                                        if (days < 0) 1f else (days.toFloat() / totalDays).coerceIn(
-                                            0f,
-                                            1f
-                                        )
-                                    val daysText = if (days < 0) "∞" else "$days"
+                                    val expired = SubscriptionExpiry.isExpired(days)
+                                    val unknown = SubscriptionExpiry.isUnknown(days)
+                                    val progress = when {
+                                        unknown -> 1f
+                                        expired -> 0f
+                                        else -> (days.toFloat() / totalDays).coerceIn(0f, 1f)
+                                    }
+                                    val daysText = when {
+                                        unknown -> "∞"
+                                        expired -> "0"
+                                        else -> "$days"
+                                    }
                                     MorphismCircularGauge(
                                         progress = progress,
                                         centerText = daysText,
-                                        subText = if (days < 0) "" else "Дней осталось",
+                                        subText = when {
+                                            unknown -> ""
+                                            expired -> t("Истёк", "Expired")
+                                            else -> t("Дней осталось", "Days left")
+                                        },
                                         icon = Icons.Default.History,
                                         color = Color(0xFF00E676)
                                     )
@@ -4080,7 +4091,11 @@ fun ComboStatsWidget(profile: SubscriptionProfile) {
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Event,
                     label = "Осталось",
-                    value = if (profile.daysUntilExpiry == -1L) "∞" else "${profile.daysUntilExpiry}",
+                    value = when {
+                        SubscriptionExpiry.isUnknown(profile.daysUntilExpiry) -> "∞"
+                        SubscriptionExpiry.isExpired(profile.daysUntilExpiry) -> "0"
+                        else -> "${profile.daysUntilExpiry}"
+                    },
                     unit = "дн.",
                     color = LocalNebulaColors.current.accent
                 )

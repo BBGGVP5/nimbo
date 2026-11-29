@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +35,6 @@ import com.danila.nimbo.ui.theme.LocalNebulaColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 private enum class NotificationFilter(val type: NotificationType?) {
     ALL(null), ERROR(NotificationType.ERROR), UPDATE(NotificationType.UPDATE),
@@ -155,7 +155,7 @@ private fun filterLabel(filter: NotificationFilter): String = when (filter) {
 
 @Composable
 private fun NotificationTimelineCard(item: NotificationItem, onDelete: () -> Unit) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
     NotificationSurface(message = item.message, type = item.type,
         metaText = timeFormat.format(Date(item.timestamp)), actionIcon = Icons.Default.Delete,
@@ -172,11 +172,13 @@ internal fun startOfDay(timestamp: Long): Long = Calendar.getInstance().apply {
 
 @Composable
 private fun dayLabel(dayStart: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val monthDayFormat = remember(locale) { SimpleDateFormat("d MMMM", locale) }
     val today = startOfDay(System.currentTimeMillis())
     val yesterday = Calendar.getInstance().apply { timeInMillis = today; add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
     return when (dayStart) {
         today -> t("Сегодня", "Today")
         yesterday -> t("Вчера", "Yesterday")
-        else -> SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(dayStart))
+        else -> monthDayFormat.format(Date(dayStart))
     }
 }

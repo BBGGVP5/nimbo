@@ -1,5 +1,6 @@
 package com.danila.nimbo.service
 
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.ui.screens.SubscriptionProfile
 import com.danila.nimbo.utils.PreferencesManager
 import com.danila.nimbo.vpn.VpnManager
@@ -53,8 +54,9 @@ internal object QuickSettingsStatsProvider {
 
     fun formatDays(days: Long): String {
         return when {
-            days < -1L || days > 36500L -> "∞"
-            days == -1L -> "∞"
+            SubscriptionExpiry.isUnknown(days) -> "∞"
+            SubscriptionExpiry.isExpired(days) -> "Истекла"
+            days > 36500L -> "∞"
             days == 0L -> "Сегодня"
             days == 1L -> "1 день"
             days in 2L..4L -> "$days дня"

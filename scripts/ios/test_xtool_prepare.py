@@ -45,6 +45,7 @@ class PrepareTests(unittest.TestCase):
         # Work on copies of the actual four target source trees and metadata.
         for name in ("Nimbo", "PacketTunnel", "Shared", "ControlWidget", "LiveActivity", "Branding", "NativeNotices"):
             shutil.copytree(CANONICAL / "iosApp" / name, self.ios / name)
+        shutil.copytree(CANONICAL / "assets" / "geo", self.repo / "assets" / "geo")
         self.save_project()
         for name in prepare.BINARIES:
             self.make_binary(name)
@@ -172,7 +173,8 @@ class PrepareTests(unittest.TestCase):
         self.assertTrue(app["LSSupportsOpeningDocumentsInPlace"])
         self.assertEqual(app["NimboPacketTunnelBundleIdentifier"], "org.example.fixture.PacketTunnel")
         self.assertEqual(app["Fixture"], {"identifier": "org.example.fixture", "product": "Nimbo",
-                                         "values": ["181", 'rev-"quoted" & <xml> \\ (Тест)']})
+                                         "values": [str(self.project["settings"]["base"]["CURRENT_PROJECT_VERSION"]),
+                                                    'rev-"quoted" & <xml> \\ (Тест)']})
         tunnel = prepare.read_plist(self.output / "Support/NimboPacketTunnel-Info.plist")
         self.assertEqual(tunnel["NSExtension"]["NSExtensionPrincipalClass"], "NimboPacketTunnel.PacketTunnelProvider")
         self.assertEqual(manifest["targets"]["NimboLiveActivity"]["bundle_id"], "org.example.fixture.LiveActivity")
@@ -211,6 +213,8 @@ class PrepareTests(unittest.TestCase):
                 self.assertTrue((self.output / path).exists())
         self.assertIn("Resources/Nimbo/NativeNotices", config["resources"])
         self.assertIn("Resources/Nimbo/manrope_regular.ttf", config["resources"])
+        self.assertIn("Resources/Nimbo/nimbo-world-map.json", config["resources"])
+        self.assertTrue((self.output / "Resources/Nimbo/nimbo-world-map.json").is_file())
         tunnel = next(e for e in config["extensions"] if e["product"] == "NimboPacketTunnel")
         self.assertIn("Resources/NimboPacketTunnel/geoip.dat", tunnel["resources"])
         self.assertIn("Resources/NimboPacketTunnel/geosite.dat", tunnel["resources"])
@@ -346,6 +350,14 @@ class PrepareTests(unittest.TestCase):
         with (self.ios / "project.yml").open("a", encoding="utf-8") as stream:
             stream.write("\nname: duplicate\n")
         self.fails("Duplicate YAML key")
+
+    def test_only_repository_assets_may_use_a_parent_path(self):
+        for value in ("../assets/../iosApp/Nimbo", "../shared/build/XCFrameworks",
+                      "../assets/geo/../../README.md", "../../Nimbo/assets"):
+            with self.subTest(value=value):
+                self.project["targets"]["Nimbo"]["sources"][0]["path"] = value
+                self.save_project()
+                self.fails("Unsafe relative path")
 
     def test_root_resource_collision_fails(self):
         path = self.ios / "Nimbo/Extra/Assets.car"

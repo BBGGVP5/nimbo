@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.network.SubscriptionManager
 import com.danila.nimbo.network.SubscriptionRefreshPolicy
 import com.danila.nimbo.utils.NotificationManager
@@ -217,10 +218,10 @@ class SubscriptionUpdateWorker(
                         return Result.success()
                     }
 
-                    // Remnawave API уже обновил expireTime, используем его напрямую
+                    // Remnawave API уже обновил expireTime, используем его напрямую.
+                    // Истёкшая подписка получает отдельное значение, а не «∞».
                     val adjustedDaysUntilExpiry = if (result.expireTime > 0) {
-                        val now = System.currentTimeMillis() / 1000
-                        (result.expireTime - now) / (24 * 60 * 60)
+                        SubscriptionExpiry.daysUntilExpiry(result.expireTime)
                     } else {
                         result.daysUntilExpiry
                     }

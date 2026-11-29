@@ -1,3 +1,8 @@
+// Subscription tokens and probe URLs must never reach stdout: host applications
+// install a `tracing` subscriber and expect log filtering to apply. Clippy
+// rejects any direct printing reintroduced into this crate.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 pub mod fetcher;
 pub mod mirrors;
 pub mod model;

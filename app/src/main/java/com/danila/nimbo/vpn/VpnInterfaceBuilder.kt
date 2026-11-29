@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.danila.nimbo.NebulaGuardApplication
 import com.danila.nimbo.utils.PreferencesManager
 import java.net.InetAddress
@@ -43,11 +44,11 @@ object VpnInterfaceBuilder {
                 .addRoute("::", 0)
         }
         if (prefs.allowLanConnections && !prefs.lanThroughProxy) {
-            check(Build.VERSION.SDK_INT >= 33) { "Direct LAN routing requires Android 13 or newer" }
-            listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
-                .forEach { builder.excludeRoute(parseIpPrefix(it)) }
-            if (useIpv6) listOf("fc00::/7", "fe80::/10")
-                .forEach { builder.excludeRoute(parseIpPrefix(it)) }
+            if (Build.VERSION.SDK_INT >= 33) {
+                applyDirectLanRoutes(builder, useIpv6)
+            } else {
+                throw IllegalStateException("Direct LAN routing requires Android 13 or newer")
+            }
         }
         val excluded = sourceExclusions.toSet().filter { name ->
             require(name.isNotBlank() && name.length <= 255 && !name.any(Char::isWhitespace)) { "Invalid subscription application rule" }
@@ -75,6 +76,20 @@ object VpnInterfaceBuilder {
         )
     }
 
+    /**
+     * Direct LAN routes rely on `Builder.excludeRoute`/`IpPrefix`, both added in
+     * API 33. The Mihomo admission layer already refuses this combination on
+     * older releases, so this is the last line of defence before the TUN exists.
+     */
+    @RequiresApi(33)
+    private fun applyDirectLanRoutes(builder: VpnService.Builder, useIpv6: Boolean) {
+        listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
+            .forEach { builder.excludeRoute(parseIpPrefix(it)) }
+        if (useIpv6) listOf("fc00::/7", "fe80::/10")
+            .forEach { builder.excludeRoute(parseIpPrefix(it)) }
+    }
+
+    @RequiresApi(33)
     private fun parseIpPrefix(value: String): IpPrefix {
         val separator = value.lastIndexOf('/')
         require(separator > 0) { "Invalid IP prefix" }

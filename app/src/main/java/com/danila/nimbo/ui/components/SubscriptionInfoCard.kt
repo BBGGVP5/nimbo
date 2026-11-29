@@ -32,13 +32,16 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.danila.nimbo.model.Server
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.ui.theme.*
+import com.danila.nimbo.utils.formatTrafficSize
 
 @Composable
 fun SubscriptionInfoCard(
@@ -80,7 +83,7 @@ fun SubscriptionInfoCard(
         label = "chevron_rotation"
     )
 
-    val isDangerExpiry = daysUntilExpiry in 0..3
+    val isDangerExpiry = SubscriptionExpiry.isExpired(daysUntilExpiry) || daysUntilExpiry in 0..3
     val expiryInfinite = rememberInfiniteTransition(label = "expiry_pulse")
     val expiryPulseAlpha by expiryInfinite.animateFloat(
         initialValue = 0.55f,
@@ -799,22 +802,22 @@ private fun LinkButton(icon: ImageVector, label: String, modifier: Modifier = Mo
     }
 }
 
+@Composable
 private fun formatDays(days: Long): String {
+    val isEnglish = LocalConfiguration.current.locales[0].language == "en"
     return when {
-        days < 0 -> "∞"
-        days == 0L -> "Истекает сегодня"
-        days == 1L -> "1 день"
-        days in 2..4 -> "$days дня"
-        else -> "$days дней"
+        SubscriptionExpiry.isUnknown(days) -> "∞"
+        SubscriptionExpiry.isExpired(days) -> if (isEnglish) "Expired" else "Истекла"
+        days == 0L -> if (isEnglish) "Expires today" else "Истекает сегодня"
+        days == 1L -> if (isEnglish) "1 day" else "1 день"
+        days in 2..4 -> if (isEnglish) "$days days" else "$days дня"
+        else -> if (isEnglish) "$days days" else "$days дней"
     }
 }
 
-private fun formatTraffic(bytes: Long): String {
-    if (bytes <= 0) return "0 Б"
-    val units = arrayOf("Б", "КБ", "МБ", "ГБ", "ТБ")
-    val digitGroup = (Math.log10(bytes.toDouble()) / Math.log10(1024.0)).toInt()
-    return String.format("%.1f %s", bytes / Math.pow(1024.0, digitGroup.toDouble()), units[digitGroup])
-}
+@Composable
+private fun formatTraffic(bytes: Long): String =
+    formatTrafficSize(bytes, LocalConfiguration.current.locales[0].language == "en")
 
 private fun openUrl(context: Context, url: String) {
     try {

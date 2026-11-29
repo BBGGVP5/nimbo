@@ -14,6 +14,7 @@ import com.danila.nimbo.network.PingWorkCandidate
 import com.danila.nimbo.network.PingWorkPlanner
 import com.danila.nimbo.network.RemnawaveApiClient
 import com.danila.nimbo.network.RemnawaveSubscriptionTemplate
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.network.SubscriptionManager
 import com.danila.nimbo.network.SubscriptionRefreshPolicy
 import com.danila.nimbo.service.SubscriptionRefreshSchedulePolicy
@@ -2380,13 +2381,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     val effectiveExpireTime = result.expireTime
 
-                    // Вычисляем дни до истечения
-                    val adjustedDaysUntilExpiry = if (effectiveExpireTime > 0) {
-                        val now = System.currentTimeMillis() / 1000
-                        (effectiveExpireTime - now) / (24 * 60 * 60)
-                    } else {
-                        -1L
-                    }
+                    // Вычисляем дни до истечения. Истёкшая подписка получает
+                    // отдельное значение, иначе экраны показывали её как «∞».
+                    val adjustedDaysUntilExpiry = SubscriptionExpiry.daysUntilExpiry(effectiveExpireTime)
 
                     // Имя профиля - username из подписки (Remnawave передаёт в profile_title)
                     val profileName = result.username ?: "Подписка"

@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Базовая конфигурация безопасности -->
+    <!-- Базовая конфигурация безопасности.
+         Пользовательские сертификаты доверяем только в debug-сборках:
+         в release любой установленный в профиль CA мог перехватывать
+         запросы подписок и API вместе с их токенами. -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 
     <!-- Разрешаем cleartext только для localhost (эмулятор) и ip-api.com -->
     <domain-config cleartextTrafficPermitted="true">

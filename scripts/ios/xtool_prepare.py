@@ -103,6 +103,18 @@ def checked_path(root: Path, value: str, *, required: bool = True) -> Path:
     return path
 
 
+# The app ships its offline world map from the repository-level assets/ tree, which
+# is the only path outside iosApp allowed in a target's source list.
+SHARED_ASSETS_PREFIX = "../assets/"
+
+
+def source_path(ios: Path, value: str) -> Path:
+    if value.startswith(SHARED_ASSETS_PREFIX):
+        assets = ios.parent / "assets"
+        return checked_path(assets, value[len(SHARED_ASSETS_PREFIX):])
+    return checked_path(ios, value)
+
+
 def files_in(path: Path) -> list[Path]:
     if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
         raise PreparationError(f"Symlinks/junctions are not supported: {path}")
@@ -321,7 +333,7 @@ def selected_sources(ios: Path, specs: list) -> tuple[list[Path], list[Path], li
             if spec.get("type") != "folder" or spec.get("buildPhase") != "resources":
                 raise PreparationError("NativeNotices must remain a folder resource")
             continue  # The complete exported notice payload is authoritative.
-        path = checked_path(ios, spec["path"])
+        path = source_path(ios, spec["path"])
         if spec.get("buildPhase") == "resources" and path.suffix != ".xcassets":
             files_in(path)
             resources.add(path)

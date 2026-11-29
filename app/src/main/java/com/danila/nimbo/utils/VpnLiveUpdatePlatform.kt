@@ -30,11 +30,21 @@ internal object VpnLiveUpdatePlatform {
         val current = if (supported) runCatching {
             manager.activeNotifications.firstOrNull { it.id == NotificationManager.NOTIFICATION_ID_VPN }?.notification
         }.getOrNull() else null
+        val postedPromoted = if (Build.VERSION.SDK_INT >= 36) {
+            current?.let { it.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }
+        } else {
+            null
+        }
+        val postedCompatible = if (Build.VERSION.SDK_INT >= 36) {
+            current?.let { runCatching { it.hasPromotableCharacteristics() }.getOrNull() }
+        } else {
+            null
+        }
         return VpnPillSnapshot(
             vpnPillAvailability(supported, PreferencesManager(context).vpnLiveUpdateEnabled,
                 notificationsAllowed, importance, promotion),
-            current?.let { it.flags and Notification.FLAG_PROMOTED_ONGOING != 0 },
-            current?.let { runCatching { it.hasPromotableCharacteristics() }.getOrNull() }
+            postedPromoted,
+            postedCompatible
         )
     }
 

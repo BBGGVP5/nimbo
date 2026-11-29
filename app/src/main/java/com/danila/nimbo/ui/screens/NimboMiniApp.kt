@@ -331,6 +331,7 @@ import com.danila.nimbo.ui.components.NebulaInputField
 import com.danila.nimbo.MainViewModel
 import com.danila.nimbo.model.Server
 import com.danila.nimbo.model.UpdateInfo
+import com.danila.nimbo.network.SubscriptionExpiry
 import com.danila.nimbo.network.SubscriptionManager
 import com.danila.nimbo.network.UpdateManager
 import com.danila.nimbo.network.UpdateWorkScheduler
@@ -14569,16 +14570,22 @@ private fun formatProfileDate(expireTime: Long): String {
 
 private fun formatDaysLeft(profile: SubscriptionProfile): String {
     if (profile.daysUntilExpiry >= 0) return profile.daysUntilExpiry.toString()
-    if (profile.expireTime <= 0L) return "∞"
-    val nowSeconds = System.currentTimeMillis() / 1000L
-    return max(0L, (profile.expireTime - nowSeconds) / 86400L).toString()
+    val days = SubscriptionExpiry.daysUntilExpiry(profile.expireTime)
+    return when {
+        SubscriptionExpiry.isUnknown(days) -> "∞"
+        SubscriptionExpiry.isExpired(days) -> "0"
+        else -> days.toString()
+    }
 }
 
 private fun formatDaysLeft(profile: SubscriptionProfileMetadata): String {
     if (profile.daysUntilExpiry >= 0) return profile.daysUntilExpiry.toString()
-    if (profile.expireTime <= 0L) return "∞"
-    val nowSeconds = System.currentTimeMillis() / 1000L
-    return max(0L, (profile.expireTime - nowSeconds) / 86400L).toString()
+    val days = SubscriptionExpiry.daysUntilExpiry(profile.expireTime)
+    return when {
+        SubscriptionExpiry.isUnknown(days) -> "∞"
+        SubscriptionExpiry.isExpired(days) -> "0"
+        else -> days.toString()
+    }
 }
 
 // Date-only expiry line; the remaining time is rendered separately below it.

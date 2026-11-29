@@ -9,6 +9,7 @@ import com.danila.nimbo.mihomo.MihomoProtocol
 import com.danila.nimbo.mihomo.MihomoSubscriptionFetcher
 import com.danila.nimbo.mihomo.MihomoSubscriptionTemplates
 import com.danila.nimbo.utils.AppVersionManager
+import com.danila.nimbo.utils.formatTrafficSize
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -1216,16 +1217,8 @@ object SubscriptionManager {
         return result
     }
 
-    private fun formatTraffic(bytes: Long): String {
-        if (bytes <= 0) return "0 Б"
-        val units = arrayOf("Б", "КБ", "МБ", "ГБ", "ТБ")
-        val digitGroup = (Math.log10(bytes.toDouble()) / Math.log10(1024.0)).toInt()
-        return try {
-            "%.1f %s".format(java.util.Locale.US, bytes / Math.pow(1024.0, digitGroup.toDouble()), units[digitGroup])
-        } catch (e: Exception) {
-            "${bytes / (1024 * 1024)} МБ"
-        }
-    }
+    private fun formatTraffic(bytes: Long): String =
+        formatTrafficSize(bytes, java.util.Locale.getDefault().language == "en")
 
     private fun extractUsernameFromAnnounce(announce: String?): String? {
         if (announce.isNullOrBlank()) return null
