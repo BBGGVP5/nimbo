@@ -46,13 +46,9 @@ pub fn detect_format(body: &str) -> Format {
         }
     }
 
-    let stripped: String = trimmed
+    if trimmed
         .lines()
-        .map(|l| l.trim())
-        .collect::<Vec<_>>()
-        .join("\n");
-    if stripped
-        .lines()
+        .map(str::trim)
         .any(|l| !l.is_empty() && looks_like_proxy_url(l))
     {
         return Format::PlainList;
@@ -75,7 +71,14 @@ pub fn detect_format(body: &str) -> Format {
 }
 
 pub fn parse_aggregate(body: &str) -> Result<Vec<Server>, ParseError> {
-    match detect_format(body) {
+    let trimmed = body.trim();
+    // Base64 aggregates are the most common panel payload. Decoding once here
+    // avoids `detect_format` decoding the same bytes and then decoding again in
+    // the match arm below.
+    if let Some(decoded) = decode_base64_aggregate(trimmed) {
+        return parse_plain_list(&decoded);
+    }
+    match detect_format(trimmed) {
         Format::AwgIni => awg::parse(body).map(|server| vec![server]),
         Format::Base64Aggregate => {
             let decoded = b64_decode_str(body.trim())?;
@@ -89,6 +92,28 @@ pub fn parse_aggregate(body: &str) -> Result<Vec<Server>, ParseError> {
         )),
         Format::Unknown => Err(ParseError::Empty),
     }
+}
+
+/// Returns the decoded body only when it is a base64 aggregate. The guards are
+/// the same cheap checks `detect_format` performs before its base64 probe, so a
+/// payload that is not base64 never reaches the decoder here.
+fn decode_base64_aggregate(trimmed: &str) -> Option<String> {
+    if trimmed.is_empty()
+        || trimmed.contains("://")
+        || trimmed.starts_with('{')
+        || trimmed.starts_with('[')
+        || trimmed.starts_with("proxies:")
+        || trimmed.contains("\nproxies:")
+        || awg::looks_like_ini(trimmed)
+    {
+        return None;
+    }
+    let decoded = b64_decode_str(trimmed).ok()?;
+    let looks_like_list = decoded
+        .lines()
+        .map(str::trim)
+        .any(|line| !line.is_empty() && looks_like_proxy_url(line));
+    looks_like_list.then_some(decoded)
 }
 
 fn parse_plain_list(text: &str) -> Result<Vec<Server>, ParseError> {
