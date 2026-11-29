@@ -55,6 +55,14 @@ def main():
         build = int(re.search(r"(?m)^    CURRENT_PROJECT_VERSION: (\d+)$", ios).group(1))
         if code != 20 or build != 191:
             raise SystemExit("Stable 1.3.0 requires Android code20 / iOS build191, above Beta 2 code19 / build181")
+    if version == "1.4.0-beta.1":
+        code = int(re.search(r"versionCode\s*=\s*(\d+)", android).group(1))
+        build = int(re.search(r"(?m)^    CURRENT_PROJECT_VERSION: (\d+)$", ios).group(1))
+        if code < 22 or build < 193:
+            raise SystemExit(
+                "1.4.0-beta.1 rebuild requires Android code>=22 / iOS build>=193; "
+                "the original beta.1 shipped code21/build192 and 1.3.0 took build192"
+            )
     print(f"Verified {len(versions)} product version fields: {version}")
 
 

@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 EXPORT_DIR="${NIMBO_XTOOL_EXPORT_DIR:-${ROOT_DIR}/artifacts/ios-xtool-dependencies}"
 VERSION="${NIMBO_VERSION:-1.4.0-beta.1}"
-BUILD_NUMBER="${NIMBO_BUILD_NUMBER:-192}"
+BUILD_NUMBER="${NIMBO_BUILD_NUMBER:-193}"
 usage() {
   echo 'Usage: bash scripts/ci/export-ios-xtool-dependencies.sh [--output DIRECTORY]'
 }
