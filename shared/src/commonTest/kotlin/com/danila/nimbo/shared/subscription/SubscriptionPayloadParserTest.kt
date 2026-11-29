@@ -142,6 +142,36 @@ class SubscriptionPayloadParserTest {
     }
 
     @Test
+    fun keepsArrayOfXrayConfigsAsSeparateNativeProfiles() {
+        // Так отвечает публичный /json-маршрут Remnawave: массив готовых
+        // конфигураций, а не список share-ссылок.
+        val payload = """
+            [
+              {"remarks":"Автовыбор","outbounds":[
+                {"tag":"node","protocol":"vless","settings":{"vnext":[{"address":"one.example","port":443}]},
+                 "streamSettings":{"network":"tcp","security":"tls"}},
+                {"tag":"direct","protocol":"freedom"}
+              ]},
+              {"remarks":"Финляндия","outbounds":[
+                {"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"two.example","port":8443}]}},
+                {"tag":"block","protocol":"blackhole"}
+              ]}
+            ]
+        """.trimIndent()
+
+        val result = SubscriptionPayloadParser.parse(payload, "https://sub.example/user")
+
+        assertEquals(2, result.servers.size)
+        assertEquals(listOf("Автовыбор", "Финляндия"), result.servers.map { it.name })
+        assertEquals(listOf("one.example", "two.example"), result.servers.map { it.host })
+        assertEquals(listOf(443, 8443), result.servers.map { it.port })
+        assertEquals("tcp", result.servers[0].transport)
+        assertEquals("tls", result.servers[0].security)
+        assertTrue(result.servers.all { it.isNativeXrayJson })
+        assertEquals(SubscriptionPayloadFormat.XRAY_JSON, result.format)
+    }
+
+    @Test
     fun malformedPayloadReturnsDiagnosticAndNoFakeServer() {
         val result = SubscriptionPayloadParser.parse("not a subscription")
 

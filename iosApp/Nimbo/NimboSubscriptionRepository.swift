@@ -276,18 +276,66 @@ final class NimboSubscriptionRepository: @unchecked Sendable {
         // в самих ссылках этого нет.
         // Не меняем метаданные действующего профиля при ошибке разбора.
         let meta = NimboSubscriptionMeta(headers: http.allHeaderFields)
-        return try await Self.workQueue.perform(lease: lease) {
-            let profile: NimboSubscriptionProfile
-            if NimboMihomoControl.looksLikeConfiguration(data) {
-                profile = try self.importFullConfiguration(data, source: source, title: meta.title, lease: lease)
-            } else {
-                let preference = try NimboCorePreference.decode(UserDefaults.standard.object(forKey: NimboCorePreference.defaultsKey))
+        let preference = try NimboCorePreference.decode(UserDefaults.standard.object(forKey: NimboCorePreference.defaultsKey))
+        do {
+            let profile = try await Self.workQueue.perform(lease: lease) {
+                if NimboMihomoControl.looksLikeConfiguration(data) {
+                    return try self.importFullConfiguration(data, source: source, title: meta.title, lease: lease)
+                }
                 guard preference != .mihomo else { throw NimboFullConfigurationError.inspectionFailed }
-                profile = try self.importPayload(data, source: source, title: meta.title, lease: lease)
+                return try self.importPayload(data, source: source, title: meta.title, lease: lease)
+            }
+            NimboSubscriptionMetaStore.save(meta)
+            return profile
+        } catch let error as NimboSubscriptionRepositoryError {
+            // Remnawave отвечает на обычный запрос страницей подписки без
+            // серверов, а реальные конфигурации отдаёт по публичному /json.
+            // Без этого повтора iOS видел пустую подписку, хотя Android
+            // находил её через такой же маршрут формата.
+            guard case .noSupportedServers = error,
+                  preference != .mihomo,
+                  Self.isRemnawaveSubscriptionPage(data),
+                  let formatURL = Self.xrayJSONURL(from: source),
+                  formatURL != url else { throw error }
+            let request = try NimboNetworkSession.subscriptionRequest(url: formatURL)
+            let (formatData, formatResponse) = try await NimboNetworkSession.shared.data(for: request)
+            guard let formatHTTP = formatResponse as? HTTPURLResponse,
+                  (200 ... 299).contains(formatHTTP.statusCode),
+                  !formatData.isEmpty,
+                  formatData.count <= maximumInputBytes else { throw error }
+            await NimboDiagnostics.shared.record(
+                .info, stage: .config, code: "IOS_SUBSCRIPTION_FORMAT_FALLBACK",
+                message: "Подписка получена в Xray-формате",
+                metadata: ["bytes": "\(formatData.count)",
+                           "http_status": "\(formatHTTP.statusCode)"]
+            )
+            let profile = try await Self.workQueue.perform(lease: lease) {
+                try self.importPayload(formatData, source: source, title: meta.title, lease: lease)
             }
             NimboSubscriptionMetaStore.save(meta)
             return profile
         }
+    }
+
+    /// Remnawave отдаёт страницу подписки вместо ссылок, когда клиент не
+    /// распознан по User-Agent. Именно такой ответ приводил к «нет серверов».
+    private static func isRemnawaveSubscriptionPage(_ data: Data) -> Bool {
+        guard let text = String(data: data, encoding: .utf8) else { return false }
+        return text.contains("\"isFound\"") && text.contains("\"subscriptionUrl\"")
+    }
+
+    /// Публичный маршрут готовых Xray-конфигураций: `<подписка>/json`.
+    /// Если адрес уже указывает на формат, его хвост заменяется.
+    private static func xrayJSONURL(from source: String) -> URL? {
+        guard var components = URLComponents(string: source),
+              ["http", "https"].contains(components.scheme?.lowercased() ?? "") else { return nil }
+        let knownFormats: Set<String> = ["json", "v2ray-json", "singbox", "clash", "stash", "mihomo"]
+        var parts = components.path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        while parts.count > 1, parts.last?.isEmpty == true { parts.removeLast() }
+        if let last = parts.last, knownFormats.contains(last.lowercased()) { parts.removeLast() }
+        parts.append("json")
+        components.path = parts.joined(separator: "/")
+        return components.url
     }
 
     /// Import/restore an entire validated document; never project it into Server.
