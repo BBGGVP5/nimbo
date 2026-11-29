@@ -1,0 +1,147 @@
+[
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassHeader.kt",
+    "kind": "modified",
+    "sha256": "96b682db866fb7f2506974b5faf95b908162092462f83c0bb6da97f389a6a5db"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NebulaMorphicDialog.kt",
+    "kind": "modified",
+    "sha256": "307fb9d8bbf6876353ef9ed7fd0c009ab5916a959471d64f2a5cc1a43a3fed9f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NimboToolLayouts.kt",
+    "kind": "modified",
+    "sha256": "f5d6638c7996f3ee8a4a2449c64aa6105b84d6ff41a02232745b2838a77dc082"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SettingsComponents.kt",
+    "kind": "modified",
+    "sha256": "3748066811bd567a492502cd92719a0a6243adab7d55b95f7dea05cb440d2b86"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/UniversalPrimitives.kt",
+    "kind": "modified",
+    "sha256": "59027ece1a2b666406399bcdc711e2361ef5de1a8df47b63bf94c2c3eddf41df"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/UpdateDialog.kt",
+    "kind": "modified",
+    "sha256": "ab1f28e3a5d189fbf5506a46394e8fa47d08b3ce1b49e9fc1711342409baa7fb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppearanceSettingsScreen.kt",
+    "kind": "modified",
+    "sha256": "f8ff45b9e37b0e52a4576f60d2bdddd3a044759c784b8fb167e7c08eacc8c166"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppProxySettingsScreen.kt",
+    "kind": "modified",
+    "sha256": "bfa3217ee858cabf97f3c52e5976c663cd0d6d527cba5e208235c599a118b736"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/CrossPlatformSyncScreen.kt",
+    "kind": "modified",
+    "sha256": "1cb8f035ebe4afe2a4d4e1bec3ec2126bab1c85fbbe1a26fde13d40226ef4fc2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/LogsScreen.kt",
+    "kind": "modified",
+    "sha256": "d743d1bc6ce0d8b3c58b7901a0a10311bafc9cd89561db3d88dc326976967c5a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NetworkIntelligenceScreen.kt",
+    "kind": "modified",
+    "sha256": "a5c3d99285306d88fea7238b8eea0abbef17d4a8e3f049863ba936052b9d36fe"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt",
+    "kind": "modified",
+    "sha256": "c3c813555a46c60c99cf1bafc4354bdb7f01ceedea0b351f6f935fddfe3a0d53"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/SubscriptionDetailsDialog.kt",
+    "kind": "modified",
+    "sha256": "d73833a7e3c466a2e0b92a600a90f2f0b0a51a83cf74dfb7a97c2bca2121c864"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/UpdateScreen.kt",
+    "kind": "modified",
+    "sha256": "ba785cc5f1940de5fd928c3c56f0b5d8dca5ecb4e83a75dd44b02e0bd3925a35"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Theme.kt",
+    "kind": "modified",
+    "sha256": "80ed8cc7f14a9a3fe779ab3ce6481eab71a34370a7dddfcbb8cca6a68d151853"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Type.kt",
+    "kind": "modified",
+    "sha256": "854a8a62d50abbefb05ccf23234c05704538ba815587ed3dd4297070811930e4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/UniversalTheme.kt",
+    "kind": "modified",
+    "sha256": "4cd01f77089dfe61bed951d240915e2f50e52a730954a3074ef272eeead58672"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/UniversalAppearanceContent.kt",
+    "kind": "new",
+    "sha256": "20337a2a9e7bcbdbb053f594d3f6c223315c5d3147460f44f25e8f9522415eeb"
+  },
+  {
+    "path": "app/src/main/res/font/golostext_bold.ttf",
+    "kind": "new",
+    "sha256": "8b9ab44deba060e3f7a1a60bd2d8b19c4bab581e85c2e1f150a1e73a4f6aa8b4"
+  },
+  {
+    "path": "app/src/main/res/font/golostext_medium.ttf",
+    "kind": "new",
+    "sha256": "6dd89b893d2534ebb655520f2a1ac9258007af1a0daf4b8a32763f13b47fad4a"
+  },
+  {
+    "path": "app/src/main/res/font/golostext_normal.ttf",
+    "kind": "new",
+    "sha256": "7c255885e99e7df35f846074e6b780ee166a725e565e3a67f760dd12f4e5b77a"
+  },
+  {
+    "path": "app/src/main/res/font/golostext_semibold.ttf",
+    "kind": "new",
+    "sha256": "1d38fc3b3f03e9f22003bbf360e4cd58e8890f81e65f9a98b3773a0199ba4354"
+  },
+  {
+    "path": "app/src/main/res/font/manrope_bold.ttf",
+    "kind": "new",
+    "sha256": "b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8"
+  },
+  {
+    "path": "app/src/main/res/font/manrope_extrabold.ttf",
+    "kind": "new",
+    "sha256": "b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950"
+  },
+  {
+    "path": "app/src/main/res/font/manrope_medium.ttf",
+    "kind": "new",
+    "sha256": "f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d"
+  },
+  {
+    "path": "app/src/main/res/font/manrope_normal.ttf",
+    "kind": "new",
+    "sha256": "a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a"
+  },
+  {
+    "path": "app/src/main/res/font/manrope_semibold.ttf",
+    "kind": "new",
+    "sha256": "6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce"
+  },
+  {
+    "path": "app/src/main/assets/font-licenses/golostext-OFL.txt",
+    "kind": "new",
+    "sha256": "ff532f9e8789f09a9fdffc3c0954eedfb0a48be77b2e2eb90f5f82e4f347f50c"
+  },
+  {
+    "path": "app/src/main/assets/font-licenses/manrope-OFL.txt",
+    "kind": "new",
+    "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
+  }
+]

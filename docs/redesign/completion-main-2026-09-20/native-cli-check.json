@@ -1,0 +1,10 @@
+{
+  "binarySHA256": "6e740b09283df6cdd2bc0fe32fad80dcb3f1f541f3358218ab6f1583cc583888",
+  "coreVersion": "v1.19.31",
+  "operation": "inspect",
+  "sourceDigestMatches": true,
+  "exactSourcePreserved": true,
+  "dynamicProviderReferencePreserved": true,
+  "stdoutIsJSON": true,
+  "exitCode": 0
+}

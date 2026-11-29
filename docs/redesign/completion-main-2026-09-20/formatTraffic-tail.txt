@@ -1,0 +1,18 @@
+internal fun formatTraffic(bytes: Long): String {
+    if (bytes <= 0) return "0 Б"
+    val units = listOf("Б", "КБ", "МБ", "ГБ", "ТБ")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit += 1
+    }
+    val rounded = if (value >= 100.0 || unit == 0) {
+        value.toLong().toString()
+    } else {
+        val scaled = (value * 10).toLong()
+        "${scaled / 10}.${scaled % 10}"
+    }
+    return "$rounded ${units[unit]}"
+}
+

@@ -1,0 +1,2852 @@
+--- a/shared/src/androidMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
++++ b/shared/src/androidMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
+@@ -0,0 +1,8 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.text.font.FontFamily
++
++@Composable
++internal actual fun nimboPlatformFontFamily(heading: Boolean): FontFamily =
++    if (heading) NimboResourceTypography.heading else NimboResourceTypography.body
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionParserMigration.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionParserMigration.kt
+@@ -5,8 +5,8 @@
+  * Incrementing it silently reparses already stored subscriptions after an update.
+  */
+ object SubscriptionParserMigration {
+-    // 3: имя сервера отделено от хвоста #fragment, описание больше не теряется.
+-    const val currentRevision: Int = 3
++    // 4: Android retains provider balancing JSON/routes and explicit descriptions.
++    const val currentRevision: Int = 4
+ 
+     fun needsMigration(parserRevision: Int): Boolean = parserRevision < currentRevision
+ 
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppearanceControls.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppearanceControls.kt
+@@ -33,9 +33,8 @@
+         ), settings.themeMode) { actions.onSetAppearance("themeMode", it) }
+     }
+     SettingsSection("Акцентный цвет") {
+-        val presets = listOf("E8E8E8" to "Монохромный", "75A7FF" to "Синий", "8D79FF" to "Фиолетовый",
+-            "DB73B4" to "Розовый", "E63329" to "Красный", "F19A49" to "Оранжевый", "DFC156" to "Жёлтый",
+-            "65BC91" to "Зелёный", "60BDD5" to "Голубой", "A0A6B3" to "Серый")
++        val presets = listOf("E8E8E8" to "Чёрно-белая", "7298EE" to "Кобальт",
++            "55B8B0" to "Лагуна", "C77E67" to "Терракота")
+         val options = presets.map { NimboDropdownOption(it.first, it.second) }.let {
+             if (presets.any { it.first == settings.accentHex }) it else it + NimboDropdownOption(settings.accentHex, "#${settings.accentHex}")
+         }
+@@ -65,20 +64,6 @@
+                     actions.onSetAppearance("accentHex", "E8E8E8")
+                 }
+             }
+-        }
+-    }
+-    SettingsSection("Детали стиля") {
+-        AppearanceSlider("Яркость панелей", "brightness", settings.brightness, 0.5f..2f, 1f, actions)
+-        if (state.elementStyle == "glass") {
+-            AppearanceSlider("Прозрачность стекла", "transparency", settings.transparency, 0f..1f, 0f, actions)
+-            AppearanceToggle("Блики и преломление", settings.refraction) { actions.onSetAppearance("refraction", it.toString()) }
+-        }
+-        AppearanceSlider("Скругление элементов", "corners", settings.corners, 0.25f..2f, 1f, actions)
+-        NimboSettingsAction("Сбросить детали стиля", Modifier.fillMaxWidth()) {
+-            actions.onSetAppearance("brightness", "1")
+-            actions.onSetAppearance("transparency", "0")
+-            actions.onSetAppearance("corners", "1")
+-            actions.onSetAppearance("refraction", "true")
+         }
+     }
+     SettingsSection("Текст") {
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppShell.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppShell.kt
+@@ -21,6 +21,7 @@
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+@@ -87,6 +88,10 @@
+     val routingDns: String = "cloudflare",
+     /** «Использовано / всего» из заголовка subscription-userinfo. */
+     val profileTrafficLabel: String = "",
++    /** Quota is shown only when the provider supplied a positive limit. */
++    val profileTrafficUsed: Long = 0,
++    val profileTrafficTotal: Long = 0,
++    val connectionDuration: String = "",
+     /** Срок действия подписки оттуда же. */
+     val profileExpiryLabel: String = "",
+     /** Когда подписка обновлялась последний раз. */
+@@ -257,7 +262,9 @@
+     /** Восстановить копию из файла. */
+     val onImportBackup: () -> Unit = {},
+     /** Открыть перенос данных с другого устройства. */
+-    val onOpenSync: () -> Unit = {}
++    val onOpenSync: () -> Unit = {},
++    /** Native core selector; absent on clients that do not provide this sheet. */
++    val onOpenCoreSettings: (() -> Unit)? = null
+ )
+ 
+ @Composable
+@@ -275,16 +282,21 @@
+ ) {
+     var internalScreen by remember(initialScreen) { mutableStateOf(initialScreen) }
+     val selectedScreen = externalScreen ?: internalScreen
+-    val appearance = state.appearance.normalized()
++    val routedActions = actions.copy(onOpenScreen = { wireName ->
++        internalScreen = NimboScreen.fromWireName(wireName)
++        actions.onOpenScreen(wireName)
++    })
++    val appearance = state.appearance.normalized().copy(brightness = 1f, transparency = 0f, corners = 1f)
+     val systemDark = isSystemInDarkTheme()
+     val dark = appearance.isDark(systemDark)
+     val density = LocalDensity.current
+ 
+     CompositionLocalProvider(
+         LocalNimboContentBottom provides if (showBottomBar) 116.dp else 16.dp,
++        LocalNimboContentTop provides if (showBottomBar) 36.dp else 24.dp,
+         LocalNimboPingDisplay provides normalizePingDisplay(state.pingDisplay),
+         LocalNimboPingProtocol provides normalizePingProtocol(state.pingProtocol),
+-        LocalNimboElementStyle provides NimboElementStyle.fromKey(state.elementStyle),
++        LocalNimboElementStyle provides NimboElementStyle.NIMBO_GLASS,
+         LocalNimboAppearance provides appearance,
+         LocalNimboDark provides dark,
+         LocalNimboColors provides nimboColors(appearance, systemDark),
+@@ -302,24 +314,8 @@
+         )
+     ) {
+         Box(modifier = Modifier.fillMaxSize()) {
+-            // Ровно тот же фон, что и на Android: общий код, а не похожая копия.
+-            // Manga: страница в клетку вместо свечения — иначе градиенты фона
+-            // спорят с чернильными панелями и стиль не читается. Выбранный
+-            // эффект сохраняется и вернётся с другим стилем.
+-            if (NimboElementStyle.fromKey(state.elementStyle) == NimboElementStyle.NIMBO_GLASS) {
+-                Box(Modifier.fillMaxSize().background(NimboPalette.Background))
+-            } else if (NimboElementStyle.fromKey(state.elementStyle) == NimboElementStyle.MANGA) {
+-                NimboMangaBackdrop()
+-            } else {
+-                NimboBackdrop(
+-                    accent = NimboPalette.Accent,
+-                    background = NimboPalette.Background,
+-                    styleMode = backgroundStyleModeForIndex(state.backgroundStyle),
+-                    paletteMode = backgroundPaletteModeForIndex(state.backgroundPalette),
+-                    motionEnabled = state.backgroundMotion,
+-                    isLight = !dark
+-                )
+-            }
++            // Universal-v2 has one matte canvas; persisted legacy styles cannot replace it.
++            Box(Modifier.fillMaxSize().background(NimboPalette.Background))
+ 
+             AnimatedContent(
+                 targetState = selectedScreen,
+@@ -330,27 +326,18 @@
+                 when (screen) {
+                     NimboScreen.HOME -> NimboHomeScreen(
+                         state = state,
+-                        actions = actions,
+-                        onOpenProfiles = { actions.onOpenScreen(NimboScreen.PROFILES.wireName) }
++                        actions = routedActions,
++                        onOpenProfiles = { routedActions.onOpenScreen(NimboScreen.PROFILES.wireName) }
+                     )
+-                    NimboScreen.PROFILES -> NimboProfilesScreen(state, actions)
+-                    NimboScreen.STATS -> NimboStatsScreen(state, actions)
+-                    NimboScreen.ROUTING -> NimboRoutingScreen(state, actions)
+-                    NimboScreen.MODULES -> NimboModulesScreen(state, actions)
+-                    NimboScreen.ROUTING_PROFILES -> NimboRoutingProfilesScreen(state, actions)
+-                    NimboScreen.NOTIFICATIONS -> NimboNotificationsScreen(state, actions)
+-                    NimboScreen.SETTINGS -> NimboSettingsScreen(state, actions)
++                    NimboScreen.PROFILES -> NimboProfilesScreen(state, routedActions)
++                    NimboScreen.STATS -> NimboStatsScreen(state, routedActions)
++                    NimboScreen.ROUTING -> NimboRoutingScreen(state, routedActions)
++                    NimboScreen.MODULES -> NimboModulesScreen(state, routedActions)
++                    NimboScreen.ROUTING_PROFILES -> NimboRoutingProfilesScreen(state, routedActions)
++                    NimboScreen.NOTIFICATIONS -> NimboNotificationsScreen(state, routedActions)
++                    NimboScreen.SETTINGS -> NimboSettingsScreen(state, routedActions)
+                 }
+             }
+-
+-            // Частицы рисуются поверх содержимого, но под сообщениями:
+-            // всплывающую полосу они перекрывать не должны.
+-            NimboEdgeBurstOverlay(
+-                eventId = state.burstEventId,
+-                trigger = NimboBurstTrigger.fromWireName(state.burstTrigger),
+-                enabled = state.elementStyle != "glass" && state.statusParticles && state.backgroundMotion,
+-                modifier = Modifier.fillMaxSize()
+-            )
+ 
+             // Сообщение висит поверх содержимого и над панелью: на Android оно
+             // тоже перекрывает экран, иначе его не замечают.
+@@ -411,13 +398,13 @@
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+                 NimboScreen.entries.filter { it.inTabBar }.forEach { screen ->
+-                    val isSelected = screen == selected
++                    val isSelected = screen == (if (selected.inTabBar) selected else NimboScreen.SETTINGS)
+                     val shape = nimboStyledShape(25.dp, 2.dp)
+                     val interaction = remember { MutableInteractionSource() }
+                     Column(
+                         modifier = Modifier
+                             .weight(1f)
+-                            .height(56.dp)
++                            .heightIn(min = 56.dp).padding(vertical = 8.dp)
+                             .clip(shape)
+                             .background(
+                                 nimboStyledContainer(
+@@ -450,8 +437,7 @@
+                         Spacer(Modifier.size(2.dp))
+                         BasicText(
+                             text = screen.shortTitle,
+-                            maxLines = 1,
+-                            style = TextStyle(
++                            style = TextStyle(fontFamily = NimboTypography.body, 
+                                 color = if (isSelected) NimboPalette.Text else NimboPalette.TextSecondary,
+                                 fontSize = 10.sp,
+                                 textAlign = TextAlign.Center,
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboBusyCaption.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboBusyCaption.kt
+@@ -16,7 +16,10 @@
+ 
+ /** Decorative copy only. Never used to derive a connection state or download progress. */
+ internal enum class NimboBusyKind(val captions: List<String>) {
+-    CONNECTION(listOf("Прокладываем путь…", "Готовим облако…", "Скоро на связи", "Ещё немного…")),
++    CONNECTION(listOf("Прокладываем путь…", "Готовим облако…", "Сверяем маршрут…",
++        "Настраиваем туннель…", "Собираем соединение…", "Проверяем сеть…",
++        "Готовим защищённый канал…", "Подбираем путь для трафика…",
++        "Соединяем точки…", "Настраиваем облачный маршрут…")),
+     DOWNLOAD(listOf("Забираем новую версию…", "Готовим свежий Nimbo…", "Наводим порядок…", "Ещё немного…")),
+     SYNC(listOf("Собираем настройки…", "Готовим передачу…", "Всё по своим местам…", "Ещё немного…"))
+ }
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboConnectionMotion.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboConnectionMotion.kt
+@@ -0,0 +1,101 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.snap
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Canvas
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.State
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.MotionDurationScale
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.unit.dp
++import kotlinx.coroutines.isActive
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.launch
++
++/** Frame values are read by layers and Canvas, without re-composing the home page. */
++class NimboConnectionMotion internal constructor(
++    val scale: State<Float>,
++    val iconScale: State<Float>,
++    internal val cycle: State<Float>,
++    internal val confirmation: State<Float>,
++    internal val busy: Boolean
++)
++
++@Composable
++fun rememberNimboConnectionMotion(
++    connected: Boolean,
++    busy: Boolean,
++    pressed: Boolean,
++    enabled: Boolean = true
++): NimboConnectionMotion {
++    val scale = animateFloatAsState(
++        targetValue = if (!enabled) 1f else if (pressed) .94f else if (busy) .975f else 1f,
++        animationSpec = if (enabled) spring(dampingRatio = .68f, stiffness = Spring.StiffnessMedium) else snap(),
++        label = "connection-press"
++    )
++    val icon = remember { Animatable(1f) }
++    val confirmation = remember { Animatable(1f) }
++    val cycle = remember { Animatable(.25f) }
++    val previousConnected = remember { booleanArrayOf(connected) }
++    LaunchedEffect(connected, busy, enabled) {
++        val justConnected = connected && !previousConnected[0] && !busy
++        previousConnected[0] = connected
++        icon.snapTo(1f)
++        confirmation.snapTo(1f)
++        if (justConnected && enabled && coroutineContext[MotionDurationScale]?.scaleFactor != 0f) {
++            icon.snapTo(.8f)
++            confirmation.snapTo(0f)
++            coroutineScope {
++                launch { icon.animateTo(1f, spring(dampingRatio = .6f, stiffness = Spring.StiffnessMedium)) }
++                confirmation.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
++            }
++        }
++    }
++    LaunchedEffect(busy, enabled) {
++        cycle.snapTo(.25f)
++        if (busy && enabled) {
++            // Respect the system's animation scale; do not spin a zero-duration loop.
++            while (isActive && coroutineContext[MotionDurationScale]?.scaleFactor != 0f) {
++                cycle.snapTo(0f)
++                cycle.animateTo(1f, tween(1600, easing = LinearEasing))
++            }
++        }
++    }
++    return remember(scale, busy) {
++        NimboConnectionMotion(scale, icon.asState(), cycle.asState(), confirmation.asState(), busy)
++    }
++}
++
++/** Decoration only: the icon and primary label continue to describe the actual VPN state. */
++@Composable
++fun NimboConnectionHalo(motion: NimboConnectionMotion, color: Color, modifier: Modifier = Modifier) {
++    Canvas(modifier.clearAndSetSemantics { }) {
++        val stroke = 2.dp.toPx()
++        val radius = (size.minDimension - stroke) / 2f
++        if (motion.busy) {
++            drawArc(color.copy(alpha = .72f), startAngle = motion.cycle.value * 360f - 90f,
++                sweepAngle = 82f, useCenter = false,
++                topLeft = Offset(center.x - radius, center.y - radius),
++                size = Size(radius * 2f, radius * 2f), style = Stroke(stroke, cap = StrokeCap.Round))
++        }
++        val progress = motion.confirmation.value
++        if (progress < 1f) {
++            drawCircle(color.copy(alpha = (1f - progress) * .45f),
++                radius = radius * (.93f + .07f * progress), style = Stroke(stroke))
++        }
++    }
++}
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboDesignSystem.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboDesignSystem.kt
+@@ -103,12 +103,12 @@
+  * расходился с Android по цвету.
+  */
+ /**
+- * Стили интерфейса — те же, что на Android, с теми же названиями. Ключи
+- * совпадают с андроидными индексами `ElementStyleMode`, поэтому смысл
+- * сохранённого значения на обеих платформах одинаковый.
++ * Legacy style vocabulary retained for source compatibility. Production
++ * NimboAppShell always provides the universal surface style.
+  */
+ /** Native hosts reserve their own navigation safe area. */
+ internal val LocalNimboContentBottom = staticCompositionLocalOf { 116.dp }
++internal val LocalNimboContentTop = staticCompositionLocalOf { 36.dp }
+ 
+ internal enum class NimboElementStyle(
+     val key: String,
+@@ -182,7 +182,7 @@
+     val Red: Color @Composable get() = LocalNimboColors.current.red
+ }
+ 
+-internal val NimboTitleStyle: TextStyle @Composable get() = TextStyle(
++internal val NimboTitleStyle: TextStyle @Composable get() = TextStyle(fontFamily = NimboTypography.heading, 
+     color = NimboPalette.Text,
+     fontSize = 28.sp,
+     lineHeight = 32.sp,
+@@ -190,14 +190,14 @@
+     letterSpacing = (-0.6).sp
+ )
+ 
+-internal val NimboSectionTitleStyle: TextStyle @Composable get() = TextStyle(
++internal val NimboSectionTitleStyle: TextStyle @Composable get() = TextStyle(fontFamily = NimboTypography.heading, 
+     color = NimboPalette.Text,
+     fontSize = 17.sp,
+     lineHeight = 23.sp,
+     fontWeight = FontWeight.SemiBold
+ )
+ 
+-internal val NimboBodyStyle: TextStyle @Composable get() = TextStyle(
++internal val NimboBodyStyle: TextStyle @Composable get() = TextStyle(fontFamily = NimboTypography.body, 
+     color = NimboPalette.TextSecondary,
+     fontSize = 15.sp,
+     lineHeight = 20.sp,
+@@ -485,7 +485,7 @@
+         androidx.compose.foundation.text.BasicText(
+             text = label,
+             maxLines = 1,
+-            style = TextStyle(
++            style = TextStyle(fontFamily = NimboTypography.body, 
+                 color = NimboPalette.Text,
+                 fontSize = 14.sp,
+                 lineHeight = 20.sp,
+@@ -615,7 +615,7 @@
+                 ) else Modifier
+             )
+             .padding(horizontal = 13.dp, vertical = 9.dp),
+-        style = TextStyle(
++        style = TextStyle(fontFamily = NimboTypography.body, 
+             color = if (selected) NimboPalette.Accent else NimboPalette.TextSecondary,
+             fontSize = 13.sp,
+             fontWeight = FontWeight.Bold
+@@ -724,7 +724,7 @@
+             Column(modifier = Modifier.weight(1f)) {
+                 androidx.compose.foundation.text.BasicText(
+                     title,
+-                    style = TextStyle(
++                    style = TextStyle(fontFamily = NimboTypography.body, 
+                         color = NimboPalette.Text,
+                         fontSize = 15.sp,
+                         fontWeight = FontWeight.SemiBold
+@@ -742,7 +742,7 @@
+                 // Пока список свёрнут, выбранное значение — единственное, что о
+                 // нём известно, поэтому оно стоит в самой строке.
+                 selected?.title ?: "—",
+-                style = TextStyle(
++                style = TextStyle(fontFamily = NimboTypography.body, 
+                     color = NimboPalette.Accent,
+                     fontSize = 14.sp,
+                     fontWeight = FontWeight.Bold
+@@ -752,7 +752,7 @@
+             androidx.compose.foundation.text.BasicText(
+                 "›",
+                 modifier = Modifier.graphicsLayer { rotationZ = chevron },
+-                style = TextStyle(color = NimboPalette.TextSecondary, fontSize = 17.sp)
++                style = TextStyle(fontFamily = NimboTypography.body, color = NimboPalette.TextSecondary, fontSize = 17.sp)
+             )
+         }
+ 
+@@ -782,7 +782,7 @@
+                         Column(modifier = Modifier.weight(1f)) {
+                             androidx.compose.foundation.text.BasicText(
+                                 option.title,
+-                                style = TextStyle(
++                                style = TextStyle(fontFamily = NimboTypography.body, 
+                                     color = if (active) NimboPalette.Accent else NimboPalette.Text,
+                                     fontSize = 15.sp,
+                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+@@ -798,7 +798,7 @@
+                         if (active) {
+                             androidx.compose.foundation.text.BasicText(
+                                 "✓",
+-                                style = TextStyle(
++                                style = TextStyle(fontFamily = NimboTypography.body, 
+                                     color = NimboPalette.Accent,
+                                     fontSize = 17.sp,
+                                     fontWeight = FontWeight.Bold
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboHomeScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboHomeScreen.kt
+@@ -70,30 +70,10 @@
+     var expanded by androidx.compose.runtime.saveable.rememberSaveable(state.activeProfileName) { mutableStateOf(false) }
+     androidx.compose.foundation.lazy.LazyColumn(
+         modifier = Modifier.fillMaxSize().nimboScreenPadding(),
+-        contentPadding = PaddingValues(top = 44.dp, bottom = LocalNimboContentBottom.current),
++        contentPadding = PaddingValues(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current),
+         verticalArrangement = Arrangement.spacedBy(16.dp)
+     ) {
+-        item {
+-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    BasicText("nimbo", style = NimboTitleStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold))
+-                    BasicText("v${state.appVersion}", maxLines = 1, style = NimboBodyStyle.copy(
+-                        color = NimboPalette.TextSecondary, fontSize = 11.sp))
+-                }
+-                val dark = LocalNimboDark.current
+-                Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
+-                    .background(NimboPalette.Surface).semantics { contentDescription = "Переключить тему" }
+-                    .clickable(role = Role.Button) { actions.onSetAppearance("themeMode", if (dark) "light" else "dark") }, contentAlignment = Alignment.Center) {
+-                    Icon(Icons.Default.DarkMode, null, Modifier.size(20.dp), tint = NimboPalette.Text)
+-                }
+-                Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
+-                    .background(NimboPalette.Surface).semantics { contentDescription = "Добавить" }
+-                    .clickable(role = Role.Button, onClick = actions.onAddProfile), contentAlignment = Alignment.Center) {
+-                    NimboIcon(NimboIconName.ADD, Modifier.size(22.dp))
+-                }
+-            }
+-        }
++        item { HomeHeader(state, actions) }
+         item { NimboConnectionPanel(state, actions) }
+         item {
+             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+@@ -119,6 +99,45 @@
+     }
+ }
+ 
++@Composable
++private fun HomeHeader(state: NimboUiState, actions: NimboUiActions) {
++    val dark = LocalNimboDark.current
++    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
++    val controls: @Composable () -> Unit = {
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
++                .background(NimboPalette.Surface).semantics { contentDescription = "Переключить тему" }
++                .clickable(role = Role.Button) { actions.onSetAppearance("themeMode", if (dark) "light" else "dark") }, contentAlignment = Alignment.Center) {
++                Icon(Icons.Default.DarkMode, null, Modifier.size(20.dp), tint = NimboPalette.Text)
++            }
++            Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
++                .background(NimboPalette.Surface).semantics { contentDescription = "Добавить" }
++                .clickable(role = Role.Button, onClick = actions.onAddProfile), contentAlignment = Alignment.Center) {
++                NimboIcon(NimboIconName.ADD, Modifier.size(22.dp))
++            }
++        }
++    }
++    val brand: @Composable (Modifier) -> Unit = { modifier ->
++        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
++            BasicText("nimbo", style = NimboTitleStyle.copy(fontSize = (28f / fontScale.coerceAtLeast(1f)).sp, lineHeight = (34f / fontScale.coerceAtLeast(1f)).sp, fontWeight = FontWeight.Bold))
++            BasicText("v${state.appVersion.removePrefix("v").replace("-beta.", " β")}", style = NimboBodyStyle.copy(fontSize = 11.sp, lineHeight = 14.sp))
++        }
++    }
++    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
++        if (maxWidth < (170 + 25 * fontScale).dp) {
++            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                brand(Modifier.fillMaxWidth())
++                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { controls() }
++            }
++        } else {
++            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                brand(Modifier.weight(1f))
++                controls()
++            }
++        }
++    }
++}
++
+ internal val NimboUiState.showHomeSpeedMonitor: Boolean
+     get() = vpnState == "connected" && showSpeedWidget
+ 
+@@ -140,6 +159,24 @@
+         BasicText(label, style = NimboBodyStyle.copy(fontSize = 12.sp))
+         BasicText(value, style = NimboSectionTitleStyle.copy(fontSize = 23.sp, lineHeight = 29.sp,
+             fontWeight = FontWeight.Medium, color = if (secondary) NimboPalette.TextSecondary else NimboPalette.Text))
++    }
++}
++
++@Composable
++private fun HomeMetricPair(firstLabel: String, firstValue: String, secondLabel: String, secondValue: String) {
++    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
++    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
++        if (maxWidth < (280 * fontScale).dp) {
++            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                ChartMetric(firstLabel, firstValue)
++                ChartMetric(secondLabel, secondValue, secondary = true)
++            }
++        } else {
++            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                ChartMetric(firstLabel, firstValue, Modifier.weight(1f))
++                ChartMetric(secondLabel, secondValue, Modifier.weight(1f), secondary = true)
++            }
++        }
+     }
+ }
+ 
+@@ -159,10 +196,7 @@
+                 BasicText("Скорость соединения", style = NimboSectionTitleStyle.copy(fontSize = 15.sp))
+                 BasicText("Последние измерения", style = NimboBodyStyle.copy(fontSize = 11.sp))
+             }
+-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-                ChartMetric("↓ Загрузка", formatSpeed(downloadSpeed), Modifier.weight(1f))
+-                ChartMetric("↑ Отдача", formatSpeed(uploadSpeed), Modifier.weight(1f), secondary = true)
+-            }
++            HomeMetricPair("↓ Загрузка", formatSpeed(downloadSpeed), "↑ Отдача", formatSpeed(uploadSpeed))
+             SpeedChartCanvas(samples, Modifier.fillMaxWidth().height(92.dp))
+             ChartAxis()
+         }
+@@ -233,10 +267,7 @@
+     MonitorPanel(Modifier.fillMaxWidth()) {
+         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+             BasicText("Память приложения", style = NimboSectionTitleStyle.copy(fontSize = 15.sp))
+-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-                ChartMetric("Сейчас", "$memoryMb МБ", Modifier.weight(1f))
+-                ChartMetric("Пик на графике", "${maxOf(memoryMb, samples.maxOrNull() ?: memoryMb)} МБ", Modifier.weight(1f), secondary = true)
+-            }
++            HomeMetricPair("Сейчас", "$memoryMb МБ", "Пик на графике", "${maxOf(memoryMb, samples.maxOrNull() ?: memoryMb)} МБ")
+             Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                 for (fraction in listOf(0f, .5f, 1f)) drawLine(grid, Offset(0f, size.height * fraction), Offset(size.width, size.height * fraction), strokeWidth = 1f)
+                 if (!hasMeasuredHistory(samples.size)) return@Canvas
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboModulesScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboModulesScreen.kt
+@@ -33,7 +33,7 @@
+         return
+     }
+     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Маршрутизация") { actions.onOpenScreen(NimboScreen.ROUTING.wireName) }
+         NimboPageHeading("Модули") {
+             NimboSettingsInfo("Модули", "Свои правила поверх профиля: домены и адреса напрямую, через VPN или в блок. Правила модуля применяются раньше правил профиля.")
+@@ -86,7 +86,7 @@
+     val focusManager = LocalFocusManager.current
+     val resolvedName = name.trim().ifBlank { parsed.name?.trim().orEmpty() }.ifBlank { "Без названия" }
+     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Модули") {
+             focusManager.clearFocus()
+             if (dirty) confirmDiscard = true else onCancel()
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboNotifications.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboNotifications.kt
+@@ -70,7 +70,7 @@
+     var confirmClear by remember { mutableStateOf(false) }
+     val visible = state.notifications.filter { filter == null || it.kind == filter }
+     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Настройки") { actions.onOpenScreen(NimboScreen.SETTINGS.wireName) }
+         NimboPageHeading("Уведомления")
+         NimboSurface(Modifier.fillMaxWidth(), cornerRadius = 18.dp, padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentation.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentation.kt
+@@ -32,8 +32,7 @@
+     running -> "…"
+     raw == null -> "— ms"
+     raw < 0 -> "×"
+-    else -> (if (normalizePingProtocol(protocol) == "nimbo") "≈" else "") +
+-        "${pingDisplayValue(raw, protocol)} ms"
++    else -> "${pingDisplayValue(raw, protocol)} ms"
+ }
+ 
+ internal fun normalizePingProtocol(value: String): String = when (value) {
+@@ -107,7 +106,7 @@
+                 }
+             }
+             if (display == "both") {
+-                BasicText(label, style = TextStyle(color = foreground, fontSize = 13.sp))
++                BasicText(label, style = TextStyle(fontFamily = NimboTypography.body, color = foreground, fontSize = 13.sp))
+             }
+         }
+     }
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboProfilesScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboProfilesScreen.kt
+@@ -53,7 +53,7 @@
+     val showServers = expanded || query.isNotBlank() || favoritesOnly
+     androidx.compose.foundation.lazy.LazyColumn(
+         modifier = Modifier.fillMaxSize().nimboScreenPadding(),
+-        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 44.dp, bottom = LocalNimboContentBottom.current),
++        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current),
+         verticalArrangement = Arrangement.spacedBy(12.dp)
+     ) {
+         item {
+@@ -150,7 +150,7 @@
+                     "Авто — лучший доступный",
+                     maxLines = 2,
+                     overflow = TextOverflow.Ellipsis,
+-                    style = TextStyle(
++                    style = TextStyle(fontFamily = NimboTypography.body, 
+                         color = NimboPalette.Accent,
+                         fontSize = 16.sp,
+                         lineHeight = 22.sp,
+@@ -166,7 +166,7 @@
+             }
+             BasicText(
+                 if (searching) "…" else if (autoSelected) "✓" else "›",
+-                style = TextStyle(color = NimboPalette.Accent, fontSize = 20.sp)
++                style = TextStyle(fontFamily = NimboTypography.body, color = NimboPalette.Accent, fontSize = 20.sp)
+             )
+         }
+     }
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingProfilesScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingProfilesScreen.kt
+@@ -34,7 +34,7 @@
+         return
+     }
+     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Маршрутизация") { actions.onOpenScreen(NimboScreen.ROUTING.wireName) }
+         NimboPageHeading("Профили") {
+             NimboSettingsInfo("Профили маршрутизации", "Готовые наборы правил. Модули добавляются поверх выбранного профиля. Правки сохраняются отдельно, чтобы встроенные наборы можно было восстановить.")
+@@ -96,7 +96,7 @@
+     val dirty = draft != profile
+     val save = { focusManager.clearFocus(); onSave(draft) }
+     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Профили") {
+             focusManager.clearFocus()
+             if (dirty) confirmDiscard = true else onCancel()
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingScreen.kt
+@@ -14,7 +14,7 @@
+ @Composable
+ internal fun NimboRoutingScreen(state: NimboUiState, actions: NimboUiActions) {
+     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+-        .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         NimboSettingsBack("Настройки") { actions.onOpenScreen(NimboScreen.SETTINGS.wireName) }
+         NimboPageHeading("Маршрутизация") {
+             NimboSettingsInfo("Маршрутизация", "Изменения применяются при следующем подключении. На iOS доступны правила по доменам и адресам; выбор приложений ограничен системой.")
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboScreen.kt
+@@ -8,7 +8,7 @@
+ ) {
+     HOME("home", "Главная", "Главная", "ϟ"),
+     PROFILES("profiles", "Профили", "Профили", "◉"),
+-    STATS("stats", "Статистика", "Статистика", "▤"),
++    STATS("stats", "Активность", "Активность", "▤"),
+     SETTINGS("settings", "Настройки", "Настройки", "⚙"),
+ 
+     /**
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboSettingsScreen.kt
+@@ -28,6 +28,7 @@
+ import androidx.compose.ui.text.input.KeyboardType
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.Dialog
++import kotlin.math.roundToInt
+ 
+ private enum class SettingsTab(val title: String, val icon: NimboIconName) {
+     GENERAL("Общие", NimboIconName.SETTINGS),
+@@ -46,7 +47,7 @@
+     key(tab) {
+         Column(
+             Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+-                .padding(top = 44.dp, bottom = LocalNimboContentBottom.current).nimboScreenPadding(),
++                .padding(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current).nimboScreenPadding(),
+             verticalArrangement = Arrangement.spacedBy(12.dp)
+         ) {
+             val selected = tab
+@@ -59,6 +60,11 @@
+                     }
+                 }
+                 SettingsSection("Подключение") {
++                    actions.onOpenCoreSettings?.let { openCoreSettings ->
++                        SettingsRow(NimboIconName.CONNECTION, "Ядро VPN",
++                            "Выбор для следующего подключения", showDivider = true,
++                            onClick = openCoreSettings)
++                    }
+                     SettingsRow(NimboIconName.PING, "Пинг серверов",
+                         value = "${pingMethodTitle(state.pingProtocol)} · ${state.pingTimeoutMs / 1000.0} с",
+                         showDivider = true, onClick = { tab = SettingsTab.LATENCY })
+@@ -127,30 +133,14 @@
+ @Composable
+ private fun AppearancePage(state: NimboUiState, actions: NimboUiActions) {
+     NimboAppearanceDetails(state, actions)
+-    SettingsSection("Оформление") {
+-        NimboSettingsSelector("Стиль интерфейса", NimboElementStyle.entries.map {
+-            NimboDropdownOption(it.key, it.title, it.subtitle)
+-        }, state.elementStyle) { actions.onSetAppearance("elementStyle", it) }
+-        SettingsDivider()
+-        NimboSettingsSelector("Стиль подключения", listOf(
+-            NimboDropdownOption("classic", "Классический"), NimboDropdownOption("compact", "Компактный")
+-        ), state.connectStyle) { actions.onSetAppearance("connectStyle", it) }
+-    }
+-    SettingsSection("Фон и анимация") {
+-        AppearanceToggle("Движение фона", state.backgroundMotion, info = "Выключите, чтобы фон замер и экономил батарею") {
+-            actions.onSetAppearance("backgroundMotion", it.toString())
+-        }
+-        AppearanceToggle("Статусные частицы", state.statusParticles, info = "События подключения и отключения") {
+-            actions.onSetAppearance("statusParticles", it.toString())
+-        }
++    SettingsSection("Главная") {
++        AppearanceToggle("Компактная кнопка подключения", state.connectStyle == "compact",
++            info = "Широкая кнопка вместо круглой на главном экране") {
++            actions.onSetAppearance("connectStyle", if (it) "compact" else "classic")
++        }
++    }
++    SettingsSection("Движение") {
+         AppearanceToggle("Анимация значков", state.navIconMotion) { actions.onSetAppearance("navIconMotion", it.toString()) }
+-        NimboSettingsSelector("Анимация фона", BackgroundStyleChoice.entries.mapIndexed { index, choice ->
+-            NimboDropdownOption(index.toString(), choice.title)
+-        }, state.backgroundStyle.toString()) { actions.onSetAppearance("backgroundStyle", it) }
+-        SettingsDivider()
+-        NimboSettingsSelector("Цвет фона", BackgroundPaletteChoice.entries.mapIndexed { index, choice ->
+-            NimboDropdownOption(index.toString(), choice.title)
+-        }, state.backgroundPalette.toString()) { actions.onSetAppearance("backgroundPalette", it) }
+     }
+ }
+ 
+@@ -170,7 +160,7 @@
+     }
+     SettingsSection("Проверка") {
+         NimboSettingsSelector("Метод", listOf(
+-            NimboDropdownOption("nimbo", "Nimbo Ping", "Проверяет каждый сервер отдельно без переключения VPN. ≈ — оценка HTTP GET ÷ 3,3, а не точное RTT."),
++            NimboDropdownOption("nimbo", "Nimbo Ping", "Проверяет каждый сервер отдельно без переключения VPN. Значение — оценка HTTP GET ÷ 3,3, а не точное RTT."),
+             NimboDropdownOption("tcp", "TCP до узла", "Время установления соединения с портом сервера"),
+             NimboDropdownOption("http_get", "HTTP GET", "Полное время GET к контрольному URL через активный VPN. Прямое соединение не подставляется."),
+             NimboDropdownOption("http_head", "HTTP HEAD", "Полное время получения заголовков через активный VPN"),
+@@ -185,6 +175,8 @@
+         }, state.pingTimeoutMs.toString(), subtitle = "Время ожидания в секундах. Результат пинга отображается в миллисекундах.") {
+             actions.onSetPing("timeoutMs", it)
+         }
++        SettingsDivider()
++        PingTimeoutInput(state.pingTimeoutMs, actions)
+         SettingsDivider()
+         NimboSettingsSelector("Отображение", listOf(
+             NimboDropdownOption("numeric", "Цифры (мс)"), NimboDropdownOption("bars", "Шкала"),
+@@ -201,6 +193,40 @@
+         }
+         SettingsDivider()
+         CustomPingUrlRow(state, actions)
++    }
++}
++
++/** UI seconds are converted once at the storage/service boundary. */
++internal fun pingTimeoutMillisFromSeconds(value: String): Int? {
++    val seconds = value.trim().replace(',', '.').toDoubleOrNull() ?: return null
++    if (!seconds.isFinite() || seconds !in 1.0..10.0) return null
++    return (seconds * 1000).roundToInt()
++}
++
++@Composable
++private fun PingTimeoutInput(timeoutMs: Int, actions: NimboUiActions) {
++    var seconds by remember(timeoutMs) { mutableStateOf((timeoutMs / 1000.0).toString().removeSuffix(".0")) }
++    val millis = pingTimeoutMillisFromSeconds(seconds)
++    val focus = LocalFocusManager.current
++    val save = {
++        millis?.let { actions.onSetPing("timeoutMs", it.toString()) }
++        focus.clearFocus()
++    }
++    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++        BasicText("Свой таймаут · секунды", style = NimboBodyStyle.copy(color = NimboPalette.Text))
++        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            BasicTextField(seconds, { seconds = it.take(8) },
++                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
++                    .semantics { contentDescription = "Таймаут в секундах" }
++                    .nimboControlSurface(RoundedCornerShape(12.dp)).padding(12.dp),
++                singleLine = true, textStyle = NimboBodyStyle.copy(color = NimboPalette.Text),
++                cursorBrush = SolidColor(NimboPalette.Accent),
++                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
++                keyboardActions = KeyboardActions(onDone = { if (millis != null) save() }))
++            NimboIconButton(NimboIconName.SAVE, Modifier.size(44.dp).semantics { contentDescription = "Сохранить таймаут" },
++                enabled = millis != null, onClick = save)
++        }
++        BasicText(if (millis == null) "Введите от 1 до 10 секунд" else "От 1 до 10 с. Пинг отображается в мс.", style = NimboBodyStyle)
+     }
+ }
+ 
+@@ -339,7 +365,7 @@
+                 BasicText(title, style = NimboBodyStyle.copy(color = NimboPalette.Text))
+                 if (!value.isNullOrBlank()) BasicText(value, style = NimboBodyStyle)
+             }
+-            if (onClick != null) BasicText("›", style = NimboBodyStyle)
++            if (onClick != null && subtitle.isNullOrBlank()) BasicText("›", style = NimboBodyStyle)
+         }
+         if (!subtitle.isNullOrBlank()) NimboSettingsInfo(title, subtitle)
+     }
+@@ -356,7 +382,7 @@
+ 
+ @Composable
+ internal fun NimboSettingsBack(title: String, onClick: () -> Unit) {
+-    NimboSettingsAction("‹ $title", onClick = onClick)
++    NimboSettingsAction("‹ $title", modifier = Modifier.nimboControlSurface(RoundedCornerShape(12.dp)), onClick = onClick)
+ }
+ 
+ @Composable
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStatsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStatsScreen.kt
+@@ -29,10 +29,10 @@
+     val summary = trafficSummary(state)
+     LazyColumn(
+         modifier = Modifier.fillMaxSize().nimboScreenPadding(),
+-        contentPadding = PaddingValues(top = 36.dp, bottom = LocalNimboContentBottom.current),
++        contentPadding = PaddingValues(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current),
+         verticalArrangement = Arrangement.spacedBy(12.dp)
+     ) {
+-        item("heading") { NimboPageHeading("Статистика", "Трафик и история подключений") }
++        item("heading") { NimboPageHeading("Активность", "Трафик и история подключений") }
+         item("summary") {
+             NimboSurface(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStylePreview.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStylePreview.kt
+@@ -80,7 +80,7 @@
+         BasicText(
+             style.title,
+             maxLines = 1,
+-            style = TextStyle(
++            style = TextStyle(fontFamily = NimboTypography.body, 
+                 color = if (selected) NimboPalette.Text else NimboPalette.Text.copy(alpha = 0.86f),
+                 fontSize = 14.sp,
+                 fontWeight = FontWeight.Bold
+@@ -89,7 +89,7 @@
+         BasicText(
+             style.subtitle,
+             maxLines = 1,
+-            style = TextStyle(color = NimboPalette.TextSecondary, fontSize = 11.sp)
++            style = TextStyle(fontFamily = NimboTypography.body, color = NimboPalette.TextSecondary, fontSize = 11.sp)
+         )
+     }
+ }
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboTypography.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboTypography.kt
+@@ -0,0 +1,35 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import org.jetbrains.compose.resources.Font
++import com.danila.nimbo.shared.resources.*
++
++/** Full Cyrillic/Latin TTFs from the approved preview, bundled for offline rendering. */
++internal object NimboTypography {
++    val body: FontFamily @Composable get() = nimboPlatformFontFamily(false)
++    val heading: FontFamily @Composable get() = nimboPlatformFontFamily(true)
++}
++
++@Composable
++internal expect fun nimboPlatformFontFamily(heading: Boolean): FontFamily
++
++/** Android/desktop package these via Compose resources. iOS shares the native app TTFs. */
++internal object NimboResourceTypography {
++    val body: FontFamily
++        @Composable get() = FontFamily(
++            Font(Res.font.golos_regular, FontWeight.Normal),
++            Font(Res.font.golos_medium, FontWeight.Medium),
++            Font(Res.font.golos_semibold, FontWeight.SemiBold),
++            Font(Res.font.golos_bold, FontWeight.Bold)
++        )
++    val heading: FontFamily
++        @Composable get() = FontFamily(
++            Font(Res.font.manrope_regular, FontWeight.Normal),
++            Font(Res.font.manrope_medium, FontWeight.Medium),
++            Font(Res.font.manrope_semibold, FontWeight.SemiBold),
++            Font(Res.font.manrope_bold, FontWeight.Bold),
++            Font(Res.font.manrope_extrabold, FontWeight.ExtraBold)
++        )
++}
+--- a/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboUniversalComponents.kt
++++ b/shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboUniversalComponents.kt
+@@ -3,6 +3,8 @@
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+@@ -25,14 +27,20 @@
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.graphics.SolidColor
+ import androidx.compose.ui.graphics.luminance
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.graphics.vector.PathParser
++import androidx.compose.ui.semantics.ProgressBarRangeInfo
++import androidx.compose.ui.semantics.progressBarRangeInfo
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.testTag
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.semantics.stateDescription
++import androidx.compose.ui.text.rememberTextMeasurer
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -126,16 +134,30 @@
+ @Composable
+ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) {
+     val connected = state.vpnState == "connected"
++    val interactionSource = remember { MutableInteractionSource() }
++    val pressed by interactionSource.collectIsPressedAsState()
++    val motion = rememberNimboConnectionMotion(connected, state.connectionBusy, pressed, enabled = state.navIconMotion)
+     val actionLabel = if (connected) "Отключить" else if (state.connectionBusy) "Подождите…" else "Подключить"
+     val toggle = { if (state.servers.isEmpty() && !connected) actions.onAddProfile() else actions.onToggleVpn() }
+     Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+             Box(Modifier.size(5.dp).clip(CircleShape).background(if (connected) NimboPalette.Accent else NimboPalette.TextTertiary))
+-            BasicText(if (connected) "СОЕДИНЕНИЕ УСТАНОВЛЕНО" else "ВАШЕ СОЕДИНЕНИЕ",
+-                style = NimboBodyStyle.copy(fontSize = 10.sp))
++            BasicText(if (connected) "VPN АКТИВЕН" else "ВАШЕ СОЕДИНЕНИЕ",
++                style = NimboBodyStyle.copy(fontSize = 10.sp, textAlign = TextAlign.Center))
+         }
+         Spacer(Modifier.height(10.dp))
+-        BasicText(state.connectionTitle, style = NimboSectionTitleStyle.copy(fontSize = 25.sp, lineHeight = 31.sp, textAlign = TextAlign.Center))
++        BoxWithConstraints(Modifier.fillMaxWidth()) {
++            val density = LocalDensity.current
++            val measurer = rememberTextMeasurer()
++            val titleStyle = NimboSectionTitleStyle.copy(fontSize = 25.sp, lineHeight = 31.sp, textAlign = TextAlign.Center)
++            // Respect large text while keeping whole words intact on a narrow phone.
++            val widestWord = remember(state.connectionTitle, titleStyle, measurer) {
++                state.connectionTitle.split(' ').maxOf { measurer.measure(it, titleStyle, softWrap = false).size.width }
++            }
++            val available = with(density) { maxWidth.toPx() }
++            val fit = if (widestWord > available) (available / widestWord).coerceAtMost(1f) * .98f else 1f
++            BasicText(state.connectionTitle, Modifier.fillMaxWidth(), style = titleStyle.copy(fontSize = 25.sp * fit, lineHeight = 31.sp * fit))
++        }
+         Spacer(Modifier.height(5.dp))
+         BasicText(when {
+             connected -> "Ваш трафик идёт через выбранный сервер"
+@@ -145,22 +167,45 @@
+         }, style = NimboBodyStyle.copy(fontSize = 12.sp, textAlign = TextAlign.Center))
+         Spacer(Modifier.height(24.dp))
+         if (state.connectStyle == "compact") {
+-            NimboPrimaryAction(actionLabel, toggle, Modifier.fillMaxWidth().padding(horizontal = 24.dp), !state.connectionBusy, state.connectionIcon)
++            val fill = NimboPalette.Accent
++            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
++                .graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value }
++                .clip(RoundedCornerShape(20.dp)).background(fill)
++                .semantics { contentDescription = actionLabel }
++                .clickable(enabled = !state.connectionBusy, role = Role.Button,
++                    interactionSource = interactionSource, indication = null, onClick = toggle)
++                .padding(horizontal = 20.dp, vertical = 14.dp),
++                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                val ink = if (fill.luminance() > .5f) Color(0xFF202020) else Color.White
++                NimboIcon(state.connectionIcon, Modifier.size(24.dp), ink)
++                BasicText(actionLabel, Modifier.weight(1f), style = NimboBodyStyle.copy(
++                    color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
++                if (state.connectionBusy) NimboBusyCaption(NimboBusyKind.CONNECTION, rotate = state.navIconMotion)
++            }
+         } else {
+             val fill = NimboPalette.Accent
+-            Box(Modifier.size(132.dp).border(1.dp, NimboPalette.Border, CircleShape).padding(7.dp)
+-                .clip(CircleShape).background(fill)
+-                .semantics { contentDescription = actionLabel }
+-                .clickable(enabled = !state.connectionBusy, role = Role.Button, onClick = toggle), contentAlignment = Alignment.Center) {
+-                NimboIcon(state.connectionIcon, Modifier.size(if (connected) 56.dp else 34.dp),
+-                    tint = if (fill.luminance() > .5f) Color(0xFF202020) else Color.White)
++            Box(Modifier.size(132.dp).graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value }
++                .border(1.dp, NimboPalette.Border, CircleShape), contentAlignment = Alignment.Center) {
++                NimboConnectionHalo(motion, fill, Modifier.fillMaxSize())
++                Box(Modifier.fillMaxSize().padding(7.dp).clip(CircleShape).background(fill)
++                    .semantics { contentDescription = actionLabel }
++                    .clickable(enabled = !state.connectionBusy, role = Role.Button,
++                        interactionSource = interactionSource, indication = null, onClick = toggle), contentAlignment = Alignment.Center) {
++                    NimboIcon(state.connectionIcon, Modifier.size(if (connected) 56.dp else 34.dp)
++                        .graphicsLayer { scaleX = motion.iconScale.value; scaleY = motion.iconScale.value },
++                        tint = if (fill.luminance() > .5f) Color(0xFF202020) else Color.White)
++                }
+             }
+         }
+         Spacer(Modifier.height(14.dp))
+         if (state.vpnState == "preparing" || state.vpnState == "connecting") {
+             NimboBusyCaption(NimboBusyKind.CONNECTION, rotate = state.navIconMotion)
+         } else {
+-            BasicText(if (connected) "Нажмите, чтобы отключить" else "Нажмите, чтобы подключиться",
++            BasicText(when {
++                connected -> listOf(state.connectionDuration, "Нажмите, чтобы отключить").filter(String::isNotBlank).joinToString(" · ")
++                state.vpnState == "disconnecting" -> "Дождитесь отключения"
++                else -> "Нажмите, чтобы подключиться"
++            },
+                 style = NimboBodyStyle.copy(fontSize = 11.sp, textAlign = TextAlign.Center))
+         }
+         Spacer(Modifier.height(18.dp))
+@@ -176,8 +221,9 @@
+                 BasicText(withoutFlagEmoji(selected?.name ?: state.activeServerName), style = NimboBodyStyle.copy(color = NimboPalette.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp))
+                 BasicText(listOf(state.activeProfileName.takeIf { state.profileCount > 0 }, selected?.connectionLabel).filterNotNull().joinToString(" · "),
+                     style = NimboBodyStyle.copy(fontSize = 11.sp))
+-            }
+-            if (selected != null) NimboPingBadge(selected, quiet = true)
++                if (selected != null && LocalDensity.current.fontScale > 1.3f) NimboPingBadge(selected, quiet = true)
++            }
++            if (selected != null && LocalDensity.current.fontScale <= 1.3f) NimboPingBadge(selected, quiet = true)
+             BasicText("›", style = NimboSectionTitleStyle)
+         }
+         if (state.vpnState == "failed" && !state.errorMessage.isNullOrBlank()) {
+@@ -209,12 +255,12 @@
+ internal fun NimboSubscriptionHeader(state: NimboUiState, actions: NimboUiActions, expanded: Boolean, onToggle: () -> Unit) {
+     var info by remember(state.activeProfileName) { mutableStateOf(false) }
+     if (info) NimboSubscriptionInfo(state, actions) { info = false }
+-    NimboSurface(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
++    NimboSurface(Modifier.fillMaxWidth().testTag("subscription-card")
++        .semantics { stateDescription = if (expanded) "Серверы показаны" else "Серверы скрыты" },
++        padding = PaddingValues(14.dp), onClick = onToggle) {
+         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+             Row(verticalAlignment = Alignment.CenterVertically) {
+-                Row(Modifier.weight(1f).heightIn(min = 48.dp)
+-                    .semantics { stateDescription = if (expanded) "Серверы показаны" else "Серверы скрыты" }
+-                    .clickable(role = Role.Button, onClick = onToggle),
++                Row(Modifier.weight(1f).heightIn(min = 48.dp).testTag("subscription-header"),
+                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(NimboPalette.Accent), contentAlignment = Alignment.Center) {
+                         BasicText(state.activeProfileName.trim().take(2).uppercase(), style = NimboSectionTitleStyle.copy(color = if (NimboPalette.Accent.luminance() > .5f) Color(0xFF202020) else Color.White))
+@@ -239,6 +285,15 @@
+                     BasicText(state.profileExpiryLabel, style = NimboBodyStyle.copy(fontSize = 12.sp))
+                 }
+             }
++            state.remainingQuotaFraction?.let { remaining ->
++                Box(Modifier.fillMaxWidth().height(2.dp).background(NimboPalette.Border)
++                    .semantics {
++                        contentDescription = "Остаток трафика"
++                        progressBarRangeInfo = ProgressBarRangeInfo(remaining, 0f..1f)
++                    }) {
++                    if (remaining > 0f) Box(Modifier.fillMaxWidth(remaining).height(2.dp).background(NimboPalette.Accent.copy(alpha = .65f)))
++                }
++            }
+             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                 SubscriptionAction(NimboIconName.PING, if (state.pingInProgress) "Проверяем…" else "Пинг", enabled = !state.pingInProgress, onClick = actions.onPingAll)
+                 SubscriptionAction(NimboIconName.REFRESH, "Обновить", onClick = actions.onRefreshProfile)
+@@ -248,34 +303,67 @@
+     }
+ }
+ 
+-@Composable
+-private fun NimboSubscriptionInfo(state: NimboUiState, actions: NimboUiActions, onDismiss: () -> Unit) {
+-    Dialog(onDismissRequest = onDismiss) {
+-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+-            NimboSurface(Modifier.fillMaxWidth().heightIn(max = maxHeight * .9f), padding = PaddingValues(18.dp)) {
+-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-                    Row(verticalAlignment = Alignment.CenterVertically) {
+-                        BasicText("О подписке", Modifier.weight(1f), style = NimboSectionTitleStyle)
+-                        NimboLinkButton(NimboIconName.BACK, "Готово", onDismiss)
++internal val NimboUiState.remainingQuotaFraction: Float?
++    get() = if (profileTrafficTotal > 0) {
++        ((profileTrafficTotal - profileTrafficUsed.coerceAtLeast(0)).coerceAtLeast(0).toDouble() / profileTrafficTotal).toFloat()
++    } else null
++
++@Composable
++internal fun NimboSubscriptionInfo(state: NimboUiState, actions: NimboUiActions, onDismiss: () -> Unit) {
++    NimboSettingsDialog("О подписке", onDismiss) {
++        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
++            Box(Modifier.size(51.dp).clip(RoundedCornerShape(14.dp)).background(NimboPalette.Accent), contentAlignment = Alignment.Center) {
++                BasicText(state.activeProfileName.trim().take(2).uppercase(), style = NimboSectionTitleStyle.copy(
++                    color = if (NimboPalette.Accent.luminance() > .5f) Color(0xFF202020) else Color.White))
++            }
++            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
++                BasicText(state.activeProfileName, style = NimboSectionTitleStyle.copy(fontSize = 20.sp))
++                BasicText("Информация о подписке", style = NimboBodyStyle.copy(fontSize = 12.sp))
++            }
++        }
++        NimboSubscriptionFacts(state)
++        if (state.profileAnnounce.isNotBlank()) {
++            SettingsDivider()
++            androidx.compose.foundation.text.selection.SelectionContainer {
++                BasicText(state.profileAnnounce, style = NimboBodyStyle)
++            }
++        }
++        SettingsDivider()
++        state.supportUrl?.takeIf(String::isNotBlank)?.let { url ->
++            NimboLinkButton(NimboIconName.SUPPORT, "Поддержка") { actions.onOpenUrl(url) }
++        }
++        state.websiteUrl?.takeIf(String::isNotBlank)?.let { url ->
++            NimboLinkButton(NimboIconName.SITE, "Сайт провайдера") { actions.onOpenUrl(url) }
++        }
++        NimboLinkButton(NimboIconName.SETTINGS, "Настройки подписки") { onDismiss(); actions.onOpenProfileSettings() }
++    }
++}
++
++/** Facts are provider-backed; unknown quota and expiry never become demo numbers. */
++@Composable
++internal fun NimboSubscriptionFacts(state: NimboUiState) {
++    val facts = listOf(
++        Triple(NimboIconName.STATS, state.profileTrafficLabel.ifBlank { "Нет данных" }, "Трафик подписки"),
++        Triple(NimboIconName.INFO, state.profileExpiryLabel.ifBlank { "Не указан" }, "Срок действия"),
++        Triple(NimboIconName.LIST, serverCountLabel(state.serverCount), "Доступные серверы"),
++        Triple(NimboIconName.REFRESH, state.profileUpdatedLabel.ifBlank { "Ещё не обновлялась" }, "Последнее обновление")
++    )
++    val fontScale = LocalDensity.current.fontScale
++    BoxWithConstraints(Modifier.fillMaxWidth()) {
++        val columns = if (maxWidth >= (260 * fontScale).dp) 2 else 1
++        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
++            facts.chunked(columns).forEach { row ->
++                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
++                    row.forEach { (icon, value, label) ->
++                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
++                            .background(NimboPalette.Control).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                            NimboIcon(icon, Modifier.size(18.dp), NimboPalette.TextSecondary)
++                            BasicText(value, style = NimboBodyStyle.copy(color = NimboPalette.Text, fontWeight = FontWeight.SemiBold))
++                            BasicText(label, style = NimboBodyStyle.copy(fontSize = 12.sp))
++                        }
+                     }
+-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-                        BasicText(state.activeProfileName, style = NimboTitleStyle.copy(fontSize = 22.sp))
+-                        listOf("Трафик" to state.profileTrafficLabel, "Срок действия" to state.profileExpiryLabel, "Обновлено" to state.profileUpdatedLabel).forEach { (title, value) ->
+-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-                                BasicText(title, Modifier.weight(1f), style = NimboBodyStyle)
+-                                BasicText(value.ifBlank { "Нет данных" }, Modifier.weight(1f), style = NimboBodyStyle.copy(color = NimboPalette.Text))
+-                            }
+-                        }
+-                        if (state.profileAnnounce.isNotBlank()) {
+-                            BasicText("От провайдера", style = NimboSectionTitleStyle)
+-                            BasicText(state.profileAnnounce, style = NimboBodyStyle)
+-                        }
+-                        state.supportUrl?.takeIf(String::isNotBlank)?.let { NimboLinkButton(NimboIconName.SUPPORT, "Поддержка") { actions.onOpenUrl(it) } }
+-                        state.websiteUrl?.takeIf(String::isNotBlank)?.let { NimboLinkButton(NimboIconName.SITE, "Сайт провайдера") { actions.onOpenUrl(it) } }
+-                        NimboLinkButton(NimboIconName.SETTINGS, "Настройки подписки") { onDismiss(); actions.onOpenProfileSettings() }
+-                    }
+-                }
+-            }
+-        }
+-    }
+-}
++                }
++            }
++        }
++    }
++}
+--- a/shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentationTest.kt
++++ b/shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentationTest.kt
+@@ -14,8 +14,8 @@
+             assertEquals(990, pingDisplayValue(990, method))
+             assertEquals("990 ms", pingDisplayLabel(990, false, method))
+         }
+-        assertEquals("≈300 ms", pingDisplayLabel(990, false, "nimbo"))
+-        assertEquals("≈0 ms", pingDisplayLabel(0, false, "nimbo"))
++        assertEquals("300 ms", pingDisplayLabel(990, false, "nimbo"))
++        assertEquals("0 ms", pingDisplayLabel(0, false, "nimbo"))
+         assertEquals("×", pingDisplayLabel(-1, false, "nimbo"))
+         assertEquals("— ms", pingDisplayLabel(null, false, "nimbo"))
+         assertEquals("…", pingDisplayLabel(990, true, "nimbo"))
+--- a/shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignTest.kt
++++ b/shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignTest.kt
+@@ -58,10 +58,27 @@
+     }
+ 
+     @Test fun decorativeCaptionsCycleWithoutClaimingCompletion() {
++        assertTrue(NimboBusyKind.CONNECTION.captions.size >= 9)
+         for (kind in NimboBusyKind.entries) {
+             assertTrue(kind.captions.size > 1)
+             assertEquals(busyCaption(kind, 0), busyCaption(kind, kind.captions.size))
+             assertTrue(kind.captions.all { it.isNotBlank() && !it.contains("100%") })
+         }
+     }
++    @Test fun timeoutInputUsesSecondsWithoutChangingMeasurementUnits() {
++        assertEquals(1500, pingTimeoutMillisFromSeconds("1,5"))
++        assertEquals(2750, pingTimeoutMillisFromSeconds("2.75"))
++        assertEquals(10000, pingTimeoutMillisFromSeconds("10"))
++        for (invalid in listOf("", "0", "1000", "10.1", "NaN", "Infinity", "wrong")) {
++            assertEquals(null, pingTimeoutMillisFromSeconds(invalid))
++        }
++        assertEquals("84 ms", pingDisplayLabel(84, false, "tcp"))
++    }
++
++    @Test fun quotaOnlyUsesKnownProviderLimitAndClampsExhaustedTraffic() {
++        assertEquals(null, NimboUiState(profileTrafficUsed = 80).remainingQuotaFraction)
++        assertEquals(.4f, NimboUiState(profileTrafficUsed = 60, profileTrafficTotal = 100).remainingQuotaFraction)
++        assertEquals(0f, NimboUiState(profileTrafficUsed = 120, profileTrafficTotal = 100).remainingQuotaFraction)
++        assertEquals(1f, NimboUiState(profileTrafficUsed = -1, profileTrafficTotal = 100).remainingQuotaFraction)
++    }
+ }
+--- a/shared/src/desktopMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
++++ b/shared/src/desktopMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
+@@ -0,0 +1,8 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.text.font.FontFamily
++
++@Composable
++internal actual fun nimboPlatformFontFamily(heading: Boolean): FontFamily =
++    if (heading) NimboResourceTypography.heading else NimboResourceTypography.body
+--- a/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboPreviewParityTest.kt
++++ b/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboPreviewParityTest.kt
+@@ -0,0 +1,121 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.ui.ImageComposeScene
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.text.TextLayoutResult
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getAllSemanticsNodes
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.use
++import java.io.File
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** Production rendering; fixture values are deliberately confined to this test. */
++class NimboPreviewParityTest {
++    private val fixture = NimboUiState(
++        vpnState = "connected", appearance = NimboAppearance(themeMode = "dark"),
++        profileCount = 1, serverCount = 2, activeProfileName = "NebulaGuard",
++        activeServerName = "Амстердам", activeServerId = "nl", connectionDuration = "00:24:18",
++        servers = listOf(NimboServerUi("nl", "Амстердам", "vless", security = "reality", selected = true, ping = 106),
++            NimboServerUi("de", "Франкфурт — резервный сервер", "trojan", ping = 80)),
++        profileTrafficUsed = 118, profileTrafficTotal = 200, profileTrafficLabel = "118 / 200 ГБ",
++        profileExpiryLabel = "До 30 сентября", profileUpdatedLabel = "09:40",
++        profileAnnounce = "Описание провайдера доступно только в информации о подписке.",
++        supportUrl = "https://provider.example/support", websiteUrl = "https://provider.example",
++        downloadSpeed = 12000000, uploadSpeed = 1000000,
++        speedSamples = listOf(NimboSpeedSample(10000, 1000000), NimboSpeedSample(1000000, 12000000))
++    )
++    private val output = File("build/reports/preview-parity-2026-09-23/shared")
++    private fun ImageComposeScene.settle() { repeat(3) { render(it * 1_000_000_000L).close() } }
++    private fun ImageComposeScene.nodes() = semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = true) }
++    private fun ImageComposeScene.png(): ByteArray = render(4_000_000_000L).use { frame -> frame.encodeToData()!!.use { it.bytes } }
++    private fun save(name: String, bytes: ByteArray) { output.mkdirs(); File(output, "$name.png").writeBytes(bytes) }
++
++    @Test fun retiredPreferencesDoNotChangePixelsButCompactControlDoes() {
++        fun capture(state: NimboUiState): ByteArray = ImageComposeScene(390, 844) {
++            NimboAppShell(NimboScreen.HOME, state, NimboUiActions(), showBottomBar = false)
++        }.use { scene -> scene.settle(); scene.png() }
++        val baseline = capture(fixture)
++        save("390-home-universal", baseline)
++        for (style in listOf("material", "dotted", "signal", "manga")) {
++            val restored = capture(fixture.copy(elementStyle = style,
++                backgroundStyle = 18, backgroundMotion = true, statusParticles = true,
++                appearance = fixture.appearance.copy(brightness = 2f, transparency = 1f, corners = .25f)))
++            assertTrue(baseline.contentEquals(restored), "Old $style preferences changed the universal layout")
++        }
++        val compact = capture(fixture.copy(connectStyle = "compact"))
++        save("390-home-compact", compact)
++        assertTrue(!baseline.contentEquals(compact), "Compact control must change the home layout")
++    }
++
++    @Test fun renderRealPhoneTabletAndSystemLargeTextPages() {
++        for ((width, height, scale) in listOf(Triple(390, 844, 1f), Triple(320, 640, 2f), Triple(768, 1024, 1f))) {
++            for (theme in listOf("light", "dark")) {
++                for (page in listOf(NimboScreen.HOME, NimboScreen.PROFILES, NimboScreen.SETTINGS, NimboScreen.STATS)) {
++                    ImageComposeScene(width, height) {
++                        CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
++                            NimboAppShell(page, fixture.copy(appearance = fixture.appearance.copy(themeMode = theme)),
++                                NimboUiActions(), showBottomBar = false)
++                        }
++                    }.use { scene ->
++                        scene.settle()
++                        save("$width-$theme-text$scale-${page.wireName}", scene.png())
++                        assertTrue(scene.nodes().isNotEmpty())
++                    }
++                }
++            }
++        }
++    }
++
++    @Test fun providerSheetUsesRealFactsAndKeepsCloseOutsideScrollingContent() {
++        for ((width, height, scale) in listOf(Triple(390, 844, 1f), Triple(320, 480, 2f))) {
++            ImageComposeScene(width, height) {
++                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
++                    NimboAppShell(NimboScreen.PROFILES, fixture, NimboUiActions(), showBottomBar = false)
++                }
++            }.use { scene ->
++                scene.settle()
++                scene.nodes().first { "Информация" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
++                    .config[SemanticsActions.OnClick].action!!.invoke()
++                scene.settle()
++                val close = scene.nodes().single {
++                    it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == "Закрыть" } &&
++                        it.config.getOrNull(SemanticsActions.OnClick) != null
++                }.boundsInRoot
++                assertTrue(close.height >= 44 && close.top >= 0 && close.bottom <= height, "Close clipped: $close")
++                assertEquals(.41f, fixture.remainingQuotaFraction)
++                save("$width-text$scale-provider-info", scene.png())
++            }
++        }
++    }
++
++    @Test fun largeTextConnectionHeadingsNeverSplitInsideWords() {
++        for (status in listOf("connected", "connecting", "disconnecting", "failed", "disconnected")) {
++            val state = fixture.copy(vpnState = status)
++            ImageComposeScene(320, 640) {
++                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
++                    NimboAppShell(NimboScreen.HOME, state, NimboUiActions(), showBottomBar = false)
++                }
++            }.use { scene ->
++                scene.settle()
++                val node = scene.nodes().single {
++                    it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == state.connectionTitle }
++                }
++                val results = mutableListOf<TextLayoutResult>()
++                assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results))
++                val layout = results.single()
++                assertTrue(!layout.hasVisualOverflow, "Clipped $status heading")
++                for (line in 1 until layout.lineCount) {
++                    val start = layout.getLineStart(line)
++                    assertTrue(start > 0 && (state.connectionTitle[start - 1].isWhitespace() || state.connectionTitle[start].isWhitespace()),
++                        "Heading $status wraps inside a word at $start")
++                }
++            }
++        }
++    }
++}
+--- a/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignInteractionTest.kt
++++ b/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignInteractionTest.kt
+@@ -41,7 +41,7 @@
+         }
+     }
+ 
+-    @Test fun connectedCloudKeepsDisconnectActionInBothButtonStyles() {
++    @Test fun connectionStylesKeepUniversalDisconnectAction() {
+         for (style in listOf("classic", "compact")) {
+             var toggles = 0
+             var imports = 0
+@@ -55,6 +55,13 @@
+                     node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                         ("Отключить" in node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() ||
+                          node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Отключить" })
++                }
++                if (style == "classic") {
++                    assertTrue(kotlin.math.abs(disconnect.boundsInRoot.width - disconnect.boundsInRoot.height) < 1f,
++                        "Classic button stays circular")
++                } else {
++                    assertTrue(disconnect.boundsInRoot.width > disconnect.boundsInRoot.height * 2f,
++                        "Compact control must be a labeled, wide button")
+                 }
+                 assertTrue(disconnect.config[SemanticsActions.OnClick].action!!.invoke())
+                 assertEquals(1, toggles)
+--- a/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboSettingsRedesignInteractionTest.kt
++++ b/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboSettingsRedesignInteractionTest.kt
+@@ -87,7 +87,7 @@
+             onOpenSync = { record("onOpenSync") }
+         )
+         private var frameTime = 0L
+-        fun scene(screen: NimboScreen = NimboScreen.SETTINGS) = ImageComposeScene(320, 480) {
++        fun scene(screen: NimboScreen = NimboScreen.SETTINGS, height: Int = 480) = ImageComposeScene(320, height) {
+             NimboAppShell(screen, state.value, actions, showBottomBar = false)
+         }
+         fun ImageComposeScene.settle() {
+@@ -236,7 +236,7 @@
+             scene.setUrl("https://draft.example.test/discard")
+             assertEquals(emptyList(), calls, "Editing is not saving")
+             scene.clickText("‹ Настройки"); scene.clickText("Пинг серверов")
+-            val field = scene.nodes().single { it.config.getOrNull(SemanticsActions.SetText) != null }
++            val field = scene.nodes().single { it.hasLabel("URL проверки пинга") && it.config.getOrNull(SemanticsActions.SetText) != null }
+             assertEquals("https://probe.example.test/original", field.config[SemanticsProperties.EditableText].text)
+             scene.setUrl("https://")
+             val save = scene.nodes().single { "Сохранить URL" in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) != null }
+@@ -310,10 +310,12 @@
+             scene.clickText("Маршрутизация")
+             expected += call("onOpenScreen", "routing")
+             assertEquals(expected, calls)
++            scene.clickText("‹ Настройки"); expected += call("onOpenScreen", "settings")
+             scene.clickText("О приложении"); scene.clickText("Уведомления")
+             expected += call("onOpenScreen", "notifications")
+             assertEquals(expected, calls)
+-            scene.clickText("‹ Настройки"); scene.clickText("Внешний вид")
++            scene.clickText("‹ Настройки"); expected += call("onOpenScreen", "settings")
++            scene.clickText("Внешний вид")
+             scene.clickText("Режим"); scene.clickText("Закрыть")
+             assertEquals(expected, calls)
+             scene.clickText("Режим"); scene.clickText("Светлая", Role.RadioButton)
+@@ -382,15 +384,15 @@
+ 
+     @Test fun lightAndDarkSmallLargeTextSelectorKeepsHeaderAndCloseOutsideScrollingBody() {
+         for (theme in listOf("light", "dark")) with(Fixture(theme)) {
+-            scene().use { scene ->
+-                scene.settle(); scene.clickText("Внешний вид"); scene.clickText("Анимация фона")
++            scene(height = 320).use { scene ->
++                scene.settle(); scene.clickText("Внешний вид"); scene.clickText("Цвет")
+                 fun closeNode() = scene.dialogNodes().single { "Закрыть" in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) != null }
+-                fun headerNode() = scene.dialogNodes().single { "Анимация фона" in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) == null }
++                fun headerNode() = scene.dialogNodes().single { "Цвет" in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) == null }
+                 fun bodyNode() = scene.dialogNodes().single { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                 fun assertViewport(bounds: Rect, label: String) {
+                     assertTrue(bounds.width > 0f && bounds.height > 0f, "$theme $label is clipped away")
+-                    assertTrue(bounds.left >= 0f && bounds.top >= 0f && bounds.right <= 320f && bounds.bottom <= 480f,
+-                        "$theme $label is outside 320×480: $bounds")
++                    assertTrue(bounds.left >= 0f && bounds.top >= 0f && bounds.right <= 320f && bounds.bottom <= 320f,
++                        "$theme $label is outside 320×320: $bounds")
+                 }
+                 val closeBefore = closeNode().boundsInRoot
+                 val headerBefore = headerNode().boundsInRoot
+@@ -402,33 +404,29 @@
+                 assertTrue(bodyNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f)
+                 assertTrue(bodyNode().config[SemanticsActions.ScrollBy].action!!.invoke(0f, -10_000f))
+                 scene.settle()
+-                scene.snapshot("$theme-320x480-text125-selector-top")
++                scene.snapshot("$theme-320x320-text125-selector-top")
+                 val before = bodyNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+                 assertTrue(bodyNode().config[SemanticsActions.ScrollBy].action!!.invoke(0f, 10_000f))
+                 scene.settle()
+                 assertTrue(bodyNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > before)
+                 assertEquals(closeBefore, closeNode().boundsInRoot, "Close moved with the body")
+                 assertEquals(headerBefore, headerNode().boundsInRoot, "Header moved with the body")
+-                val lastChoice = scene.dialogNodes().single { "Сигнал" in it.texts() && it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
++                val lastChoice = scene.dialogNodes().single { "Терракота" in it.texts() && it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+                 assertViewport(lastChoice.boundsInRoot, "last option")
+-                scene.snapshot("$theme-320x480-text125-selector-bottom")
++                scene.snapshot("$theme-320x320-text125-selector-bottom")
+                 scene.clickText("Закрыть"); scene.assertClosed()
+                 assertEquals(emptyList(), calls, "Opening, scrolling and cancelling must not save an appearance key")
+             }
+         }
+     }
+ 
+-    @Test fun advancedAppearanceChoicesAndSliderKeysStayReachable() {
++    @Test fun themeColorAndTextControlsStayReachableWithoutLegacyLayouts() {
+         for (theme in listOf("light", "dark")) with(Fixture(theme)) {
+         scene().use { scene ->
+             scene.settle(); scene.clickText("Внешний вид")
+             val expected = mutableListOf<Call>()
+             for ((row, label, key, value) in listOf(
+-                listOf("Цвет", "Серый", "accentHex", "A0A6B3"),
+-                listOf("Стиль интерфейса", "Material You", "elementStyle", "material"),
+-                listOf("Стиль подключения", "Компактный", "connectStyle", "compact"),
+-                listOf("Анимация фона", "Сигнал", "backgroundStyle", "18"),
+-                listOf("Цвет фона", "Лес", "backgroundPalette", "11")
++                listOf("Цвет", "Терракота", "accentHex", "C77E67")
+             )) {
+                 scene.clickText(row); scene.clickText("Закрыть")
+                 assertEquals(expected, calls)
+@@ -445,8 +443,7 @@
+             scene.clickLabel("Сбросить цвет")
+             expected += call("onSetAppearance", "accentHex", "E8E8E8")
+             for ((label, key, value) in listOf(
+-                Triple("Яркость панелей", "brightness", 1.5f), Triple("Прозрачность стекла", "transparency", 0.5f),
+-                Triple("Скругление элементов", "corners", 1.5f), Triple("Масштаб текста", "textScale", 1.1f)
++                Triple("Масштаб текста", "textScale", 1.1f)
+             )) {
+                 val slider = scene.nodes().single { it.hasLabel(label) && it.config.getOrNull(SemanticsActions.SetProgress) != null }
+                 assertTrue(slider.config[SemanticsActions.SetProgress].action!!.invoke(value))
+@@ -454,12 +451,21 @@
+                 expected += call("onSetAppearance", key, value.toString())
+                 assertEquals(expected, calls)
+             }
+-            scene.clickText("Сбросить детали стиля")
+-            expected += listOf(call("onSetAppearance", "brightness", "1"), call("onSetAppearance", "transparency", "0"),
+-                call("onSetAppearance", "corners", "1"), call("onSetAppearance", "refraction", "true"))
++            for (retired in listOf("Стиль интерфейса", "Стиль подключения", "Анимация фона", "Прозрачность стекла", "Скругление элементов")) {
++                assertFalse(retired in scene.texts(), "Retired layout control returned: $retired")
++            }
+             assertEquals(expected, calls)
+             scene.snapshot("advanced-$theme-appearance-details")
+         }
++        }
++    }
++
++    @Test fun compactConnectionSettingUsesAppearanceBridge() = with(Fixture()) {
++        scene().use { scene ->
++            scene.settle()
++            scene.clickText("Внешний вид")
++            scene.clickText("Компактная кнопка подключения", Role.Switch)
++            assertEquals(listOf(call("onSetAppearance", "connectStyle", "compact")), calls)
+         }
+     }
+ 
+@@ -481,6 +487,7 @@
+                     assertEquals(expected, calls)
+                 }
+                 scene.clickText("Профили"); expected += call("onOpenScreen", "routing-profiles")
++                scene.clickText("‹ Маршрутизация"); expected += call("onOpenScreen", "routing")
+                 scene.clickText("Модули"); expected += call("onOpenScreen", "modules")
+                 assertEquals(expected, calls)
+             }
+--- a/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboSubscriptionPointerTest.kt
++++ b/shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboSubscriptionPointerTest.kt
+@@ -0,0 +1,129 @@
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.width
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.ui.ImageComposeScene
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.input.pointer.PointerEventType
++import androidx.compose.ui.input.pointer.PointerType
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getAllSemanticsNodes
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.use
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** Coordinates exercise the shared/iOS pointer path, unlike invoking OnClick semantics. */
++class NimboSubscriptionPointerTest {
++    private fun ImageComposeScene.nodes() = semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
++    private fun ImageComposeScene.settle() { render(System.nanoTime()).close(); render(System.nanoTime()).close() }
++    private fun ImageComposeScene.tap(position: Offset, type: PointerType = PointerType.Touch) {
++        sendPointerEvent(PointerEventType.Press, position, type = type)
++        sendPointerEvent(PointerEventType.Release, position, type = type)
++        settle()
++    }
++    private fun ImageComposeScene.textPosition(text: String) = nodes().first {
++        it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { value -> value.text == text }
++    }.boundsInRoot.center
++    private fun ImageComposeScene.labelPosition(label: String) = nodes().first {
++        label in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
++    }.boundsInRoot.center
++    private fun state() = NimboUiState(profileCount = 1, serverCount = 1, activeProfileName = "Provider",
++        profileTrafficLabel = "5 / 10 GB", profileTrafficUsed = 5, profileTrafficTotal = 10,
++        profileExpiryLabel = "Tomorrow", profileUpdatedLabel = "today", profileAnnounce = "Private provider details",
++        servers = listOf(NimboServerUi("one", "Amsterdam", "vless")))
++
++    @Test fun everyNonActionRegionTogglesExactlyOnceWithTouchAndMouse() {
++        for (pointerType in listOf(PointerType.Touch, PointerType.Mouse)) {
++            val expanded = mutableStateOf(false)
++            var toggles = 0
++            ImageComposeScene(360, 640) {
++                Column(Modifier.width(320.dp)) {
++                    NimboSubscriptionHeader(state(), NimboUiActions(), expanded.value) {
++                        toggles++; expanded.value = !expanded.value
++                    }
++                }
++            }.use { scene ->
++                scene.settle()
++                val card = scene.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card" }.boundsInRoot
++                val positions = listOf(scene.textPosition("Provider"), scene.textPosition("5 / 10 GB"),
++                    scene.textPosition("Tomorrow"), scene.textPosition("Обновлено today"),
++                    scene.labelPosition("Остаток трафика"),
++                    Offset(card.center.x, card.top + 3f), Offset(card.left + 3f, card.center.y))
++                var expected = 0
++                for (point in positions) repeat(2) {
++                    scene.tap(point, pointerType)
++                    expected++
++                    assertEquals(expected, toggles, "Coordinate $point with $pointerType must toggle once")
++                    assertEquals(expected % 2 == 1, expanded.value)
++                }
++            }
++        }
++    }
++
++    @Test fun enabledAndDisabledActionsAndInfoDoNotToggle() {
++        val state = mutableStateOf(state())
++        var toggles = 0
++        var pings = 0
++        var refreshes = 0
++        ImageComposeScene(360, 640) {
++            Column(Modifier.width(320.dp)) {
++                NimboSubscriptionHeader(state.value,
++                    NimboUiActions(onPingAll = { pings++ }, onRefreshProfile = { refreshes++ }), false) { toggles++ }
++            }
++        }.use { scene ->
++            scene.settle()
++            scene.tap(scene.labelPosition("Проверить пинг"))
++            scene.tap(scene.labelPosition("Обновить подписку"))
++            assertEquals(1, pings)
++            assertEquals(1, refreshes)
++            assertEquals(0, toggles)
++            state.value = state.value.copy(pingInProgress = true)
++            scene.settle()
++            val disabled = scene.nodes().first { "Проверить пинг" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
++            assertTrue(disabled.config.contains(SemanticsProperties.Disabled))
++            scene.tap(disabled.boundsInRoot.center)
++            assertEquals(1, pings)
++            assertEquals(0, toggles)
++            scene.tap(scene.labelPosition("Информация"))
++            assertEquals(0, toggles)
++            assertTrue(scene.nodes().any { node ->
++                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Private provider details" }
++            })
++        }
++    }
++
++    @Test fun bothPagesKeepServerSelectionIndependentAfterPointerDisclosure() {
++        for (screen in listOf(NimboScreen.HOME, NimboScreen.PROFILES)) {
++            var selections = 0
++            var connects = 0
++            ImageComposeScene(390, 1400) {
++                NimboAppShell(screen, state(), NimboUiActions(onSelectServer = { selections++ }, onToggleVpn = { connects++ }), showBottomBar = false)
++            }.use { scene ->
++                scene.settle()
++                // Home also shows this provider name in its connection panel.
++                // Hit the subscription header's coordinates, not that duplicate.
++                val header = scene.nodes().single {
++                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-header"
++                }
++                scene.tap(header.boundsInRoot.center)
++                assertEquals("Серверы показаны", scene.nodes().single {
++                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
++                }.config.getOrNull(SemanticsProperties.StateDescription), "$screen must expand before selecting a server")
++                scene.tap(scene.textPosition("Amsterdam"))
++                assertEquals(1, selections)
++                assertEquals(0, connects)
++                val card = scene.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card" }
++                assertEquals("Серверы показаны", card.config.getOrNull(SemanticsProperties.StateDescription))
++                scene.tap(scene.textPosition("Обновлено today"))
++                assertEquals("Серверы скрыты", scene.nodes().first {
++                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
++                }.config.getOrNull(SemanticsProperties.StateDescription))
++            }
++        }
++    }
++}
+--- a/shared/src/iosMain/kotlin/com/danila/nimbo/shared/ui/IosComposeController.kt
++++ b/shared/src/iosMain/kotlin/com/danila/nimbo/shared/ui/IosComposeController.kt
+@@ -28,6 +28,7 @@
+ private const val DiagnosticsAction = "com.nimbo.action.diagnostics"
+ private const val AboutAction = "com.nimbo.action.about"
+ private const val SystemSettingsAction = "com.nimbo.action.system-settings"
++private const val OpenCoreSettingsAction = "com.nimbo.action.open-core-settings"
+ private const val SelectServerAction = "com.nimbo.action.select-server"
+ private const val OpenUrlAction = "com.nimbo.action.open-url"
+ private const val RoutingAction = "com.nimbo.action.routing"
+@@ -47,16 +48,9 @@
+ private const val ImportClipboardAction = "com.nimbo.action.import-clipboard"
+ private const val ImportFileAction = "com.nimbo.action.import-file"
+ private const val ScanQrAction = "com.nimbo.action.scan-qr"
+-private const val AppearanceChangedAction = "com.nimbo.action.appearance-changed"
+ 
+ /** Оформление хранится там же, где настройки маршрутизации. */
+ private const val AppearanceDefaultsPrefix = "com.nimbo.appearance."
+-
+-private fun appearanceInt(key: String, default: Int): Int {
+-    val defaults = NSUserDefaults.standardUserDefaults
+-    if (defaults.objectForKey(AppearanceDefaultsPrefix + key) == null) return default
+-    return defaults.integerForKey(AppearanceDefaultsPrefix + key).toInt()
+-}
+ 
+ private fun appearanceFlag(key: String, default: Boolean): Boolean {
+     val defaults = NSUserDefaults.standardUserDefaults
+@@ -76,9 +70,6 @@
+ private fun loadAppearance(): NimboAppearance = NimboAppearance(
+     themeMode = appearanceText("themeMode", "system"),
+     accentHex = appearanceText("accentHex", "E8E8E8"),
+-    brightness = appearanceFloat("brightness", 1f),
+-    transparency = appearanceFloat("transparency", 0f),
+-    corners = appearanceFloat("corners", 1f),
+     textScale = appearanceFloat("textScale", 1f),
+     refraction = appearanceFlag("refraction", true),
+     haptics = appearanceFlag("haptics", true)
+@@ -131,22 +122,22 @@
+ }
+ 
+ private fun applyAppearanceChange(key: String, value: String) {
++    if (key !in setOf("themeMode", "accentHex", "textScale", "haptics", "navIconMotion",
++            "showSpeedWidget", "showMemoryWidget", "serverSort", "favoritesFirst",
++            "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle")) return
+     val defaults = NSUserDefaults.standardUserDefaults
+     when (key) {
+-        "brightness", "transparency", "corners", "textScale" -> {
++        "textScale" -> {
+             val number = value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return
+-            val range = when (key) {
+-                "brightness" -> 0.5..2.0
+-                "transparency" -> 0.0..1.0
+-                "corners" -> 0.25..2.0
+-                else -> 0.85..1.25
+-            }
++            val range = 0.85..1.25
+             defaults.setDouble(number.coerceIn(range), AppearanceDefaultsPrefix + key)
+         }
+-        "backgroundStyle", "backgroundPalette" ->
+-            defaults.setInteger(value.toLongOrNull() ?: 0L, AppearanceDefaultsPrefix + key)
+-        "elementStyle", "serverSort", "connectStyle", "themeMode", "accentHex" ->
++        "serverSort", "themeMode", "accentHex" ->
+             defaults.setObject(value, AppearanceDefaultsPrefix + key)
++        "connectStyle" -> {
++            if (value !in setOf("classic", "compact")) return
++            defaults.setObject(value, AppearanceDefaultsPrefix + key)
++        }
+         else -> defaults.setBool(value == "true", AppearanceDefaultsPrefix + key)
+     }
+     iosUiState.value = iosUiState.value.copy(
+@@ -154,21 +145,19 @@
+         pingOnLaunch = appearanceFlag("pingOnLaunch", true),
+         pingAfterRefresh = appearanceFlag("pingAfterRefresh", true),
+         refreshOnLaunch = appearanceFlag("refreshOnLaunch", false),
+-        backgroundStyle = appearanceInt("backgroundStyle", 0),
+-        backgroundPalette = appearanceInt("backgroundPalette", 0),
+-        backgroundMotion = appearanceFlag("backgroundMotion", false),
++        backgroundStyle = 0,
++        backgroundPalette = 0,
++        backgroundMotion = false,
+         navIconMotion = appearanceFlag("navIconMotion", true),
+         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
+         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
+-        elementStyle = appearanceText("elementStyle", "glass"),
++        elementStyle = "glass",
+         serverSort = appearanceText("serverSort", "subscription"),
+         favoritesFirst = appearanceFlag("favoritesFirst", true),
+-        connectStyle = appearanceText("connectStyle", "classic"),
+-        statusParticles = appearanceFlag("statusParticles", false)
+-    )
+-    // Нативная нижняя панель живёт вне Compose. Сообщаем Swift о смене
+-    // оформления, чтобы Manga/Glass применялись сразу, без перезапуска экрана.
+-    postIosAction(AppearanceChangedAction, appearanceText("elementStyle", "glass"))
++        connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
++        statusParticles = false
++    )
++
+ }
+ 
+ /**
+@@ -623,15 +612,6 @@
+  * адреса самой подписки — ровно так же ведёт себя десктоп, когда провайдер не
+  * прислал profile-web-page-url.
+  */
+-private fun websiteFromSource(source: String?): String? {
+-    val value = source?.trim().orEmpty()
+-    if (!value.startsWith("http://") && !value.startsWith("https://")) return null
+-    val schemeEnd = value.indexOf("://") + 3
+-    val hostEnd = value.indexOf('/', schemeEnd)
+-    val origin = if (hostEnd > 0) value.substring(0, hostEnd) else value
+-    return origin.takeIf { it.length > schemeEnd }
+-}
+-
+ /**
+  * Сведения о подписке (имя владельца, трафик, срок) приходят из заголовков
+  * ответа панели — разбор ссылок их не содержит.
+@@ -650,6 +630,20 @@
+         profileUpdatedLabel = updatedLabel,
+         profileAnnounce = announce
+     )
++}
++
++/** Real provider data, kept separate from the original Swift bridge signature. */
++fun NimboUpdateIosSubscriptionDetails(usedTraffic: Long, totalTraffic: Long, supportUrl: String?, websiteUrl: String?) {
++    iosUiState.value = iosUiState.value.copy(
++        profileTrafficUsed = usedTraffic.coerceAtLeast(0),
++        profileTrafficTotal = totalTraffic.coerceAtLeast(0),
++        supportUrl = supportUrl?.takeIf { it.isNotBlank() },
++        websiteUrl = websiteUrl?.takeIf { it.isNotBlank() }
++    )
++}
++
++fun NimboUpdateIosConnectionDuration(label: String) {
++    iosUiState.value = iosUiState.value.copy(connectionDuration = label)
+ }
+ 
+ /**
+@@ -681,7 +675,6 @@
+     )
+ }
+ 
+-private const val NimboSupportUrl = "https://t.me/nebulaguard_channel"
+ 
+ private val iosUiState = mutableStateOf(NimboUiState())
+ private val iosJson = Json { ignoreUnknownKeys = true }
+@@ -716,7 +709,8 @@
+         )
+     }
+     val selectedServer = servers.firstOrNull { it.selected } ?: servers.firstOrNull()
+-    iosUiState.value = NimboUiState(
++    // Refresh profile/presentation without discarding live metrics or an available update.
++    iosUiState.value = iosUiState.value.copy(
+         vpnState = vpnState,
+         errorCode = errorCode,
+         errorMessage = errorMessage,
+@@ -729,8 +723,8 @@
+         appVersion = appVersion,
+         activeServerId = selectedServer?.id ?: activeServerId,
+         servers = servers,
+-        supportUrl = NimboSupportUrl,
+-        websiteUrl = websiteFromSource(normalizedProfile?.source),
++        supportUrl = null,
++        websiteUrl = null,
+         favoriteServerIds = iosFavorites.value,
+         pings = iosPings.value,
+         pingInProgress = iosPingInProgress.value,
+@@ -742,17 +736,17 @@
+         pingAfterRefresh = appearanceFlag("pingAfterRefresh", true),
+         refreshOnLaunch = appearanceFlag("refreshOnLaunch", false),
+         appearance = loadAppearance(),
+-        backgroundStyle = appearanceInt("backgroundStyle", 0),
+-        backgroundPalette = appearanceInt("backgroundPalette", 0),
+-        backgroundMotion = appearanceFlag("backgroundMotion", false),
++        backgroundStyle = 0,
++        backgroundPalette = 0,
++        backgroundMotion = false,
+         navIconMotion = appearanceFlag("navIconMotion", true),
+         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
+         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
+-        elementStyle = appearanceText("elementStyle", "glass"),
++        elementStyle = "glass",
+         serverSort = appearanceText("serverSort", "subscription"),
+         favoritesFirst = appearanceFlag("favoritesFirst", true),
+-        connectStyle = appearanceText("connectStyle", "classic"),
+-        statusParticles = appearanceFlag("statusParticles", false),
++        connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
++        statusParticles = false,
+         pingProtocol = normalizePingProtocol(pingText("protocol", "nimbo")),
+         pingDisplay = normalizePingDisplay(pingText("display", "numeric")),
+         pingTimeoutMs = pingInt("timeoutMs", 3000).coerceIn(1000, 10000),
+@@ -856,6 +850,7 @@
+                 onOpenDiagnostics = { postIosAction(DiagnosticsAction) },
+                 onOpenAbout = { postIosAction(AboutAction) },
+                 onOpenSystemSettings = { postIosAction(SystemSettingsAction) },
++                onOpenCoreSettings = { postIosAction(OpenCoreSettingsAction) },
+                 onOpenUrl = { postIosAction(OpenUrlAction, it) },
+                 onToggleFavorite = { toggleFavoriteServer(it) },
+                 onPingServer = { postIosAction(PingServerAction, it) },
+--- a/shared/src/iosMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
++++ b/shared/src/iosMain/kotlin/com/danila/nimbo/shared/ui/NimboPlatformTypography.kt
+@@ -0,0 +1,36 @@
++@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
++
++package com.danila.nimbo.shared.ui
++
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.platform.Font
++import kotlinx.cinterop.ByteVar
++import kotlinx.cinterop.readBytes
++import kotlinx.cinterop.reinterpret
++import platform.Foundation.NSBundle
++import platform.Foundation.NSFileManager
++
++/** Uses the app's bundled full TTFs, also registered with CoreText for SwiftUI.
++ * The manual XCFramework build does not run Compose's Xcode resource-copy task. */
++@Composable
++internal actual fun nimboPlatformFontFamily(heading: Boolean): FontFamily = remember(heading) {
++    val family = if (heading) "manrope" else "golos"
++    val weights = listOf("regular" to FontWeight.Normal, "medium" to FontWeight.Medium,
++        "semibold" to FontWeight.SemiBold, "bold" to FontWeight.Bold) +
++        if (heading) listOf("extrabold" to FontWeight.ExtraBold) else emptyList()
++    FontFamily(weights.map { (name, weight) ->
++        val file = "${family}_$name"
++        Font(identity = file, weight = weight, getData = {
++            val bundle = NSBundle.mainBundle
++            val path = bundle.pathForResource(file, "ttf")
++                ?: bundle.pathForResource(file, "ttf", "Fonts")
++                ?: error("Missing bundled Nimbo font: $file")
++            val data = NSFileManager.defaultManager.contentsAtPath(path)
++                ?: error("Unreadable Nimbo font: $file")
++            data.bytes!!.reinterpret<ByteVar>().readBytes(data.length.toInt())
++        })
++    })
++}
+--- a/iosApp/Nimbo/LegacyComposeShell.swift
++++ b/iosApp/Nimbo/LegacyComposeShell.swift
+@@ -6,9 +6,8 @@
+ 
+     var body: some View {
+         ComposeScreen(tab: selectedTab)
+-            .ignoresSafeArea(.container, edges: .top)
+             .safeAreaInset(edge: .bottom, spacing: 0) {
+-                NimboTabBar(selection: $selectedTab, elementStyle: "glass")
++                NimboTabBar(selection: $selectedTab)
+             }
+             .background(NimboNative.canvas.ignoresSafeArea())
+             .onChange(of: selectedTab) { tab in
+--- a/iosApp/Nimbo/NimboApp.swift
++++ b/iosApp/Nimbo/NimboApp.swift
+@@ -3,7 +3,15 @@
+ 
+ @main
+ struct NimboApp: App {
+-    init() { NimboShortcuts.updateAppShortcutParameters() }
++    init() {
++        NimboNativeFonts.register()
++        // Retire layout preferences once on launch; theme, color and accessibility remain.
++        for key in ["elementStyle", "backgroundStyle", "backgroundPalette",
++                    "backgroundMotion", "statusParticles", "brightness", "transparency", "corners", "refraction"] {
++            UserDefaults.standard.removeObject(forKey: "com.nimbo.appearance." + key)
++        }
++        NimboShortcuts.updateAppShortcutParameters()
++    }
+     @StateObject private var vpnController = VpnController()
+ 
+     var body: some Scene {
+--- a/iosApp/Nimbo/NimboBackup.swift
++++ b/iosApp/Nimbo/NimboBackup.swift
+@@ -23,22 +23,13 @@
+     /// Ключи настроек, которые имеет смысл переносить: оформление и
+     /// маршрутизация. Замеры, сессии и кеши восстанавливать незачем.
+     private static let settingKeys = [
+-        "com.nimbo.appearance.backgroundStyle",
+-        "com.nimbo.appearance.backgroundPalette",
+-        "com.nimbo.appearance.backgroundMotion",
+         "com.nimbo.appearance.showSpeedWidget",
+         "com.nimbo.appearance.showMemoryWidget",
+-        "com.nimbo.appearance.elementStyle",
+         "com.nimbo.appearance.themeMode",
+         "com.nimbo.appearance.accentHex",
+-        "com.nimbo.appearance.brightness",
+-        "com.nimbo.appearance.transparency",
+-        "com.nimbo.appearance.corners",
+         "com.nimbo.appearance.textScale",
+-        "com.nimbo.appearance.refraction",
+         "com.nimbo.appearance.haptics",
+         "com.nimbo.appearance.navIconMotion",
+-        "com.nimbo.appearance.statusParticles",
+         "com.nimbo.appearance.connectStyle",
+         "com.nimbo.appearance.serverSort",
+         "com.nimbo.appearance.favoritesFirst",
+@@ -103,7 +94,7 @@
+             // Текстовый HEX может состоять только из цифр: не превращаем
+             // акцент, DNS и прочие строковые ключи в NSNumber.
+             let suffix = key.components(separatedBy: ".").last ?? ""
+-            if ["accentHex", "themeMode", "elementStyle", "connectStyle", "serverSort", "dns", "protocol", "display", "url", "channel"].contains(suffix) {
++            if ["accentHex", "themeMode", "serverSort", "dns", "protocol", "display", "url", "channel"].contains(suffix) {
+                 defaults.set(raw, forKey: key)
+                 continue
+             }
+--- a/iosApp/Nimbo/NimboCoreSelection.swift
++++ b/iosApp/Nimbo/NimboCoreSelection.swift
+@@ -0,0 +1,131 @@
++import Foundation
++
++// Kept byte-identical in Nimbo and PacketTunnel; source tests enforce parity.
++// Each target already includes its own directory. No shared/native build changes.
++enum NimboCorePreference: String, CaseIterable {
++    case auto, xray, awg, mihomo
++
++    static let defaultsKey = "com.nimbo.connection.vpnCore"
++    static let providerKey = "vpnCore"
++    static let profileEngineKey = "profileEngine"
++
++    var title: String {
++        switch self {
++        case .auto: return "Auto"
++        case .xray: return "Xray"
++        case .awg: return "AWG"
++        case .mihomo: return "Mihomo"
++        }
++    }
++
++    var isAvailable: Bool { self != .mihomo }
++
++    /// Only an absent legacy value defaults to Auto. Corrupt/future IDs fail closed.
++    static func decode(_ value: Any?) throws -> Self {
++        guard let value else { return .auto }
++        guard let raw = value as? String, let preference = Self(rawValue: raw) else {
++            throw NimboCoreSelectionError.unknownPreference
++        }
++        return preference
++    }
++}
++
++enum NimboCoreProfile: String {
++    case xray, awg, mihomo
++}
++
++enum NimboCoreAdmission {
++    /// Selects the existing runtime path without rewriting or flattening the document.
++    @discardableResult
++    static func validate(preference: Any?, data: Data, declaredEngine: Any? = nil) throws -> NimboCoreProfile {
++        let selected = try NimboCorePreference.decode(preference)
++        guard selected.isAvailable else { throw NimboCoreSelectionError.unavailable }
++        let profile = try classify(data, declaredEngine: declaredEngine)
++        guard profile != .mihomo else { throw NimboCoreSelectionError.unavailable }
++        guard selected == .auto || selected.rawValue == profile.rawValue else {
++            throw NimboCoreSelectionError.incompatible
++        }
++        return profile
++    }
++
++    static func classify(_ data: Data, declaredEngine: Any? = nil) throws -> NimboCoreProfile {
++        guard !data.isEmpty, data.count <= 15 * 1_024 * 1_024,
++              let original = String(data: data, encoding: .utf8) else {
++            throw NimboCoreSelectionError.unsupportedProfile
++        }
++        let declared: NimboCoreProfile?
++        if let declaredEngine {
++            guard let raw = declaredEngine as? String, let engine = NimboCoreProfile(rawValue: raw) else {
++                throw NimboCoreSelectionError.unsupportedProfile
++            }
++            // A native full document is authoritative, even if it contains Xray-like fields.
++            if engine == .mihomo { return .mihomo }
++            declared = engine
++        } else {
++            declared = nil
++        }
++        let text = original.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{feff}")))
++        let detected: NimboCoreProfile
++        if let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] {
++            // Never feed a Mihomo JSON/YAML record or document through share-text conversion.
++            if let coreID = object["coreId"] {
++                guard let raw = coreID as? String, let engine = NimboCoreProfile(rawValue: raw) else {
++                    throw NimboCoreSelectionError.unsupportedProfile
++                }
++                if engine == .mihomo { return .mihomo }
++                guard engine == .xray else { throw NimboCoreSelectionError.unsupportedProfile }
++            }
++            if ["proxies", "proxy-groups", "proxy-providers", "rule-providers", "originalYAML"].contains(where: { object[$0] != nil }) {
++                return .mihomo
++            }
++            if object["outbounds"] is [Any] {
++                // Native Xray documents remain Xray, including a WireGuard outbound.
++                detected = .xray
++            } else if let links = object["shareLinks"] as? [String], !links.isEmpty,
++                      links.allSatisfy({ isXrayShareText($0) }) {
++                detected = .xray
++            } else {
++                throw NimboCoreSelectionError.unsupportedProfile
++            }
++        } else if try NimboAWGConfiguration.parseIfPresent(text) != nil {
++            detected = .awg
++        } else if isXrayShareText(text) {
++            detected = .xray
++        } else {
++            // YAML and unrecognized inputs never fall through to Xray conversion.
++            throw NimboCoreSelectionError.unsupportedProfile
++        }
++        guard declared == nil || declared == detected else { throw NimboCoreSelectionError.incompatible }
++        return detected
++    }
++
++    private static func isXrayShareText(_ text: String) -> Bool {
++        let schemes: Set<String> = ["vless", "vmess", "trojan", "ss", "ssr", "hysteria2", "hy2",
++                                    "hysteria", "tuic", "naive", "naive+https", "naive+quic", "socks", "socks5"]
++        let lines = text.split(whereSeparator: \.isNewline)
++        return !lines.isEmpty && lines.allSatisfy { line in
++            let value = line.trimmingCharacters(in: .whitespacesAndNewlines)
++            guard let separator = value.range(of: "://") else { return false }
++            return schemes.contains(String(value[..<separator.lowerBound]).lowercased())
++        }
++    }
++}
++
++enum NimboCoreSelectionError: LocalizedError {
++    case unknownPreference, unavailable, incompatible, unsupportedProfile, busy
++
++    var errorDescription: String? {
++        switch self {
++        case .unknownPreference:
++            return "Неизвестное ядро VPN. Выберите Auto, Xray или AWG в настройках (IOS_CORE_UNKNOWN)."
++        case .unavailable:
++            return "Mihomo недоступно для VPN на iOS. Полная конфигурация не преобразуется в Xray (IOS_CORE_UNAVAILABLE)."
++        case .incompatible:
++            return "Выбранное ядро VPN несовместимо с профилем. Выберите Auto или совместимый профиль (IOS_CORE_INCOMPATIBLE)."
++        case .unsupportedProfile:
++            return "Формат или ядро профиля не поддерживается для VPN на iOS (IOS_CORE_PROFILE_UNSUPPORTED)."
++        case .busy:
++            return "Дождитесь завершения изменения настроек или подключения VPN (IOS_CORE_BUSY)."
++        }
++    }
++}
+--- a/iosApp/Nimbo/NimboCoreSettingsView.swift
++++ b/iosApp/Nimbo/NimboCoreSettingsView.swift
+@@ -0,0 +1,64 @@
++import SwiftUI
++
++/// Presented by RootView from the shared Settings connection row.
++struct NimboCoreSettingsView: View {
++    @EnvironmentObject private var vpn: VpnController
++    @Environment(\.dismiss) private var dismiss
++    @AppStorage(NimboCorePreference.defaultsKey) private var storedCore = "auto"
++    @State private var errorMessage: String?
++
++    var body: some View {
++        NavigationStack {
++            Form {
++                Section {
++                    ForEach(NimboCorePreference.allCases, id: \.rawValue) { core in
++                        Button { select(core) } label: {
++                            HStack {
++                                Text(core.title)
++                                Spacer()
++                                if !core.isAvailable {
++                                    Text("Недоступно").foregroundStyle(.secondary)
++                                }
++                                if storedCore == core.rawValue {
++                                    Image(systemName: "checkmark")
++                                }
++                            }
++                        }
++                        .disabled(!core.isAvailable || vpn.isSavingCorePreference ||
++                                  vpn.state == .preparing || vpn.state == .connecting || vpn.state == .disconnecting)
++                        .accessibilityLabel(core.title + (core.isAvailable ? "" : " — недоступно"))
++                        .accessibilityValue(storedCore == core.rawValue ? "Выбрано" : "")
++                    }
++                } header: {
++                    Text("Ядро VPN")
++                } footer: {
++                    Text("Выбор применяется при следующем подключении. Текущее подключение продолжает работать. Auto выбирает ядро по профилю. AWG — для конфигураций AmneziaWG и WireGuard в формате INI. Mihomo пока недоступно для VPN на iOS.")
++                }
++                if NimboCorePreference(rawValue: storedCore) == nil {
++                    Text("Сохранено неизвестное ядро. Выберите Auto, Xray или AWG.")
++                        .foregroundStyle(.red)
++                }
++                if let errorMessage {
++                    Text(errorMessage).foregroundStyle(.red)
++                }
++            }
++            .navigationTitle("Подключение")
++            .toolbar {
++                ToolbarItem(placement: .confirmationAction) {
++                    Button("Готово") { dismiss() }
++                }
++            }
++        }
++    }
++
++    private func select(_ core: NimboCorePreference) {
++        Task { @MainActor in
++            do {
++                try await vpn.setCorePreference(core)
++                errorMessage = nil
++            } catch {
++                errorMessage = NimboRedactor.redact(error.localizedDescription)
++            }
++        }
++    }
++}
+--- a/iosApp/Nimbo/NimboNativeDesign.swift
++++ b/iosApp/Nimbo/NimboNativeDesign.swift
+@@ -28,14 +28,17 @@
+     @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
+     @ScaledMetric private var size: CGFloat
+     let weight: Font.Weight
++    let face: String
+ 
+     init(size: CGFloat, relativeTo style: Font.TextStyle, weight: Font.Weight) {
+         _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+         self.weight = weight
++        self.face = NimboNativeFonts.face(relativeTo: style, weight: weight)
+     }
+ 
+     func body(content: Content) -> some View {
+-        content.font(.system(size: size * min(max(textScale, 0.85), 1.25), weight: weight))
++        // ScaledMetric already applies Dynamic Type; fixedSize avoids applying it twice.
++        content.font(.custom(face, fixedSize: size * min(max(textScale, 0.85), 1.25)))
+     }
+ }
+ 
+@@ -142,26 +145,12 @@
+ 
+ struct NimboBrand: View {
+     var body: some View {
+-        ViewThatFits(in: .horizontal) {
+-            HStack(spacing: 12) {
+-                cloud
+-                wordmark.fixedSize()
+-            }
+-            VStack(alignment: .leading, spacing: 12) {
+-                cloud
+-                wordmark.fixedSize(horizontal: false, vertical: true)
+-            }
++        VStack(alignment: .leading, spacing: 3) {
++            Text("nimbo").nimboFont(30, relativeTo: .largeTitle, weight: .bold)
++            Text("v\(NimboPlatformInfo.displayVersion)").nimboFont(11, relativeTo: .caption)
++                .foregroundStyle(NimboNative.secondary)
+         }
+         .foregroundStyle(NimboNative.ink)
+         .accessibilityElement(children: .combine)
+     }
+-
+-    private var cloud: some View {
+-        Image("NimboCloud").renderingMode(.template).resizable().scaledToFit()
+-            .frame(width: 48, height: 48).accessibilityHidden(true)
+-    }
+-
+-    private var wordmark: some View {
+-        Text("nimbo").nimboFont(30, relativeTo: .largeTitle, weight: .bold)
+-    }
+ }
+--- a/iosApp/Nimbo/NimboNativeFonts.swift
++++ b/iosApp/Nimbo/NimboNativeFonts.swift
+@@ -0,0 +1,30 @@
++import CoreText
++import SwiftUI
++
++/// The same licensed full TTFs used by shared Compose and the approved preview.
++enum NimboNativeFonts {
++    static func register() {
++        for name in ["golos_regular", "golos_medium", "golos_semibold", "golos_bold",
++                     "manrope_regular", "manrope_medium", "manrope_semibold", "manrope_bold", "manrope_extrabold"] {
++            if let url = Bundle.main.url(forResource: name, withExtension: "ttf")
++                ?? Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts") {
++                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
++            }
++        }
++    }
++
++    static func face(relativeTo style: Font.TextStyle, weight: Font.Weight) -> String {
++        let headings: [Font.TextStyle] = [.largeTitle, .title, .title2, .title3]
++        let heading = headings.contains(style)
++        let family = heading ? "Manrope" : "GolosText"
++        let suffix: String
++        switch weight {
++        case .black, .heavy: suffix = heading ? "ExtraBold" : "Bold"
++        case .bold: suffix = "Bold"
++        case .semibold: suffix = "SemiBold"
++        case .medium: suffix = "Medium"
++        default: suffix = "Regular"
++        }
++        return "\(family)-\(suffix)"
++    }
++}
+--- a/iosApp/Nimbo/NimboProfileInfoView.swift
++++ b/iosApp/Nimbo/NimboProfileInfoView.swift
+@@ -3,38 +3,48 @@
+ struct NimboProfileInfoView: View {
+     let title: String
+     @Environment(\.dismiss) private var dismiss
++    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
++    @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
+     private var meta: NimboSubscriptionMeta { NimboSubscriptionMetaStore.current }
++    private var profile: NimboSubscriptionProfile? { try? NimboSubscriptionRepository.shared.loadProfile() }
++    private var columns: [GridItem] {
++        Array(repeating: GridItem(.flexible(), spacing: 9),
++              count: dynamicTypeSize >= .xxxLarge || textScale > 1.15 ? 1 : 2)
++    }
+ 
+     var body: some View {
+         NavigationStack {
+             NimboPage {
+-                NimboNotice(title: meta.title ?? title, detail: "Информация о подписке", symbol: "info.circle")
+-                if meta.updatedAt == 0 {
+-                    NimboNotice(title: "Сведения пока недоступны", detail: "Обновите подписку, чтобы получить лимиты и описание от провайдера.").nimboCard()
+-                } else {
+-                    NimboSection(title: "ТРАФИК И СРОК") {
+-                        Text("Использовано: \(ByteCountFormatter.string(fromByteCount: meta.usedTraffic, countStyle: .binary))")
+-                        Text(meta.totalTraffic > 0
+-                             ? "Лимит: \(ByteCountFormatter.string(fromByteCount: meta.totalTraffic, countStyle: .binary))"
+-                             : "Лимит не указан")
+-                        if meta.expireAt > 0 {
+-                            Text("Действует до: \(Date(timeIntervalSince1970: meta.expireAt).formatted(date: .abbreviated, time: .omitted))")
+-                        } else {
+-                            Text("Срок не указан")
+-                        }
+-                    }
++                HStack(spacing: 13) {
++                    Text(String((meta.title ?? title).prefix(2)).uppercased())
++                        .nimboFont(18, weight: .semibold)
++                        .frame(width: 51, height: 51)
++                        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
++                        .accessibilityHidden(true)
++                    VStack(alignment: .leading, spacing: 4) {
++                        Text(meta.title ?? title).nimboFont(20, relativeTo: .title3, weight: .semibold)
++                        Text("Информация о подписке").nimboFont(12, relativeTo: .caption)
++                            .foregroundStyle(NimboNative.secondary)
++                    }.fixedSize(horizontal: false, vertical: true)
++                }
++                LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
++                    fact(meta.trafficLabel.isEmpty ? "Нет данных" : meta.trafficLabel, "Трафик подписки", "chart.bar")
++                    fact(meta.expiryLabel.isEmpty ? "Не указан" : meta.expiryLabel, "Срок действия", "calendar")
++                    fact("\(profile?.servers.count ?? 0)", "Доступные серверы", "server.rack")
++                    fact(meta.updatedAt > 0 ? meta.updatedLabel : "Ещё не обновлялась", "Последнее обновление", "arrow.clockwise")
+                 }
+                 if let description = meta.announce, !description.isEmpty {
+-                    NimboSection(title: "ОПИСАНИЕ ПРОВАЙДЕРА") {
+-                        Text(description).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+-                    }
++                    Divider()
++                    Text(description).nimboFont(14).foregroundStyle(NimboNative.secondary)
++                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
++                }
++                Divider()
++                if let url = externalURL(meta.supportUrl) {
++                    Link(destination: url) { Label("Поддержка", systemImage: "headphones") }
++                        .buttonStyle(NimboActionStyle())
+                 }
+                 if let url = externalURL(meta.websiteUrl) {
+                     Link(destination: url) { Label("Сайт провайдера", systemImage: "arrow.up.right") }
+-                        .buttonStyle(NimboActionStyle())
+-                }
+-                if let url = externalURL(meta.supportUrl) {
+-                    Link(destination: url) { Label("Поддержка", systemImage: "bubble.left") }
+                         .buttonStyle(NimboActionStyle())
+                 }
+             }
+@@ -46,6 +56,19 @@
+                 }
+             }
+         }
++        .presentationDragIndicator(.visible)
++    }
++
++    private func fact(_ value: String, _ label: String, _ symbol: String) -> some View {
++        VStack(alignment: .leading, spacing: 10) {
++            Image(systemName: symbol).foregroundStyle(NimboNative.secondary).accessibilityHidden(true)
++            Text(value).nimboFont(15, weight: .semibold)
++            Text(label).nimboFont(12, relativeTo: .caption).foregroundStyle(NimboNative.secondary)
++        }
++        .fixedSize(horizontal: false, vertical: true)
++        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
++        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 10))
++        .accessibilityElement(children: .combine)
+     }
+ 
+     private func externalURL(_ value: String?) -> URL? {
+--- a/iosApp/Nimbo/NimboSyncEngine.swift
++++ b/iosApp/Nimbo/NimboSyncEngine.swift
+@@ -190,12 +190,12 @@
+         let defaults = UserDefaults.standard
+         let appearance = NimboSyncAppearance(
+             themeMode: defaults.string(forKey: "com.nimbo.appearance.themeMode") ?? "system",
+-            uiStyle: defaults.string(forKey: "com.nimbo.appearance.elementStyle") ?? "glass",
+-            accentColor: "#" + (defaults.string(forKey: "com.nimbo.appearance.accentHex") ?? "75A7FF"),
+-            panelBrightness: Int(((defaults.object(forKey: "com.nimbo.appearance.brightness") as? NSNumber)?.doubleValue ?? 1) * 100),
+-            transparency: Int(defaults.double(forKey: "com.nimbo.appearance.transparency") * 100),
++            uiStyle: "glass", // Compatibility field; the interface has a single composition.
++            accentColor: "#" + (defaults.string(forKey: "com.nimbo.appearance.accentHex") ?? "E8E8E8"),
++            panelBrightness: 100,
++            transparency: 0,
+             blur: 25,
+-            rounding: Int(((defaults.object(forKey: "com.nimbo.appearance.corners") as? NSNumber)?.doubleValue ?? 1) * 100),
++            rounding: 100,
+             providerTheme: true,
+             showSubscriptionLogo: true
+         )
+@@ -243,11 +243,7 @@
+ 
+         if let appearance = bundle.appearance {
+             let defaults = UserDefaults.standard
+-            // Стили именуются одинаково на обеих платформах, кроме андроидных,
+-            // которых на iOS нет: неизвестное значение оставляем как есть.
+-            if ["glass", "material", "dotted", "signal", "manga"].contains(appearance.uiStyle) {
+-                defaults.set(appearance.uiStyle, forKey: "com.nimbo.appearance.elementStyle")
+-            }
++            // Keep theme and color; incoming legacy layout fields are ignored.
+             if ["system", "light", "dark", "oled"].contains(appearance.themeMode) {
+                 defaults.set(appearance.themeMode, forKey: "com.nimbo.appearance.themeMode")
+             }
+@@ -255,9 +251,6 @@
+             if hex.count == 6, UInt(hex, radix: 16) != nil {
+                 defaults.set(hex.uppercased(), forKey: "com.nimbo.appearance.accentHex")
+             }
+-            defaults.set(Double(min(max(appearance.panelBrightness, 50), 200)) / 100, forKey: "com.nimbo.appearance.brightness")
+-            defaults.set(Double(min(max(appearance.transparency, 0), 100)) / 100, forKey: "com.nimbo.appearance.transparency")
+-            defaults.set(Double(min(max(appearance.rounding, 25), 200)) / 100, forKey: "com.nimbo.appearance.corners")
+             applied.append("оформление")
+         }
+ 
+--- a/iosApp/Nimbo/NimboTab.swift
++++ b/iosApp/Nimbo/NimboTab.swift
+@@ -6,8 +6,18 @@
+     case stats
+     case routing
+     case settings
++    case modules
++    case routingProfiles = "routing-profiles"
++    case notifications
+ 
+-    static let navigationTabs: [NimboTab] = [.home, .profiles, .routing, .settings]
++    static let navigationTabs: [NimboTab] = [.home, .profiles, .stats, .settings]
++
++    var navigationTab: NimboTab {
++        switch self {
++        case .routing, .modules, .routingProfiles, .notifications: .settings
++        default: self
++        }
++    }
+ 
+     var id: String { rawValue }
+ 
+@@ -15,19 +25,25 @@
+         switch self {
+         case .home: "Главная"
+         case .profiles: "Профили"
+-        case .stats: "Статистика"
++        case .stats: "Активность"
+         case .routing: "Маршруты"
+         case .settings: "Настройки"
++        case .modules: "Модули"
++        case .routingProfiles: "Профили маршрутизации"
++        case .notifications: "Уведомления"
+         }
+     }
+ 
+     var systemImage: String {
+         switch self {
+-        case .home: "house"
++        case .home: "power"
+         case .profiles: "square.stack.3d.up"
+-        case .stats: "chart.bar.fill"
++        case .stats: "waveform.path"
+         case .routing: "arrow.triangle.branch"
+         case .settings: "slider.horizontal.3"
++        case .modules: "square.grid.2x2"
++        case .routingProfiles: "arrow.triangle.branch"
++        case .notifications: "bell"
+         }
+     }
+ 
+--- a/iosApp/Nimbo/NimboTabBar.swift
++++ b/iosApp/Nimbo/NimboTabBar.swift
+@@ -4,15 +4,12 @@
+ /// RootView forwards selection to Compose once; this view owns presentation only.
+ struct NimboTabBar: View {
+     @Binding var selection: NimboTab
+-    // Retained bridge parameter; legacy decoration does not change universal chrome.
+-    let elementStyle: String
+     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+     @Environment(\.colorSchemeContrast) private var contrast
+     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+     @Environment(\.verticalSizeClass) private var verticalSizeClass
+     @AppStorage("com.nimbo.appearance.haptics") private var haptics = true
+-    @AppStorage("com.nimbo.appearance.refraction") private var refraction = true
+     @AppStorage("com.nimbo.appearance.navIconMotion") private var navIconMotion = true
+     @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
+     @AppStorage("com.nimbo.appearance.accentHex") private var accentHex = "E8E8E8"
+@@ -26,13 +23,13 @@
+     }
+ 
+     private var selectedFill: Color {
+-        guard let hex = customAccent else { return NimboNative.accent }
++        guard let hex = customAccent else { return NimboNative.ink.opacity(0.12) }
+         return Color(red: Double((hex >> 16) & 255) / 255,
+                      green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
+     }
+ 
+     private var selectedInk: Color {
+-        guard let hex = customAccent else { return NimboNative.onAccent }
++        guard let hex = customAccent else { return NimboNative.ink }
+         let channels = [Double((hex >> 16) & 255), Double((hex >> 8) & 255), Double(hex & 255)].map { value in
+             let c = value / 255
+             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+@@ -48,12 +45,12 @@
+                 Menu {
+                     ForEach(NimboTab.navigationTabs) { tab in
+                         Button { select(tab) } label: {
+-                            Label(tab.title, systemImage: selection == tab ? "checkmark" : tab.symbol)
++                            Label(tab.title, systemImage: selection.navigationTab == tab ? "checkmark" : tab.symbol)
+                         }
+                     }
+                 } label: {
+                     HStack {
+-                        Text(selection.title).nimboFont(17, weight: .semibold)
++                        Text(selection.navigationTab.title).nimboFont(17, weight: .semibold)
+                             .fixedSize(horizontal: false, vertical: true)
+                         Spacer(minLength: 8)
+                         Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+@@ -63,7 +60,7 @@
+                     .foregroundStyle(NimboNative.ink)
+                 }
+                 .accessibilityLabel("Разделы приложения")
+-                .accessibilityValue(Text(selection.title))
++                .accessibilityValue(Text(selection.navigationTab.title))
+             } else if expanded {
+                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+                     tabs
+@@ -95,14 +92,14 @@
+                 .padding(.horizontal, 3)
+                 .padding(.vertical, 9)
+                 .frame(maxWidth: .infinity, minHeight: 54)
+-                .foregroundStyle(selection == tab ? selectedInk : NimboNative.secondary)
+-                .background(selection == tab ? selectedFill : .clear,
+-                            in: RoundedRectangle(cornerRadius: 18))
++                .foregroundStyle(selection.navigationTab == tab ? selectedInk : NimboNative.secondary)
++                .background(selection.navigationTab == tab ? selectedFill : .clear,
++                            in: RoundedRectangle(cornerRadius: 28))
+                 .contentShape(Rectangle())
+             }
+             .buttonStyle(.plain)
+             .accessibilityLabel(Text(tab.title))
+-            .accessibilityAddTraits(selection == tab ? [.isSelected] : [])
++            .accessibilityAddTraits(selection.navigationTab == tab ? [.isSelected] : [])
+             .accessibilityIdentifier("nimbo.tab.\(tab.rawValue)")
+         }
+     }
+@@ -116,8 +113,8 @@
+     }
+ 
+     @ViewBuilder private var barBackground: some View {
+-        let shape = RoundedRectangle(cornerRadius: 24)
+-        if reduceTransparency || contrast == .increased || !refraction {
++        let shape = RoundedRectangle(cornerRadius: 34)
++        if reduceTransparency || contrast == .increased {
+             shape.fill(NimboNative.panel)
+                 .overlay(shape.strokeBorder(NimboNative.border, lineWidth: 1))
+         } else if #available(iOS 26.0, *) {
+--- a/iosApp/Nimbo/ProfilesContainerView.swift
++++ b/iosApp/Nimbo/ProfilesContainerView.swift
+@@ -10,7 +10,7 @@
+     @State private var isImporting = false
+     @State private var resultMessage: String?
+     @State private var resultIsError = false
+-    @State private var serversExpanded = true
++    @State private var serversExpanded = false
+     @State private var showInfo = false
+     @State private var confirmRemoval = false
+ 
+@@ -36,7 +36,6 @@
+                                 busy: isImporting).nimboCard()
+                 }
+                 importCard
+-                NimboNotice(title: "Хранение на устройстве", detail: "Секреты хранятся в Keychain. В логи не попадают URL подписки, UUID и ключи.", symbol: "lock").nimboCard()
+             }
+             .nimboSheetStyle()
+             .navigationTitle("Профили")
+--- a/iosApp/Nimbo/RootView.swift
++++ b/iosApp/Nimbo/RootView.swift
+@@ -18,6 +18,7 @@
+     @State private var showReadiness = false
+     @AppStorage("com.nimbo.readiness.checkedBuild") private var readinessBuild = ""
+     @State private var showAbout = false
++    @State private var showCoreSettings = false
+     @State private var selectedTab: NimboTab = .home
+     @State private var metrics = NimboMetricsAccumulator()
+     @State private var sessionStartedAt: Date?
+@@ -40,9 +41,6 @@
+     @State private var showQrScanner = false
+     @State private var showFileImporter = false
+     @Environment(\.scenePhase) private var scenePhase
+-    @State private var elementStyle = UserDefaults.standard.string(
+-        forKey: "com.nimbo.appearance.elementStyle"
+-    ) ?? "glass"
+     @State private var metricsRequestInFlight = false
+     private var shouldPollMetrics: Bool {
+         scenePhase == .active && vpn.state == .connected
+@@ -71,9 +69,8 @@
+     /// Compose receives the safe area remaining above the native panel.
+     private var screen: some View {
+         ComposeScreen(tab: .home)
+-            .ignoresSafeArea(.container, edges: .top)
+             .safeAreaInset(edge: .bottom, spacing: 0) {
+-                NimboTabBar(selection: $selectedTab, elementStyle: elementStyle)
++                NimboTabBar(selection: $selectedTab)
+             }
+             .background(NimboNative.canvas.ignoresSafeArea())
+             .tint(NimboNative.accent)
+@@ -121,15 +118,7 @@
+             .onReceive(NotificationCenter.default.publisher(for: .nimboRouting)) { _ in
+                 Task { await restageConfiguration() }
+             }
+-            .onReceive(NotificationCenter.default.publisher(for: .nimboAppearanceChanged)) { notification in
+-                elementStyle = (notification.object as? String)
+-                    ?? UserDefaults.standard.string(forKey: "com.nimbo.appearance.elementStyle")
+-                    ?? "glass"
+-            }
+-            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+-                elementStyle = UserDefaults.standard.string(forKey: "com.nimbo.appearance.elementStyle")
+-                    ?? "glass"
+-            }
++
+     }
+ 
+     private var vpnLayer: some View {
+@@ -229,6 +218,9 @@
+             .onReceive(NotificationCenter.default.publisher(for: .nimboAbout)) { _ in
+                 showAbout = true
+             }
++            .onReceive(NotificationCenter.default.publisher(for: .nimboOpenCoreSettings)) { _ in
++                showCoreSettings = true
++            }
+             .onReceive(NotificationCenter.default.publisher(for: .nimboExportBackup)) { _ in
+                 backupUrl = NimboBackup.export()
+                 if backupUrl == nil { notify("error", "Не удалось подготовить резервную копию") }
+@@ -246,6 +238,9 @@
+                 DiagnosticsView().environmentObject(vpn)
+             }
+             .sheet(isPresented: $showAbout) { AboutView() }
++            .sheet(isPresented: $showCoreSettings) {
++                NimboCoreSettingsView().environmentObject(vpn)
++            }
+             .sheet(isPresented: $showSync, onDismiss: synchronizeComposeState) {
+                 NimboSyncView()
+             }
+@@ -491,9 +486,15 @@
+     /// Select a persistent Xray leastPing balancer. The Packet Tunnel owns its
+     /// observations, so it can change the outbound while the app is closed.
+     private func connectFastest() async {
+-        guard let profile = try? NimboSubscriptionRepository.shared.loadProfile(),
+-              NimboStagingPayload.automaticServer(in: profile) != nil else {
++        guard let profile = try? NimboSubscriptionRepository.shared.loadProfile(migratingLegacy: false),
++              let candidate = NimboStagingPayload.automaticServer(in: profile) else {
+             notify("error", "Для Авто нужны хотя бы два совместимых сервера Xray")
++            return
++        }
++        do {
++            try vpn.validateCore(data: NimboStagingPayload.make(for: candidate, in: profile))
++        } catch {
++            notify("error", NimboRedactor.redact(error.localizedDescription))
+             return
+         }
+         // Re-tapping an already active Auto route is not a reason to tear down
+@@ -553,12 +554,20 @@
+ 
+     private func selectServer(_ serverID: String) async {
+         do {
++            guard let profile = try NimboSubscriptionRepository.shared.loadProfile(migratingLegacy: false),
++                  let candidate = serverID == NimboStagingPayload.automaticServerID
++                    ? NimboStagingPayload.automaticServer(in: profile)
++                    : profile.servers.first(where: { $0.id == serverID }) else {
++                throw NimboSubscriptionRepositoryError.serverNotFound
++            }
++            try vpn.validateCore(data: NimboStagingPayload.make(for: candidate, in: profile))
+             let server = try NimboSubscriptionRepository.shared.select(serverID: serverID)
+             try await vpn.stageConfiguration(
+                 data: NimboSubscriptionRepository.shared.stagingData(for: server)
+             )
+             synchronizeComposeState()
+         } catch {
++            notify("error", NimboRedactor.redact(error.localizedDescription))
+             await NimboDiagnostics.shared.record(
+                 .error,
+                 stage: .config,
+@@ -742,6 +751,12 @@
+         // IPC может завершиться после сворачивания или смены VPN-сессии.
+         guard !Task.isCancelled, shouldPollMetrics else { return }
+         metrics.tick(reported: reported)
++        if let connectedAt = vpn.manager?.connection.connectedDate {
++            let elapsed = max(0, Int(Date().timeIntervalSince(connectedAt)))
++            IosComposeControllerKt.NimboUpdateIosConnectionDuration(
++                label: String(format: "%02d:%02d:%02d", elapsed / 3600, (elapsed / 60) % 60, elapsed % 60)
++            )
++        }
+         IosComposeControllerKt.NimboUpdateIosMetrics(
+             uploadSpeed: Int64(clamping: metrics.uploadSpeed),
+             downloadSpeed: Int64(clamping: metrics.downloadSpeed),
+@@ -756,7 +771,8 @@
+ 
+     /// Ссылки поддержки и сайта подписки открываются системным браузером.
+     private func openExternalLink(_ value: String?) {
+-        guard let value, let url = URL(string: value), url.scheme?.hasPrefix("http") == true else { return }
++        guard let value, let url = URL(string: value),
++              ["https", "http", "tg", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return }
+         UIApplication.shared.open(url)
+     }
+ 
+@@ -790,6 +806,12 @@
+             updatedLabel: profile == nil ? "" : meta.updatedLabel,
+             announce: meta.announce ?? ""
+         )
++        IosComposeControllerKt.NimboUpdateIosSubscriptionDetails(
++            usedTraffic: meta.usedTraffic,
++            totalTraffic: meta.totalTraffic,
++            supportUrl: meta.supportUrl,
++            websiteUrl: meta.websiteUrl
++        )
+     }
+ 
+     private func refreshSubscription(manual: Bool = true) async {
+@@ -858,6 +880,7 @@
+     static let nimboDiagnostics = Notification.Name("com.nimbo.action.diagnostics")
+     static let nimboAbout = Notification.Name("com.nimbo.action.about")
+     static let nimboSystemSettings = Notification.Name("com.nimbo.action.system-settings")
++    static let nimboOpenCoreSettings = Notification.Name("com.nimbo.action.open-core-settings")
+     static let nimboSelectServer = Notification.Name("com.nimbo.action.select-server")
+     static let nimboConnectFastest = Notification.Name("com.nimbo.action.connect-fastest")
+     static let nimboCopyText = Notification.Name("com.nimbo.action.copy-text")
+@@ -877,5 +900,4 @@
+     static let nimboExportBackup = Notification.Name("com.nimbo.action.export-backup")
+     static let nimboImportBackup = Notification.Name("com.nimbo.action.import-backup")
+     static let nimboOpenSync = Notification.Name("com.nimbo.action.open-sync")
+-    static let nimboAppearanceChanged = Notification.Name("com.nimbo.action.appearance-changed")
+ }
+--- a/iosApp/Nimbo/VpnController.swift
++++ b/iosApp/Nimbo/VpnController.swift
+@@ -17,6 +17,46 @@
+ 
+     @Published private(set) var state: State = .idle
+     @Published private(set) var manager: NETunnelProviderManager?
++    @Published private(set) var isSavingCorePreference = false
++    private var isStagingConfiguration = false
++
++    /// Called before any disconnect, profile selection, or NetworkExtension write.
++    @discardableResult
++    func validateCore(data: Data) throws -> NimboCoreProfile {
++        guard !isSavingCorePreference, !isStagingConfiguration else { throw NimboCoreSelectionError.busy }
++        let preference = UserDefaults.standard.object(forKey: NimboCorePreference.defaultsKey)
++        if let full = try NimboConfigurationStore.shared.loadFullConfiguration() {
++            return try NimboCoreAdmission.validate(preference: preference, data: full.sourceData,
++                                                   declaredEngine: full.coreId)
++        }
++        return try NimboCoreAdmission.validate(preference: preference, data: data)
++    }
++
++    /// Saves the next-start choice only. The active provider receives no command.
++    func setCorePreference(_ preference: NimboCorePreference) async throws {
++        guard preference.isAvailable else { throw NimboCoreSelectionError.unavailable }
++        guard !isSavingCorePreference, !isStagingConfiguration,
++              state != .preparing, state != .connecting, state != .disconnecting else {
++            throw NimboCoreSelectionError.busy
++        }
++        isSavingCorePreference = true
++        defer { isSavingCorePreference = false }
++        // There is no shared defaults entitlement: the saved protocol is the
++        // transport for widget/system starts, even while the app is terminated.
++        // Loading existing profiles does not create one or prompt for VPN access.
++        let existing = try await NimboTunnelControl.manager()
++        if let existing {
++            guard let proto = existing.protocolConfiguration?.copy() as? NETunnelProviderProtocol else {
++                throw VpnControllerError.managerUnavailable
++            }
++            var values = proto.providerConfiguration ?? [:]
++            values[NimboCorePreference.providerKey] = preference.rawValue
++            proto.providerConfiguration = values
++            existing.protocolConfiguration = proto
++            try await existing.saveToPreferences()
++        }
++        UserDefaults.standard.set(preference.rawValue, forKey: NimboCorePreference.defaultsKey)
++    }
+ 
+     private var statusObserver: NSObjectProtocol?
+     /// Последний увиденный системный статус — для журнала переходов.
+@@ -55,6 +95,7 @@
+     }
+ 
+     func prepare() async {
++        guard !isSavingCorePreference, !isStagingConfiguration else { return }
+         state = .preparing
+         await NimboDiagnostics.shared.record(
+             .info,
+@@ -73,9 +114,22 @@
+             metadata: NimboSigningReport.summary
+         )
+         do {
++            // Reopening the app must not validate a next-start preference against
++            // an already running session or change that session's NE profile.
++            let existing = try await NimboTunnelControl.manager()
++            if let existing {
++                switch existing.connection.status {
++                case .connected, .connecting, .reasserting, .disconnecting:
++                    manager = existing
++                    synchronizeStatus()
++                    return
++                default: break
++                }
++            }
++            let stored = try NimboConfigurationStore.shared.loadConfiguration()
++            if let stored { try validateCore(data: stored) }
+             manager = try await loadOrCreateManager()
+-            if !hasStagedConfiguration,
+-               let stored = try NimboConfigurationStore.shared.loadConfiguration() {
++            if !hasStagedConfiguration, let stored {
+                 try await stageConfiguration(data: stored)
+             }
+             synchronizeStatus()
+@@ -94,6 +148,13 @@
+     func stageConfiguration(data: Data) async throws {
+         guard !data.isEmpty else { throw VpnControllerError.emptyConfiguration }
+         guard data.count <= 15 * 1_024 * 1_024 else { throw VpnControllerError.configurationTooLarge }
++        let profileEngine = try validateCore(data: data)
++        let preference = try NimboCorePreference.decode(
++            UserDefaults.standard.object(forKey: NimboCorePreference.defaultsKey)
++        )
++        guard !isSavingCorePreference, !isStagingConfiguration else { throw NimboCoreSelectionError.busy }
++        isStagingConfiguration = true
++        defer { isStagingConfiguration = false }
+         if manager == nil { manager = try await loadOrCreateManager() }
+         guard let manager,
+               let tunnelProtocol = manager.protocolConfiguration as? NETunnelProviderProtocol else {
+@@ -106,6 +167,8 @@
+         tunnelProtocol.providerConfiguration = [
+             "schema": 2,
+             "configData": data,
++            NimboCorePreference.providerKey: preference.rawValue,
++            NimboCorePreference.profileEngineKey: profileEngine.rawValue,
+             // Attribute only bytes that actually belong to the selected profile entry.
+             "pingServerID": verifiedPingServerID(for: data) ?? "",
+             // Маршрутизация едет отдельным ключом: конфигурацию ядра она не
+@@ -214,7 +277,7 @@
+ 
+     func connect() async {
+         guard state != .connected, state != .connecting, state != .preparing,
+-              state != .disconnecting else { return }
++              state != .disconnecting, !isSavingCorePreference, !isStagingConfiguration else { return }
+         let attempt = startAttempt.begin()
+         statusPollTimer?.invalidate()
+         statusPollTimer = nil
+@@ -222,13 +285,30 @@
+         startRequestedAt = nil
+         state = .connecting
+         do {
++            // Full documents take precedence over retained legacy server records.
++            // Admission runs before loadOrCreateManager can change NE preferences.
++            if let full = try NimboConfigurationStore.shared.loadFullConfiguration() {
++                try validateCore(data: full.sourceData)
++            }
+             // Подписка сохраняется независимо от VPN permissions. Перед
+             // запуском используем актуальный, а не ранее переданный профиль.
+-            if let profile = try NimboSubscriptionRepository.shared.loadProfile(),
++            if let profile = try NimboSubscriptionRepository.shared.loadProfile(migratingLegacy: false),
+                let selected = profile.selectedServer {
+                 try await stageConfiguration(
+                     data: NimboSubscriptionRepository.shared.stagingData(for: selected)
+                 )
++            } else if let stored = try NimboConfigurationStore.shared.loadConfiguration() {
++                try await stageConfiguration(data: stored)
++            } else if let proto = manager?.protocolConfiguration as? NETunnelProviderProtocol,
++                      let staged = proto.providerConfiguration?["configData"] as? Data {
++                try NimboCoreAdmission.validate(
++                    preference: UserDefaults.standard.object(forKey: NimboCorePreference.defaultsKey),
++                    data: staged,
++                    declaredEngine: proto.providerConfiguration?[NimboCorePreference.profileEngineKey]
++                )
++                try await stageConfiguration(data: staged)
++            } else {
++                throw VpnControllerError.missingConfiguration
+             }
+             guard startAttempt.isCurrent(attempt) else { return }
+             if manager == nil {
+@@ -242,6 +322,11 @@
+                   !configuration.isEmpty else {
+                 throw VpnControllerError.missingConfiguration
+             }
++            try NimboCoreAdmission.validate(
++                preference: tunnelProtocol.providerConfiguration?[NimboCorePreference.providerKey],
++                data: configuration,
++                declaredEngine: tunnelProtocol.providerConfiguration?[NimboCorePreference.profileEngineKey]
++            )
+             state = .connecting
+             await NimboDiagnostics.shared.record(.info, stage: .tunnelStart, code: "IOS_TUNNEL_START_REQUESTED", message: "Запуск Packet Tunnel запрошен пользователем")
+             guard startAttempt.isCurrent(attempt) else { return }
+@@ -478,10 +563,12 @@
+     /// оставался только запрос на запуск, а причина не попадала никуда.
+     private func reportUnexpectedDisconnect() {
+         let attempt = startAttempt.generation
+-        state = .failed(
+-            code: "IOS_TUNNEL_DROPPED",
+-            message: "VPN отключился во время подключения. Запрашиваем причину у iOS…"
+-        )
++        // NE can recover before its asynchronous error response arrives. Publishing
++        // failure here already sends RootView's error toast, even when the scoped
++        // callback correctly rejects that response after a successful connection.
++        // Keep polling (and the original 30s watchdog) until diagnosis is current.
++        // applyDisconnectError preserves both real system errors and unknown drops.
++        state = .connecting
+ 
+         guard let connection = manager?.connection else { return }
+         if #available(iOS 16.0, *) {

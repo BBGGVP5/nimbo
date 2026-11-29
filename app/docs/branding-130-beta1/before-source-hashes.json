@@ -1,0 +1,2014 @@
+[
+  {
+    "path": "app/build.gradle.kts",
+    "sha256": "3c3fdee8b0d64b33848949c7b8d6b1b897677e98112d8a72157c41f9ed19d83d"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/ExampleInstrumentedTest.kt",
+    "sha256": "46da0dfae9c10e8a1eedb390639c43d2b625baa9000c44fc53758e237b987cf5"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/network/LinkParserAwgTest.kt",
+    "sha256": "a3abfcd58931f69336e845764e843a432767586b2f8be1c7cc1d6e70c0071261"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/network/LinkParserFragmentDescriptionTest.kt",
+    "sha256": "a6212511c3c10ad8f235420ce50ab4a093dcfe9645ba184be421110de82f014b"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/network/NimboNodePingProcessTest.kt",
+    "sha256": "accd51610cd7a1bc27d15c1f57b2d50583d7660347957c22c30fc366783753b1"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/ui/components/PingTimeoutControlTest.kt",
+    "sha256": "ead742eff3f87d43cdf5a973a88ab30bbbd662b24e190a8a5a2b0f9404c6e4b0"
+  },
+  {
+    "path": "app/src/main/AndroidManifest.xml",
+    "sha256": "233ce160358f930d14b0a0e4ea857ec9ffff6ac814d6eae5973d201ef1004a7d"
+  },
+  {
+    "path": "app/src/main/ic_launcher-playstore.png",
+    "sha256": "875b8f10104c6c33aecf6942448d8a16ce15f5d50b5482c6de7bcbb47d164ffc"
+  },
+  {
+    "path": "app/src/main/assets/geoip.dat",
+    "sha256": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a"
+  },
+  {
+    "path": "app/src/main/assets/geosite.dat",
+    "sha256": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+  },
+  {
+    "path": "app/src/main/assets/third_party/amneziawg-android.LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "path": "app/src/main/assets/third_party/amneziawg.json",
+    "sha256": "ffac5b91f9b154ea9db6b256e898aa648786aaff9b87702b55cded458f19463a"
+  },
+  {
+    "path": "app/src/main/assets/third_party/amneziawg.LICENSE",
+    "sha256": "9ec168d1f4af53f293be8bd2e882588f0e35af0334292d4ca4e5ede84408420e"
+  },
+  {
+    "path": "app/src/main/assets/third_party/libxray.json",
+    "sha256": "601fb9d42d6ab473f5daf1f020d3707129539ad0b70576a9853f05a155e302e6"
+  },
+  {
+    "path": "app/src/main/assets/third_party/libxray.LICENSE",
+    "sha256": "992cf88a505936a11bd0fff17b7842abd9411e8da41fd69f22f47ae915e9d198"
+  },
+  {
+    "path": "app/src/main/assets/third_party/naiveproxy.json",
+    "sha256": "5b914cb2a25de4c9b07b1297ea962c8f7e9f15389a818cc824b9276bcecf9f26"
+  },
+  {
+    "path": "app/src/main/assets/third_party/naiveproxy.LICENSE",
+    "sha256": "b83da3ce4380924614bdeddaf0fafa86a428c6ea02a2aa6e2026cd1a7bf89893"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/BootRestoreReceiver.kt",
+    "sha256": "ec01d8b578f5b8b15a0a95f4b146308abb2a2c566a113fc3931dff904d14a15d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/MainActivity.kt",
+    "sha256": "60ca66340569191d0929638547642e279fde9d303ca289d0a48d8266639967e3"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/MainViewModel.kt",
+    "sha256": "13eef39dc7f91f74d0d77aef9093de78016fcb322a46e0f7d6bbea5df852d403"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/NebulaGuardApplication.kt",
+    "sha256": "3b467bdffef976eff0e359ba1929ce9459e282e7cab51aa36fa6b13d43e7848c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/QuickConnectActivity.kt",
+    "sha256": "5390fe4826255e88ffe641774136329fb45519f89aefa07d3ed370e0c79707f5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/QuickControlsActivity.kt",
+    "sha256": "6738d32e300c64671cfa531681e6a2c70011dcfd1a559aece23ab97360906dcb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/awg/AmneziaWgLibrary.kt",
+    "sha256": "adb99c8db9bcc6ab899e16e864d0035b5d3d7f6ee739c0ba29c00fe257e60e94"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/awg/AwgConfigBuilder.kt",
+    "sha256": "ad6fea4b45f199378e258f39ee31c91d61ff917b2c333f08a3b89f427852f68d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/BuiltinRoutingProfiles.kt",
+    "sha256": "579c080cc0a9990da498867c74422d8bec88e51bb09ae6eda3e60885c08f151c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/HomeWidget.kt",
+    "sha256": "cecbbb92c2ed870b8e896e6883ca6f9ec5fb3ba74047f24ef29c0985ed37c3af"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/LogEntry.kt",
+    "sha256": "40056d0c1ab3d5deb8dcc80e2727d13016a3c077fd313d4cb5288de7a0bc7d6d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/NetworkEvent.kt",
+    "sha256": "a11ff20e4315163914b9f05e8fe9a422a12182ae03a808eb97801b4e011b37d5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/NetworkPreset.kt",
+    "sha256": "a2f0400cd2f6ff28088d520d825680bbb4088795b0811f61bb3a7e6a0e7f899c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/NotificationItem.kt",
+    "sha256": "474353c757c92e939b0a20d48e3bc3f261e972105a05a93548e353dedb72ca4d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/PingManager.kt",
+    "sha256": "f8468f964c7c20a090ef45e9ab5a102aa3120b863c376423e9e3ea51383c460e"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/RoutingProfile.kt",
+    "sha256": "a330d3fe074f7769090a6c8198476884d65ca0f8c96acd76ce90a8b273a3ed28"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/Server.kt",
+    "sha256": "cd0ff5c2121844c008427106bd55aefbd9d3629d2d673afaa1d5de8032c5ebc0"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/ServerSelector.kt",
+    "sha256": "5de703bf86d9947280bd3db0808da660e231dcc9c58ee4d6c9d05b0d172e7735"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/SmartServerGroup.kt",
+    "sha256": "a34677fd89e2f5aed260f22909f105b20e5977a94b50eb65accb90f3df7c6901"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/TrafficBudget.kt",
+    "sha256": "7579673595f12c17c853731d6bf4e8d3c7c651628f4bb6d00025a0b6f2690e0f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/UpdateInfo.kt",
+    "sha256": "12f6b4d4e80137e5d9e5079e018e5c8fdc8180bc5f671a59faabf2d41c4ab6d5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/VpnPermission.kt",
+    "sha256": "bb6d77d0e50a6b8b758946a8e68f9212e80c3d6d0806655c381d3cbee8248cdb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/ActiveProxyPing.kt",
+    "sha256": "a429d0635dd10d37d9bdfb595adb03b9c14e42ae60ccebb15f7b3b4e888996f7"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/ActiveRoutePingPolicy.kt",
+    "sha256": "dfc84193d82ca9638ab47b38238291caa6013cdb99f5fdcf0c9f9dfed5324495"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/BundledReleaseNotes.kt",
+    "sha256": "9860ded1236619caa4bbac1dbb1462658d2afcb0cfc907f273ad98162e3c0f44"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/CaptivePortalPolicy.kt",
+    "sha256": "a5b3adc94249de729b4eafd9d73f3b0933ea0ccea54559019e7015e38fb0e159"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/ConnectivityProbePolicy.kt",
+    "sha256": "8cd03366aaa24f9834156aa374d9017895ed15e25619635da06729dacccef08f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/LinkParser.kt",
+    "sha256": "465b766824d959c551b56f6d176e0dda618383a42df982eb65b0af3ac24b926e"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NetworkContextSnapshot.kt",
+    "sha256": "2484326c597889c744aaad65f61114d573a7f0b6131ed588997d3ec3ff7b5ef1"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NetworkEventJournal.kt",
+    "sha256": "473e89d40e611c70dab8d3a18b39108ec3ff4c93828415646d601e883a37531e"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NetworkEventSanitizer.kt",
+    "sha256": "b292ac75b1988b08bf2a934c6619d85a7e375391ee96e71a4919fd79011c068a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NetworkPresetMatcher.kt",
+    "sha256": "5ff0d1f3dddd57568b76c97ec2e7b1fbbc45351bbb283f5aee4559d0fc1f51f4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboDns.kt",
+    "sha256": "adf0fd73423782de44c53997588a01ab7759b45bab75a5a7f2a2c2db5ff42ba6"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboNodePing.kt",
+    "sha256": "1d0777a22f521bef4f1eb80726199d882d37dc853f65a54796be679e8a67ce8f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboPingDeadline.kt",
+    "sha256": "6894b44674b9e2b945af9e7ae411a6ce47b61951a8470aab310cf88a28f97379"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboPingDiagnostics.kt",
+    "sha256": "0a274925bed19ec0a0ad47d7fd1bdeb14e64c8fa6aa0089595b3b7042396bcfa"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboPingReadiness.kt",
+    "sha256": "52d2f9f784a431d0931626fecefca7be3115b6adfb04efa52c0f720e7a477ad1"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboPingSweep.kt",
+    "sha256": "7103bb8f770175a4e6f0310262f08929e74d7341cd6c9390c260429d454c1243"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NimboProbePorts.kt",
+    "sha256": "50d6adf6f6a6c0b76b35e26b5811ffab7d8a676794168bba30b63da7d29cab39"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/NodePingConfig.kt",
+    "sha256": "cef59899021d0c3f622c459b4a822d6a0cf5502fee140053d3d8c744758bc1f5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/PingManager.kt",
+    "sha256": "74d84e1127c44e6d980f7d10415f4a290ea0de497cc178875b3a39e8e03e8043"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/PingPresentation.kt",
+    "sha256": "c90f6fa8e722f3c7a8e46acc7e51e5f482d315b7101ce916da0a9387edaa505a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/PingWorkPlanner.kt",
+    "sha256": "18a87401e09229493151d8cc369bf2f25c11ce85576e627ffe6bbd6b5eb552d4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/RemnawaveApiClient.kt",
+    "sha256": "b433534610ce040fb06b0ea4d08e60dbc248dd64c9ac2f955f45b8f2d0903d22"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/SmartServerGroupStore.kt",
+    "sha256": "dce354024351cb777c00e9f091a1b946895f1f39b1c5a30b5bf89490d00afc67"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/SmartServerSelector.kt",
+    "sha256": "d39f2063278a2e40cbbd1083722eadfc146917047d185c0f6a1671ea81f26ede"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/SubscriptionManager.kt",
+    "sha256": "f53ac10d8f2bcf06c5e95cb5164c545f070e8a19ece5112dfe7a0f1d85358dec"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/SubscriptionMirrors.kt",
+    "sha256": "122352b3ea301c010ce13adfc6a8a240bce05808db7ce460a0b80859d8faf381"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/SubscriptionRefreshPolicy.kt",
+    "sha256": "3851f4d91dc56d259469f1a9b4d6cf38a49dc5f2046552a0c346a6d1a4b2d90a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/TemporaryAppRuleManager.kt",
+    "sha256": "52a9b840aad86af2e7bc4ce72dd38f406b7b9075a0dee5de1a556373f147f9cc"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/TlsFragmentConfig.kt",
+    "sha256": "ac0e618fdb81610352a9b1cae9f60e38800f2bbf29b2d72e6d1a40bfcd4b528a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/TrafficBudgetPolicy.kt",
+    "sha256": "bfc47e9e3bf9b9f950e3f0de7ec5691978b10810a4405d1f540a4bb287033976"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/TrafficBudgetStore.kt",
+    "sha256": "55ade824381b93185a3b933065caa1fdc3f5637c82665c7fa4ffbcdc9c5b336a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateDownloadPolicy.kt",
+    "sha256": "4e6635ef624a13341b882b7694e0c877697e064c96f994c0b97bf46b3237d929"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateManager.kt",
+    "sha256": "c3fab156e38ade42e2527dd41e143d8990a99aee1d7741e85c8296717f1af23a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateNotificationPolicy.kt",
+    "sha256": "82ea6e5cd67fbc391b9e052820f7d54f7331c34c181c780b97c161d99ec2a338"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdatePolicy.kt",
+    "sha256": "45fae896ef5c847538d50e27f4014b5c25e6b80d9992b13d9e1d76777be61c64"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdatePostInstallPolicy.kt",
+    "sha256": "513f0997c808003d4f537c1b4aa1f0316041d72786eacbdd287d03a1e09cebc9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateWorker.kt",
+    "sha256": "761b56ffb083008593f95aca90f93e7cd786758c5747571e4640d4fceca1d3d9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateWorkScheduler.kt",
+    "sha256": "98b4a10cfaf2c754767c888438f940205c10bcdfb63d0bd22f9af39d4cf77801"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/DeviceStatsQuickSettingsTileService.kt",
+    "sha256": "f314c46cd55fafee593644aaf87abb874b6e91e5f18a7a201a05809818fe46fd"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/ProfileStatsQuickSettingsTileService.kt",
+    "sha256": "a85b8f43dd84257c436a39bc6679e7f1c40c23b5691354ebe77db462d451a391"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/QuickSettingsStatsProvider.kt",
+    "sha256": "f864093e37581320157e2289174bd5ff0a09fcd573b6dd86b69f3cf77482fb86"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/SubscriptionRefreshSchedulePolicy.kt",
+    "sha256": "678f0dba4515cb00af9d2ab2dea2894598fd6de4b56e8256b39f8704ae1b999b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/SubscriptionUpdateEvents.kt",
+    "sha256": "25f9c4772e0b25d48e99ef7c127d61e64c96592ac3464fe3f732f1556b74ae2c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/SubscriptionUpdateScheduler.kt",
+    "sha256": "1ec4404c0d63fc06de1682f4a500dbeb08229d5d46a584cfe2bdb99bc3d523a8"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/SubscriptionUpdateWorker.kt",
+    "sha256": "d14b76af5f00b5689a65c874ea37eb03eae13c227f9ae2bdefacd3cfc4ac9c4a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/TrafficStatsQuickSettingsTileService.kt",
+    "sha256": "b58dfaa5b6918f9b3ba39ea83bb84a0f4cd178d18789200c973d1b65d448030f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/VpnQuickSettingsTileService.kt",
+    "sha256": "0a134b4ef382d5c2c69cadab0d4e54088982a709a5b749360bcdd2271389272c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/subscription/SubscriptionParserMigration.kt",
+    "sha256": "336ba15184d92dd57f30dd4c28c85a6263e86efa7b9bd67ff37e0589199d10ba"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/sync/CrossPlatformSync.kt",
+    "sha256": "8ff80269cf57a366e0e792b0b3f8c1d7eef3d80eab1dee70ab80752e2fc7e3fd"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/sync/CrossSyncDiscovery.kt",
+    "sha256": "f208da3c5c929967a29d9051f4de367a9a16100bc895056b712dcfe2ee8b1a4a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/sync/CrossSyncPairingEngine.kt",
+    "sha256": "7c973e8fc139968aa6ca3949bd30363b2831f03783b53f64e2fc080a29750efd"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/sync/CrossSyncPeriodicWorker.kt",
+    "sha256": "0efd9a9e126009b5a5cbca6074649ca3d407dadb83f39d1a99bcc66736820251"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/PreferencesCompositionLocal.kt",
+    "sha256": "be3cf7f46061d7b3cd5193b83ae2300707124d833f48dc9db9ca30430f58a293"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/AboutInfoRow.kt",
+    "sha256": "f9ce29254128e3d806e2a54b63048995fb540ae3d0315feab7b778cd52878326"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/AnimatedGradientBackground.kt",
+    "sha256": "59227dea81098778b0c43d90ecde68506c7d05af4af8e548f93838930185ac65"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/BottomBar.kt",
+    "sha256": "cf698b725ed64d838c83f49f8bc355dfa7f888c672312ef2f383136af1e39866"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ConnectionErrorDialog.kt",
+    "sha256": "069aed68811bd28d122292d7a4a120d7f3e5f5fb8336845e7a35ebd06f6ea046"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/DeleteProfileDialog.kt",
+    "sha256": "25c6a5302a518f70866f30a906d017c1ab03728b60df699a952a95a512a68f56"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ExpressiveLoaders.kt",
+    "sha256": "c2e34a6d8c75d65dbdbaa44a2bf645958430283e65da95450093dba00f4e7852"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassCard.kt",
+    "sha256": "debda9ac1a40c5658db905c2d72de9a2fde9bb60112ad6d9273586a403331e3d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassHeader.kt",
+    "sha256": "a8bf437b8c97abe427a4c3edeee37c0b700c4167d46dd1a24106ebcf835bae24"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassSection.kt",
+    "sha256": "4d2f260de561d63693a62c9abcbc9ee9e499dd07ea0a5d232a53eee40afff06b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/HapticFeedbackPolicy.kt",
+    "sha256": "062880b724e87d080627cbec0354eb5ea702f7de83a4f0958e651250b7d8f2f2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/HapticStrength.kt",
+    "sha256": "2e1c964876d51c7af62607a9d9bbacf923d526b70b6535916387ef4f934ed038"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/HapticUtils.kt",
+    "sha256": "2bd5dee0c9270f6857773fba38d604ca063f120d420f91f0e07265be01f02774"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/HomeWidgetEditor.kt",
+    "sha256": "283386efabd7fe4aab489910bdcdd33b5fe9de6cc5e9a2a4628bd7ec3a3f73f3"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/LiquidGlassMotion.kt",
+    "sha256": "117b70eb60b933dc74d7b644580195b511a7c32be12761348a8dc6c6e92366b4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/LiquidGlassSurface.kt",
+    "sha256": "5f5fed00563a36e534635588b680052095238bd30ffb6e36eceb317a8f615b88"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/LiquidGlassTiltPolicy.kt",
+    "sha256": "b62829e23bc15b8e1bdbc4635d13d0cd2d593c82b42d3a87e74e5850e82cadac"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/LiquidInteraction.kt",
+    "sha256": "29a8e74042637db531ae56dd7addb6a345055543bab6e4d21f8118a63ad9236c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/LiquidInteractionPolicy.kt",
+    "sha256": "c3c3ca223a22b4823cb96aeef73e66f176b6076360f45de410c5b863df60a03f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/MangaStyle.kt",
+    "sha256": "4ce55358515165ca8a2213d9a4dca4aad77393b8799d897333d659e75aaa0fb6"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/MorphismCircularGauge.kt",
+    "sha256": "39273f8e0400a782d5776884257418668f24c5d6ca9268d6e67b14ab09dba893"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NebulaMorphicDialog.kt",
+    "sha256": "325e5e32ac78cd6aa89469f1fc7dc8ad3a817970203420757de65ffa7f9c0813"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NetworkEdgeBurst.kt",
+    "sha256": "de022843cecd35f2e1508c5f3a891bb6c9274467a86a600e3f3072c353106639"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/OnboardingScreen.kt",
+    "sha256": "608c28521f6eaff19f7bf6bf5188583e26fa2939fe8a1039c1a771a2bd88bda5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PingDiagnosticSummary.kt",
+    "sha256": "29512da445d399cd085a0a732aa6bee81234c0a33918d1da179e2f5adf0f9550"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PingDiagnosticText.kt",
+    "sha256": "9d90fe74ef83046e00e9e69bb7f73dae1c339cfe27d84691be845ff1fa163a8b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PingTimeoutControl.kt",
+    "sha256": "3e90216af083073651650391cc1c4bc5307ff21c9dd9297a7335e26c506dfb29"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PingTimeoutInput.kt",
+    "sha256": "eebfa97e992db199d38942b3ea0bd2c0b058a3345d6f21dd592e047dec4559f8"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PingValueContent.kt",
+    "sha256": "89ab29a822e3a48c7b166ef59de1d883ebaf5cb7e02f8a60b6d56239858593c2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PostUpdateDialog.kt",
+    "sha256": "43fa9f5eb837562fbbf00fdf92977aabdbd16839640bd082a395ed70e512e2b7"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/QrCodeDisplayBottomSheet.kt",
+    "sha256": "19c4c8d7957ba1852e2eb7d7ce08da7245749b32419aa41691dfa70c81adaccb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/QrScannerScreen.kt",
+    "sha256": "8e30e36caba0569cdb54c28a221e12642fcda72493340515c4fa5fb37c4c80ea"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ScrollAnimationModifiers.kt",
+    "sha256": "11afbd08ce3c0479566932fb1763bcd71af1904f4d2be7daed88c0e2ef66b8df"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ServerCard.kt",
+    "sha256": "35d24bc238ab80f436bab0e494f14b61069f1ebed2ac099ff3817574a616ffc3"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ServerControlButtons.kt",
+    "sha256": "85e00dbf585730377bdf1393a5b4879a0f74a2fed81662a53126c560db9d93e8"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SettingsComponents.kt",
+    "sha256": "4c5e6ddaaa2fb1f4e8a31cdc29b3341265332c11ddb06b93e5632712216027e1"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SplashScreen.kt",
+    "sha256": "09a26f24a8030a7c1d50bc875f64762617e90c8b06d852090bef8e653c75ee57"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/StyleDecor.kt",
+    "sha256": "6aa652c919cbfe4115254608b333324539f466738b874ba81e91d3b32a6bf3fb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SubscriptionBrandLogo.kt",
+    "sha256": "12161be9e5708d30dfd773360d1e6381ab98550a50f99c953fa1e5713ed055a4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SubscriptionInfoCard.kt",
+    "sha256": "017bc0819407374b65f0852ced9dd862af26b5d06edd055d00f5d99c91cccb7f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/TopSnackbars.kt",
+    "sha256": "4f8e8302403492913748ea8f2bcdabc177f92610ccf7146086fa741c8d7c7a38"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/TrafficCharts.kt",
+    "sha256": "75f6b28369710741faab54f251cc864857a3f38833a291c54d9dba217b7c08bc"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/UpdateDialog.kt",
+    "sha256": "e69f70f20d3e3f408ff51abe6ff9fe84b200b874315a611ed56c7d7f54532fdf"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/VpnConnectButton.kt",
+    "sha256": "6f5aefb2476dc3c29aaec1b9879303579a13771f85d015c228c2826f3f4b4641"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/VpnStatus.kt",
+    "sha256": "5ddf3176467ed724f8740049b22231eec535e1f293a8b4988f2d1aff1a3e1784"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/VpnToggle.kt",
+    "sha256": "f514804edbbb579d9786f17b4b7dcd4b6f3e392fb786de6926887eb84a732681"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/i18n/LogPresentation.kt",
+    "sha256": "537134ca17f93a54afed551f39c6136855cc2e437bbdd7145d51a3ee28748238"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/i18n/Translate.kt",
+    "sha256": "ee72aef793130b94363a7e010b512776ec0897a9decac758118042617cebda56"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/navigation/BottomBarScrollPolicy.kt",
+    "sha256": "e062cd8a79cd07c16ec1a7fff3054542488b0ff72652770dbc1b0967931b312c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/navigation/NavGraph.kt",
+    "sha256": "4d0d8601b729e4b65d25c542e4dbc72bbe9ec6e239a0be5b470a2d808047c145"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AboutScreen.kt",
+    "sha256": "de0b034b931fa69863fa69da081cd497f924e1dffbe3f73df2d49d2a8cca771b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppearanceSettingsScreen.kt",
+    "sha256": "29710f220211958f238cc3490a1bdf652305a37181ef4d10cf804df1ded8eefc"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppIconSettingsScreen.kt",
+    "sha256": "867465dc12f8529c0e5e64b7efebc315b75a95f5ac34129602f50f145a1c4686"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppProxySettingsScreen.kt",
+    "sha256": "dbc852ca95447b30e63ad5d70eca61946487915a334124978d6b4c9c4ab36b7b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/BackgroundHealthPanel.kt",
+    "sha256": "69b734cf106d6161bab3e8228ebe9e7e2fa9fe00153b98161b3b58eaeb6d52dd"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/BackupScreen.kt",
+    "sha256": "a134ff562aaba7989ee5acde1ad56c4753b243743e0b4ac80def89c35169ce52"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/ConnectivityDiagnosticsScreen.kt",
+    "sha256": "bc2c0632d7917f79cdd1c119b81b64c7ff736ec574f0f0bebeae7772fba9f0a2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/CrossPlatformSyncScreen.kt",
+    "sha256": "f15955cd1aaa4dee408f62fee4e9b382dcb9587b77cdec1281fdf16fcaaa60e9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/DeviceManagementScreen.kt",
+    "sha256": "4132fef3d91fb5311482c3e50e3928f69173721f48975938662640dce626fef5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/HomeScreen.kt",
+    "sha256": "696bec0eef4e75f1fe313b46fd3d3a814b30bbb2ca5f967958f2e0f05756ffca"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/LogsScreen.kt",
+    "sha256": "f42bf0808ee7d4501e9a443295135041f10e86b37f85ee5c0737d939c5c3363a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/MainScreen.kt",
+    "sha256": "b4dc19e37393ef0903371c9597885a5358d073538031b5dba53cdb4f5edd2d4a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NetworkIntelligenceScreen.kt",
+    "sha256": "bf4691d474e0095b4c110476a0871a14a0d65e1a84d613168a08adb90120cf04"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NetworkPresetsScreen.kt",
+    "sha256": "33aa49c3b622e99413193a7ec0fceb5729a646f4bd875d2244a3eb55dd495e39"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NetworkSettingsScreen.kt",
+    "sha256": "2889e53241f8402966a8431188424f42afc1b4f49a2607aaadde7e64a8f58437"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NetworkToolsScreens.kt",
+    "sha256": "dd3225c93f2bd27939cd270791e74283e4bb304512ff9b1dbf4711d24b2512a9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt",
+    "sha256": "ce78ec97ec748208d28079358642613cd3e0e68f29931dd7568d47aaf94bcc73"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NotificationHistoryScreen.kt",
+    "sha256": "ec7d167ef7bc4e2b0accefc4e2ece57c57a27eb53c3b02c31e3fbe8054a6fd12"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/PingSettingsScreen.kt",
+    "sha256": "cd83bb649703b5cf190d3bb53416e0a5d0dd44a1f75c6111471a53604946d5bc"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/ProfileServersScreen.kt",
+    "sha256": "932a3a1c99b11a5f3411c7e84d67504304e978faec9e086395247dee62ff4c6f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/ProfilesScreen.kt",
+    "sha256": "9d77d3f5cd140166d5688a911071bdf4576c9d57e6a6d6cd84211527a877fa01"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/RoutingScreen.kt",
+    "sha256": "18c6a304407f436faac1bbb98733b42a94385b58ddaa20db8789f3f098ad611f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/SettingsScreen.kt",
+    "sha256": "569f51fcb8cc1fafe3b12faece89f31b4a4d577e3a801887e071eadad81dd727"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/SubscriptionSettingsScreen.kt",
+    "sha256": "88493f6e34467fb53eba239ea3907fce9d2ce6d87eb470f7ba5ffa5f7430dd50"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/SyncMotionPolicy.kt",
+    "sha256": "6f6942a3697e74cb0d1e6e5aa197f8ea67b121aa40c08eeb7b1198cf93e7873b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/TrafficMonitorScreen.kt",
+    "sha256": "99329553bce47919fee8af6539e6a8777bb0377ff17a9671e9f5bf05a9f08850"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/UpdateScreen.kt",
+    "sha256": "5d44dabc3c411c1815dd3fbbff92d4422e177ec29b704c2b3303aa7e976277b5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/UpdateUiText.kt",
+    "sha256": "d9b19a9b1120da92b95f239030f83efb9b3e3e62946ab52e229ef0aee143979e"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Color.kt",
+    "sha256": "be4fb8413051314ab020ee68610dcd5d8bd91b4e922a1da40d2aa76b3e59cb2a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/NebulaColors.kt",
+    "sha256": "e3faa15d961873e763e2b960ede9a7c15a7cb499d1f99fd54f1101ac527ab436"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Theme.kt",
+    "sha256": "5ea870bc730aea4aed87a74b9bae47792dd38422d0a3a4cdba1fd5e7f685f903"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Type.kt",
+    "sha256": "5f307c95befb7acabc03a2ab43115d3e0cc0cf9e86cdafcaab70600f89cec94b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/VisualStyle.kt",
+    "sha256": "698a29d0110151f571f2ce3241eeb00b134c69150066dde889428f46eec829ac"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/viewmodel/HomeWidgetViewModel.kt",
+    "sha256": "45adde558b285445e168e2f87a5db975a665baa60ad0466b995430ba1199088f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/AppIconManager.kt",
+    "sha256": "515dc08a94b4dd3025bbfe01179b4ea375278df554646efb6f59ff87ab2ed65c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/AppTrafficStats.kt",
+    "sha256": "3b3b102f47a1b655d143fa0e147afe93a1587b33bfa0cba51e8597abceef2770"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/AppVersionManager.kt",
+    "sha256": "b27ed9ec9ae857124953fe6294fe9dea41125e9fc24134bf920deb9b7a3ea214"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/AppVisibilityTracker.kt",
+    "sha256": "4a67b7598f3fff3e7bc301892e2f250bdd5d4ca185ccc8780c5ed283cca92770"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/BackgroundHealth.kt",
+    "sha256": "86c780ddc18e7900c3b49040f07809ff3bcc22cae3ffb0fc566a8150c767ab9a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/BackgroundWorkHistory.kt",
+    "sha256": "64d02fc0dd91bd17362759a16ebbf4bc31a9d7d7195f31d46d5b79a247f6b2b9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/ClipboardUtils.kt",
+    "sha256": "2e98a3c32aff0260c0296785c67ea068eeecd5131d21d20b5e1f2a6307a1596d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/ConnectivityObserver.kt",
+    "sha256": "92a85b8b63dde0c0871ff3f58baccf3901e3f0f584e62c43bd836d23f67730a0"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/CustomAppIconDrawable.kt",
+    "sha256": "0a598cd14373dff5ab1c82d32f3f25e097c4187ccc6034d3145460cc4c8a8b08"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/CustomAppIconManager.kt",
+    "sha256": "39e8019f7907d41113b8a23b865da5c5494ca3adad78689a96ab837b09d14e71"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/Logger.kt",
+    "sha256": "0a63396d924b4333aadc9d2dd1feb13f6c45e6b6ea7259c046c566993f9993ed"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/LogSanitizer.kt",
+    "sha256": "e4ef38e5b03fdd3dc3d737ee10a32227fad50cc1f65f0007cf2d778f2ae606bb"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/NetworkProfileManager.kt",
+    "sha256": "98e59c568edc5222ee1546744b9091ad81d5ac9b5e25743b4100c359a282c035"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/NetworkUtils.kt",
+    "sha256": "f0569eb74bf5299d90c2d329d6c1ba5cac01e0c09fa7ade9669fcb806fab6daa"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/NotificationManager.kt",
+    "sha256": "f89f3d319128d80074099360ca16bc22c9c029089f51bf89d35b58ea741664d5"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/PermissionManager.kt",
+    "sha256": "05bfca1ea43b1c9bbb1b62ea482334bc168fd9c8b82df5181131a46f2597e0e0"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/PreferencesManager.kt",
+    "sha256": "2383df8b43fe483ce9f9372dd6b8139c14b6dedf285adc77d01f3a744a82c18b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/RotatingLogStore.kt",
+    "sha256": "bf48fccfc109bb88ce2e20685fc403b1b461ac3195ce2d498e98f16fcdcb1ca4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/SecureStorage.kt",
+    "sha256": "c9b0315c8cb5561a5f81a7c22f86ab27d57c17291f94068b6043d200e838b967"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/ServerPolicyManager.kt",
+    "sha256": "c9e4837e0f961d072f1f18294e3702e4dca2ff73d2b2f403ba116c67a7911a3b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/SubscriptionLogoCache.kt",
+    "sha256": "35bdff484e12cb8bbe1a2e488361f2d5f02e80323f204f34644daf2a20869ee9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/SubscriptionRequestIdentity.kt",
+    "sha256": "0067315da34ffe9970cf41759c0f6fb5ec519ecfe977036bd268fd843d389dcc"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/TrafficHistory.kt",
+    "sha256": "883e601a01c49632267b4b643f86a01085a949bda291a1d18e68c3b7e1003426"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/XrayVersionFormatter.kt",
+    "sha256": "96bf86fb0c2c07f7285d10a907022815ca2a438c5212f6021a87592a5b1f1c44"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/AmneziaWgManager.kt",
+    "sha256": "6c096c1e92a1257f45dde3d8c47f94534f8386fed58b42f286f55c755c7cde0b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/AutoSelectionPolicy.kt",
+    "sha256": "596476a84f97ce02964b266ba7efccc83dd8065a78df8ef26f030fcaa4419882"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/AutoSelectionProbe.kt",
+    "sha256": "3670dd478f672e5376e29c0e97c575804828109814665708e507beac2717d300"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/ConnectionAttemptPolicy.kt",
+    "sha256": "ba0fbf699a04137052c2af8dc42a56ca271951bcc0225639ad09f784e49df150"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/ConnectionFailure.kt",
+    "sha256": "a8bc103effde8b5949cb458c7f13c211a62e7718ff591ce7a81f214f599fe7b1"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/DiagnosticSocketProtection.kt",
+    "sha256": "56d88364c21ec41506a2566446028298c8799d83a4f75cc6ac54f14798bed1aa"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/HealthProxySession.kt",
+    "sha256": "28bc0e59fcee596754934d5135ebdc0a3bff412596c656ad71eaa62b68f687b8"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/LocalProxyConfig.kt",
+    "sha256": "7344b2f91c3d8b095acb1fed73c7c443628b952a33f6506c31322a6a95df453f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/MyVpnService.kt",
+    "sha256": "c5b6c7ad96ef72f6391d3dc6291214575ace00960770996e0272c53f774bbedf"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/NaiveProxyManager.kt",
+    "sha256": "5d4c2228eef4cf30a601a358117a90d4f49d956a198a8c11090690c374ecd0b8"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/NimboPingService.kt",
+    "sha256": "0591b16a18e6a17313a51e9cb3bed88af96ef1c3b31d396d7567e4fab8e852f4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/RoutingConfigurationApplier.kt",
+    "sha256": "4ccbbdb59dad65616062aa13641198a520980fc12246f0d6bcf095c2f50df92f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/RoutingModuleRules.kt",
+    "sha256": "eb266d318642099b32774713ba4836b35055c817b3bdcccc1b1f93453ee67329"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/RoutingProfileRules.kt",
+    "sha256": "9053eff87eec66e3824b3220b96ed824f76c19486272b1d3c9632606a18f6bed"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/RoutingRuntimePolicy.kt",
+    "sha256": "c75b5425a726d8da96f1c093d6cfcd772be9e80d848c74b5cc9f3f54b254bfd3"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/TunnelHealthPolicy.kt",
+    "sha256": "0d14901c91c7d4f56b715551d47ec12a8419cd4a04241fd7edc076d77aa6a408"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VerifiedLatencyStore.kt",
+    "sha256": "2d4650011cc3b7edbd4b78b6ca9381a80e66a6f2cf3c8118b5896735cf2510aa"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VpnInterfaceBuilder.kt",
+    "sha256": "2695d204611dc3348cf8854348b27743a87eb9c7eeb0b7613f5476689ed60e38"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VpnManager.kt",
+    "sha256": "8e3b78343bc128eafc7e4fe5ea7378b34fe282280b073d353060ddb719b66089"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VpnProxyManager.kt",
+    "sha256": "7fde07c083317ff569559d77041c01da9605a5e079552afcfff0d4877844bcb3"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VpnRecoveryPolicy.kt",
+    "sha256": "73d323117ac0222dd7c7cc1226855416533f8465e72146bd852f353b04efc0d9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/VpnTunPolicy.kt",
+    "sha256": "2d92240a6b2cd8fa4e8d37f0687e7d46e76e946a4afe5b73929818d45b5e131d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/XrayCoreProtocol.kt",
+    "sha256": "a451404c4703fb2e800ab854f0bf5606c1de82ea5cacd5e9f92286b2d69a6523"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/vpn/XrayManager.kt",
+    "sha256": "979d3ff6ebb8c9424e831a6923df44a8281649d008d9eaa2c702b6f31ed0f279"
+  },
+  {
+    "path": "app/src/main/jniLibs/arm64-v8a/libnaive.so",
+    "sha256": "55b64adbda9fc09f4137800d74ac6772b797f96e224c12f69a8e001886bb82eb"
+  },
+  {
+    "path": "app/src/main/jniLibs/arm64-v8a/libwg-go.so",
+    "sha256": "2c40cd7d22ae92278c5fe3ae45b8e847d9fc0f845b547d41f7fc5a4a11f79d84"
+  },
+  {
+    "path": "app/src/main/jniLibs/armeabi-v7a/libnaive.so",
+    "sha256": "b848f96f0605c2e2e5b07280402fb86f109cdedeeb60bd5880ac7c5b5ff49f38"
+  },
+  {
+    "path": "app/src/main/jniLibs/armeabi-v7a/libwg-go.so",
+    "sha256": "71b710333cc88fd3e75eb631490db1878190a6244736ac8b055a8b1643cd5f54"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0000.xml",
+    "sha256": "2f52ad75b276bbff51cd4be612be8b08e52b45736da2e636ac3fe41121610313"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0001.xml",
+    "sha256": "2b44070796e3fe3f780d5bc377c0a9f1f721ff97c7b2ab56489e7780f8ca0151"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0002.xml",
+    "sha256": "75fce2834c57ce8c8ac3d9d84adc7bfc39fd3f49abf5bf4551ad3e32f145373d"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0004.xml",
+    "sha256": "2ded25791e243e70b1bf6a7c1a690f3fff8b4a50deb264d135b7ffaa1087cc9e"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0005.xml",
+    "sha256": "564c151dd1ade51c75e6b717fbd3f5448755cc77dc450af0b8337d0eb1852205"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0006.xml",
+    "sha256": "68e7d83da6b768818093855f2dffa79b69235f6d47509f680fa345b54db55e4c"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0007.xml",
+    "sha256": "31c22e365d809c3e11452408c2a39d935d8c2dc3d5de0670448446f94f7c0367"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0008.xml",
+    "sha256": "444bee66fad586987753a902c100e57805ebdddce6a73dc39a6b55939b1cf497"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0009.xml",
+    "sha256": "07594bf1f28d2d2021eaeb18d12b391c9086f3fb00ff7bbf8af89bf4b4aafa13"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0010.xml",
+    "sha256": "1a3391da26623d7849ef969c590b112a0e3b7e90c6870c13e3927554041e538c"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0011.xml",
+    "sha256": "61d7aec836e3e666505447be7162b8039adffd36b7b1f919d9d31cb2b9e2ab34"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0012.xml",
+    "sha256": "f5d2229315187d4379448febe34f6b55950239efedb200a2f6b5451651710bb5"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0013.xml",
+    "sha256": "60b53021e6f3ffb9c88e9ef380f53171660c19d420c9a2ad20215dc165926ed9"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0014.xml",
+    "sha256": "e3f04d31eaa5fd9891cc1c60d9406f5ace9da671c784ec8f54f6b6b2f625569f"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0015.xml",
+    "sha256": "92be78dbddcbc4573167ff238f4dc794778a704bbf5757565c92f75c42550623"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0016.xml",
+    "sha256": "5069a3cafbc3eeabb180b85c62ea6ee720ce5094c04c8607ec180c8cac83744d"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0017.xml",
+    "sha256": "b487f962fd3e3c6f31afaf6aafe2ef1784dbd77e2b8d37d038b9d1f063c5fd11"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_alias_0018.xml",
+    "sha256": "9457eb6e2360214736e6dd119b98449438085d80cb739acee7d3739f08d1e30e"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_aurora.xml",
+    "sha256": "88c514f1578d7231a23a96bcdeafb1e5f9070726c1f3753c515930c0d51a01a2"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_electric.xml",
+    "sha256": "c9b42cdf13dcb87d0ada2a4dc72c85ab66048b1194b972ed904223e9b0f7fc45"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_graphite.xml",
+    "sha256": "3b3e19c452bd4ed087063c9db72d115d131885eb768eae31ec48ebc52c8ffe9a"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_ice.xml",
+    "sha256": "14d730496559e58bbbf797cd5187b2e709a6e4bb35321555719ba2d0f1c8b028"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_midnight.xml",
+    "sha256": "319715794a6a9665637ab97b73726074050b77f528fc1a8813536185337b65a6"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_mint.xml",
+    "sha256": "d5a0d08eee4b0465c37b1661295d5b98e402f22b8e2b53f5bb064de442af3bfb"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_neon.xml",
+    "sha256": "2ce71ba77e3d0116ebe92c65965c955b1d14ffb72e80591a843d06d9b84b4e5c"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_ocean.xml",
+    "sha256": "2a461b51c27986783404766538012fbed1b5484dfd98cb108d588376a55d434f"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_pearl.xml",
+    "sha256": "566c963e8d5bab8aca8d6df723d696e2b3f1065c80a0b31b5e0f1fda0296164a"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_rose.xml",
+    "sha256": "344374097bc89181cb23c13c85fb395f694c5375c7bcbfd6f48a521954239752"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_sky.xml",
+    "sha256": "b5f401591811e8bb1f150ccab16540135e3e474d3a637e8ec735d990d01e5e96"
+  },
+  {
+    "path": "app/src/main/res/drawable/bg_nimbo_sunset.xml",
+    "sha256": "1f6f640b610544ce3a528abf241e710467f0d2c074e19d8dbd230aca3bfd9523"
+  },
+  {
+    "path": "app/src/main/res/drawable/custom_app_icon.xml",
+    "sha256": "87a4e5530ffe8fc8d5cc7ba3d731a162aff0d09778e1ac2d5634b15f1b12c7ee"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0000.xml",
+    "sha256": "864c44517344d069de793eaaf18d236c84a057c70adb9ff40a7a5dad3dc3eb45"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0001.xml",
+    "sha256": "39a6a95176da16f46aec38851ecf116ebd8a20e35f673260813cdbe5e64949a6"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0002.xml",
+    "sha256": "c8a0ffe479032f6c0ac46f9407c120bc47ddb10934105578efc3f8cad917daa9"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0004.xml",
+    "sha256": "d0eb1b9899a0119930c893beb8b48b94323f90d64f328e516700befec0077544"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0005.xml",
+    "sha256": "695dd0f3d277b4c21787d1b772496241fcca3dbfc01e5fcdb5fad8495907baa5"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0006.xml",
+    "sha256": "f5bf30225dbd065fa92c940939a0fe7806917b16c514d818413af9dec2421f37"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0007.xml",
+    "sha256": "5ad3378be66af8c4f79b1027a017d4f4f6eeb2f20a0f6c2b127b51a39f9f1fab"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0008.xml",
+    "sha256": "6859981ec3f163277e95030a31af9f2121d15842d8e42437443d8ebedc1a1f39"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0009.xml",
+    "sha256": "3329811f7c96b9f54bcac6d98cbde55dc7fcc179a80c37e2b65058b129a89429"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0010.xml",
+    "sha256": "a6ef1b040301de25d14e989a44b8152bd691491568c7d9bc8ff04bd3cfa7a625"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0011.xml",
+    "sha256": "1837c494ddf888630ef80dacc3706d3700b875a9ff00ef17f6d36aac72fbbb44"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0012.xml",
+    "sha256": "791b068bbd0a65e1d97d008fda94e72638d6176cfe63c3bbd525e2538e3540e4"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0013.xml",
+    "sha256": "e53da814e6846db433290c0a23689c95b5727bfefbf316a562ff8c2fbe8a4573"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0014.xml",
+    "sha256": "0cc335fc808aee47e017c64a0f9660255cc0121ff8a103e19b874dc059a2ecd2"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0015.xml",
+    "sha256": "7c6634b54e7053ae217c4abbec428bf3a46f9f9128d39cb473e0ef3e90f9cc03"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0016.xml",
+    "sha256": "115668b62cc76c18c595e070f32f08ecf37868609eb997be8abe045231ab574f"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0017.xml",
+    "sha256": "b0d411d06f9044b817a988e08275e816249c4e7bcc1a817cd0021101d30cfc21"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0018.xml",
+    "sha256": "503066fb32a44dd85d88f148f0de4bfffb4092e83bb817ffdf0a712536003b71"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+    "sha256": "96a914e85b58d2d097d7fb967d6626cd95246dc7a021a85758f2bac428788a2c"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge_canvas.xml",
+    "sha256": "38fd371dd429fe53db29a8e88e5b311c9536b15a45a9eeff0e55c5d061520007"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge_monochrome.xml",
+    "sha256": "6a50888176304df938b08bc09441cee40e1eb579248dd285e6a9c68b1d700a5c"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge.xml",
+    "sha256": "1f0d1f1f23cc894a074c4b9c6ec10d2909254f2da123eec5c1996fcde8bc012f"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_foreground.xml",
+    "sha256": "d5334d961d7aff9be0c41afadc089473cf7111525bbcabbbfb75818b9d4c6511"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_monochrome_inset.xml",
+    "sha256": "136a4b854677fb546b5f795eef2128744522cb07ee0dc875d8e37418a0aa1f6f"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_monochrome.xml",
+    "sha256": "5597faf71009704cb4d9a445330a31f8f75856d954e0605cf85a369646f80970"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_beta_safe_inset.xml",
+    "sha256": "37dee97adfd523869132d3921114174970b249364f42c9b9319a58dfb66483eb"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_compact_inset.xml",
+    "sha256": "00df6c1b388049813925bcab1368fea6794eab1d0a0315f7182ae284a46bfb87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_inset.xml",
+    "sha256": "dff3f9e64d1f4c3db012f4ac7ec547dc6c7fe4885c6fa337c7f765b1b998837e"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "sha256": "9057d6a6981908dc681b74d66208977d24eaa774cc49391c0af9f4bdc493dfe9"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_monochrome_compact_inset.xml",
+    "sha256": "504c62768444d1f7bbba7a7540b0f0ff8cb0970c0117d0ed06d5a0e6ca8aa213"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_monochrome_inset.xml",
+    "sha256": "6b40885965fe3b2225fabf13629b3a317a66cfc2d655701dae0f011053217e72"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_notification_pause.xml",
+    "sha256": "d0cea36f5b7567c7520de858828b9a1b82debe9a66dc0aad36f6624fd634a101"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_notification_ping.xml",
+    "sha256": "e2860a63d9c2eee169c5c953dfa50f377991990f7de8478c2bb2f1ead3b5d32a"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0000.xml",
+    "sha256": "5d52d327c8fbbbb247cdf8839a3954409e12f2e7a185fe9707c2a7ca42f7fa4d"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0001.xml",
+    "sha256": "d5a65c2025e2f10c491238fb4b8573b276dfe4c2262937ba9b539fea961fedf4"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0002.xml",
+    "sha256": "12641aef7776e239562332597ae6ef0786fc55aafc54db5fbcb3a50e50ef1d5f"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0004.xml",
+    "sha256": "05cd94c97f6f456f92f3de4615826e11861171706b344f754c4c0183824f3f8b"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0005.xml",
+    "sha256": "8d7af792f1485ff0e0b16693056af5da58705e7500d4f7c22dc6fffe1bd9d6f0"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0006.xml",
+    "sha256": "50587e76bbd9812dce6922a8dcdf4c05d0445991e4b19e8ac9ffe308e570cf9e"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0007.xml",
+    "sha256": "c92b4cd4eb20db7552aa9a69f4424717da7d05e7c3d8cec3cdfe91695c31bf1a"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0008.xml",
+    "sha256": "c9e9c07efa315144c1d4019eb6d294c030c876458dc90b52cf68391e4293c761"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0009.xml",
+    "sha256": "4e2d45060021d37e82c458a91f7f24af63c753957d442f0579c36ba7645d7fd0"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0010.xml",
+    "sha256": "2d95107a91df93ee60dc4b1c70dbf90a7e8d6a2db0398d0819454830455e229e"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0011.xml",
+    "sha256": "00f496c96d8ee57613046aedf5f573ec627126ef83074d0187f7c4360e3ec3cd"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0012.xml",
+    "sha256": "fb18b28ebdb6cb9213b6616508ff3175f8750b9768490e461d98fca5e1cae0e4"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0013.xml",
+    "sha256": "7be69214aa127fc05c82052f336c8b202c51209233f1143950959bef2037ec0b"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0014.xml",
+    "sha256": "d4fe9c863d7d230525972aca46f61387557853fc9b765514a962767aafa36691"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0015.xml",
+    "sha256": "6657142fcbe74f1fc505ec95dc7eba66556ebd9f1e52f25b3c6e2e81c105c7e2"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0016.xml",
+    "sha256": "9599bb26e4c11a545f0ec79144c61862ed7baf96e72019a6988c07ad735b7192"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0017.xml",
+    "sha256": "112b8159c9edb081a3d359d2592744fbe83855ff33d5821df84acb314c5f10f0"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0018.xml",
+    "sha256": "fef81ad820a92c70412f76befb92a113f99a6525b825b8cc3cc7af90b5f81aa2"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_black.png",
+    "sha256": "10f6052ccc4287f1f0fac451354c89a819f85dd10c5eb3118e23e86b0334b901"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_notification_nimbo_blue.xml",
+    "sha256": "fc15573631161bd7158d9c6d8402b9e2638b5d4952cbcaaa8ac4d0a7ac9c7f12"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_notification.xml",
+    "sha256": "a49dd1b4952709f3a3f352d7239d47d4e411894e098963c181c4f931ef0112da"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_quick_settings.xml",
+    "sha256": "684445ad585c7bb8119c60ef73b370d884ccb59398d046145a54e7154680f6cb"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0000.png",
+    "sha256": "7062ac924ab23cf30223045593a6849401207468920f46d1a5655327c5d77902"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0001.png",
+    "sha256": "8f1c0c6601e565afe9988827ea4cb1206d6d687291f05af674f046040d9e610f"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0002.png",
+    "sha256": "b5967b9904db7e2947abe266cced354cd8829b8522f46fec24d7fb81e1d19635"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0004.png",
+    "sha256": "2cd0f9c819a3e37ee60b0195fc747042a59b85d54eecf5b8647419b080649444"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0005.png",
+    "sha256": "aef88cc634db1f63eb11b2cb9561aab19f5ccce9d0281908c76be1e80bea3f5f"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0006.png",
+    "sha256": "992842aaba64a7a232b7dc78bd298dcb6104721ba4bcf5e5f6416752309578d8"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0007.png",
+    "sha256": "92042f490df5583d03ba96da0236972885f51d76b224358c7b27769865547da2"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0008.png",
+    "sha256": "65ddf1f4219d0b6a7d5f25316d20b5c838ef80f4d708323f36bf5f46e5930914"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0009.png",
+    "sha256": "f62df3e3247bdecba523f7f836ad50549c80e6dc79f5e05583f1c8944e6424be"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0010.png",
+    "sha256": "f23152adf2311e3c9523e0fec5c9f76968b4d6aff4a15d26dc22e8ad9e303061"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0011.png",
+    "sha256": "22a4038f8cca965e289883290a286b8da292874f01cbff05055ebe3e508e477d"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0012.png",
+    "sha256": "70605b50d09ed140296a6a2548dab7d15f13a99db8dab55f6429e1e4b501d6d9"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0013.png",
+    "sha256": "a07c7888903f71f37b518869048a0412fec54e7fc8906bf91d84947e42cbf8de"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0014.png",
+    "sha256": "eb102c1118b35359d1c6782168c7f8b84f97dd685918b8beddeb9819da13174c"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0015.png",
+    "sha256": "5178f6e05f7f0e1f5fb17309ff74dc29bbac3e35fea5c6ed1c771cd043326398"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0016.png",
+    "sha256": "f42077ea4157d383b9788f87fd9dd693f9bae4584e66b25ba0404712781d9777"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0017.png",
+    "sha256": "786c8962ef0062285d3a7264a857b347f32a3f5c17bdae91dc5f6000949db4ee"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0018.png",
+    "sha256": "84320388ae2f6cf07615b706699d557b9c79bd4270d17082fbf0f0dd230fae60"
+  },
+  {
+    "path": "app/src/main/res/drawable-hdpi/ic_stat_name.png",
+    "sha256": "f34ec3a45ca74f47111c869bee06e9b6cfdcb5b9ba86f29ad4faa392d1e19001"
+  },
+  {
+    "path": "app/src/main/res/drawable-mdpi/ic_stat_name.png",
+    "sha256": "24a6ceb74d56532205427227afb401b50f1b541f7f07c26e729d9e2234ecde0a"
+  },
+  {
+    "path": "app/src/main/res/drawable-nodpi/nimbo_beta_notification.png",
+    "sha256": "f03611bfd15cdfba1ef8dd5076d8aba551fa71167fe12f6587896d1c426290a7"
+  },
+  {
+    "path": "app/src/main/res/drawable-xhdpi/ic_stat_name.png",
+    "sha256": "ba25ac59bf82d663eaac7ce6d91028c25db12e6cce18da3ce68e8690b479cdc1"
+  },
+  {
+    "path": "app/src/main/res/drawable-xxhdpi/ic_stat_name.png",
+    "sha256": "909266f07519f9124496d2ba795349c3ff8a36557a4baa8c789af369e6fba275"
+  },
+  {
+    "path": "app/src/main/res/drawable-xxxhdpi/ic_stat_name.png",
+    "sha256": "6de509b642574f128cc17979de199369f450a3005206f325dfd9a4d5c788844f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0000.xml",
+    "sha256": "d38a8f846b63c7cfa7ae5eb47e9daa1962083e9a6caa9cde6902d9350151e606"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0001.xml",
+    "sha256": "be10e337a7f9a8837925a2cbdd3af920b3685ef662d0c3e2e629b165e8b0d4d2"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0002.xml",
+    "sha256": "360a5ace7e9c08c9965a8e18f9552f9c9a0d9fd6028b9ca5a4c8d59b5591f875"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0004.xml",
+    "sha256": "93b238aef4a20ec603500a9989061f52fb5c13c31b67f718d8e122e9dde5b3d1"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0005.xml",
+    "sha256": "1156b216a0f936367bd07e657b62cccb0e67b49d2a0347ab2c2f629198548d08"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0006.xml",
+    "sha256": "4cc15eda2ff61942ab58458c42e3b346340450f9c8f1178a62afcb801b2fddc3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0007.xml",
+    "sha256": "95f3a9b62d64eefb25137486c4f469942d00770cd15e238212596aead634224e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0008.xml",
+    "sha256": "199522b0c47576981d5c34fc48f98486b17be636e9bfaf091c252915b1d9afa0"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0009.xml",
+    "sha256": "cd21806c7e65067a127af4ee6b302d4a7b75879e34a696cd037e990ca4b0e246"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0010.xml",
+    "sha256": "e6d3e84f8f222ad34d289cc2b8fd4b6dcc60f9cffea72476fc9e25b89158e2c8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0011.xml",
+    "sha256": "012c7dc5edfaa3ae217d93f934e11bfc26b4e74673be83d8c38415ef51bd9791"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0012.xml",
+    "sha256": "a642f94877f98bf8ec94174fa611a69ed6ca088aeb41931d37af62d1d530c536"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0013.xml",
+    "sha256": "cf4d06e6d4f590f6cb223aee4b21f84052a9e1cb5acd1481bd2dab228324e80b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0014.xml",
+    "sha256": "58c18c68592cf24144febc50983c54969e118618baf312411f1e735fa122f97e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0015.xml",
+    "sha256": "0bcfac3222b660dceccb438b2b7ac66b187eac6214d4e8e06a8da761958ea988"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0016.xml",
+    "sha256": "f2f9901c6bfa597ec396b57a9dd132d31b456b505d0362873707949ce5439f3c"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0017.xml",
+    "sha256": "37402846e26197ee1fd54497ab06910452f29873c8108d26dcf844b03de4c73b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0018.xml",
+    "sha256": "f61990b9f17828015788cab219b21e9dadcd891b09c70a9cafe15114f20ab6de"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0000.xml",
+    "sha256": "e9667c1a115bff9aa15fc1a18eb48ea719a99fabb0f8279dc32d80ee852b57c3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0001.xml",
+    "sha256": "a5798ea516d623e34523221fa7291491cf4fb13d442d594f143396099a32cf51"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0002.xml",
+    "sha256": "44ac5b42a2fe3c490ef67dd9bcef7f2c791d6c9516efab61763ada36aa1bfbf2"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0004.xml",
+    "sha256": "aa780216628633cef3fa7659951fa0316bf7a09efabcb51f6a95eb225fcc626d"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0005.xml",
+    "sha256": "0a80a70d82bb9a541552fcc9a345e999a096e0fabc797d5f277f7426d5b16f26"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0006.xml",
+    "sha256": "55e281e10b6e49bc904587244b7a35b5ed2e86c229fc24447c3936867146d563"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0007.xml",
+    "sha256": "57de72d3b9d95a121076380688949daed5c5d0e864f7a436354ed90c7734e4ca"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0008.xml",
+    "sha256": "44316faa0023f7dd2e0a5472becc88cef060eafb60d269d2bc88d8e1ee07a88d"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0009.xml",
+    "sha256": "ca1ff4245aa2d4039088e87025e165aa284969d4c0508710267b71ef92a1eca6"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0010.xml",
+    "sha256": "80fea79044473bf16f02b3548995a07094a1281cd497a592049d89aadaa38167"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0011.xml",
+    "sha256": "b4aa9c33e149f371f1a49e2d398f4c5bcab8727a69fe772aa8efcc287a49fce8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0012.xml",
+    "sha256": "2cae20b3f358769afc6bde2bf4504b587ba13b682ede2b56937755332e3a91b7"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0013.xml",
+    "sha256": "5fda86c61ece8307a7809086e51d436f572b2d5eb647371801a52bdb1bdd754a"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0014.xml",
+    "sha256": "933fd27ba02a0ec3f89b3bd458b87a3937988cc239ebc53a33d01c32e203cfeb"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0015.xml",
+    "sha256": "924c88e97b1a02ad6a844852562fed41f029e0c2be7a257ca268fa73054cce9f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0016.xml",
+    "sha256": "8607880d8cd38cfb7e2a35c22a8c970658dab1966952d7fa2a06d41066b7829e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0017.xml",
+    "sha256": "f912911eea5244251c257362b74f6ba9725e83f828319501584589598c5f412b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0018.xml",
+    "sha256": "407a2ee1215216f3f2785bb49796425fcab38224895a310aca864a57c9ecdd6b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_round.xml",
+    "sha256": "ebb6e9ac44238bab566222387e8da78f03625654ee121634d8b8e2d6236dd705"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_v2_round.xml",
+    "sha256": "277129bf0147212f73d0dcbb2817422aef0afaaf5f5ffc91501aa3f883e96052"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_v2.xml",
+    "sha256": "277129bf0147212f73d0dcbb2817422aef0afaaf5f5ffc91501aa3f883e96052"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue.xml",
+    "sha256": "ebb6e9ac44238bab566222387e8da78f03625654ee121634d8b8e2d6236dd705"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_round.xml",
+    "sha256": "ebb6e9ac44238bab566222387e8da78f03625654ee121634d8b8e2d6236dd705"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo.xml",
+    "sha256": "ebb6e9ac44238bab566222387e8da78f03625654ee121634d8b8e2d6236dd705"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "sha256": "6886c4fc8732745605d8e5ec2413dcdd315e6f2d9e657f9a98dcda26010ec2db"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "6886c4fc8732745605d8e5ec2413dcdd315e6f2d9e657f9a98dcda26010ec2db"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "sha256": "c19f83646aef95be94f0e0ad34d11a28e1036b54eabe25053be3d2654bd40ddb"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png",
+    "sha256": "4ab90a920be22858730dcae430c557aa9ced9b9b118b2266e48944a4fd401cfd"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "8e5d1e56ab308467fd7f07ce7243b425fc849813c7c9e4de873270a38ea21081"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "8658fbbe158c8b759bc9aface4b35af4dd5594cf4238996b477c254cce15beaf"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "sha256": "8e5d1e56ab308467fd7f07ce7243b425fc849813c7c9e4de873270a38ea21081"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "sha256": "8658fbbe158c8b759bc9aface4b35af4dd5594cf4238996b477c254cce15beaf"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "sha256": "bdaf02bfe5fc575389372e336ce59db567a33e1e858626a1940146eeca8ccd21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png",
+    "sha256": "af36769522e53debfd3534095e502aba59e01fbc23d2aa4aab782d0227b6b43c"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "bc9c613b64623ffd0b1da47107f73c8f8874714b0ffcedf73cff169b41c531e9"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "52c227db70dc1f293d69a80f1b1a212a5aa01106196fcc3ada51753c88ba8425"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "sha256": "bc9c613b64623ffd0b1da47107f73c8f8874714b0ffcedf73cff169b41c531e9"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "sha256": "52c227db70dc1f293d69a80f1b1a212a5aa01106196fcc3ada51753c88ba8425"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "sha256": "4d6441f2cbe1a45c065ef2b5e924434fad3e14940cf674c15333fc5d882508fc"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png",
+    "sha256": "b76b0adf37a0097a862c650589826d62b747a3035e40a37f0be6e985e716a3c6"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "dac20bc82ff2c7daa29030cbd474605c5286b640ebce6b152d7fbeebdcb3bb71"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "37408e651f231ec4a3550c9927cc709be5294982de055ab358309302aa399ee7"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "sha256": "dac20bc82ff2c7daa29030cbd474605c5286b640ebce6b152d7fbeebdcb3bb71"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "sha256": "37408e651f231ec4a3550c9927cc709be5294982de055ab358309302aa399ee7"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "sha256": "a41dd528407d40c7ea572664a9f47bfef5a4e9300866e80b6e105055443cde32"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png",
+    "sha256": "3305934b0f20b73844e2ce6508ffb1fa305dc5dc9441570fe8e11c037a3c7bd2"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "c7109eb88ff5530d188b3045f2d5fa5e119603d2e39546ba3c43891711931bc2"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "e5b696c0ef3472e25e145de54ae057af801227a6cedf179670d80762333bde9b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "sha256": "c7109eb88ff5530d188b3045f2d5fa5e119603d2e39546ba3c43891711931bc2"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "sha256": "e5b696c0ef3472e25e145de54ae057af801227a6cedf179670d80762333bde9b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "sha256": "972e38f5645dbbded3a0a90e21e436ca52b3663b04fe683bce5eae0c4f019875"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png",
+    "sha256": "eb4aa1cac72957fbf54252105007bc41c957d847c3eec1e19ab546aef0ac9c02"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "7fb63806f15519c0a7367540993beab0b35c9c8a9ab666609043671aa95397c8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "3f774ddfc16a79828c686ba90cfa571a28c5cbe6d992b0101dd3e975dd31ccb8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "sha256": "7fb63806f15519c0a7367540993beab0b35c9c8a9ab666609043671aa95397c8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "sha256": "3f774ddfc16a79828c686ba90cfa571a28c5cbe6d992b0101dd3e975dd31ccb8"
+  },
+  {
+    "path": "app/src/main/res/values/colors.xml",
+    "sha256": "b5626527d503417f0d8e5b1e08f338de7b31173bf0e122815f03e64932adbd88"
+  },
+  {
+    "path": "app/src/main/res/values/ic_launcher_background.xml",
+    "sha256": "67451db124adaf62f1b1dcbc3882200fb0984e79d0b19ca9ba08afd1e78e135f"
+  },
+  {
+    "path": "app/src/main/res/values/strings.xml",
+    "sha256": "6abe0b5b44d8d6ee63e74e42b9b33cd47c1f3d3dfdc5a7778ef370d9ca571502"
+  },
+  {
+    "path": "app/src/main/res/values/themes.xml",
+    "sha256": "fec0180b2d6371fd0ec3c25fb75087a939492a1d40a9d134b3276b5611711d8c"
+  },
+  {
+    "path": "app/src/main/res/xml/backup_rules.xml",
+    "sha256": "6cf1a27e6807b1d24e41d3fbe7ddc1bfe1f42226027964f6eaf477d71b43b283"
+  },
+  {
+    "path": "app/src/main/res/xml/data_extraction_rules.xml",
+    "sha256": "cb1fc47ab4a984530ed60e0e6ee638929c3038290e7e7e0b4b03a3a30fbe7381"
+  },
+  {
+    "path": "app/src/main/res/xml/file_paths.xml",
+    "sha256": "1e51c55419255aaa5e175693b2fcd64976e91e2f84cda56d7ca5c19b19bcbf7f"
+  },
+  {
+    "path": "app/src/main/res/xml/network_security_config.xml",
+    "sha256": "9619b4557e5165452a06a5373df67e110b448f4c2dbc76191e37db53a1a86705"
+  },
+  {
+    "path": "app/src/main/res/xml/shortcuts.xml",
+    "sha256": "18f24ed6a79d83fc7f218703e899fbb5ee09aa6dfa095901736e3d552ec07f45"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/BootRestorePolicyTest.kt",
+    "sha256": "34fcdfcaf585fbfb22304d8ed8ba4bd54b7821cb4314a102131b0be7b4d71fa5"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ExampleUnitTest.kt",
+    "sha256": "9b19bdb063b7e2de3c8e6084472a19122d9aac7d7d70dd8cdf38678d280b721b"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/LinkParserTestStandalone.kt",
+    "sha256": "a22755c9833e14d81f0334f385d740e2a5a09aff68f2237ceaa62c064fddf27e"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/awg/AwgConfigBuilderTest.kt",
+    "sha256": "17af4b00d4fd3a9f3e652157e8638410d283214695f6a6a5d70149a666ed40b2"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/model/BuiltinRoutingProfilesTest.kt",
+    "sha256": "c88e77256a66c2d5a9df97396253a16534062b6fd525c58e183d92da97ea8533"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/model/NaiveServerIdentityTest.kt",
+    "sha256": "7d9240c7482bfe5d33f2db60d18568bc7e693d1cad48346f9078cc369b682936"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/model/ServerSelectionTest.kt",
+    "sha256": "523a2a100fa9e207943ee1f8017f6394497d8a752a7b398d194c613e623c92a5"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/ActiveProxyPingTest.kt",
+    "sha256": "50fdd499d9738d20d9a0725807427834410ccb3853b54386ef17a3e8fa8ad493"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/BundledReleaseNotesTest.kt",
+    "sha256": "390bfdbcabf64680c46f1baf7655114f0a8504c96e5ed0c9ae7973a74830ad71"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/CaptivePortalPolicyTest.kt",
+    "sha256": "89defbb0739132623ed2d9cf628d61f5279f583ad1285ad1449e8a38b0748336"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/ConnectivityProbePolicyTest.kt",
+    "sha256": "e1e4feddc3068e1994cc6d578edbab0e179c29c4d6c495952f025ca128ea00f6"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/LinkParserXhttpTest.kt",
+    "sha256": "f61c7be33e1886c60be34d25ea103ed27438a6b7f57c1f57eb2682320b22c513"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NetworkEventSanitizerTest.kt",
+    "sha256": "40477adac3bf7c8611b78d97d4a4622acefedf201b56bd66ddb81f4d4195ee9e"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NetworkPresetMatcherTest.kt",
+    "sha256": "e5a6d8583c4bd81387da9813a593d4e20388455db2acf82bbab98f54aa2c9c46"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NimboPingDeadlineTest.kt",
+    "sha256": "48bf95bb9a093c546bc488f25aebd3c05ed1bc85095d82dc92ff271f430cf916"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NimboPingDiagnosticsTest.kt",
+    "sha256": "0a3224e2ac41312726b883f3f0396cb155e785a44c08b3cbf3852318ebdaf55b"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NimboPingSweepTest.kt",
+    "sha256": "1311f71b0b8c2e2316dfe0e2fcc450c99eef5909123fb34a726dfabd527d9310"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NimboReadinessTest.kt",
+    "sha256": "49b061efa60a2cedd4f89e4d431d76b0981d9e85a8886be4d014f33ae2a7e53c"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/NodePingConfigTest.kt",
+    "sha256": "71d17fae0f816a5fa06c38eff9f8f589175f7d4ce2290760e9537fbc0ec78245"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/PingManagerTest.kt",
+    "sha256": "fc75ca4413cd690c27891f0470149b63fe014d000797ea0373523f28cd3a3c8e"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/PingParityTest.kt",
+    "sha256": "cdff44da6974d6e9ccacc7e7d0c7b1faa57ccc01ee835bf82638d440439786e8"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/PingWorkPlannerTest.kt",
+    "sha256": "8076ac27d49ff541f5a3d334cafaa16931bf9c0a0d8ac51c300076d36ba9527a"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/RemnawaveTemplateSelectionTest.kt",
+    "sha256": "cda96dec91ee73affaa65e87803230f925ca130402cb6d95388e7f8b32e5fdc3"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SmartServerSelectorTest.kt",
+    "sha256": "6ad0b611acf2de3cce4ed4bff54d712300a40c5d0388c4533f28b64c54d9c2a5"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/StableReleaseDefaultsTest.kt",
+    "sha256": "a4c716f9a44adf7880847df2d2c72ac74e6a26d8bd6da7f7930b943d9ef217fd"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SubscriptionManagerHysteriaJsonTest.kt",
+    "sha256": "70fdd56e3c24001c57a3d66cd5d79986ab95fcb46ae4d982e37aed09bb798fe4"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SubscriptionManagerNamedConfigArrayTest.kt",
+    "sha256": "986364e281570bca7c59d2c9c21dcc5c9677b3e2189099253461491ceb6c38ed"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SubscriptionManagerXrayBase64Test.kt",
+    "sha256": "f73bf20e24ff3f083273bb9df6e1d4bbb7b134cb840c46cc7c68410d16d42bd7"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SubscriptionMirrorsTest.kt",
+    "sha256": "34837cdf63d2536d5a6401718c20902a30e27c9df2a5171ebd23bc5e4cfbb03c"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/SubscriptionRefreshPolicyTest.kt",
+    "sha256": "6b0647bb710924e8a1eb969ad9d7f929a3beb9dd43bd0495dd3c20db026c9fda"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/TlsFragmentConfigTest.kt",
+    "sha256": "f33c4dc7708b137d20863e7e24380353f16d0fbb205897e3022ca16328d78f01"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/TrafficBudgetPolicyTest.kt",
+    "sha256": "f33ac700a734a05e03f4068332ad9b3d6c43dbcf1a57f661e64dd999e7c92dd2"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateDownloadPolicyTest.kt",
+    "sha256": "91ea7f6d84e81331c20dd57ad60eabb58156f673d11343e0ad0aa1b0aa5f2d6f"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateManagerTest.kt",
+    "sha256": "4584bf07c997853df71daa0cd093db2afac51e3fdf65a6c0354747e81b7436ce"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateManagerVersionTest.kt",
+    "sha256": "bef355d8195d199ac82883471c9e7753c76e0e41892f6b33e1a18f3449e5e527"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateNotificationPolicyTest.kt",
+    "sha256": "109b9d4a953eb4d45f410832966aa8253de7e990671a74f7dd2eb0c6beb11a91"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdatePolicyTest.kt",
+    "sha256": "22af24460ee4a7a3001ad002a9919de320c487b685ef840ac9e2dc7acd36f01f"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdatePostInstallPolicyTest.kt",
+    "sha256": "d0571a9e6d0c5b058d51c2c1eca7e20ac9fa66ad27c56025a2909d736c8aff36"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateSchedulePolicyTest.kt",
+    "sha256": "9ff877a98560e1fc5049a3f07f670b03e33aec7420967956377e2129269c0bed"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/UpdateWorkSchedulerTest.kt",
+    "sha256": "82bf5c46ffabfaffa5cbe9023cfdc10bd78a4d9443686ff3f9aaf29b87911e05"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/XhttpStreamUpRoundTripTest.kt",
+    "sha256": "39b21d5fdb5bf8e5f17c6266f8db7a1969fa3c31614b6aec80409004c96b60ec"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/service/SubscriptionRefreshSchedulePolicyTest.kt",
+    "sha256": "4617d4f85304b7815c880cddfa70652a29d23e672b53815adae781e1b8fa7a9f"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/subscription/SubscriptionParserMigrationTest.kt",
+    "sha256": "0cea0cc0ab2b326e7f3b743377b918b947597017edcb45cb1ab177bd087d193c"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/sync/CrossPlatformSyncTest.kt",
+    "sha256": "9164cc55f383184a2a463b7f74ecde6b2d48c301c5a9c235053185643ea410c8"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/HapticFeedbackPolicyTest.kt",
+    "sha256": "36df108098b90ee30ce32df109d5c854c4cd27c06227c1eb9221a312af51b98a"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/HapticStrengthTest.kt",
+    "sha256": "65f8ece8db277c0004c86d30e71051d88f71a421aa0c348a131bbf14ae2a0275"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/LiquidGlassMaterialPolicyTest.kt",
+    "sha256": "69e71af883847365db4ee2f14b4d625b895078c49d4a306e9c546945b45730cf"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/LiquidGlassRimPolicyTest.kt",
+    "sha256": "3f98afa93f76a7eb5f43ea82b7d73841c7ded2b91bf48f143e7ea64e18640b18"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/LiquidGlassTiltPolicyTest.kt",
+    "sha256": "bd91b27eed66f362eab4b48bb81a8fec1f56c08e4b53d3a1b863459393c0fb46"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/LiquidInteractionPolicyTest.kt",
+    "sha256": "ba4d02e6ce3a3b0dcbbd5bd40fbd0f25080150920f458c4b0ba541046764cbcc"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/NetworkEdgeBurstPolicyTest.kt",
+    "sha256": "ee5abb16b53ba1071ece85212e1c9b1d119792bf278459a4fc5545105756b5b8"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/PingDiagnosticTextTest.kt",
+    "sha256": "186c6b415daaa9159a800f00d1f4d2ed58a5cb51c3ed794c0e26720530551d19"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/PingTimeoutInputTest.kt",
+    "sha256": "67e2a1de65a103a3ca1aa3dca25adb93ec8d1062552ea775e0f8cd03d0a6393b"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/i18n/CountFormattingTest.kt",
+    "sha256": "cf309b6b846e3b3e01503be04bc28c7ee87c0e255950ba42f49c161c2a8bc202"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/i18n/LogPresentationTest.kt",
+    "sha256": "ea0072c49a5a0ac6d6290898361a14566bc8fcea8bbace46003e9cfd274dead7"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/navigation/BottomBarScrollPolicyTest.kt",
+    "sha256": "a4154825cdc2f4777067344669f482c76a590ef648293b09c94dc34f3c665959"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/screens/SyncMotionPolicyTest.kt",
+    "sha256": "f3da78f1946404ae3bda24c49fce41df2f731621c5180b9f7de7bd6e8ac15685"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/screens/UpdateUiTextTest.kt",
+    "sha256": "4eb8e4ea2639a5f8fddd81a7e3a814953ac4d47c693683d69a7e0680870ad133"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/theme/BackgroundStyleModeTest.kt",
+    "sha256": "7bbb7500e3d225fc55236581652f5fe30d7cb21ff2bf38ae343ca6e819dc0f79"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/theme/VisualStyleTest.kt",
+    "sha256": "de18e96e6910d5c747927360aa8b138e3136af1c5898415e2ff2c76f5e2a44f2"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/CustomAppIconManagerTest.kt",
+    "sha256": "0837c18bfac2fad95538248f18740044c560bf409dc45aee2debe6aa13d64674"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/CustomAppIconPresetTest.kt",
+    "sha256": "8bbb731ae8ebcfa2e7ac6935d39b752e05e4beb68a33838c02d13c83ed8daea6"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/CustomIconShapeTest.kt",
+    "sha256": "4221f0fd30a3e833c4ad286a3e91398ec89ed89fac64968e7bf09451e78b9b6a"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/LogSanitizerTest.kt",
+    "sha256": "75b7a73fd5c480a462c68a11c4be0835db1b2674ebc4bb2c06b6ec212a5541da"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/NoticePlaceholderServerTest.kt",
+    "sha256": "4c7cc41ce26227679a1d09d5bcf3d7e5d643bd7ad395a5ce7ace544a18e781f7"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/RotatingLogStoreTest.kt",
+    "sha256": "a991fa0ce5379a6630e130ae9066aded45fd0a979a818875974d3953d4685f47"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/ServerPolicyManagerTest.kt",
+    "sha256": "92941ddefa61b8c8246bb6f9c26606b8efb4d97cc74a6a24aca044a4c6edb750"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/SubscriptionRequestIdentityTest.kt",
+    "sha256": "1b5661c46c45c700859d6366329764eb0b2cd1cd604412c452c0e955de15b108"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/TrafficHistoryTest.kt",
+    "sha256": "7cbe68fc6ee5327d6644e489274e0fc8ee466e826beee878ea4bdb1d0493be14"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/XrayVersionFormatterTest.kt",
+    "sha256": "0b7ce0067dc2425536dc1dcc188484988c4397f40aee2a3ecfab837cae83d923"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/AutoSelectionPolicyTest.kt",
+    "sha256": "bdfba0c0b0d321cb2f1a5349c6b27c1f8a0419291b5e79b0ce5c965e486d83c5"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/AutoSelectionVerifiedOrderTest.kt",
+    "sha256": "2686f6ef8c4d54cc91aa47fefa19b1060604d56dd538811bed4170723101fdd9"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/ConnectionAttemptPolicyTest.kt",
+    "sha256": "44a925f8d57643d1d66bc657a798d38bfec897d8dec3b83d2a01ba870a69af66"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/ConnectionFailureClassifierTest.kt",
+    "sha256": "e08fee2ba6fb71e381514ee7d528e7fcbf10c711276bf9663917a5cf72e1d04d"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/HealthProxyRouteTest.kt",
+    "sha256": "2be0735bbb97a86495bf43033fa325b3a1667a93d785afc42d0a324e6d7e4fcf"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/LocalProxyConfigTest.kt",
+    "sha256": "48fa93b0dafb10e475e4a2c50093b9ebf2ef7e7fe02545e905625029fc089f30"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/RoutingProfileRulesTest.kt",
+    "sha256": "07520fcfc94f6326a444ba60143f3d70292b05c6955e115fbc4a4ffee5bb65ea"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/RoutingRuntimePolicyTest.kt",
+    "sha256": "449d4db2dc5ee321596364016399ac6df78ec83c15f875573470044c562b01cf"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/TunnelHealthPolicyTest.kt",
+    "sha256": "2eb16fca3b73ac08eb882d12bda1b96c6bde26522f7ea79340e01d33e316de33"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/VpnRecoveryPolicyTest.kt",
+    "sha256": "a5148442d54494c3887a8db27f525e9c3c894288f8f03d7f06a6fbe34640d63b"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/VpnTunPolicyTest.kt",
+    "sha256": "5743499ee1103a653cd021adda0af4e4624b55c69286828427747784639c3594"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/XrayCoreProtocolTest.kt",
+    "sha256": "98f3e4c65db8d57e50ab562864b87b8adab6620ac22c84b529887a21d8a0102e"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/vpn/XrayXhttpOutboundTest.kt",
+    "sha256": "02012f087163a44bce03816f437ec500a332d241cac2e9db341ecf7b442cec39"
+  }
+]

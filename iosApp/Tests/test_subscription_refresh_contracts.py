@@ -89,6 +89,21 @@ class SubscriptionRefreshContracts(unittest.TestCase):
         self.assertIn('"com.nimbo.subscription.hwid"', info)
         self.assertIn('request.setValue(NimboPlatformInfo.hardwareId, forHTTPHeaderField: "x-hwid")', info)
 
+    def test_remnawave_page_response_falls_back_to_public_json_route(self):
+        # Remnawave отдаёт страницу подписки без серверов, когда клиент не
+        # распознан по User-Agent; реальные конфигурации лежат на /json.
+        remote = function('Nimbo/NimboSubscriptionRepository.swift', 'importRemoteImpl')
+        self.assertIn('case .noSupportedServers = error', remote)
+        self.assertIn('Self.isRemnawaveSubscriptionPage(data)', remote)
+        self.assertIn('Self.xrayJSONURL(from: source)', remote)
+        self.assertIn('formatURL != url', remote)
+        self.assertIn('self.importPayload(formatData', remote)
+        page = function('Nimbo/NimboSubscriptionRepository.swift', 'isRemnawaveSubscriptionPage')
+        self.assertIn('isFound', page)
+        self.assertIn('subscriptionUrl', page)
+        url = function('Nimbo/NimboSubscriptionRepository.swift', 'xrayJSONURL')
+        self.assertIn('parts.append("json")', url)
+
     def test_http_404_explains_reissued_link_or_device_limit(self):
         repo = source('Nimbo/NimboSubscriptionRepository.swift')
         message = repo.split('enum NimboSubscriptionHTTPMessage', 1)[1]

@@ -1,0 +1,260 @@
+[
+  {
+    "name": "Swift grammar iosApp/Nimbo/LegacyComposeShell.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboApp.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboBackup.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboCoreSelection.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboCoreSettingsView.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboNativeDesign.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboNativeFonts.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboProfileInfoView.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboSyncEngine.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboTab.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/NimboTabBar.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/ProfilesContainerView.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/RootView.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Swift grammar iosApp/Nimbo/VpnController.swift",
+    "passed": true,
+    "details": []
+  },
+  {
+    "name": "Production shell forces universal canvas",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Connection composition cannot restore compact button",
+    "passed": false,
+    "details": null
+  },
+  {
+    "name": "Legacy styles are not selectable",
+    "passed": false,
+    "details": null
+  },
+  {
+    "name": "iOS does not load retired preferences",
+    "passed": false,
+    "details": null
+  },
+  {
+    "name": "Backup cannot restore layout keys",
+    "passed": false,
+    "details": null
+  },
+  {
+    "name": "Sync ignores old style and preserves theme/color",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Four preview native destinations",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Native glass respects accessibility",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Top safe area belongs to native host",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Native provider limits/links supplied",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Refresh preserves update/metrics state",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Seconds input stores milliseconds",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\golos_regular.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\golos_regular.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\golos_medium.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\golos_medium.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\golos_semibold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\golos_semibold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\golos_bold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\golos_bold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\manrope_regular.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\manrope_regular.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\manrope_medium.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\manrope_medium.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\manrope_semibold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\manrope_semibold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\manrope_bold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\manrope_bold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset shared\\src\\commonMain\\composeResources\\font\\manrope_extrabold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Font asset iosApp\\Nimbo\\Fonts\\manrope_extrabold.ttf",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Swift/Kotlin action vocabulary agrees",
+    "passed": true,
+    "details": {
+      "swiftOnly": [],
+      "kotlinOnly": []
+    }
+  },
+  {
+    "name": "Unchanged operational file VpnController.swift",
+    "passed": false,
+    "details": null
+  },
+  {
+    "name": "Unchanged operational file NimboConfigurationStore.swift",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Unchanged operational file NimboSubscriptionImporter.swift",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Unchanged operational file NimboSubscriptionRepository.swift",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Unchanged operational file NimboPingService.swift",
+    "passed": true,
+    "details": null
+  },
+  {
+    "name": "Unchanged operational file NimboUpdateChecker.swift",
+    "passed": true,
+    "details": null
+  }
+]

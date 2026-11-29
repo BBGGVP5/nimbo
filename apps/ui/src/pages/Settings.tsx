@@ -2,14 +2,12 @@ import { matchesSettingsEntry, readSettingsAdvanced, writeSettingsAdvanced } fro
 import { AppearanceThemePreview } from "../components/AppearanceThemePreview";
 import { OnDemandSetting } from "../components/OnDemandSetting";
 import { CorePreferenceSetting } from "../components/CorePreferenceSetting";
-import { NimboSelect } from "../components/NimboSelect";
 import { useCoreStore } from "../coreStore";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { showAppUpdateDialog } from "../App";
-import { OperationPhrase } from "../components/OperationPhrase";
 import { Surface } from "../components/Universal";
 import {
   api,
@@ -116,6 +114,8 @@ export function Settings() {
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const [appVersion, setAppVersion] = useState(APP_VERSION);
   const connectionMode = status?.connection_mode ?? "tun";
   const previewSubscription =
@@ -244,9 +244,11 @@ export function Settings() {
 
   const checkForUpdates = async () => {
     setCheckingUpdates(true);
+    setUpdateError(null);
     try {
       const info = await api.checkAppUpdate(preferences.update_channel);
       setUpdateInfo(info);
+      setLastCheckedAt(Date.now());
       if (info.available) {
         showAppUpdateDialog(info);
       }
@@ -259,6 +261,7 @@ export function Settings() {
           : m.settings.updateCurrent,
       );
     } catch (e) {
+      setUpdateError(String(e));
       notifyError(`${m.settings.updateCheckFailed} ${String(e)}`);
     } finally {
       setCheckingUpdates(false);
@@ -267,6 +270,7 @@ export function Settings() {
 
   const downloadUpdate = async (info: AppUpdateInfo) => {
     setInstallingUpdate(true);
+    setUpdateError(null);
     setUpdateProgress({ downloaded_bytes: 0, total_bytes: info.asset?.size ?? 0, percent: 0, stage: "downloading" });
     try {
       const result = await api.installAppUpdate(info);
@@ -276,6 +280,7 @@ export function Settings() {
           : m.settings.updateVerifiedNoRollback,
       );
     } catch (e) {
+      setUpdateError(String(e));
       notifyError(String(e));
     } finally {
       setInstallingUpdate(false);
@@ -408,6 +413,8 @@ export function Settings() {
               checking={checkingUpdates}
               installing={installingUpdate}
               progress={updateProgress}
+              error={updateError}
+              lastCheckedAt={lastCheckedAt}
               onChange={updatePreferences}
               onCheck={checkForUpdates}
               onDownload={downloadUpdate}
@@ -1244,6 +1251,8 @@ function UpdatesSection({
   checking,
   installing,
   progress,
+  error,
+  lastCheckedAt,
   onChange,
   onCheck,
   onDownload,
@@ -1254,123 +1263,248 @@ function UpdatesSection({
   checking: boolean;
   installing: boolean;
   progress: AppUpdateProgress | null;
+  error: string | null;
+  lastCheckedAt: number | null;
   onChange: (patch: Partial<AppPreferences>) => Promise<void>;
   onCheck: () => Promise<void>;
   onDownload: (info: AppUpdateInfo) => Promise<void>;
 }) {
   const m = useMessages();
+  const ru = m.common.locale.startsWith("ru");
+  const [showNotes, setShowNotes] = useState(() => {
+    try {
+      return localStorage.getItem("nimbo.update.showNotes") !== "0";
+    } catch {
+      return true;
+    }
+  });
+
+  const available = Boolean(updateInfo?.available);
+  const phase = checking ? "checking" : error ? "error" : available ? "available" : "current";
+  const downloading = installing || progress?.stage === "downloading";
+  const version = (available && updateInfo?.latest_version ? updateInfo.latest_version : appVersion)
+    .replace(/^v+/i, "")
+    .trim();
   const releaseNotes = updateInfo?.release_notes?.trim() || m.settings.updateFallbackNotes;
   const totalBytes = progress?.total_bytes || updateInfo?.asset?.size || 0;
   const downloadedBytes = Math.min(progress?.downloaded_bytes ?? 0, totalBytes || Number.MAX_SAFE_INTEGER);
   const percent = Math.max(0, Math.min(100, progress?.percent ?? 0));
-  const platformLabel = updateInfo?.target?.toLowerCase().includes("linux") ? "Linux" : "Windows";
+  const channel = preferences.update_channel === "beta" ? m.settings.updateChannelBeta : m.settings.updateChannelStable;
+  const channelHint = preferences.update_channel === "stable"
+    ? m.settings.updateChannelHintStable
+    : m.settings.updateChannelHintBeta;
+  const lastCheck = lastCheckedAt
+    ? new Date(lastCheckedAt).toLocaleString(ru ? "ru-RU" : "en-US", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : m.settings.updateNeverChecked;
+
+  const errorText = (error ?? "").replace(/^Error:\s*/i, "").trim();
+  const eyebrow = phase === "checking"
+    ? m.settings.updateCheckingHero
+    : phase === "error"
+      ? m.settings.updateErrorTitle
+      : phase === "available"
+        ? m.settings.updateAvailable
+        : m.settings.updateUpToDate;
+  const subtitle = phase === "checking"
+    ? m.settings.updateCheckingSubtitle
+    : phase === "error"
+      ? errorText || m.settings.updateErrorSubtitle
+      : phase === "available"
+        ? fillTemplate(m.settings.updateAvailableSubtitle, { version })
+        : fillTemplate(m.settings.updateLatestSubtitle, { version });
+  const actionLabel = downloading
+    ? m.settings.updateDownloadingAction
+    : phase === "checking"
+      ? m.settings.updateCheckingAction
+      : phase === "available"
+        ? m.settings.updateDownloadAction
+        : phase === "error"
+          ? m.settings.updateTryAgain
+          : m.settings.checkForUpdates;
+
+  const persistShowNotes = (next: boolean) => {
+    setShowNotes(next);
+    try {
+      localStorage.setItem("nimbo.update.showNotes", next ? "1" : "0");
+    } catch {
+      // A webview without storage still keeps the choice for this session.
+    }
+  };
 
   return (
     <Section title={m.settings.updates}>
-      <SettingsCard className="update-center-card">
-        <div className="update-center-hero">
-          <div className="update-center-heading">
-            <div className="update-center-icon" aria-hidden="true"><DownloadIcon /></div>
-            <div className="update-center-title-wrap">
-              <span className="update-center-eyebrow">{platformLabel} · Nimbo</span>
-              <h3>{updateInfo?.available ? m.settings.updateAvailable : m.settings.appUpdates}</h3>
-              <p>{updateInfo?.available
-                ? `v${updateInfo.latest_version} · ${updateInfo.reason === "reissued" ? m.settings.updateReasonReissued : m.settings.updateReasonNewVersion}`
-                : `${m.settings.version} ${appVersion}`}</p>
+      <div className={`upd-hero upd-hero-${phase}`}>
+        <div className="upd-hero-top">
+          <span key={eyebrow} className="upd-eyebrow" aria-live="polite">{eyebrow}</span>
+          <span className={`upd-seal upd-seal-${phase}`} aria-hidden="true">
+            {phase === "checking" && <span className="upd-seal-spinner" />}
+            {phase === "current" && (
+              <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg>
+            )}
+            {phase === "available" && (
+              <svg viewBox="0 0 24 24"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /></svg>
+            )}
+            {phase === "error" && (
+              <svg viewBox="0 0 24 24"><path d="m7 7 10 10" /><path d="m17 7-10 10" /></svg>
+            )}
+          </span>
+        </div>
+        <RollingVersion version={version} />
+        <p key={subtitle} className="upd-subtitle" aria-live="polite">{subtitle}</p>
+      </div>
+
+      <button
+        type="button"
+        className={`upd-cta${downloading || checking ? " is-busy" : ""}`}
+        disabled={checking || downloading}
+        onClick={() => {
+          if (available && updateInfo) void onDownload(updateInfo);
+          else void onCheck();
+        }}
+        aria-label={actionLabel}
+      >
+        <RefreshIcon />
+        <span>{actionLabel}</span>
+      </button>
+
+      <div className="upd-trailing">
+        {installing && (
+          <div className="upd-card upd-progress" aria-live="polite">
+            <div className="update-progress-heading">
+              <div>
+                <strong>
+                  {progress?.stage === "ready"
+                    ? m.settings.readyUpdate
+                    : progress?.stage === "verifying"
+                      ? m.settings.verifyingUpdate
+                      : m.settings.downloadingUpdate}
+                </strong>
+                <span>{m.settings.updateDownloadProtection}</span>
+              </div>
+              <b>{percent}%</b>
             </div>
-            <span className="update-center-status">
-              {preferences.update_channel === "beta" ? m.settings.updateChannelBeta : m.settings.updateChannelStable}
-            </span>
+            <div className="update-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+              <span style={{ width: `${percent}%` }} />
+            </div>
+            <div className="update-progress-meta">
+              <span>{formatBytes(downloadedBytes)}</span>
+              <span>{totalBytes > 0 ? formatBytes(totalBytes) : "—"}</span>
+            </div>
           </div>
+        )}
 
-          {updateInfo && (
-            <div className="update-center-content">
-              <div className="update-center-notes">
-                <span className="update-center-label">{m.settings.updateReleaseNotes}</span>
-                <UpdateReleaseNotes content={releaseNotes} />
-              </div>
-              <div className="update-center-facts">
-                <span>{updateInfo.asset?.size ? formatBytes(updateInfo.asset.size) : m.settings.updateNoAsset}</span>
-                <span>{updateInfo.asset?.digest ? m.settings.updateVerificationSha256 : m.settings.updateDigestMissing}</span>
-                <span>{updateInfo.target}</span>
-              </div>
-            </div>
-          )}
-
-          {installing && (
-            <div className="update-progress-card" aria-live="polite">
-              <div className="update-progress-heading">
-                <div>
-                  <strong>{progress?.stage === "ready" ? m.settings.readyUpdate : progress?.stage === "verifying" ? m.settings.verifyingUpdate : m.settings.downloadingUpdate}</strong>
-                  <span>{m.settings.updateDownloadProtection}</span>
-                </div>
-                <b>{percent}%</b>
-              </div>
-              <div className="update-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-                <span style={{ width: `${Math.max(percent, 0)}%` }} />
-              </div>
-              <div className="update-progress-meta">
-                <span>{formatBytes(downloadedBytes)}</span>
-                <span>{totalBytes > 0 ? formatBytes(totalBytes) : "—"}</span>
-              </div>
-            </div>
-          )}
-
-          <OperationPhrase active={installing && progress?.stage !== "ready"} kind="download" locale={m.common.locale} />
-          <div className="update-center-actions">
-            {updateInfo?.release_url && (
-              <a className="settings-action" href={updateInfo.release_url} target="_blank" rel="noreferrer">
-                {m.settings.releasePage}
+        {showNotes && (
+          <div className="upd-card upd-notes">
+            <span className="upd-label">{fillTemplate(m.settings.updateVersionLabel, { version })}</span>
+            <h3>{m.settings.updateWhatIsNew}</h3>
+            <UpdateReleaseNotes content={releaseNotes} />
+            {available && updateInfo?.release_url && (
+              <a className="upd-release-link" href={updateInfo.release_url} target="_blank" rel="noreferrer">
+                {m.settings.releasePage} ›
               </a>
             )}
-            <button disabled={checking || installing} onClick={() => void onCheck()} className="settings-action">
-              {checking ? m.settings.checkingUpdates : m.settings.checkForUpdates}
-            </button>
-            {updateInfo?.available && (
-              <button
-                disabled={!updateInfo.asset?.digest || installing}
-                onClick={() => void onDownload(updateInfo)}
-                className="settings-action settings-action-primary"
-              >
-                {installing ? (progress?.stage === "verifying" ? m.settings.verifyingUpdate : progress?.stage === "ready" ? m.settings.readyUpdate : m.settings.downloadingUpdate) : m.settings.downloadUpdate}
-              </button>
+            {available && (
+              <div className="update-center-facts">
+                <span>{updateInfo?.asset?.size ? formatBytes(updateInfo.asset.size) : m.settings.updateNoAsset}</span>
+                <span>{updateInfo?.asset?.digest ? m.settings.updateVerificationSha256 : m.settings.updateDigestMissing}</span>
+                <span>{updateInfo?.target}</span>
+              </div>
             )}
           </div>
-        </div>
+        )}
 
-        <div className="settings-row update-channel-row">
-          <div>
-            <div className="settings-row-title">{m.settings.updateChannel}</div>
-            <div className="settings-row-description">{m.settings.updateChannelDescription}</div>
+        <div className="upd-card upd-options">
+          <span className="upd-label">{m.settings.updateOptions}</span>
+          <UpdateToggle
+            label={m.settings.updateCheckAutomatically}
+            description={m.settings.updateCheckAutomaticallyDescription}
+            enabled={preferences.check_updates_on_launch}
+            onToggle={(check_updates_on_launch) => onChange({ check_updates_on_launch })}
+          />
+          <div className="upd-divider" />
+          <UpdateToggle
+            label={m.settings.updateShowNotesToggle}
+            description={m.settings.updateShowNotesToggleDescription}
+            enabled={showNotes}
+            onToggle={persistShowNotes}
+          />
+          <div className="upd-divider" />
+          <div className="upd-option upd-channel-row">
+            <div>
+              <div className="upd-option-title">{m.settings.updateChannel}</div>
+              <div className="upd-option-description">{channelHint}</div>
+            </div>
+            <div className="upd-channel-pills" role="group" aria-label={m.settings.updateChannel}>
+              {(["stable", "beta"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={preferences.update_channel === value ? "is-selected" : ""}
+                  aria-pressed={preferences.update_channel === value}
+                  onClick={() => void onChange({ update_channel: value })}
+                >
+                  {value === "stable" ? m.settings.updateChannelStable : m.settings.updateChannelBeta}
+                </button>
+              ))}
+            </div>
           </div>
-          <label className="update-channel-select-wrap">
-            <NimboSelect
-              className="update-channel-select"
-              value={preferences.update_channel}
-              onChange={(event) => void onChange({ update_channel: event.target.value as AppPreferences["update_channel"] })}
-              aria-label={m.settings.updateChannel}
-            >
-              <option value="stable">{m.settings.updateChannelStable}</option>
-              <option value="beta">{m.settings.updateChannelBeta}</option>
-            </NimboSelect>
-          </label>
         </div>
-        <ToggleRow
-          label={m.settings.checkUpdatesOnLaunch}
-          description={m.settings.checkUpdatesOnLaunchDescription}
-          enabled={preferences.check_updates_on_launch}
-          onToggle={(check_updates_on_launch) => onChange({ check_updates_on_launch })}
-          icon={<DownloadIcon />}
-        />
-        <ToggleRow
-          label={m.settings.updateWifiOnly}
-          description={m.settings.updateWifiOnlyDescription}
-          enabled={preferences.update_wifi_only}
-          onToggle={(update_wifi_only) => onChange({ update_wifi_only })}
-          icon={<DownloadIcon />}
-        />
-      </SettingsCard>
+      </div>
+
+      <div className="upd-footer">
+        <span>{fillTemplate(m.settings.updateInstalledOn, { version: appVersion, channel })}</span>
+        <span>{fillTemplate(m.settings.updateLastCheck, { time: lastCheck })}</span>
+      </div>
     </Section>
+  );
+}
+
+function RollingVersion({ version }: { version: string }) {
+  return (
+    <div className="upd-version" aria-label={version}>
+      {Array.from(version).map((char, index) => (
+        /\d/.test(char) ? (
+          <span key={`${index}-${char}`} className="upd-digit"><span>{char}</span></span>
+        ) : (
+          <span key={`${index}-${char}`} className="upd-punct">{char}</span>
+        )
+      ))}
+    </div>
+  );
+}
+
+function UpdateToggle({
+  label,
+  description,
+  enabled,
+  onToggle,
+}: {
+  label: string;
+  description: string;
+  enabled: boolean;
+  onToggle: (enabled: boolean) => void;
+}) {
+  return (
+    <div className="upd-option">
+      <div>
+        <div className="upd-option-title">{label}</div>
+        <div className="upd-option-description">{description}</div>
+      </div>
+      <button
+        type="button"
+        aria-pressed={enabled}
+        aria-label={label}
+        onClick={() => onToggle(!enabled)}
+        className={`settings-toggle${enabled ? " settings-toggle-on" : ""}`}
+      >
+        <span />
+      </button>
+    </div>
   );
 }
 

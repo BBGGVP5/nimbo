@@ -1,0 +1,22 @@
+{
+  "apk": "C:\\Users\\Danila\\AndroidStudioProjects\\Nimbo\\app\\build\\outputs\\apk\\debug\\Nimbo_v1.3.0-beta.1_universal_debug.apk",
+  "bytes": 193500954,
+  "sha256": "5b9303db232bf51e33dcd00c1159c2d5f3814efc0249e8fde43bb0c33df2f8b2",
+  "abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86",
+    "x86_64"
+  ],
+  "bundled_font_files": [
+    "res/font/golostext_bold.ttf",
+    "res/font/golostext_medium.ttf",
+    "res/font/golostext_normal.ttf",
+    "res/font/golostext_semibold.ttf",
+    "res/font/manrope_bold.ttf",
+    "res/font/manrope_extrabold.ttf",
+    "res/font/manrope_medium.ttf",
+    "res/font/manrope_normal.ttf",
+    "res/font/manrope_semibold.ttf"
+  ]
+}

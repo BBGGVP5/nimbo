@@ -1,0 +1,8 @@
+{
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\CoreCompatibility.kt": "5b6003f7b1cf12364fa762798b08d8fe9462776bd5ad37be9de9ec44b52a0640",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\MihomoGraphValidator.kt": "dce89b868311e0d80684fccdfd7e8c8f190ccc338d8086895e1725d866d0afd6",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\MihomoModels.kt": "085d5c11f30ee82d520bdd8603c195b519e5f71e21846a33c48d63ef40348de3",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\MihomoNativeInspection.kt": "06c233cace93cf8b19fc94e0801d822ebb76c3c004b83a59fc10df62f5224b30",
+  "shared\\src\\commonTest\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\MihomoNativeInspectionTest.kt": "982fa8454f5aa7ab16b68b595019524eeefa920b166a7ca2aecee06341344a35",
+  "shared\\src\\desktopTest\\kotlin\\com\\danila\\nimbo\\shared\\mihomo\\MihomoNativeWireContractTest.kt": "26344c437ac406be41dbe0a22fda8bf63023f7814ecf3a9a3eb6d5de7eb82c07"
+}

@@ -1,0 +1,54 @@
+{
+  "gradle": "BUILD SUCCESSFUL in 4m 18s",
+  "log": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/docs/universal-redesign/gradle-mobile-parity.log",
+  "tasks": 120,
+  "sourceFileCount": 31,
+  "unit": {
+    "suites": 84,
+    "tests": 448,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "instrumentation": "8 added contracts compiled, not run",
+  "nativeScreenshots": "NONE; shared Compose image was a reference only",
+  "signing": "disabled by init script, both universal APKs verified unsigned",
+  "apk": [
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_universal_debug.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "713c31826c89ccb1f4e2c44c5cbbcca0e6a097bb64c766cf0f6cc4b66f4e7a83"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_armeabi_v7a_debug.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "ac35efc13fb990399e28c1e7bc5a725e15e452c8bd65d13a27818d9a71613890"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_arm64_v8a_debug.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "bfdd5fff15669d48e882474f83c0f794dc2e09a89a093a83522fc78f2b185b0f"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_universal.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "c24b00d99ac65a45c4635b019a5c46bfcd8dc8ceecc2d47d212465560e5e1048"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_armeabi_v7a.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "bb895034894dd9077f0abb26e01fa8b91804ec62f33a3eb6e62930c985435933"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_arm64_v8a.apk",
+      "versionName": "1.3.0-beta.1",
+      "versionCode": 18,
+      "sha256": "5913349e3432c4d845b4988c29d4f4cb9329c0882fc1e0d870de01831e65d2b7"
+    }
+  ]
+}

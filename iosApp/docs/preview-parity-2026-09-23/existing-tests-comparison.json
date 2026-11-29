@@ -1,0 +1,75 @@
+{
+  "current": [
+    {
+      "suite": "test_ping_contracts",
+      "run": 18,
+      "failures": [
+        "test_approximate_display_is_not_applied_to_measurements (test_ping_contracts.PingContracts.test_approximate_display_is_not_applied_to_measurements)",
+        "test_display_backup_and_zero (test_ping_contracts.PingContracts.test_display_backup_and_zero)",
+        "test_root_begins_requested_rows_and_clears_pending_on_exit (test_ping_contracts.PingContracts.test_root_begins_requested_rows_and_clears_pending_on_exit)"
+      ],
+      "errors": []
+    },
+    {
+      "suite": "test_vpn_startup_contracts",
+      "run": 13,
+      "failures": [],
+      "errors": []
+    },
+    {
+      "suite": "test_mihomo_storage_contracts",
+      "run": 6,
+      "failures": [
+        "test_backup_validates_before_settings_and_does_not_refetch_full_source (test_mihomo_storage_contracts.MihomoStorageContracts.test_backup_validates_before_settings_and_does_not_refetch_full_source)",
+        "test_full_profile_never_uses_legacy_migration_or_server_selection (test_mihomo_storage_contracts.MihomoStorageContracts.test_full_profile_never_uses_legacy_migration_or_server_selection)",
+        "test_swift_scenarios_exist_not_claimed_executed (test_mihomo_storage_contracts.MihomoStorageContracts.test_swift_scenarios_exist_not_claimed_executed)"
+      ],
+      "errors": []
+    },
+    {
+      "suite": "test_scanner_follow_up",
+      "run": 11,
+      "failures": [
+        "test_baseline_untouched_and_no_unrelated_production_changes (test_scanner_follow_up.ScannerFollowUp.test_baseline_untouched_and_no_unrelated_production_changes)",
+        "test_long_titles_actions_and_brand_have_vertical_fallback (test_scanner_follow_up.ScannerFollowUp.test_long_titles_actions_and_brand_have_vertical_fallback)"
+      ],
+      "errors": []
+    }
+  ],
+  "baseline": [
+    {
+      "suite": "test_ping_contracts",
+      "run": 18,
+      "failures": [
+        "test_approximate_display_is_not_applied_to_measurements (test_ping_contracts.PingContracts.test_approximate_display_is_not_applied_to_measurements)",
+        "test_display_backup_and_zero (test_ping_contracts.PingContracts.test_display_backup_and_zero)",
+        "test_root_begins_requested_rows_and_clears_pending_on_exit (test_ping_contracts.PingContracts.test_root_begins_requested_rows_and_clears_pending_on_exit)"
+      ],
+      "errors": []
+    },
+    {
+      "suite": "test_vpn_startup_contracts",
+      "run": 13,
+      "failures": [],
+      "errors": []
+    },
+    {
+      "suite": "test_mihomo_storage_contracts",
+      "run": 6,
+      "failures": [
+        "test_backup_validates_before_settings_and_does_not_refetch_full_source (test_mihomo_storage_contracts.MihomoStorageContracts.test_backup_validates_before_settings_and_does_not_refetch_full_source)",
+        "test_full_profile_never_uses_legacy_migration_or_server_selection (test_mihomo_storage_contracts.MihomoStorageContracts.test_full_profile_never_uses_legacy_migration_or_server_selection)",
+        "test_swift_scenarios_exist_not_claimed_executed (test_mihomo_storage_contracts.MihomoStorageContracts.test_swift_scenarios_exist_not_claimed_executed)"
+      ],
+      "errors": []
+    },
+    {
+      "suite": "test_scanner_follow_up",
+      "run": 11,
+      "failures": [
+        "test_baseline_untouched_and_no_unrelated_production_changes (test_scanner_follow_up.ScannerFollowUp.test_baseline_untouched_and_no_unrelated_production_changes)"
+      ],
+      "errors": []
+    }
+  ]
+}

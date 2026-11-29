@@ -144,6 +144,13 @@ fun NimboIosUpdateNotify(): Boolean {
     return defaults.boolForKey(UpdateDefaultsPrefix + "notify")
 }
 
+/** Показывать ли блок «Что нового» на экране обновлений. */
+fun NimboIosUpdateShowNotes(): Boolean {
+    val defaults = NSUserDefaults.standardUserDefaults
+    if (defaults.objectForKey(UpdateDefaultsPrefix + "notes") == null) return true
+    return defaults.boolForKey(UpdateDefaultsPrefix + "notes")
+}
+
 private fun applyUpdateChange(key: String, value: String) {
     val defaults = NSUserDefaults.standardUserDefaults
     when (key) {
@@ -152,7 +159,8 @@ private fun applyUpdateChange(key: String, value: String) {
     }
     iosUiState.value = iosUiState.value.copy(
         updateChannel = NimboIosUpdateChannel(),
-        updateNotify = NimboIosUpdateNotify()
+        updateNotify = NimboIosUpdateNotify(),
+        updateShowNotes = NimboIosUpdateShowNotes()
     )
     // Смена канала меняет и ответ на вопрос «есть ли обновление»: проверяем
     // заново, иначе на экране осталась бы находка из прежнего канала.
@@ -854,7 +862,8 @@ fun NimboUpdateIosUiState(
         routingProfileId = activeRoutingProfileId(),
         notifications = loadNotifications(),
         updateChannel = NimboIosUpdateChannel(),
-        updateNotify = NimboIosUpdateNotify()
+        updateNotify = NimboIosUpdateNotify(),
+        updateShowNotes = NimboIosUpdateShowNotes()
     )
     notifyIosHomeMap()
 }

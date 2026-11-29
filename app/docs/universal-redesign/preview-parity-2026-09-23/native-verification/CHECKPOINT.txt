@@ -1,0 +1,15 @@
+Checkpoint 2026-09-23 20:06 local:
+Android source saved and frozen for parent's joint Gradle rerun.
+Reported isLight errors fixed with background.luminance() in UniversalPrimitives.kt and UniversalAppearanceContent.kt.
+Approved Neutral/Cobalt/Lagoon/Terracotta presets saved; Custom Color now uses a single opaque HEX value and no legacy gradient UI.
+Kotlin PSI syntax: 310 files, zero errors. Gradle remains parent's verification step.
+
+Native capture blocker: emulator 37.1.11 starts a headless QEMU process but adb remains offline; no guest kernel/boot-completed output, and QEMU CPU time stops below one second. WHPX acceleration check reports installed/usable. Reproduced with (1) WHPX + swiftshader_indirect, (2) software CPU acceleration + Vulkan disabled, (3) WHPX + documented software renderer + Vulkan disabled. All were read-only and no-snapshot, no wipe. Logs retained. Root cause not determined; not a declaration that emulation is unsupported.
+Stopped only our stalled emulator process after verifying its AVD/port command line. No APK installed, no physical device touched, no actual app screenshots captured.
+
+Pending after next compile checkpoint:
+- Targeted home heading longest-word measurement so 320dp / fontScale 2.0 wraps on word boundaries rather than splitting подключены. Preserve full system text scaling elsewhere.
+- Flexible status text width beside bullet; confirm independent subscription info and expand targets at large fonts (they are already separate constrained siblings in source).
+- Resume emulator investigation and capture real disconnected empty Home / Settings / Appearance / Ping / import / custom-color dialogs when parent supplies the built APK.
+
+LATEST: Parent retry completed; Android compiled and shared desktop tests failed. Pending heading/status source changes have now been saved and source is frozen for next compile. API30 fallback failed: system-images/android-30/google_apis_playstore/x86_64 missing. Last API33 normal no-wipe cold boot also stayed offline, then process exited with no guest failure logged. No active sidecar process and no APK installed.

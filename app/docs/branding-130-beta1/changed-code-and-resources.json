@@ -1,0 +1,690 @@
+[
+  {
+    "path": "app/build.gradle.kts",
+    "sha256": "2921ee850dbd739e36b0e81ed392a049d2b0dccb321cba1f595f2abf450aa394"
+  },
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/utils/NimboBrandingRenderTest.kt",
+    "sha256": "d70c78b80f63543755377769275254a291f70be318c516adcbcd6534a923fb28"
+  },
+  {
+    "path": "app/src/main/AndroidManifest.xml",
+    "sha256": "a6c44d5d2446d7adf57360a7267a162db5f8334eeca05e64011d83fc3c6b0b1f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/model/UpdateInfo.kt",
+    "sha256": "f529266d3a914e8bcfb388533d194d10f5d8ef122f84d703884eb0ef8fa7d8af"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppIconSettingsScreen.kt",
+    "sha256": "632c2d06dafd5131ae13e970d9fca16de04292696a456b9577945324241b8387"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/AppIconManager.kt",
+    "sha256": "f79e7290d3d10b919a3b69e35667343436d9779369a71e3e03fe0d9c048303ad"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/CustomAppIconDrawable.kt",
+    "sha256": "18f01ad9f40108486cecf5b67c53d1c75f3990943dd0daddd53545d540542b5d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/CustomAppIconManager.kt",
+    "sha256": "3f90eb5b2402a6f9bdf80bf09fe46ec22d5e64f7ca187c7e03be7a0d549ef4ff"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/NimboBranding.kt",
+    "sha256": "3b191aef95d389c66542110d355455ea74c9183b8352fcb7d948f2d1e427a628"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/PreferencesManager.kt",
+    "sha256": "01ea885261ac89ffd966a36362db99d2309c9ea9954e656ed1f84750c9c86f4c"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0000.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0001.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0002.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0004.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0005.xml",
+    "sha256": "bb41497072b79a5f704c4bb9e5dfb4578ac52f6cdd99d396a3f288274ef519d0"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0006.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0007.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0008.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0009.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0010.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0011.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0012.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0013.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0014.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0015.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0016.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0017.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_alias_fg_0018.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+    "sha256": "b897e2498762cd7479c7761c73305494fac698fc91f90c88dc560f287ca0c385"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge_canvas.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge_monochrome.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_badge.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_foreground.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_monochrome_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_beta_monochrome.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_beta_safe_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_compact_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_monochrome_compact_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_monochrome_inset.xml",
+    "sha256": "dc7211655506a3f6c3bc0922dbdf32b940534e6f00d116610c1836fcdec38c87"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0000.xml",
+    "sha256": "4c5829f14c5011b5f1e6dfc391041853ec8041850a77e9997251f7978feb014b"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0001.xml",
+    "sha256": "802253a3cb2bcdfbe4a227c36deda0e1edecf5b94a1cdc8ff5927b0fd06a443d"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0002.xml",
+    "sha256": "79fab6c1f5b3d90c14d5533783878a645e064fe0a76daa9364adfd555a088faf"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0004.xml",
+    "sha256": "64f6c8710e3e2293f1272edf3ab33bc95c427acfc3ae9f2f1cc2971469c0d21a"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0005.xml",
+    "sha256": "3680065d1e01e6c819ac5c508b13cde3af52daf5e4bc94acf38ade4964b69478"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0006.xml",
+    "sha256": "bfe17a393daf1a894cd89e3cebe5920da626d50eb2322a85e67482d06cd03942"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0007.xml",
+    "sha256": "47e9196bfcf23f59197e5868a9060a90e8d909ea795ef139ee84f44b67db1d97"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0008.xml",
+    "sha256": "0c02bb4659339e9ff567c950933215eb7383a3ce73e822f5b61263d08731e08f"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0009.xml",
+    "sha256": "7a4a3c77331a903584b856cc1bb1e73ed8468d0d1edc89ac148e3278310d672e"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0010.xml",
+    "sha256": "9fd66285313545cff2188c1e08780b53e1ffe181ee868785cf185e3ea2d13d25"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0011.xml",
+    "sha256": "3d8a4659c7fbaa5ef28eae1d278f5e2d915861e23636744b607523712b52fe47"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0012.xml",
+    "sha256": "ce1b5ad75e95884dc2cc784cfa032ae9b103a197ee8a2c61dd2ef60f740d7cc7"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0013.xml",
+    "sha256": "b5b2ff2c55854ccee034865b24a2309f932fdea4281822b897b4a307083745b1"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0014.xml",
+    "sha256": "33b516746861d3da589870965da358423e0e12fb139c8eadf348ea330cac3872"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0015.xml",
+    "sha256": "831b80f9a4cde8d6dd6f144eda3a50e26f513ed3fbfcd151fefa319c7f669aa3"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0016.xml",
+    "sha256": "67bc38fece7e54235208f85be7d85edc3b6a71aca9606ccbb99b66fd99c5f6bd"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0017.xml",
+    "sha256": "9b6ff129bebb9bca3b3736b3a84e2ed16f6a8b1db530b442efb9ebba358189ff"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_alias_0018.xml",
+    "sha256": "d18f8de4fc8c6c1c3ffbb3277f061b9a98bc0cab6f2c2445e708957dd88529c0"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_black.png",
+    "sha256": "d74f05e9f184f15d20cf2d1bf3c938716fba8bacea364daaf9d1c5860ca83e52"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_notification_nimbo_blue.xml",
+    "sha256": "f05d9d4579c36fd8587404c0985a1ef864b9e20481545429463ddd424a3e10de"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_notification.xml",
+    "sha256": "f05d9d4579c36fd8587404c0985a1ef864b9e20481545429463ddd424a3e10de"
+  },
+  {
+    "path": "app/src/main/res/drawable/icon_quick_settings.xml",
+    "sha256": "f05d9d4579c36fd8587404c0985a1ef864b9e20481545429463ddd424a3e10de"
+  },
+  {
+    "path": "app/src/main/res/drawable/nimbo_cloud_adaptive_dark.xml",
+    "sha256": "3a5a5fa3148975e3461c3ba72ba0c3ede2314dce37123cc6b46ba57ff3c9bdfc"
+  },
+  {
+    "path": "app/src/main/res/drawable/nimbo_cloud_adaptive.xml",
+    "sha256": "ed276b4bafb7548a26ee5a77f0f6329fd4eac680b19ab0f8b55332b829d5f850"
+  },
+  {
+    "path": "app/src/main/res/drawable/nimbo_cloud_canvas_dark.xml",
+    "sha256": "6b6883d12875b1f08754d866f896dfd370455e328f308c290741daa21c14304f"
+  },
+  {
+    "path": "app/src/main/res/drawable/nimbo_cloud_canvas.xml",
+    "sha256": "c1ccb0764ae7136bd9e57040095792c01f9abb13ffc609798144e74279326199"
+  },
+  {
+    "path": "app/src/main/res/drawable/nimbo_cloud.xml",
+    "sha256": "f05d9d4579c36fd8587404c0985a1ef864b9e20481545429463ddd424a3e10de"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0000.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0001.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0002.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0004.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0005.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0006.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0007.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0008.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0009.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0010.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0011.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0012.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0013.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0014.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0015.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0016.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0017.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable/sprite_0018.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/drawable-hdpi/ic_stat_name.png",
+    "sha256": "ffc8b21f8d3a4f0f7a2b8e008c10b5948b34dc61af7d766b9144c9ce25991491"
+  },
+  {
+    "path": "app/src/main/res/drawable-mdpi/ic_stat_name.png",
+    "sha256": "aaab2df198aaf63453f73bde6fa51f2d9bb79e20cd66ae97ed06fb6f0046cb22"
+  },
+  {
+    "path": "app/src/main/res/drawable-nodpi/nimbo_beta_notification.png",
+    "sha256": "e85952908c7bcf7f729a0552a7349e93effa79b88804e2b5cda3067fe07fd8c3"
+  },
+  {
+    "path": "app/src/main/res/drawable-xhdpi/ic_stat_name.png",
+    "sha256": "10ba7a2701ef859dc609f97021c610d4061c9eb3b2c9b47f35926a05c59eb2e6"
+  },
+  {
+    "path": "app/src/main/res/drawable-xxhdpi/ic_stat_name.png",
+    "sha256": "4cc4f34a7d0c7a8c25206c4e75c53a868bf69d006d38adae3cb2a74ad28b2bbf"
+  },
+  {
+    "path": "app/src/main/res/drawable-xxxhdpi/ic_stat_name.png",
+    "sha256": "0b5eba2e0de9ec7a8baf59cd417bf61fa4a2511899d729fa2a179db178acc3db"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0000.xml",
+    "sha256": "4c5829f14c5011b5f1e6dfc391041853ec8041850a77e9997251f7978feb014b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0001.xml",
+    "sha256": "802253a3cb2bcdfbe4a227c36deda0e1edecf5b94a1cdc8ff5927b0fd06a443d"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0002.xml",
+    "sha256": "79fab6c1f5b3d90c14d5533783878a645e064fe0a76daa9364adfd555a088faf"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0004.xml",
+    "sha256": "64f6c8710e3e2293f1272edf3ab33bc95c427acfc3ae9f2f1cc2971469c0d21a"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0005.xml",
+    "sha256": "3680065d1e01e6c819ac5c508b13cde3af52daf5e4bc94acf38ade4964b69478"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0006.xml",
+    "sha256": "bfe17a393daf1a894cd89e3cebe5920da626d50eb2322a85e67482d06cd03942"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0007.xml",
+    "sha256": "47e9196bfcf23f59197e5868a9060a90e8d909ea795ef139ee84f44b67db1d97"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0008.xml",
+    "sha256": "0c02bb4659339e9ff567c950933215eb7383a3ce73e822f5b61263d08731e08f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0009.xml",
+    "sha256": "7a4a3c77331a903584b856cc1bb1e73ed8468d0d1edc89ac148e3278310d672e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0010.xml",
+    "sha256": "9fd66285313545cff2188c1e08780b53e1ffe181ee868785cf185e3ea2d13d25"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0011.xml",
+    "sha256": "3d8a4659c7fbaa5ef28eae1d278f5e2d915861e23636744b607523712b52fe47"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0012.xml",
+    "sha256": "ce1b5ad75e95884dc2cc784cfa032ae9b103a197ee8a2c61dd2ef60f740d7cc7"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0013.xml",
+    "sha256": "b5b2ff2c55854ccee034865b24a2309f932fdea4281822b897b4a307083745b1"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0014.xml",
+    "sha256": "33b516746861d3da589870965da358423e0e12fb139c8eadf348ea330cac3872"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0015.xml",
+    "sha256": "831b80f9a4cde8d6dd6f144eda3a50e26f513ed3fbfcd151fefa319c7f669aa3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0016.xml",
+    "sha256": "67bc38fece7e54235208f85be7d85edc3b6a71aca9606ccbb99b66fd99c5f6bd"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0017.xml",
+    "sha256": "9b6ff129bebb9bca3b3736b3a84e2ed16f6a8b1db530b442efb9ebba358189ff"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi/ic_alias_0018.xml",
+    "sha256": "d18f8de4fc8c6c1c3ffbb3277f061b9a98bc0cab6f2c2445e708957dd88529c0"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0000.xml",
+    "sha256": "573f1c2b0e1a0cdfa258fc34a5b241127bbada84785cab3c711da8971be2ecf6"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0001.xml",
+    "sha256": "623309e7011eedacd6778c871b722675c8f2bffcd23d286e8add97fb2ae54aa9"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0002.xml",
+    "sha256": "35a2771271c53c7e0a616ce13495a2df123dc72fc66a1a2f54594f977dc9d468"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0004.xml",
+    "sha256": "00305570095be0bcdd4a1a1f76af53cf18527bd38526f8344cc4fefd66d7d14a"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0005.xml",
+    "sha256": "d7a5317109af31d5163769f73a2cf2181278ae26b8dee4a04cf184414835efb8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0006.xml",
+    "sha256": "77481d913a2d95ae0c48a7063424ded34b97acdc0d1c0956ba0ff018bff709bb"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0007.xml",
+    "sha256": "ef6cf2007e814c91bb919db480e66e2829c21bd6e3032b56eb26128090ffba33"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0008.xml",
+    "sha256": "ef108cb03faa1bcfef6a73cd884f8963cfb5c0b748fd03673ed4ba7405b1eb11"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0009.xml",
+    "sha256": "abe29c37bc45719ae134d3f272848139f08f7cb5f854276f6dfe6a8404510005"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0010.xml",
+    "sha256": "a3b0de394cb70ac71684aa1f667a34a314f15f300d8d7571efa4df3cdd7c8928"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0011.xml",
+    "sha256": "0c0118a5a8865e6b3541ead0465f1b60d7067e4810a6f1d531d8ff1f07173806"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0012.xml",
+    "sha256": "9f8e73278fd4c73c6e8e116b898a4fd6b5300b843faf27916d5272107dc5449e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0013.xml",
+    "sha256": "37e07b7842bbb65af4ca29eed44c56feedc8bff47e5630aca18977f6bebc17a3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0014.xml",
+    "sha256": "efa394a977c9334ff32a785f91bf8b0ecc1de086f2694570be1077aee7fc3571"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0015.xml",
+    "sha256": "f722e5c66723417dff561c3c7bd4308a354335495f79c22caf2deb3a35ef8e76"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0016.xml",
+    "sha256": "0a94919314771c258eee8609a7980c206c3fd54e9da501764cfe4c25d189c733"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0017.xml",
+    "sha256": "42ffcd516e59756087f34149d0d1cd50edc28dcb57dcd5010d0b5ac69d48bc24"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_alias_0018.xml",
+    "sha256": "29ded549ca25e6876e050f5286d5ec9a0ba1727ae6941d18e03734d1e8a803da"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_round.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_v2_round.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue_v2.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_blue.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo_round.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_nimbo.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "d95a9bd8c9221def137dd9e13f28fa85d6c8171cf2374b2a050a5ded90738d21"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "sha256": "3ec8657735204e275c2cafb8bef33995b503c8a0c1f6a8f3eb4644b45b8ebb50"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png",
+    "sha256": "3ec8657735204e275c2cafb8bef33995b503c8a0c1f6a8f3eb4644b45b8ebb50"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "f84227e187f0377bd7b04d29e6dbf5cbe46cf78c0abedb7857e8670dbb5dd97e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "f84227e187f0377bd7b04d29e6dbf5cbe46cf78c0abedb7857e8670dbb5dd97e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "sha256": "f84227e187f0377bd7b04d29e6dbf5cbe46cf78c0abedb7857e8670dbb5dd97e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "sha256": "f84227e187f0377bd7b04d29e6dbf5cbe46cf78c0abedb7857e8670dbb5dd97e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "sha256": "30299bbdf135c47bf8a9cfcedf3fbc85581ec341b0bcb187fe09b54cedb2a259"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png",
+    "sha256": "30299bbdf135c47bf8a9cfcedf3fbc85581ec341b0bcb187fe09b54cedb2a259"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "6b4f26763eec75100ffc4d9c49df7cbf0697d8f7807ac68cf70a2023cb39d2ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "6b4f26763eec75100ffc4d9c49df7cbf0697d8f7807ac68cf70a2023cb39d2ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "sha256": "6b4f26763eec75100ffc4d9c49df7cbf0697d8f7807ac68cf70a2023cb39d2ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "sha256": "6b4f26763eec75100ffc4d9c49df7cbf0697d8f7807ac68cf70a2023cb39d2ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "sha256": "1cf5f9777571272eb6ee983fd945bcfaa930a04a1ff697d5f4c22a748da95398"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png",
+    "sha256": "1cf5f9777571272eb6ee983fd945bcfaa930a04a1ff697d5f4c22a748da95398"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "e8401fccee8e5bcf3cf055d0eff86f3e6cbb5238a52cf28d3fa60fef9d46b81f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "e8401fccee8e5bcf3cf055d0eff86f3e6cbb5238a52cf28d3fa60fef9d46b81f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "sha256": "e8401fccee8e5bcf3cf055d0eff86f3e6cbb5238a52cf28d3fa60fef9d46b81f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "sha256": "e8401fccee8e5bcf3cf055d0eff86f3e6cbb5238a52cf28d3fa60fef9d46b81f"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "sha256": "76a08ab04918ec4a61e55da1c46b595e100801ed9b6076d77558b2e94cfe64c6"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png",
+    "sha256": "76a08ab04918ec4a61e55da1c46b595e100801ed9b6076d77558b2e94cfe64c6"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "0879fa67b4c80f5f1de6767c79a9f68112fe52c6fc2fbc95822d62a19810896e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "0879fa67b4c80f5f1de6767c79a9f68112fe52c6fc2fbc95822d62a19810896e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "sha256": "0879fa67b4c80f5f1de6767c79a9f68112fe52c6fc2fbc95822d62a19810896e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "sha256": "0879fa67b4c80f5f1de6767c79a9f68112fe52c6fc2fbc95822d62a19810896e"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png",
+    "sha256": "155b750c37259ce818c4568abffc1fc1f1cbd03ce29ea9589c77a8c3e8d9a410"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_nimbo_blue_v2_round.png",
+    "sha256": "e85952908c7bcf7f729a0552a7349e93effa79b88804e2b5cda3067fe07fd8c3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_nimbo_blue_v2.png",
+    "sha256": "e85952908c7bcf7f729a0552a7349e93effa79b88804e2b5cda3067fe07fd8c3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "sha256": "e85952908c7bcf7f729a0552a7349e93effa79b88804e2b5cda3067fe07fd8c3"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "sha256": "e85952908c7bcf7f729a0552a7349e93effa79b88804e2b5cda3067fe07fd8c3"
+  },
+  {
+    "path": "app/src/main/res/values/ic_launcher_background.xml",
+    "sha256": "55987d8848a033d06578c075122f08ad988e46b181d2fa070fdae394f1cded3a"
+  },
+  {
+    "path": "app/src/main/res/xml/shortcuts.xml",
+    "sha256": "71efb26b8e79bed7a7a74a06a5c5111464fbe4e6ff05b6db10a8b84ac3ee65e0"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/network/StableReleaseDefaultsTest.kt",
+    "sha256": "14582a4f62ba2e5ca25fdca4ecabbc5b9f15c40be8ab8eaf9304b493c2398625"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/utils/NimboBrandingTest.kt",
+    "sha256": "f2b25ae8cd7a6a1a324a40e1c24587b948c526ae2b5f01ab4b4cfaa311f389da"
+  },
+  {
+    "path": "app/tools/generate-branding.cjs",
+    "sha256": "4f7184eda10b842f9b69d798bee735826834794d92ae4aa5ee5320951e6ad335"
+  },
+  {
+    "path": "app/tools/verify-branding.cjs",
+    "sha256": "ae45d155e5f54389ce644bdda89034d949f5a6f29299f0cd96fc93ebbafb7900"
+  }
+]

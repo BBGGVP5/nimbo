@@ -1,0 +1,418 @@
+[
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/NimboShared.kt",
+    "sha256": "7bac03c82bf39ae4e2003748e85220524b247ba45031a0009b87bdbad8d67de4"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/diagnostics/DiagnosticEvent.kt",
+    "sha256": "30953c4bd2f165495dbeac7dae618a73c8ebdfecc2d2c45fa89ab747143269ce"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/diagnostics/DiagnosticLogger.kt",
+    "sha256": "f6123cd5e9f6dd8aaf62b74509220b63297e9744ab230c0bc92db263318ee17b"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/diagnostics/DiagnosticRedactor.kt",
+    "sha256": "d08afee55231bbbd4ca9ae365ee8a234762be776e23755a1b43afbe30834b510"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/mihomo/CoreCompatibility.kt",
+    "sha256": "5b6003f7b1cf12364fa762798b08d8fe9462776bd5ad37be9de9ec44b52a0640"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/mihomo/MihomoGraphValidator.kt",
+    "sha256": "dce89b868311e0d80684fccdfd7e8c8f190ccc338d8086895e1725d866d0afd6"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/mihomo/MihomoModels.kt",
+    "sha256": "085d5c11f30ee82d520bdd8603c195b519e5f71e21846a33c48d63ef40348de3"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/mihomo/MihomoNativeInspection.kt",
+    "sha256": "06c233cace93cf8b19fc94e0801d822ebb76c3c004b83a59fc10df62f5224b30"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/routing/NimboRoutingModules.kt",
+    "sha256": "96c3110609d1b1ec3cf498f1305e3576a3b2cf927890d1aea2962271a11afeea"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/routing/NimboRoutingProfiles.kt",
+    "sha256": "6a972e553dcfd718c6b5c0ec6bfedfd19c5cf9d09c9e49659a3483c978098722"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionModels.kt",
+    "sha256": "9490923db3d504b7f19f11beacf53b6d278eef2f03f1c24bd039b72a461af094"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionParserMigration.kt",
+    "sha256": "3df23b3324236125c201ac2940018b61498990b7cd71db8e39b32f8799aea50d"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionPayloadBridge.kt",
+    "sha256": "b2f3696d6eed1a52f64ca6e21df8f5f059d5b0ea18aa325ce4fed3b4a3f05dd1"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/subscription/SubscriptionPayloadParser.kt",
+    "sha256": "eb815004c80b4992e6ee3524c0427886b9e2383f04b8a2b3d69eb60d773eb324"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAddProfile.kt",
+    "sha256": "f16d8d349364b5aff0d17a4db310ecc12491207542dfc999548639810f5f694d"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppearance.kt",
+    "sha256": "d20fd59bb93d2ec32fc1e79b2143740ff568626ff6ad32525259b377025633f6"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppearanceControls.kt",
+    "sha256": "11cea5c663da3c6152bf7c7fc4f1ce6eed687313665bcc6c0ff031995367fcaa"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboAppShell.kt",
+    "sha256": "78df587fccded2ea2f51523ebb7a1e2ef171ea5d6f4a3e1ab2dcd8a98ab45d39"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboBackground.kt",
+    "sha256": "b58d079165676a1c6303f113659b6d94648c56e8c61c2fec866907794cbc3231"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboBusyCaption.kt",
+    "sha256": "fac400c3155a14720661e15b8771d734d900f498468b057dc90d69f1673fef01"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboDesignSystem.kt",
+    "sha256": "d2cabcc76ebaee00421b53010c3b495b8fcc774ac5393c4eced18f61969c5151"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboEdgeBurst.kt",
+    "sha256": "7e11362bc54e1605b64209c570a19bb94c3472e21372383ad81f7473a8160d5c"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboGlass.kt",
+    "sha256": "b747e2d8c1d12091ca66f9875439a0e522de857e6080c6b36df9b11751cb6126"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboHomeScreen.kt",
+    "sha256": "f028fac8ff1ed7191d2d75373e9ebe852724c4bf895e80f794fbad199d476fd4"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboModulesScreen.kt",
+    "sha256": "6654a1615b0da7e6929f80374a52f4e2b3818769f338ef82e0875b5abb15d8c0"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboNotifications.kt",
+    "sha256": "32d86bc4e7e0f341912a670251609d618443755b5200030d8d82782cac487286"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentation.kt",
+    "sha256": "ffb73dae2f803431356e4e116f633b84934ef4dc0494ce53dfd283da3402fa3e"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboProfilesScreen.kt",
+    "sha256": "90451596e9173d874e53a03e6a7158bf3459a2a7a2ccad06894338d43ba7b94c"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingProfilesScreen.kt",
+    "sha256": "e8a04a0ebd987d0cbb8c7726cb9e21b23b3725697d2a58edee2e9b1995e3a6e4"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboRoutingScreen.kt",
+    "sha256": "0d6cf0755c1d7603f80fe1eff51f35d83215a3666f9ea123364416a43b3ca652"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboScreen.kt",
+    "sha256": "cf57e5dff0869dcf31cd3b308cbe2494c355ceb6f0e70a374ec3fe0e996a0e27"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboSettingsScreen.kt",
+    "sha256": "75d84d5205ba4b3262b54af21bc75d0c38c1c211141cff2e0ec314610f787ef0"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboSharedScreen.kt",
+    "sha256": "7ce338dd98fc4ca40c036ad74734e7e1590792b65d1f0011210e2c29ceaa8ed1"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStatsScreen.kt",
+    "sha256": "0b0d64c44eaf8a605d01e05da872f88185051547e5fbd9cc370e97c903e3b73f"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStyleDecor.kt",
+    "sha256": "c94b653204ea28d312bcf8770abe269d0ebdc1cd537671dabc3194d79c20d192"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboStylePreview.kt",
+    "sha256": "b0998700e3112b3d3b8398fd123b9dbb70efd3a6862bdb8b196388cbd88aa130"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/ui/NimboUniversalComponents.kt",
+    "sha256": "b5a4f3e90bf68a427242fc4ff120b16a6818acb629133fc6c049615317265149"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/updates/ReleaseDefaults.kt",
+    "sha256": "210b6a5d5a6f9c84fef914f7eef1e4c9b932b9ef8af17c45e7317334ba2da8ce"
+  },
+  {
+    "path": "shared/src/commonMain/kotlin/com/danila/nimbo/shared/updates/ReleaseNotesText.kt",
+    "sha256": "03c8e4eb1178dc0e9a395950754b225b8f8bb973b2d031fa6f934fd7468fdf49"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/NimboSharedTest.kt",
+    "sha256": "cddc3a8b713a03a8897e85bd24e4e157a1fa5169c706edfa2d1d4d748f18b890"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/diagnostics/DiagnosticRedactorTest.kt",
+    "sha256": "dcabc5953aff1d1c14272ed8dcd4adc8ba81280ebc68718320ca6e5fde54d425"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/mihomo/CoreCompatibilityTest.kt",
+    "sha256": "bc0a2f9e2cbf40c73779313fd17b839ad916ea0e4e4f6b1aa2f8807fabd854ad"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/mihomo/MihomoGraphValidatorTest.kt",
+    "sha256": "5b64e49c3b087157d6ccef08ee282557c289cc03d9111c023e6dfe2a5e83de61"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/mihomo/MihomoNativeInspectionTest.kt",
+    "sha256": "982fa8454f5aa7ab16b68b595019524eeefa920b166a7ca2aecee06341344a35"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/subscription/SubscriptionParserMigrationTest.kt",
+    "sha256": "831d5befba722ea1c4fc3f71f86cb602a4086f06cb163bf0d26ea34e34e4a3f9"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/subscription/SubscriptionPayloadParserTest.kt",
+    "sha256": "860ea8851bf1b8a584be1e04f19610cb0e353ba2475594060bbd1267b9080678"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboAppearanceTest.kt",
+    "sha256": "0dc778c0860d77e97006b7c158e194a765127f7077f05c20c376fbc62b04610f"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboHomeMonitoringTest.kt",
+    "sha256": "7567d2e67a5286d566b107fb4fc4f53cf736a7d4a5d8f29fa2b1a428070566d5"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboMaterialHierarchyTest.kt",
+    "sha256": "3ac358c70da841b889f1815acc5801aaaa2b905d9223986eb175a5075f5122eb"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboPingPresentationTest.kt",
+    "sha256": "3aa09e0e8322d7cdd2047d0503388936b4e3c8e3625184bda82a41dd31eeb893"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignTest.kt",
+    "sha256": "ead998f5eafca88e31c2b499f71a6500f66d222f674cdc488c73b6bb552d080c"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/ui/NimboScreenTest.kt",
+    "sha256": "675b9d41d79342a6dadd87bd337e1622e3a4f406be4f673259de75ba0f03fdb4"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/updates/ReleaseDefaultsTest.kt",
+    "sha256": "63a56b957c9e832f9edd97c6c4923791581195be41cd6515104f9518a9b5317b"
+  },
+  {
+    "path": "shared/src/commonTest/kotlin/com/danila/nimbo/shared/updates/ReleaseNotesTextTest.kt",
+    "sha256": "3d7fb4792c815257ae139051afc358bfa44c93d6efcb50bf8623c201dd2a463e"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/mihomo/MihomoNativeWireContractTest.kt",
+    "sha256": "26344c437ac406be41dbe0a22fda8bf63023f7814ecf3a9a3eb6d5de7eb82c07"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignInteractionTest.kt",
+    "sha256": "461047a939dc196da52880fafa8c3222fec2bcb7b539279bfb2751d0306bb3f7"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboRedesignRenderTest.kt",
+    "sha256": "17820fc141f122a44c2729bb5b767a8fffbc1888e77fb4bcaaa1aa4795ead61c"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboRenderSmokeTest.kt",
+    "sha256": "89ffa6429b5038b3dfe025a52465bc0f5ffd88ce8718297129923f82a7ad7bea"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboSettingsRedesignInteractionTest.kt",
+    "sha256": "bd9c71dec84e5af3a23f11cb2f7cb023ceca917fcd2bb9d215b19cd507abb4e6"
+  },
+  {
+    "path": "shared/src/desktopTest/kotlin/com/danila/nimbo/shared/ui/NimboStatsCompletionTest.kt",
+    "sha256": "6ad442c610a54ac0dc84bd00dde708f4e22c8f2a643f34aaf575f47bc242eaa4"
+  },
+  {
+    "path": "shared/src/iosMain/kotlin/com/danila/nimbo/shared/ui/IosComposeController.kt",
+    "sha256": "ba98ce2243ed020b044f33f8d11163ef954152bc8b0a0e45bb149c240bff0900"
+  },
+  {
+    "path": "iosApp/Nimbo/AboutView.swift",
+    "sha256": "3d792746062af62eb74cedb2af68a54d909580298ae8b586a95eef1a5adbb9f5"
+  },
+  {
+    "path": "iosApp/Nimbo/AllowlistCheckView.swift",
+    "sha256": "f4d68135ea1a803a7f84cdcd9709606a01be1ce119afe2e32844c431f00dc957"
+  },
+  {
+    "path": "iosApp/Nimbo/ComposeScreen.swift",
+    "sha256": "1748e5bc77fe868acfab6ba288781dc1963865007d23521951e2e92edbaad815"
+  },
+  {
+    "path": "iosApp/Nimbo/DiagnosticsView.swift",
+    "sha256": "de2853d8fecd6b7990c98be4de8c1ad77886eb1e3c57a6735ef879cbc0886096"
+  },
+  {
+    "path": "iosApp/Nimbo/HomeContainerView.swift",
+    "sha256": "69b220575c682e6f35b9b8b10f54a95da2a74e23b1c23020b95790aec62f7a8c"
+  },
+  {
+    "path": "iosApp/Nimbo/LegacyComposeShell.swift",
+    "sha256": "a2936b3eb41c167fb2711e6a1abd7aacf9ef7ac3c411ed6a1de5d3848e9e9fde"
+  },
+  {
+    "path": "iosApp/Nimbo/LiquidGlassTabShell.swift",
+    "sha256": "92602ba5dce14d9fa5df8e6468816fb0d3e34a39a27d958f9ae2ff1ecf40b101"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboActiveRouteProbe.swift",
+    "sha256": "bccd64adb008932ea5f7255204138c8dbe04cf7687308025cddcc9534091295f"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboApp.swift",
+    "sha256": "57af9349544ae57d0736dd1a35cb8b4839c8b2f0fbbd321ecdd7f9056039adb4"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboAppIntents.swift",
+    "sha256": "8c22cdab6130851d5e7c7662c4960784ef337cb3fe586f13d4eaa31c1015e77d"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboBackup.swift",
+    "sha256": "b7b524842bb4f9aa99ea6f9b7bb4f2e1e0345462aadbaa807d8e2569e8293972"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboCameraCapture.swift",
+    "sha256": "6dad3192a93f09d574154cf72e8f54aec5332d8c1b808f1c900e18869c3e243d"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboCameraLifecycle.swift",
+    "sha256": "4639f41b9c2c544a7748d8aee92881f3ec6e3c831700ce622837b9dfbac3f9d4"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboConfigurationStore.swift",
+    "sha256": "d0f92377fbd91b492b6edd3edcc0efd17b8ff5c94d869e344109712e5d4409e3"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboDiagnosticProbe.swift",
+    "sha256": "0df4ae73f0c2c3792310a498348c664da25b0c4162b6f8ce0e2971e58c41c95c"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboFullConfiguration.swift",
+    "sha256": "8c3ea92dc9d4ba760316846bea41a9335b5d8479a621187c74714e998072b273"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboICMPProbe.swift",
+    "sha256": "cb95d3ae8c525cc7c2d493f30d93169572f1a9ddf8c3727e2cc17ce4e06ae690"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboNativeDesign.swift",
+    "sha256": "c7fafe7d4dc876452b955cfe6035c33eee5ea4caa6c8cb5e9fe638eeb2cea5e0"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboOperationPhrase.swift",
+    "sha256": "36ff14498762e51623b891570f4e842eca5d01be6590653d3d82a3be1f9e8b78"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboPingService.swift",
+    "sha256": "28fbd9f051d9cad8ffd086d3c8b3f5a641fc43e931fee120b62691575bf9c9a2"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboPlatformInfo.swift",
+    "sha256": "5588d0aa322976da084086b386256a2e2fa9e3e10a41cad0a93a1385c7873d0a"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboProfileInfoView.swift",
+    "sha256": "9bf9cf181c896318fd8140664e18567bbaeca0b8de258ac24aeec8bae383dada"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboQrScannerView.swift",
+    "sha256": "bd333a95ebfdb693c8dd0e7262e2cccafba580201e89f8a9de70fb7afb41af9f"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSessionStore.swift",
+    "sha256": "fe26d6d8d88a566797d6796aee886cd84d51c62b01284a1921ab1b0cc957c516"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboStagingPayload.swift",
+    "sha256": "b0e2801e6f039ade922dafad3992b575f3fcf5bb142e8933d88cc69884e05b9f"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSubscriptionImporter.swift",
+    "sha256": "3490cf03d5c265f90661e46dd22a6eed0f1d86ccde329aa1968b76ad1ba1e530"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSubscriptionMeta.swift",
+    "sha256": "4a70833d41269e9076c765ff44d3879bb499ab6a642d36acc0942c2b05e00428"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSubscriptionRepository.swift",
+    "sha256": "3bffae2a0e27d26aea760f4d3cdc1b44af505254b47c9bbaa31ab483258b7826"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSyncEngine.swift",
+    "sha256": "f60a57a9c50c8a0a9743c2ed98431996c76110155a57ec35042e36c424e795c7"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSyncProtocol.swift",
+    "sha256": "e0985591891119d90d8d1bcfeebf0878915863b9303da252a3a106658f59ab87"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboSyncView.swift",
+    "sha256": "c6c16a5390842a3eebd9509bd7fd5dfed80f79434e957c8f8f5737ad75baf6ac"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboTab.swift",
+    "sha256": "2e6bf99050e5e71d1adb4b9ddd625d8c0ecb5b48e5b7163bd0da7b82d70e62ec"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboTabBar.swift",
+    "sha256": "6c995ebdb77a41bbd5197d088c0568f6653674c080d24fb64feb2757ee6a9d08"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboTunnelMetrics.swift",
+    "sha256": "5d79e417fe509a8c0d85aa05f7c3e01d39ab476a90c3e793c4079a59b68adfc8"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboUpdateCenter.swift",
+    "sha256": "c95c9a3f43f30d283ec83b13728b9b2a6ae1984b5db5b9444e4962aee0215e01"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboUpdateChecker.swift",
+    "sha256": "a9825a483bf002e24650754b6bd40c88174644c894957691cefbbbd445e12895"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboUpdateDownloadView.swift",
+    "sha256": "66ace6027855ff2621dd780d1116af08cb7ec781ab4fe1ec3580faa052342873"
+  },
+  {
+    "path": "iosApp/Nimbo/NimboVpnStartAttempt.swift",
+    "sha256": "9bf7faa160fb015693db8d0c73084d59535e6eb6026e4324e45c77ef2bb0574d"
+  },
+  {
+    "path": "iosApp/Nimbo/ProfilesContainerView.swift",
+    "sha256": "8b162c55b2efe9aecb926ae34b421202704c66a8d79dc31e795a7e20a273d667"
+  },
+  {
+    "path": "iosApp/Nimbo/ReadinessView.swift",
+    "sha256": "285580efea5ef25860e7fd23ad28c1acc794d1b2581bb0033c1026fc942195d4"
+  },
+  {
+    "path": "iosApp/Nimbo/RootView.swift",
+    "sha256": "04fbcf552fdd3b813bcf42f81b8c935955965d45f6f7636bded0133968205555"
+  },
+  {
+    "path": "iosApp/Nimbo/SettingsContainerView.swift",
+    "sha256": "504af8a206c923b3f4a3d974795f078e48d9a8d5cab39619d774ca8c95db1e31"
+  },
+  {
+    "path": "iosApp/Nimbo/VpnController.swift",
+    "sha256": "693403449e4a5e7ed923506500a953878de500e4f11b852eafaffc57c3661e54"
+  }
+]

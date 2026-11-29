@@ -79,6 +79,7 @@ class NimboSettingsRedesignInteractionTest {
                 state.value = when (key) {
                     "channel" -> state.value.copy(updateChannel = value)
                     "notify" -> state.value.copy(updateNotify = value.toBooleanStrict())
+                    "notes" -> state.value.copy(updateShowNotes = value.toBooleanStrict())
                     else -> error("Unexpected update preference: $key")
                 }
             },
@@ -207,7 +208,7 @@ class NimboSettingsRedesignInteractionTest {
             scene.settle()
             val pages = listOf("Общие" to "Виброотклик", "Внешний вид" to "Акцентный цвет",
                 "Подписка" to "Обновлять при запуске", "Пинг серверов" to "Контрольный URL",
-                "Резервная копия" to "Восстановить из файла", "Обновления" to "Скачать файл сборки",
+                "Резервная копия" to "Восстановить из файла", "Обновления" to "Скачать обновление",
                 "О приложении" to "Устройство")
             for ((page, marker) in pages) {
                 scene.clickText(page)
@@ -217,7 +218,7 @@ class NimboSettingsRedesignInteractionTest {
                 assertEquals(emptyList(), calls, "Navigation to $page must not persist or start an operation")
             }
             scene.clickText("Доступна 1.3.0-beta.2")
-            assertTrue("Скачать файл сборки" in scene.texts())
+            assertTrue("Скачать обновление" in scene.texts())
             assertEquals(emptyList(), calls, "The update banner opens details without downloading")
         }
     }
@@ -294,24 +295,36 @@ class NimboSettingsRedesignInteractionTest {
             val progress = scene.nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) }.single()
             assertEquals(0.37f, progress.current)
             assertEquals(emptyList(), calls)
-            scene.clickText("Проверить обновление")
-            scene.clickText("Скачать файл сборки")
-            scene.clickText("Страница релиза")
-            val expected = mutableListOf(call("onCheckUpdate"), call("onDownloadUpdate"), call("onOpenUpdate"))
+            scene.clickText("Скачать обновление")
+            scene.clickText("Страница релиза ›")
+            val expected = mutableListOf(call("onDownloadUpdate"), call("onOpenUpdate"))
             assertEquals(expected, calls)
-            scene.clickText("Сборки"); scene.clickText("Закрыть")
+            // A finished check is the only face that offers the check action again.
+            state.value = state.value.copy(updateVersion = "", updateStatus = "Установлена последняя версия · канал beta")
+            scene.settle()
+            scene.clickText("Проверить обновления")
+            expected += call("onCheckUpdate")
             assertEquals(expected, calls)
-            scene.clickText("Сборки"); scene.clickText("Стабильный", Role.RadioButton)
+            scene.clickText("Стабильный")
             expected += call("onSetUpdate", "channel", "stable")
             assertEquals(expected, calls)
             assertEquals("stable", state.value.updateChannel)
-            // The notify label is a parent semantics node; activate its real Switch child.
-            val toggle = scene.nodes().single { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
-            assertTrue(toggle.config[SemanticsActions.OnClick].action!!.invoke())
+            // Two real switches: automatic checks first, the notes block second.
+            val switches = scene.nodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+            assertEquals(2, switches.size)
+            assertTrue(switches[0].config[SemanticsActions.OnClick].action!!.invoke())
             scene.settle()
             expected += call("onSetUpdate", "notify", "false")
             assertEquals(expected, calls)
             assertFalse(state.value.updateNotify)
+            val notesSwitch = scene.nodes()
+                .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }[1]
+            assertTrue(notesSwitch.config[SemanticsActions.OnClick].action!!.invoke())
+            scene.settle()
+            expected += call("onSetUpdate", "notes", "false")
+            assertEquals(expected, calls)
+            assertFalse(state.value.updateShowNotes)
+            assertFalse("Страница релиза ›" in scene.texts())
             state.value = state.value.copy(updateDownloadStatus = "Не удалось скачать: test connection error")
             scene.settle()
             assertTrue("Не удалось скачать: test connection error" in scene.texts())
@@ -383,35 +396,35 @@ class NimboSettingsRedesignInteractionTest {
         }
     }
 
-    @Test fun lightAndDarkUpdateDialogsFitSmallLargeTextViewportWithoutStartingDownload() {
+    @Test fun lightAndDarkUpdatesScreenFitsSmallLargeTextViewportWithoutStartingOperations() {
         for (theme in listOf("light", "dark")) with(Fixture(theme)) {
             scene().use { scene ->
                 scene.settle(); scene.clickText("Обновления")
-                scene.snapshot("$theme-320x480-text125-update-progress")
-                for ((trigger, title, name) in listOf(
-                    Triple("Сборки", "Сборки", "channel")
-                )) {
-                    if (name == "channel") scene.clickText(trigger) else scene.clickLabel(trigger)
-                    val modal = scene.dialogNodes()
-                    val close = modal.single { "Закрыть" in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) != null }
-                    val header = modal.single { title in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) == null }
-                    val body = modal.single { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
-                    for ((label, node) in listOf("header" to header, "close" to close, "body" to body)) {
-                        val bounds = node.boundsInRoot
-                        assertTrue(bounds.width > 0f && bounds.height > 0f && bounds.left >= 0f && bounds.top >= 0f &&
-                            bounds.right <= 320f && bounds.bottom <= 480f, "$theme update $name $label is clipped: $bounds")
+                scene.snapshot("$theme-320x480-text125-update")
+                for (label in listOf("Скачать обновление", "Стабильный", "Бета")) {
+                    val node = scene.nodes().singleOrNull {
+                        label in it.texts() && it.config.getOrNull(SemanticsActions.OnClick) != null
                     }
-                    assertTrue(close.boundsInRoot.height >= 44f)
-                    assertTrue(body.boundsInRoot.top >= header.boundsInRoot.bottom && body.boundsInRoot.bottom <= close.boundsInRoot.top)
-                    scene.snapshot("$theme-320x480-text125-update-$name-modal")
-                    scene.clickText("Закрыть"); scene.assertClosed()
-                    assertEquals(emptyList(), calls, "Update modal cancellation must not download, check, open a URL or change channel")
+                    assertNotNull(node, "$theme update action '$label' is missing: ${scene.texts()}")
+                    val bounds = scene.revealAction(node).boundsInRoot
+                    assertTrue(bounds.width > 0f && bounds.height >= 44f && bounds.left >= 0f && bounds.top >= 0f &&
+                        bounds.right <= 320f && bounds.bottom <= 480f,
+                        "$theme update action '$label' is clipped: $bounds")
                 }
+                scene.clickText("Стабильный")
+                assertEquals(listOf(call("onSetUpdate", "channel", "stable")), calls)
+                assertEquals("stable", state.value.updateChannel)
+                scene.clickText("Бета")
+                assertEquals(listOf(
+                    call("onSetUpdate", "channel", "stable"),
+                    call("onSetUpdate", "channel", "beta")
+                ), calls)
+                assertEquals("beta", state.value.updateChannel)
                 state.value = state.value.copy(updateDownloadStatus = "Не удалось скачать: test connection error")
                 scene.settle()
                 assertTrue("Не удалось скачать: test connection error" in scene.texts())
                 scene.snapshot("$theme-320x480-text125-update-error")
-                assertEquals(emptyList(), calls)
+                assertEquals(2, calls.size, "Rendering an error must not retry or save a preference")
             }
         }
     }

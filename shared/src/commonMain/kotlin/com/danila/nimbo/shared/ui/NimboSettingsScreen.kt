@@ -318,49 +318,7 @@ private fun SubscriptionPage(state: NimboUiState, actions: NimboUiActions) {
 
 @Composable
 private fun UpdatesPage(state: NimboUiState, actions: NimboUiActions) {
-    SettingsSection("Версия") {
-        SystemValue("Установлена", state.appVersion)
-        if (state.updateVersion.isNotBlank()) SystemValue("Доступна", state.updateVersion)
-        if (state.updateStatus.isNotBlank()) UpdateStatus(state.updateStatus)
-        NimboSettingsAction("Проверить обновление", onClick = actions.onCheckUpdate)
-        if (state.updateVersion.isNotBlank()) {
-            if (state.updateDownloadStatus.isNotBlank()) UpdateStatus(state.updateDownloadStatus)
-            NimboSettingsAction("Скачать файл сборки", onClick = actions.onDownloadUpdate)
-            SettingsRow(NimboIconName.SITE, "Страница релиза", "Описание и все файлы сборки. Файл .ipa устанавливается тем же способом, которым установлена текущая версия.", onClick = actions.onOpenUpdate)
-        }
-    }
-    SettingsSection("Канал") {
-        NimboSettingsSelector("Сборки", listOf(
-            NimboDropdownOption("beta", "Бета", "Предварительные сборки с новыми возможностями"),
-            NimboDropdownOption("stable", "Стабильный", "Только готовые стабильные сборки")
-        ), if (state.updateChannel == "stable") "stable" else "beta") { actions.onSetUpdate("channel", it) }
-        SettingsDivider()
-        AppearanceToggle("Сообщать о новых сборках", state.updateNotify) { actions.onSetUpdate("notify", it.toString()) }
-    }
-    val notes = com.danila.nimbo.shared.updates.ReleaseNotesText.forApp(state.updateNotes)
-    if (notes.isNotBlank()) SettingsSection("Что изменилось") {
-        var expanded by remember(notes) { mutableStateOf(false) }
-        SelectionContainer { BasicText(notes, Modifier.padding(vertical = 12.dp), style = NimboBodyStyle,
-            maxLines = if (expanded) Int.MAX_VALUE else 6, overflow = TextOverflow.Ellipsis) }
-        NimboSettingsAction(if (expanded) "Свернуть" else "Все изменения", onClick = { expanded = !expanded })
-    }
-}
-
-/** The bridge supplies status text, not a numeric progress model. Never simulate progress. */
-@Composable
-private fun UpdateStatus(status: String) {
-    val error = status.contains("не удалось", ignoreCase = true) || status.contains("ошиб", ignoreCase = true)
-    val percentage = Regex("(\\d{1,3})\\s*%").find(status)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SelectionContainer { BasicText(status, style = NimboBodyStyle.copy(color = if (error) NimboPalette.Red else NimboPalette.Text)) }
-        if (percentage != null) {
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(NimboPalette.Border)
-                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(percentage / 100f, 0f..1f) }) {
-                if (percentage > 0) Box(Modifier.fillMaxWidth(percentage / 100f).height(4.dp).background(NimboPalette.Accent))
-            }
-        }
-    }
+    NimboUpdatesPage(state, actions)
 }
 
 @Composable

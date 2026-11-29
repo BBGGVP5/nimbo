@@ -1,0 +1,6 @@
+docs(store): re-render iPhone screenshots with real flags and an expanded profile
+
+Rendered on a macOS runner so Apple Color Emoji draws the country flags
+exactly as on iPhone; the Profiles shot shows the expanded subscription.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

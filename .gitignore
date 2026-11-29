@@ -64,3 +64,11 @@ __pycache__/
 /apps/ui/src-tauri/resources/helper/
 /apps/ui/src-tauri/resources/mihomo/linux-x64/
 /apps/ui/src-tauri/resources/mihomo/linux-arm64/
+
+# Local build/session artifacts (generated, not part of the product tree)
+.sharrowkin/
+apps/ui/src-tauri/resources/mihomo/windows-x64/*.zip
+apps/ui/src-tauri/resources/awg/windows-x64/*.exe
+app/docs/*/baseline/
+app/docs/universal-redesign/reachable-surfaces/
+.ci_proj.txt

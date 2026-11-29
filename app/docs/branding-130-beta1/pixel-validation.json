@@ -1,0 +1,14 @@
+{
+  "densityChecks": 5,
+  "adaptiveCanvasDp": 108,
+  "safeCircleDiameterDp": 66,
+  "maxGlyphRadiusDp": 28.342216744637316,
+  "opaqueLauncher": true,
+  "transparentGlyph": true,
+  "previewColumns": [
+    "master raster",
+    "adaptive vector",
+    "themed glyph",
+    "QS/notification alpha glyph"
+  ]
+}

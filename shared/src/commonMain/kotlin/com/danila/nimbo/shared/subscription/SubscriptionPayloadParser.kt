@@ -85,6 +85,7 @@ object SubscriptionPayloadParser {
                 ?: (root["outbounds"] as JsonArray).firstOrNull() as? JsonObject
             val protocol = outbound?.string("protocol").orEmpty().ifBlank { "xray" }
             val endpoint = findXrayEndpoint(outbound)
+            val stream = outbound?.get("streamSettings") as? JsonObject
             val title = root.string("remarks") ?: root.string("name") ?: sourceTitle(source)
             return NormalizedSubscription(
                 title = title,
@@ -97,11 +98,24 @@ object SubscriptionPayloadParser {
                         protocol = protocol,
                         host = endpoint.first,
                         port = endpoint.second,
+                        transport = stream?.string("network").orEmpty(),
+                        security = stream?.string("security").orEmpty(),
                         rawConfiguration = raw,
                         isNativeXrayJson = true
                     )
                 )
             )
+        }
+
+        // Remnawave's `/json` route отдаёт не ссылки, а массив готовых Xray
+        // конфигураций: одна запись — один профиль со своими outbounds и
+        // routing. iOS запускает такую запись как native JSON, поэтому не
+        // разбираем её на share-ссылки.
+        if (root is JsonArray) {
+            val configs = root.mapNotNull { it as? JsonObject }
+            if (configs.size == root.size && configs.all { it["outbounds"] is JsonArray }) {
+                return resultFromXrayConfigs(configs, source)
+            }
         }
 
         val links = linkedSetOf<String>()
@@ -136,6 +150,42 @@ object SubscriptionPayloadParser {
             title = explicitTitle?.takeIf(String::isNotBlank) ?: sourceTitle(source),
             source = source,
             format = format,
+            servers = servers,
+            diagnosticCode = if (servers.isEmpty()) "SUBSCRIPTION_NO_SUPPORTED_NODES" else null
+        )
+    }
+
+    private fun resultFromXrayConfigs(
+        configs: List<JsonObject>,
+        source: String?
+    ): NormalizedSubscription {
+        val servers = configs.mapIndexedNotNull { index, config ->
+            val outbounds = config["outbounds"] as? JsonArray ?: return@mapIndexedNotNull null
+            val outbound = outbounds
+                .mapNotNull { it as? JsonObject }
+                .firstOrNull { it.string("protocol").orEmpty() !in setOf("direct", "freedom", "block", "blackhole", "dns") }
+                ?: outbounds.firstOrNull() as? JsonObject
+            val protocol = outbound?.string("protocol").orEmpty().ifBlank { "xray" }
+            val endpoint = findXrayEndpoint(outbound)
+            val stream = outbound?.get("streamSettings") as? JsonObject
+            val raw = config.toString()
+            val name = config.string("remarks") ?: config.string("name") ?: config.string("tag")
+            NormalizedSubscriptionServer(
+                id = stableId("xray|$protocol|${endpoint.first}|${endpoint.second}|$raw"),
+                name = name?.trim()?.takeIf(String::isNotBlank) ?: "Конфигурация ${index + 1}",
+                protocol = protocol,
+                host = endpoint.first,
+                port = endpoint.second,
+                transport = stream?.string("network").orEmpty(),
+                security = stream?.string("security").orEmpty(),
+                rawConfiguration = raw,
+                isNativeXrayJson = true
+            )
+        }
+        return NormalizedSubscription(
+            title = sourceTitle(source),
+            source = source,
+            format = SubscriptionPayloadFormat.XRAY_JSON,
             servers = servers,
             diagnosticCode = if (servers.isEmpty()) "SUBSCRIPTION_NO_SUPPORTED_NODES" else null
         )

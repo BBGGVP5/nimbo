@@ -1,66 +1,162 @@
 package com.danila.nimbo.ui.screens
 
-import com.danila.nimbo.ui.components.NimboOperation
-import com.danila.nimbo.ui.components.contrastingLabel
-import com.danila.nimbo.ui.components.NimboOperationPhrase
-
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
+import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.danila.nimbo.utils.BackgroundHealth
-import com.danila.nimbo.utils.BackgroundHealthChecker
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.danila.nimbo.BuildConfig
-import com.danila.nimbo.model.UpdateInfo
 import com.danila.nimbo.model.UpdateChannel
-import com.danila.nimbo.model.UpdateKind
-import com.danila.nimbo.network.UpdateManager
-import com.danila.nimbo.network.UpdateWorkScheduler
+import com.danila.nimbo.model.UpdateInfo
 import com.danila.nimbo.network.UpdateDownloadProgress
 import com.danila.nimbo.network.UpdateDownloadStage
-import com.danila.nimbo.ui.i18n.t
-import com.danila.nimbo.ui.theme.*
-import kotlinx.coroutines.launch
-
-import android.app.Application
-import com.danila.nimbo.utils.PreferencesManager
+import com.danila.nimbo.network.UpdateManager
+import com.danila.nimbo.network.UpdateWorkScheduler
+import com.danila.nimbo.ui.components.NimboOperation
+import com.danila.nimbo.ui.components.NimboOperationPhrase
 import com.danila.nimbo.ui.components.SettingsSwitch
+import com.danila.nimbo.ui.components.dotPatternOverlay
+import com.danila.nimbo.ui.i18n.t
+import com.danila.nimbo.ui.theme.LocalNebulaColors
+import com.danila.nimbo.ui.theme.NebulaColors
+import com.danila.nimbo.utils.BackgroundHealth
+import com.danila.nimbo.utils.BackgroundHealthChecker
+import com.danila.nimbo.utils.PreferencesManager
+import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** The three visual faces of the update card. */
+private enum class UpdatePhase { CURRENT, CHECKING, AVAILABLE, ERROR }
+
+/** Warm amber used for the error face on the neutral palette. */
+private val UpdateWarning = Color(0xFFE2A75F)
 
 @Composable
 fun UpdateScreen(onBack: () -> Unit) {
@@ -69,11 +165,11 @@ fun UpdateScreen(onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ColumnScope.UpdatesSettingsContent() {
     val context = LocalContext.current
-    val nebulaColors = LocalNebulaColors.current
+    val colors = LocalNebulaColors.current
+    val language = LocalConfiguration.current.locales[0].language
     val application = context.applicationContext as Application
     val preferencesManager = remember { PreferencesManager(application) }
     val scope = rememberCoroutineScope()
@@ -104,27 +200,25 @@ internal fun ColumnScope.UpdatesSettingsContent() {
         )
     }
     var isChecking by remember { mutableStateOf(false) }
-    var hasChecked by remember { mutableStateOf(false) }
     var updateCheckError by remember { mutableStateOf<String?>(null) }
+    var lastCheckedAt by remember { mutableStateOf(preferencesManager.lastUpdateCheckTime) }
 
-    // Новая настройка автопроверки
     var showUpdateDialog by remember { mutableStateOf(preferencesManager.showUpdateDialog) }
     var updateChannel by remember { mutableStateOf(preferencesManager.updateChannel) }
     var updateWifiOnly by remember { mutableStateOf(preferencesManager.updateWifiOnly) }
+    var showPostUpdateChangelog by remember { mutableStateOf(preferencesManager.showPostUpdateChangelog) }
 
     val downloadStatus by UpdateManager.downloadStatus.collectAsState()
     val isDownloading by UpdateManager.isDownloading.collectAsState()
     val downloadError by UpdateManager.downloadError.collectAsState()
     val backgroundRetryMessage = t(
-        "Не удалось проверить обновления. Повторим в фоне, когда появится сеть.",
-        "Couldn't check updates. We'll retry in the background when a network is available."
+        "Не удалось связаться с сервером обновлений",
+        "Couldn't reach the update server"
     )
 
-    // Функция обновления данных
     val refreshData = suspend {
         isChecking = true
         updateCheckError = null
-        // Параллельно проверяем обнову и историю
         val updateJob = scope.launch {
             val result = runCatching { UpdateManager.checkUpdateInBackground(context) }
             updateInfo = result.getOrNull()
@@ -139,22 +233,22 @@ internal fun ColumnScope.UpdatesSettingsContent() {
         }
         updateJob.join()
         historyJob.join()
+        val checkedAt = System.currentTimeMillis()
+        preferencesManager.lastUpdateCheckTime = checkedAt
+        lastCheckedAt = checkedAt
         isChecking = false
-        hasChecked = true
     }
 
-    // Сохраняем настройку
     LaunchedEffect(showUpdateDialog) {
         preferencesManager.showUpdateDialog = showUpdateDialog
     }
-
-    // Загрузка данных при входе
+    LaunchedEffect(showPostUpdateChangelog) {
+        preferencesManager.showPostUpdateChangelog = showPostUpdateChangelog
+    }
     LaunchedEffect(Unit) {
         refreshData()
     }
 
-    // Состояние фоновых ограничений перечитываем при каждом входе на экран:
-    // пользователь мог только что снять оптимизацию батареи в настройках.
     var backgroundHealth by remember { mutableStateOf(BackgroundHealthChecker.inspect(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -167,131 +261,772 @@ internal fun ColumnScope.UpdatesSettingsContent() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    SubPageSectionHeader(t("Состояние", "Status"), icon = Icons.Default.Info)
-        Spacer(Modifier.height(8.dp))
+    val installedVersion = BuildConfig.VERSION_NAME
+        .replaceFirst(Regex("^v+", RegexOption.IGNORE_CASE), "")
+        .trim()
+    val availableVersion = updateInfo?.versionName
+        ?.replaceFirst(Regex("^v+", RegexOption.IGNORE_CASE), "")
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+    val phase = when {
+        isChecking -> UpdatePhase.CHECKING
+        !updateCheckError.isNullOrBlank() -> UpdatePhase.ERROR
+        updateInfo != null -> UpdatePhase.AVAILABLE
+        else -> UpdatePhase.CURRENT
+    }
+    val shownVersion = when (phase) {
+        UpdatePhase.AVAILABLE -> availableVersion ?: installedVersion
+        else -> installedVersion
+    }
+    val notes = when (phase) {
+        UpdatePhase.AVAILABLE -> updateInfo?.changelog
+        else -> currentInfo.changelog
+    }?.takeIf { it.isNotBlank() }
+    val notesVersion = if (phase == UpdatePhase.AVAILABLE) availableVersion ?: installedVersion else installedVersion
+
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        entered = true
+    }
+
+    val cardEnter = fadeIn(tween(420)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it / 14 }
+
+    AnimatedVisibility(entered, enter = cardEnter) {
         UpdateStatusCard(
-            isChecking = isChecking,
-            hasUpdate = updateInfo != null,
-            checkError = updateCheckError,
-            currentVersion = "v" + BuildConfig.VERSION_NAME
-                .replaceFirst(Regex("^v+", RegexOption.IGNORE_CASE), "")
-                .trim(),
-            isDownloading = isDownloading,
-            downloadStatus = downloadStatus,
-            downloadError = downloadError,
-            updateInfo = updateInfo,
-            onCheck = { scope.launch { refreshData() } },
-            onInstall = {
-                // Загрузку ведёт UpdateManager: она переживает уход с экрана и
-                // может быть приостановлена/продолжена из окна обновления.
-                UpdateManager.startDownload(context, updateInfo!!)
+            phase = phase,
+            shownVersion = shownVersion,
+            installedVersion = installedVersion,
+            error = updateCheckError,
+            latest = phase == UpdatePhase.AVAILABLE
+        )
+    }
+    Spacer(Modifier.height(14.dp))
+    AnimatedVisibility(entered, enter = fadeIn(tween(420, delayMillis = 70)) +
+        slideInVertically(tween(420, delayMillis = 70, easing = FastOutSlowInEasing)) { it / 14 }) {
+        UpdateActionButton(
+            phase = phase,
+            available = updateInfo != null,
+            downloading = isDownloading,
+            onClick = {
+                if (updateInfo != null) {
+                    UpdateManager.startDownload(context, updateInfo!!)
+                } else {
+                    scope.launch { refreshData() }
+                }
             }
         )
+    }
 
-        // Если система душит фон, «обновление не пришло» — не баг проверки,
-        // а корзина ожидания или гибернация. Показываем это прямо здесь.
-        if (backgroundHealth.hasIssues) {
-            Spacer(Modifier.height(12.dp))
-            BackgroundThrottleCard(health = backgroundHealth)
-        }
+    if (isDownloading || !downloadError.isNullOrBlank()) {
+        Spacer(Modifier.height(10.dp))
+        UpdateDownloadCard(
+            isDownloading = isDownloading,
+            progress = downloadStatus,
+            error = downloadError,
+            updateInfo = updateInfo
+        )
+    }
 
-        Spacer(Modifier.height(24.dp))
-
-        SubPageSectionHeader(t("История изменений", "Changelog"), icon = Icons.Default.History)
-        Spacer(Modifier.height(8.dp))
-        UpdateSection {
-            UpdateHistoryCard(currentInfo = currentInfo)
-        }
-        Spacer(Modifier.height(24.dp))
-
-        SubPageSectionHeader(t("Настройки", "Settings"), icon = Icons.Default.Settings)
-        Spacer(Modifier.height(8.dp))
-        UpdateSection {
-            Column {
-                SettingsSwitch(
-                    icon = Icons.Default.NotificationsActive,
-                    title = t("Автопроверка обновлений", "Auto-check for updates"),
-                    subtitle = t("Показывать диалог при запуске", "Show dialog on launch"),
-                    checked = showUpdateDialog,
-                    onCheckedChange = { showUpdateDialog = it }
-                )
-                HorizontalDivider(color = nebulaColors.textPrimary.copy(alpha = 0.08f))
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Tune,
-                            contentDescription = null,
-                            tint = nebulaColors.textSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                t("Канал обновлений", "Update channel"),
-                                color = nebulaColors.textPrimary,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                t(
-                                    "Бета включает предварительные сборки",
-                                    "Beta includes prerelease builds"
-                                ),
-                                color = nebulaColors.textSecondary,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    UpdateChannelPicker(
-                        value = updateChannel,
-                        onValueChange = { channel ->
-                            if (updateChannel != channel) {
-                                updateChannel = channel
-                                preferencesManager.updateChannel = channel
-                                preferencesManager.lastUpdateCheckTime = 0L
-                                scope.launch { refreshData() }
-                            }
-                        }
-                    )
-                }
-                HorizontalDivider(color = nebulaColors.textPrimary.copy(alpha = 0.08f))
-                SettingsSwitch(
-                    icon = Icons.Default.Wifi,
-                    title = t("Скачивать только по Wi‑Fi", "Download over Wi-Fi only"),
-                    subtitle = t(
-                        "Не начинать загрузку через мобильную сеть",
-                        "Do not start downloads over mobile data"
-                    ),
-                    checked = updateWifiOnly,
-                    onCheckedChange = {
-                        updateWifiOnly = it
-                        preferencesManager.updateWifiOnly = it
-                    }
-                )
-                HorizontalDivider(color = nebulaColors.textPrimary.copy(alpha = 0.08f))
-                Text(
-                    t(
-                        "Файл проверяется по SHA-256 и сертификату приложения. При ошибке текущая версия останется установленной.",
-                        "The file is checked by SHA-256 and the app certificate. Your current version stays installed if anything fails."
-                    ),
-                    color = nebulaColors.textTertiary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(16.dp)
+    val visibleNotes = notes
+    AnimatedVisibility(
+        visible = entered && visibleNotes != null && showPostUpdateChangelog,
+        enter = fadeIn(tween(440, delayMillis = 130)) +
+            slideInVertically(tween(440, delayMillis = 130, easing = FastOutSlowInEasing)) { it / 14 },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it / 14 }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(14.dp))
+            if (visibleNotes != null) {
+                UpdateNotesCard(
+                    version = notesVersion,
+                    notes = visibleNotes,
+                    releaseUrl = updateInfo?.releaseUrl ?: currentInfo.releaseUrl,
+                    language = language
                 )
             }
         }
+    }
 
-        Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(14.dp))
+    AnimatedVisibility(entered, enter = fadeIn(tween(460, delayMillis = 190)) +
+        slideInVertically(tween(460, delayMillis = 190, easing = FastOutSlowInEasing)) { it / 14 }) {
+        UpdateOptionsCard(
+            autoCheck = showUpdateDialog,
+            onAutoCheck = { showUpdateDialog = it },
+            showWhatIsNew = showPostUpdateChangelog,
+            onShowWhatIsNew = { showPostUpdateChangelog = it },
+            channel = updateChannel,
+            onChannel = { channel ->
+                if (updateChannel != channel) {
+                    updateChannel = channel
+                    preferencesManager.updateChannel = channel
+                    preferencesManager.lastUpdateCheckTime = 0L
+                    scope.launch { refreshData() }
+                }
+            },
+            wifiOnly = updateWifiOnly,
+            onWifiOnly = {
+                updateWifiOnly = it
+                preferencesManager.updateWifiOnly = it
+            }
+        )
+    }
 
-        SubPageSectionHeader(t("Система", "System"), icon = Icons.Default.Memory)
+    if (backgroundHealth.hasIssues) {
+        Spacer(Modifier.height(12.dp))
+        BackgroundThrottleCard(health = backgroundHealth)
+    }
+
+    Spacer(Modifier.height(18.dp))
+    UpdateFooter(
+        installedVersion = installedVersion,
+        channel = updateChannel,
+        lastCheckedAt = lastCheckedAt,
+        language = language
+    )
+    Spacer(Modifier.height(8.dp))
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                                 */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun UpdateStatusCard(
+    phase: UpdatePhase,
+    shownVersion: String,
+    installedVersion: String,
+    error: String?,
+    latest: Boolean
+) {
+    val colors = LocalNebulaColors.current
+    val shape = RoundedCornerShape(26.dp)
+    val label = when (phase) {
+        UpdatePhase.CHECKING -> t("ПРОВЕРЯЕМ ОБНОВЛЕНИЯ", "CHECKING FOR UPDATES")
+        UpdatePhase.ERROR -> t("ЧТО-ТО ПОШЛО НЕ ТАК", "SOMETHING WENT WRONG")
+        UpdatePhase.AVAILABLE -> t("ДОСТУПНО ОБНОВЛЕНИЕ", "UPDATE AVAILABLE")
+        UpdatePhase.CURRENT -> t("У ВАС ПОСЛЕДНЯЯ ВЕРСИЯ", "YOU'RE UP TO DATE")
+    }
+    val subtitle = when (phase) {
+        UpdatePhase.CHECKING -> t("Связь с сервером обновлений…", "Talking to the update server…")
+        UpdatePhase.ERROR -> error ?: t("Не удалось связаться с сервером обновлений",
+            "Couldn't reach the update server")
+        UpdatePhase.AVAILABLE -> t("$shownVersion — новая версия уже готова",
+            "$shownVersion is ready to download")
+        UpdatePhase.CURRENT -> t("$shownVersion — самая свежая версия",
+            "$shownVersion is the latest version")
+    }
+
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .dotPatternOverlay(colors.textPrimary, spacing = 9.dp, radius = 0.72.dp, alpha = 0.085f)
+            .border(1.dp, colors.textPrimary.copy(alpha = 0.055f), shape)
+    ) {
+        // A soft accent haze keeps the panel from reading as a flat rectangle in
+        // the dark theme; it is static so it costs nothing while scrolling.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        sealColor(phase, colors).copy(alpha = 0.10f),
+                        Color.Transparent
+                    ),
+                    center = Offset(0f, 0f),
+                    radius = 620f
+                )
+            )
+        )
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                // The seal keeps its size; the label wraps inside the free column.
+                Box(Modifier.weight(1f).padding(top = 6.dp, end = 12.dp)) {
+                    AnimatedContent(
+                        targetState = label,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 3 })
+                                .togetherWith(fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 3 })
+                        },
+                        label = "update-eyebrow"
+                    ) { text ->
+                        Text(
+                            text,
+                            color = colors.textTertiary,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                letterSpacing = 1.7.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 2
+                        )
+                    }
+                }
+                UpdateSeal(phase = phase)
+            }
+            Spacer(Modifier.height(30.dp))
+            RollingVersion(
+                version = shownVersion,
+                color = colors.textPrimary,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(2.dp))
+            AnimatedContent(
+                targetState = subtitle,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInVertically(tween(320)) { it / 3 })
+                        .togetherWith(fadeOut(tween(160)) + slideOutVertically(tween(220)) { -it / 3 })
+                },
+                label = "update-subtitle"
+            ) { text ->
+                Text(
+                    text,
+                    color = if (phase == UpdatePhase.ERROR) UpdateWarning else colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+private fun sealColor(phase: UpdatePhase, colors: NebulaColors): Color = when (phase) {
+    UpdatePhase.CURRENT -> colors.statusConnected
+    UpdatePhase.AVAILABLE -> colors.accent
+    UpdatePhase.ERROR -> UpdateWarning
+    UpdatePhase.CHECKING -> colors.textSecondary
+}
+
+/** A twelve-point wax-seal glyph: the screen's single ornament. */
+private val UpdateSealShape = GenericShape { size, _ ->
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val outer = minOf(size.width, size.height) * 0.5f
+    val inner = outer * 0.80f
+    val points = 12
+    val path = Path()
+    repeat(points * 2) { index ->
+        val angle = (Math.PI * index / points - Math.PI / 2).toFloat()
+        val radius = if (index % 2 == 0) outer else inner
+        val x = cx + radius * kotlin.math.cos(angle)
+        val y = cy + radius * kotlin.math.sin(angle)
+        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    addPath(path)
+}
+
+@Composable
+private fun UpdateSeal(phase: UpdatePhase) {
+    val colors = LocalNebulaColors.current
+    val fill = sealColor(phase, colors)
+    val onSeal = if (fill.luminance() > 0.5f) Color(0xFF161616) else Color.White
+    val pulse = rememberInfiniteTransition(label = "update-seal")
+    val breathing by pulse.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "update-seal-breath"
+    )
+    val spin by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "update-seal-spin"
+    )
+    AnimatedContent(
+        targetState = phase,
+        transitionSpec = {
+            (scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.55f) + fadeIn(tween(220)))
+                .togetherWith(scaleOut(tween(180), targetScale = 1.2f) + fadeOut(tween(140)))
+        },
+        label = "update-seal-state"
+    ) { state ->
+        Box(
+            Modifier.size(62.dp).graphicsScale(if (state == UpdatePhase.CHECKING) 1f else breathing),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.fillMaxSize().clip(UpdateSealShape).background(fill))
+            when (state) {
+                UpdatePhase.CHECKING -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(30.dp).rotate(spin),
+                        color = onSeal,
+                        strokeWidth = 2.4.dp
+                    )
+                }
+                UpdatePhase.ERROR -> DrawSealGlyph(cross = true, color = onSeal)
+                UpdatePhase.AVAILABLE -> Icon(
+                    Icons.Default.Download, null, Modifier.size(27.dp), tint = onSeal
+                )
+                UpdatePhase.CURRENT -> Icon(
+                    Icons.Default.Verified, null, Modifier.size(27.dp), tint = onSeal
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawSealGlyph(cross: Boolean, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+        val stroke = 2.6.dp.toPx()
+        if (cross) {
+            drawLine(color, Offset(size.width * .30f, size.height * .30f),
+                Offset(size.width * .70f, size.height * .70f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(size.width * .70f, size.height * .30f),
+                Offset(size.width * .30f, size.height * .70f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+private fun Modifier.graphicsScale(scale: Float): Modifier = this.scale(scale)
+
+/**
+ * Odometer-style version change: every glyph slides in its own clipped cell.
+ * Punctuation stays put so `1.7` never reads as `17`.
+ */
+@Composable
+private fun RollingVersion(version: String, color: Color, modifier: Modifier = Modifier) {
+    val base = MaterialTheme.typography.displayLarge.copy(
+        color = color,
+        fontSize = 56.sp,
+        lineHeight = 62.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-2.4).sp
+    )
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val available = with(density) { maxWidth.toPx() }
+        val measured = remember(version, base) {
+            runCatching { measurer.measure(version, base, softWrap = false).size.width }.getOrDefault(0)
+        }
+        // Long beta tags shrink to the card instead of pushing past its edge.
+        val fit = if (measured > available && measured > 0) (available / measured).coerceAtMost(1f) else 1f
+        val style = base.copy(fontSize = base.fontSize * fit, lineHeight = base.lineHeight * fit)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            version.forEach { char ->
+                val numeric = char.isDigit()
+                if (numeric) {
+                    Box(Modifier.clipToBounds()) {
+                        AnimatedContent(
+                            targetState = char,
+                            transitionSpec = {
+                                (slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(260)))
+                                    .togetherWith(slideOutVertically(tween(360, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(200)))
+                            },
+                            label = "version-digit-$char"
+                        ) { digit ->
+                            Text(digit.toString(), style = style, maxLines = 1)
+                        }
+                    }
+                } else {
+                    Text(char.toString(), style = style, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Action                                                               */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun UpdateActionButton(
+    phase: UpdatePhase,
+    available: Boolean,
+    downloading: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = LocalNebulaColors.current
+    val fill = colors.accent
+    val ink = if (fill.luminance() > 0.5f) Color(0xFF161616) else Color.White
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = spring(stiffness = 700f, dampingRatio = 0.72f),
+        label = "update-button-press"
+    )
+    val spin = rememberInfiniteTransition(label = "update-button-spin")
+    val rotation by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
+        label = "update-button-rotation"
+    )
+    val label = when {
+        downloading -> t("Загружаем обновление…", "Downloading update…")
+        phase == UpdatePhase.CHECKING -> t("Проверяем обновления…", "Checking for updates…")
+        available -> t("Скачать обновление", "Download update")
+        phase == UpdatePhase.ERROR -> t("Повторить", "Try again")
+        else -> t("Проверить обновления", "Check for updates")
+    }
+    val enabled = !downloading && (phase != UpdatePhase.CHECKING || available)
+    val actionLabel = if (phase == UpdatePhase.CHECKING) t("Идёт проверка обновлений", "Checking for updates") else label
+    Box(
+        Modifier.fillMaxWidth()
+            .graphicsScale(scale)
+            .heightIn(min = 62.dp)
+            .clip(CircleShape)
+            .background(if (enabled) fill else fill.copy(alpha = 0.55f))
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .semantics { contentDescription = actionLabel },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(
+                imageVector = if (phase == UpdatePhase.ERROR) Icons.Default.Refresh else Icons.Default.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(21.dp).rotate(if (phase == UpdatePhase.CHECKING || downloading) rotation else 0f),
+                tint = ink
+            )
+            Text(
+                label,
+                color = ink,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Download                                                             */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun UpdateDownloadCard(
+    isDownloading: Boolean,
+    progress: UpdateDownloadProgress?,
+    error: String?,
+    updateInfo: UpdateInfo?
+) {
+    val colors = LocalNebulaColors.current
+    val language = LocalConfiguration.current.locales[0].language
+    val fraction = (progress?.fraction ?: 0f).coerceIn(0f, 1f)
+    val percent = (fraction * 100).toInt().coerceIn(0, 100)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.surface)
+            .border(1.dp, colors.textPrimary.copy(alpha = 0.055f), RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (isDownloading) {
+            NimboOperationPhrase(
+                if (progress?.stage == UpdateDownloadStage.DOWNLOADING) NimboOperation.Download else NimboOperation.Update,
+                active = error.isNullOrBlank() && progress?.stage != UpdateDownloadStage.READY
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when (progress?.stage) {
+                            UpdateDownloadStage.VERIFYING -> t("Проверяем файл", "Verifying file")
+                            UpdateDownloadStage.READY -> t("Готово к установке", "Ready to install")
+                            else -> t("Загружаем обновление", "Downloading update")
+                        },
+                        color = colors.textPrimary,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        t("Загрузку можно продолжить после обрыва", "Download resumes after an interruption"),
+                        color = colors.textTertiary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    "$percent%",
+                    color = colors.accent,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                    .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
+                color = colors.accent,
+                trackColor = colors.controlFill
+            )
+            Text(
+                "${UpdateUiText.fileSize(progress?.downloadedBytes ?: 0L, language)} / " +
+                    UpdateUiText.fileSize(progress?.totalBytes ?: updateInfo?.fileSize ?: 0L, language),
+                color = colors.textTertiary,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        if (!error.isNullOrBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.CloudOff, null, Modifier.size(18.dp), tint = UpdateWarning)
+                Text(
+                    UpdateUiText.error(error, language),
+                    color = UpdateWarning,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Release notes                                                        */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun UpdateNotesCard(
+    version: String,
+    notes: String,
+    releaseUrl: String?,
+    language: String
+) {
+    val colors = LocalNebulaColors.current
+    val cleaned = remember(notes) { com.danila.nimbo.shared.updates.ReleaseNotesText.forApp(notes) }
+    val bullets = remember(cleaned) { changelogBullets(cleaned) }
+    var expanded by rememberSaveable(notes, version) { mutableStateOf(false) }
+    val visibleBullets = if (expanded) bullets else bullets.take(6)
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surface)
+            .border(1.dp, colors.textPrimary.copy(alpha = 0.055f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+        Text(
+            t("ВЕРСИЯ $version", "VERSION $version"),
+            color = colors.textTertiary,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                letterSpacing = 1.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        )
         Spacer(Modifier.height(8.dp))
-        UpdateSection { SystemInfoBlock() }
+        Text(
+            t("Что нового", "What's new"),
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp
+            )
+        )
+        Spacer(Modifier.height(12.dp))
+        if (bullets.isEmpty()) {
+            Text(
+                cleaned,
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp)
+            )
+        } else {
+            visibleBullets.forEachIndexed { index, bullet ->
+                AnimatedVisibility(
+                    visible = entered,
+                    enter = fadeIn(tween(360, delayMillis = index * 60)) +
+                        slideInVertically(tween(360, delayMillis = index * 60, easing = FastOutSlowInEasing)) { it / 2 }
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier.padding(top = 8.dp).size(6.dp)
+                                .clip(CircleShape).background(colors.accent)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            bullet,
+                            color = colors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        if (bullets.size > 6 || hasNonBulletContent(cleaned)) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (expanded) t("Свернуть", "Show less") else t("Все изменения", "All changes"),
+                color = colors.accent,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .padding(vertical = 6.dp, horizontal = 2.dp)
+            )
+        }
+        if (!releaseUrl.isNullOrBlank()) {
+            val uri = LocalUriHandler.current
+            Spacer(Modifier.height(4.dp))
+            Text(
+                t("Страница релиза", "Release page"),
+                color = colors.textTertiary,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { uri.openUri(releaseUrl) }
+                    .padding(vertical = 6.dp, horizontal = 2.dp)
+            )
+        }
+    }
+}
 
-        Spacer(Modifier.height(24.dp))
+private fun changelogBullets(content: String): List<String> = content.lineSequence()
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .mapNotNull { line ->
+        when {
+            line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> line.drop(2).trim()
+            Regex("^\\d+[.)]\\s+").containsMatchIn(line) ->
+                line.replaceFirst(Regex("^\\d+[.)]\\s+"), "").trim()
+            line.startsWith("#") -> null
+            line.startsWith("```") -> null
+            else -> line.removePrefix("**").removeSuffix("**").trim()
+        }
+    }
+    .filter { it.isNotBlank() }
+    .distinct()
+    .toList()
+
+private fun hasNonBulletContent(content: String): Boolean =
+    content.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.count() > 6
+
+/* ------------------------------------------------------------------ */
+/* Options                                                              */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun UpdateOptionsCard(
+    autoCheck: Boolean,
+    onAutoCheck: (Boolean) -> Unit,
+    showWhatIsNew: Boolean,
+    onShowWhatIsNew: (Boolean) -> Unit,
+    channel: UpdateChannel,
+    onChannel: (UpdateChannel) -> Unit,
+    wifiOnly: Boolean,
+    onWifiOnly: (Boolean) -> Unit
+) {
+    val colors = LocalNebulaColors.current
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surface)
+            .border(1.dp, colors.textPrimary.copy(alpha = 0.055f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+        Text(
+            t("ПАРАМЕТРЫ", "OPTIONS"),
+            color = colors.textTertiary,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                letterSpacing = 1.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        )
+        Spacer(Modifier.height(8.dp))
+        UpdateToggleRow(
+            title = t("Проверять автоматически", "Check automatically"),
+            subtitle = t("При запуске приложения, не чаще раза в 30 минут",
+                "On launch, no more than once every 30 minutes"),
+            checked = autoCheck,
+            onCheckedChange = onAutoCheck
+        )
+        SettingsDividerLine()
+        UpdateToggleRow(
+            title = t("Показывать «Что нового»", "Show \"What's new\""),
+            subtitle = t("Блок с изменениями на этом экране",
+                "The changes block on this screen"),
+            checked = showWhatIsNew,
+            onCheckedChange = onShowWhatIsNew
+        )
+        SettingsDividerLine()
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    t("Канал обновлений", "Update channel"),
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp)
+                )
+                Text(
+                    if (channel == UpdateChannel.BETA) t("Бета и стабильные сборки", "Beta and stable builds")
+                    else t("Только стабильные сборки", "Stable builds only"),
+                    color = colors.textTertiary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
+                )
+            }
+            UpdateChannelPicker(
+                value = channel,
+                onValueChange = onChannel
+            )
+        }
+        SettingsDividerLine()
+        UpdateToggleRow(
+            title = t("Скачивать только по Wi‑Fi", "Download over Wi‑Fi only"),
+            subtitle = t("Не начинать загрузку через мобильную сеть", "Don't download over mobile data"),
+            checked = wifiOnly,
+            onCheckedChange = onWifiOnly
+        )
+    }
+}
+
+@Composable
+private fun UpdateToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = LocalNebulaColors.current
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = colors.textPrimary,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp)
+            )
+            Text(
+                subtitle,
+                color = colors.textTertiary,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.semantics { contentDescription = title },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = colors.textPrimary.copy(alpha = 0.92f),
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = colors.textPrimary.copy(alpha = 0.72f),
+                uncheckedTrackColor = colors.controlFill,
+                uncheckedBorderColor = colors.textPrimary.copy(alpha = 0.10f)
+            )
+        )
+    }
+}
+
+@Composable
+private fun SettingsDividerLine() {
+    HorizontalDivider(color = LocalNebulaColors.current.textPrimary.copy(alpha = 0.065f))
 }
 
 @Composable
@@ -301,56 +1036,45 @@ private fun UpdateChannelPicker(
 ) {
     val colors = LocalNebulaColors.current
     var expanded by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(12.dp)
     val label: @Composable (UpdateChannel) -> String = { channel ->
         when (channel) {
             UpdateChannel.STABLE -> t("Стабильный", "Stable")
             UpdateChannel.BETA -> t("Бета", "Beta")
         }
     }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 40.dp)
                 .clip(shape)
-                .background(
-                    if (expanded) colors.accent.copy(alpha = 0.14f)
-                    else colors.controlFill
-                )
-                .border(
-                    width = if (expanded) 1.5.dp else 1.dp,
-                    color = if (expanded) colors.accent else colors.textPrimary.copy(alpha = 0.15f),
-                    shape = shape
-                )
+                .background(colors.controlFill)
+                .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), shape)
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 13.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label(value),
                 color = colors.textPrimary,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
                 maxLines = 1
             )
+            Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 contentDescription = t("Выбрать канал", "Choose channel"),
                 tint = colors.textSecondary,
-                modifier = Modifier
-                    .size(19.dp)
-                    .rotate(if (expanded) 180f else 0f)
+                modifier = Modifier.size(17.dp).rotate(if (expanded) 180f else 0f)
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             containerColor = colors.surface,
-            shape = RoundedCornerShape(15.dp),
-            modifier = Modifier.widthIn(min = 200.dp)
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.widthIn(min = 190.dp)
         ) {
             UpdateChannel.entries.forEach { channel ->
                 val selected = channel == value
@@ -374,41 +1098,125 @@ private fun UpdateChannelPicker(
     }
 }
 
-@Composable
-private fun UpdateHistoryCard(currentInfo: UpdateInfo) {
-    val colors = LocalNebulaColors.current
-    val language = LocalConfiguration.current.locales[0].language
-    val date = UpdateUiText.releaseDate(
-        currentInfo.publishDate ?: currentInfo.assetUpdatedAt,
-        language
-    ) ?: t("Дата обновления недоступна", "Update date unavailable")
-    val channel = when (currentInfo.channel) {
-        UpdateChannel.STABLE -> t("Стабильный канал", "Stable channel")
-        UpdateChannel.BETA -> t("Бета-канал", "Beta channel")
-    }
+/* ------------------------------------------------------------------ */
+/* Footer & background health                                           */
+/* ------------------------------------------------------------------ */
 
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+@Composable
+private fun UpdateFooter(
+    installedVersion: String,
+    channel: UpdateChannel,
+    lastCheckedAt: Long,
+    language: String
+) {
+    val colors = LocalNebulaColors.current
+    val channelTitle = if (channel == UpdateChannel.BETA) "Beta" else "Stable"
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
         Text(
-            UpdateUiText.versionLabel(currentInfo.versionName, language),
-            color = colors.textPrimary,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            t("Установлена $installedVersion · $channelTitle",
+                "Installed $installedVersion · $channelTitle"),
+            color = colors.textTertiary,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            textAlign = TextAlign.Center
         )
-        Text(date, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-        Text("Android · $channel", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-        UpdateReleaseNotes(
-            content = currentInfo.changelog?.takeIf { it.isNotBlank() }
-                ?: t(
-                    "Для этой установки подробный список изменений не сохранён.",
-                    "Detailed release notes were not saved for this installation."
-                )
+        Text(
+            t("Последняя проверка: ${formatCheckTime(lastCheckedAt, language)}",
+                "Last check: ${formatCheckTime(lastCheckedAt, language)}"),
+            color = colors.textTertiary,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            textAlign = TextAlign.Center
         )
     }
 }
 
-/** Shared only by update surfaces; the complete Markdown and its links stay available. */
 @Composable
-internal fun UpdateReleaseNotes(content: String, maxHeight: androidx.compose.ui.unit.Dp? = null) {
+private fun formatCheckTime(ms: Long, language: String): String {
+    if (ms <= 0L) return t("ещё не проверялось", "not checked yet")
+    return runCatching {
+        val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale(language))
+        Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(formatter)
+    }.getOrElse { "—" }
+}
+
+@Composable
+private fun BackgroundThrottleCard(health: BackgroundHealth) {
+    val colors = LocalNebulaColors.current
+    val context = LocalContext.current
+    val reasons = buildList {
+        if (health.notificationsBlocked) add(t("уведомления выключены", "notifications are turned off"))
+        if (health.batteryOptimized) add(t("включена оптимизация батареи", "battery optimisation is on"))
+        if (health.throttled) add(t("система перевела приложение в режим редкого запуска",
+            "the system moved the app to a rare standby bucket"))
+        if (health.hibernationEnabled) add(t("включено усыпление неиспользуемых приложений",
+            "hibernation of unused apps is on"))
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.surface)
+            .border(1.dp, colors.textPrimary.copy(alpha = 0.055f), RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                    .background(colors.statusError.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.CloudOff, null, Modifier.size(19.dp), tint = colors.statusError)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    t("Фоновые проверки ограничены", "Background checks are limited"),
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    t("Уведомление об обновлении может задержаться.",
+                        "Update notifications may be delayed."),
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        if (reasons.isNotEmpty()) {
+            Text(
+                reasons.joinToString(" · "),
+                color = colors.textTertiary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Text(
+            t("Открыть настройки приложения", "Open app settings"),
+            color = colors.accent,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+                .padding(vertical = 6.dp)
+        )
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared release-note markdown (also used by the update dialog)        */
+/* ------------------------------------------------------------------ */
+
+@Composable
+internal fun UpdateReleaseNotes(content: String, maxHeight: Dp? = null) {
     val colors = LocalNebulaColors.current
     var expanded by rememberSaveable(content) { mutableStateOf(false) }
     val stateLabel = if (expanded) t("Развёрнуто", "Expanded") else t("Свёрнуто", "Collapsed")
@@ -444,422 +1252,6 @@ internal fun UpdateReleaseNotes(content: String, maxHeight: androidx.compose.ui.
 }
 
 @Composable
-private fun UpdateSection(content: @Composable () -> Unit) {
-    com.danila.nimbo.ui.components.NimboPanel(Modifier.fillMaxWidth(), content)
-}
-
-/**
- * Предупреждение о том, что система ограничивает фоновые проверки.
- * Кнопка ведёт в системные настройки приложения — снять оптимизацию батареи
- * и запрет на работу в фоне можно только там.
- */
-@Composable
-private fun BackgroundThrottleCard(health: BackgroundHealth) {
-    val nebulaColors = LocalNebulaColors.current
-    val context = LocalContext.current
-    val reasons = buildList {
-        if (health.notificationsBlocked) {
-            add(t("уведомления выключены", "notifications are turned off"))
-        }
-        if (health.batteryOptimized) {
-            add(t("включена оптимизация батареи", "battery optimisation is on"))
-        }
-        if (health.throttled) {
-            add(
-                t(
-                    "система перевела приложение в режим редкого запуска",
-                    "the system moved the app to a rare standby bucket"
-                )
-            )
-        }
-        if (health.hibernationEnabled) {
-            add(
-                t(
-                    "включено усыпление неиспользуемых приложений",
-                    "hibernation of unused apps is on"
-                )
-            )
-        }
-    }
-
-    UpdateSection {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(nebulaColors.statusError.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.CloudOff,
-                        contentDescription = null,
-                        tint = nebulaColors.statusError,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = t(
-                            "Фоновые проверки ограничены",
-                            "Background checks are limited"
-                        ),
-                        color = nebulaColors.textPrimary,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = t(
-                            "Пока приложение не открывают, уведомление об обновлении может приходить с задержкой или не приходить вовсе.",
-                            "While the app is not opened, the update notification can be delayed or never arrive."
-                        ),
-                        color = nebulaColors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-
-            if (reasons.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                reasons.forEach { reason ->
-                    Row(modifier = Modifier.padding(vertical = 2.dp)) {
-                        Text("•  ", color = nebulaColors.textTertiary, style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            text = reason,
-                            color = nebulaColors.textSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            NimboUpdateButton(
-                label = t("Открыть настройки приложения", "Open app settings"),
-                icon = Icons.Default.Settings,
-                primary = false,
-                enabled = true,
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null)
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpdateStatusCard(
-    isChecking: Boolean,
-    hasUpdate: Boolean,
-    checkError: String?,
-    currentVersion: String,
-    isDownloading: Boolean,
-    downloadStatus: UpdateDownloadProgress?,
-    downloadError: String?,
-    updateInfo: UpdateInfo?,
-    onCheck: () -> Unit,
-    onInstall: () -> Unit
-) {
-    val colors = LocalNebulaColors.current
-    val language = LocalConfiguration.current.locales[0].language
-    UpdateSection {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (isChecking) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = colors.textSecondary, strokeWidth = 2.dp)
-                } else {
-                    Icon(
-                        when {
-                            !checkError.isNullOrBlank() -> Icons.Default.CloudOff
-                            hasUpdate -> Icons.Default.SystemUpdateAlt
-                            else -> Icons.Default.Verified
-                        },
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = when {
-                            isChecking -> t("Проверяем обновления", "Checking for updates")
-                            !checkError.isNullOrBlank() -> t("Проверка отложена", "Check postponed")
-                            updateInfo?.kind == UpdateKind.REPAIR -> t("Дополнительное обновление", "Additional update")
-                            hasUpdate -> t("Доступно обновление", "Update available")
-                            else -> t("У вас последняя версия", "You're up to date")
-                        },
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        t("Установлена $currentVersion", "Installed $currentVersion"),
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (hasUpdate && updateInfo != null) {
-                        Text(
-                            UpdateUiText.versionLabel(updateInfo.versionName, language),
-                            color = colors.textPrimary,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
-                }
-            }
-            if (!checkError.isNullOrBlank()) {
-                Text(checkError, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            if (!downloadError.isNullOrBlank()) {
-                Text(
-                    UpdateUiText.error(downloadError, language),
-                    color = colors.statusError,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            if (isDownloading) {
-                NimboOperationPhrase(
-                    if (downloadStatus?.stage == UpdateDownloadStage.DOWNLOADING) NimboOperation.Download else NimboOperation.Update,
-                    active = downloadError.isNullOrBlank() && downloadStatus?.stage != UpdateDownloadStage.READY
-                )
-                val fraction = (downloadStatus?.fraction ?: 0f).coerceIn(0f, 1f)
-                val percent = (fraction * 100).toInt()
-                Text(
-                    when (downloadStatus?.stage) {
-                        UpdateDownloadStage.VERIFYING -> t("Проверяем файл", "Verifying file")
-                        UpdateDownloadStage.READY -> t("Готово к установке", "Ready to install")
-                        else -> t("Загружаем обновление", "Downloading update")
-                    },
-                    color = colors.textPrimary,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = colors.accent,
-                    trackColor = colors.controlFill
-                )
-                Text(
-                    "${UpdateUiText.fileSize(downloadStatus?.downloadedBytes ?: 0L, language)} / " +
-                        "${UpdateUiText.fileSize(downloadStatus?.totalBytes ?: updateInfo?.fileSize ?: 0L, language)} · $percent%",
-                    color = colors.textSecondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Text(
-                    t("Загрузку можно продолжить после обрыва", "Download resumes after an interruption"),
-                    color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            NimboUpdateButton(
-                label = when {
-                    isDownloading -> t("Загрузка…", "Downloading…")
-                    isChecking -> t("Проверка…", "Checking…")
-                    hasUpdate -> t("Скачать и установить", "Download and install")
-                    else -> t("Проверить снова", "Check again")
-                },
-                icon = if (hasUpdate) Icons.Default.Download else Icons.Default.Refresh,
-                primary = true,
-                enabled = !isChecking && !isDownloading,
-                onClick = if (hasUpdate) onInstall else onCheck
-            )
-
-            if (hasUpdate && updateInfo != null) {
-                HorizontalDivider(color = colors.panelBorder)
-                UpdateReleaseNotes(
-                    content = updateInfo.changelog?.takeIf { it.isNotBlank() }
-                        ?: t(
-                            "Улучшения производительности и исправление ошибок.",
-                            "Performance improvements and bug fixes."
-                        )
-                )
-                if (updateInfo.fileSize > 0) {
-                    UpdateMetadataRow(Icons.Default.Storage, t("Размер", "Size"),
-                        UpdateUiText.fileSize(updateInfo.fileSize, language, decimals = 2))
-                }
-                if (updateInfo.assetName.isNotBlank()) {
-                    UpdateMetadataRow(Icons.Default.Android, t("Файл", "File"), updateInfo.assetName)
-                }
-                val updatedAt = UpdateUiText.releaseDate(updateInfo.assetUpdatedAt ?: updateInfo.publishDate, language)
-                val channelLabel = when (updateInfo.channel) {
-                    UpdateChannel.STABLE -> t("Стабильный", "Stable")
-                    UpdateChannel.BETA -> t("Бета", "Beta")
-                }
-                UpdateMetadataRow(
-                    Icons.Default.Update, t("Канал", "Channel"),
-                    buildString {
-                        append(channelLabel)
-                        if (updatedAt != null) append(t(" · обновлён $updatedAt", " · updated $updatedAt"))
-                    }
-                )
-                UpdateMetadataRow(
-                    Icons.Default.VerifiedUser, t("Защита", "Security"),
-                    if (updateInfo.sha256 != null) t("SHA-256 + сертификат APK", "SHA-256 + APK certificate")
-                    else t("Сертификат APK", "APK certificate")
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateMetadataRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String
-) {
-    val nebulaColors = LocalNebulaColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 7.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(nebulaColors.controlFill),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = nebulaColors.textSecondary,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = nebulaColors.textTertiary,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = value,
-                color = nebulaColors.textSecondary,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Normal
-            )
-        }
-    }
-}
-
-@Composable
-private fun NimboUpdateButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
-    primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = LocalNebulaColors.current
-    val fill = if (primary) colors.accent else colors.controlFill
-    Button(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = fill,
-            contentColor = if (primary) contrastingLabel(fill) else colors.textPrimary)) {
-        Icon(icon, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun SystemInfoBlock() {
-    val nebulaColors = LocalNebulaColors.current
-    val abis = remember { android.os.Build.SUPPORTED_ABIS.toList() }
-    val primaryAbi = abis.firstOrNull() ?: "—"
-    val androidVersion = "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
-    val deviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
-    val appVersion = "v" + BuildConfig.VERSION_NAME.replaceFirst(Regex("^v+", RegexOption.IGNORE_CASE), "").trim() +
-        " (${BuildConfig.VERSION_CODE})"
-
-    Column(modifier = Modifier.padding(16.dp)) {
-        SystemInfoRow(
-            icon = Icons.Default.Memory,
-            label = t("Архитектура", "Architecture"),
-            value = primaryAbi,
-            valueColor = nebulaColors.textPrimary
-        )
-        Spacer(Modifier.height(14.dp))
-        SystemInfoRow(
-            icon = Icons.Default.PhoneAndroid,
-            label = t("Система", "System"),
-            value = androidVersion,
-            valueColor = nebulaColors.textPrimary
-        )
-        Spacer(Modifier.height(14.dp))
-        SystemInfoRow(
-            icon = Icons.Default.Smartphone,
-            label = t("Устройство", "Device"),
-            value = deviceName.ifBlank { "—" },
-            valueColor = nebulaColors.textPrimary
-        )
-        Spacer(Modifier.height(14.dp))
-        SystemInfoRow(
-            icon = Icons.Default.Apps,
-            label = t("Версия приложения", "App version"),
-            value = appVersion,
-            valueColor = nebulaColors.textPrimary
-        )
-        if (abis.size > 1) {
-            Spacer(Modifier.height(14.dp))
-            SystemInfoRow(
-                icon = Icons.Default.Layers,
-                label = t("Поддерживаемые ABI", "Supported ABIs"),
-                value = abis.joinToString(", "),
-                valueColor = nebulaColors.textSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun SystemInfoRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String,
-    valueColor: Color
-) {
-    val nebulaColors = LocalNebulaColors.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(nebulaColors.controlFill),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, tint = nebulaColors.textSecondary, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                label,
-                color = nebulaColors.textTertiary,
-                style = MaterialTheme.typography.labelMedium
-            )
-            Text(
-                value,
-                color = valueColor,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2
-            )
-        }
-    }
-}
-
-@Composable
 fun MarkdownChangelog(
     content: String,
     color: Color,
@@ -867,7 +1259,6 @@ fun MarkdownChangelog(
 ) {
     val uriHandler = LocalUriHandler.current
     val linkColor = LocalNebulaColors.current.accent
-    // Also clean notes saved by an older version, without requiring another update.
     val lines = remember(content) {
         com.danila.nimbo.shared.updates.ReleaseNotesText.forApp(content).lines()
     }
@@ -900,14 +1291,9 @@ fun MarkdownChangelog(
                 return@forEach
             }
 
-            // A line wrapped entirely in **…** is used in our release notes as a
-            // section title — strip the asterisks and render as a styled header
-            // instead of letting them slip through as literal stars or get
-            // misread as a bullet.
             val boldHeaderMatch = Regex("^\\*\\*(.+?)\\*\\*[:：]?$").matchEntire(trimmedLine)
             when {
                 trimmedLine.startsWith("#") -> {
-                    // Header (Removing ALL # from start)
                     val headerText = trimmedLine.replaceFirst(Regex("^#+\\s*"), "")
                     Text(
                         text = headerText,
@@ -926,10 +1312,7 @@ fun MarkdownChangelog(
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                     )
                 }
-                // Require whitespace after the bullet character so we don't accidentally
-                // match "**bold**" as a list item starting with "*".
                 Regex("^[-*]\\s+").containsMatchIn(trimmedLine) -> {
-                    // List Item (Replacing - or * with •)
                     val listText = trimmedLine.replaceFirst(Regex("^[-*]\\s*"), "")
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = if (itemAlignment == Alignment.CenterHorizontally) 0.dp else 12.dp),
@@ -963,7 +1346,6 @@ fun MarkdownChangelog(
                     }
                 }
                 else -> {
-                    // Normal Text
                     MarkdownInlineText(
                         text = trimmedLine,
                         color = color,
@@ -1012,19 +1394,19 @@ private fun CodeBlock(
     text: String,
     itemAlignment: Alignment.Horizontal
 ) {
-    val nebulaColors = LocalNebulaColors.current
+    val colors = LocalNebulaColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp, bottom = 6.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(nebulaColors.textPrimary.copy(alpha = 0.06f))
-            .border(0.5.dp, nebulaColors.textPrimary.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .background(colors.textPrimary.copy(alpha = 0.06f))
+            .border(0.5.dp, colors.textPrimary.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .padding(10.dp)
     ) {
         Text(
             text = text,
-            color = nebulaColors.textSecondary,
+            color = colors.textSecondary,
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall,
             textAlign = if (itemAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start

@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "duration": "1m 59s",
+  "tasks": 120,
+  "executed": 19,
+  "unit": {
+    "suites": 85,
+    "tests": 451,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "instrumentation": "4 new UI contracts compiled, not executed",
+  "deviceQA": "not performed; no native screenshots",
+  "scope": "4 app UI/test files; all other captured app files unchanged",
+  "versionName": "1.3.0-beta.1",
+  "versionCode": 18,
+  "unsignedApks": [
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_universal_debug.apk",
+      "sha256": "c051291e257bd392f1233cd3e620acf750608ecdf0a2ddc431fd76ce8c604eb6"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_armeabi_v7a_debug.apk",
+      "sha256": "c9543c77f679e37775b52a7a0580002885488ae37e5f35cc0aaa5c7bb5c9836b"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/debug/Nimbo_v1.3.0-beta.1_arm64_v8a_debug.apk",
+      "sha256": "17089dc92ff2724d6c6d7994d3f99bea7321cfc833c840290a4622a6db4a23fe"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_universal.apk",
+      "sha256": "fe18e376f50632ad8c03818ba2843cc975410b1c27bd5608236881690f98e31b"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_armeabi_v7a.apk",
+      "sha256": "8c86f04e91b745da31fbd3f6baf44ecf80e798978b2b0593816ee98f22cd6c93"
+    },
+    {
+      "path": "C:/Users/Danila/AndroidStudioProjects/Nimbo/app/build/outputs/apk/release/Nimbo_v1.3.0-beta.1_arm64_v8a.apk",
+      "sha256": "85de1b87ae844b60aea04669d53d2e72f12abae386f5a9bd947a70daf9cae9c1"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/ui/components/NetworkSettingsInteractionTest.kt",
+    "status": "new",
+    "sha256": "79a901a6131c7c826c16175f4da5c6f05213e3d4ec71b312307e1e4be9b503fe"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NetworkSettingsControls.kt",
+    "status": "new",
+    "sha256": "08a1b30051cd597e4a2c8e0e40ff6d76bda661a324bb8274df39772a3f25cda0"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt",
+    "status": "modified",
+    "sha256": "bc4675672a9c7311518d76139d0d1b2b24b9fea492f4d9fcdd2f1c9cde83850c"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/components/NetworkSettingsLayoutTest.kt",
+    "status": "new",
+    "sha256": "3628ee166630579088819ecc5996fdc289e7d6d79498e1bf3500aa4599074c6d"
+  }
+]

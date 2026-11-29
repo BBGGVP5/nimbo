@@ -1,0 +1,14 @@
+[
+  {
+    "path": "Nimbo_v1.2.0_arm64_v8a.apk",
+    "sha256": "b459985cf4eacfbb455342ad290b9c85b3225955493dda2774e0d515f40fcdd2"
+  },
+  {
+    "path": "Nimbo_v1.2.0_armeabi_v7a.apk",
+    "sha256": "6c7799a96b50aeb66040755aba057fd31e3b9b46318d3c8f993153c050b8c10a"
+  },
+  {
+    "path": "Nimbo_v1.2.0_universal.apk",
+    "sha256": "7ea1d2f2bdb7c7e584db6d33e720ca78d62357e318c96accc1db390999fb4d4d"
+  }
+]

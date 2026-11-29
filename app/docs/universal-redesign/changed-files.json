@@ -1,0 +1,157 @@
+[
+  {
+    "path": "app/src/androidTest/java/com/danila/nimbo/ui/components/UniversalInteractionTest.kt",
+    "status": "new",
+    "sha256": "a3013ff79d87d323484a6c78fe9fd1448ea234d3ad48a565be35baf2b7509a02"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/MainActivity.kt",
+    "status": "modified",
+    "sha256": "4f07efc3001ce508c18a0eac8f65d3291215d9595695c35c295f8ed5b7742f79"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/network/UpdateManager.kt",
+    "status": "modified",
+    "sha256": "bd98f965c8decaa6d9a01958a908abb744a9b3e652548d61f61ac8a36eb6ffe7"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/QuickControlsActivity.kt",
+    "status": "modified",
+    "sha256": "a7f8e22ee27f35c4937e9017087c3501d02d2213f9cfd6b2c3a433d3a5231265"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/service/VpnQuickSettingsTileService.kt",
+    "status": "modified",
+    "sha256": "8d50641a5806bd60b545a330c9a73c660ff4b553d0473fd02db3eb7752671cd6"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/ConnectionErrorDialog.kt",
+    "status": "modified",
+    "sha256": "29e79e29a7c650ddf1477572a5f97a93b66c282c81de6d69e1664626454d816a"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassCard.kt",
+    "status": "modified",
+    "sha256": "2c48da2252fd708da7f8857ac885968c3e3bf2e42ec9bae1194b9b51a3382aa9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/GlassSection.kt",
+    "status": "modified",
+    "sha256": "a6e69c554e70209ffb6e737ee16587c31a9392db74a936204eedc5e94a111e8d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/MangaStyle.kt",
+    "status": "modified",
+    "sha256": "f2280fc148e98d36b319849e1e76c14878fcfefcb58c20af030407483bd63fc0"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NebulaMorphicDialog.kt",
+    "status": "modified",
+    "sha256": "7b70008b9c5839b8334d609f3e09bc62911b03ab310d84b122c390d4148deeea"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/NimboOperationPhrase.kt",
+    "status": "new",
+    "sha256": "1238ed839f933d808fa83022ffc7d4bd244143faf0c6a89e84b431434c34c123"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/PostUpdateDialog.kt",
+    "status": "modified",
+    "sha256": "d44aba966c107285baf632efdb231ee64f0ca243109ac9b8bb53cdad73c9e9a6"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/QrCodeDisplayBottomSheet.kt",
+    "status": "modified",
+    "sha256": "5ceb9b0882e71b13999d7b0e8b0212e0d9a66a95bdd4aa3316e469886d1024e2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/QrScannerScreen.kt",
+    "status": "modified",
+    "sha256": "195ad430b126a124f52886787f8a5f464fa57ab1089504698113a375976c0d5b"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/SettingsComponents.kt",
+    "status": "modified",
+    "sha256": "69b1dcfa838134af9a65ada7ec25be29ada23155f817d5ec4e67134ee053068d"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/UniversalPrimitives.kt",
+    "status": "new",
+    "sha256": "bfe89c08347f6575a630ee80be7f63a4352db559e81787e188ea305f8f7a8762"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/UpdateDialog.kt",
+    "status": "modified",
+    "sha256": "9373d2f95a1352179fcd0514985f4b2c2802bdeb50796f7396a5c903398a57ba"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/components/VpnConnectButton.kt",
+    "status": "modified",
+    "sha256": "feec8b6fdbfdf89a7b6fcd2a32847adb05f6e6bc1f7858080d39c74ad3ec8b43"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/AppProxySettingsScreen.kt",
+    "status": "modified",
+    "sha256": "2aa4ebd16016d241b28c4628e71330b5d65d883f1c0f0502fadc48c92e43cf3c"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/CrossPlatformSyncScreen.kt",
+    "status": "modified",
+    "sha256": "48e43002083e8e90d16f87247854d97c5fa461b4d4479d70b40943bef712cfee"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/HomeScreen.kt",
+    "status": "modified",
+    "sha256": "06fe7a61824846c518af21e09c0896ae728db8201d5815876a27a4140c8c5ae9"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt",
+    "status": "modified",
+    "sha256": "76c63175c9c9cb9566c1a543fc02d7a774e9166965930c50a93cf40738a83476"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/ProfilesScreen.kt",
+    "status": "modified",
+    "sha256": "6e024215f4335c3b830533b16e1366bbbd23fac1e9da92e5bd03ec7803baa549"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/SubscriptionDetailsDialog.kt",
+    "status": "new",
+    "sha256": "e1d47ec546e17f6f1c61ae2e098fa781b3d1b6939f885d2cbd554b11eed49012"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/screens/UpdateScreen.kt",
+    "status": "modified",
+    "sha256": "382349a8d1ac91f60370565030b34d04e6fe3ece3206876806c058ed796ab40f"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Color.kt",
+    "status": "modified",
+    "sha256": "3b2681a5457fdfa8ae85a97d025bb277500946137ef5b608c4f6a80916b8ffc2"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/Theme.kt",
+    "status": "modified",
+    "sha256": "00dce764e5f6fb5482fcea34218b2e6b7915cc3a15ff5763af0c1b95511338e4"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/ui/theme/UniversalTheme.kt",
+    "status": "new",
+    "sha256": "6b9ae073862353c28994fc1ed258acdcf96af5afe6e5aef84d3f9179caa06649"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/NotificationManager.kt",
+    "status": "modified",
+    "sha256": "53fb05923ea95f8f44ed6be86399dede89bbc0725563049776bd7d4855f52e0e"
+  },
+  {
+    "path": "app/src/main/java/com/danila/nimbo/utils/PreferencesManager.kt",
+    "status": "modified",
+    "sha256": "459b76baafd8c0e22fbb9a41a30fbaaa0d7108652902e2b4f3f1c372a627ad25"
+  },
+  {
+    "path": "app/src/test/java/com/danila/nimbo/ui/theme/UniversalThemeTest.kt",
+    "status": "new",
+    "sha256": "d62d5582bebc067c64796d0dd594e42412227254bb1137e9e481162eeb1b8e9d"
+  }
+]

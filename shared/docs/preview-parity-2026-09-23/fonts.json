@@ -1,0 +1,47 @@
+[
+  {
+    "file": "golos_regular.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-1.ttf",
+    "sha256": "7c255885e99e7df35f846074e6b780ee166a725e565e3a67f760dd12f4e5b77a"
+  },
+  {
+    "file": "golos_medium.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-2.ttf",
+    "sha256": "6dd89b893d2534ebb655520f2a1ac9258007af1a0daf4b8a32763f13b47fad4a"
+  },
+  {
+    "file": "golos_semibold.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-3.ttf",
+    "sha256": "1d38fc3b3f03e9f22003bbf360e4cd58e8890f81e65f9a98b3773a0199ba4354"
+  },
+  {
+    "file": "golos_bold.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-4.ttf",
+    "sha256": "8b9ab44deba060e3f7a1a60bd2d8b19c4bab581e85c2e1f150a1e73a4f6aa8b4"
+  },
+  {
+    "file": "manrope_regular.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-5.ttf",
+    "sha256": "a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a"
+  },
+  {
+    "file": "manrope_medium.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-6.ttf",
+    "sha256": "f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d"
+  },
+  {
+    "file": "manrope_semibold.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-7.ttf",
+    "sha256": "6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce"
+  },
+  {
+    "file": "manrope_bold.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-8.ttf",
+    "sha256": "b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8"
+  },
+  {
+    "file": "manrope_extrabold.ttf",
+    "source": "C:\\Users\\Danila\\Desktop\\nimbo-app-main\\apps\\ui\\src\\assets\\fonts\\font-9.ttf",
+    "sha256": "b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950"
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboUniversalComponents.kt": "328d11d338340189d237577cc2b776750ce804cf0ae5a7299f587a1b4fe8c226",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboHomeScreen.kt": "753f3ee5180b7b1aee36fca456e1c9c9d46b6467adb3af27170db90a84444937",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboProfilesScreen.kt": "ef3cc1bfc2b83fc54419eb904b12f74eba433b40cb83fa63c0656d10a2ca420e",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboStatsScreen.kt": "31e08acf0285b403b976193b5e9562f1bcc2a0a4b4ace22d9ce1920a098d1a84",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboDesignSystem.kt": "63e7739947a9ba5f7b7f7fab3700dfb8554ff8721195140f17751e20b00548e5",
+  "shared\\src\\commonMain\\kotlin\\com\\danila\\nimbo\\shared\\ui\\NimboAppShell.kt": "78df587fccded2ea2f51523ebb7a1e2ef171ea5d6f4a3e1ab2dcd8a98ab45d39"
+}

@@ -13,7 +13,7 @@ use nimbo_subscription::{AwgLocalSocks, Protocol, Server, TrustTunnelConfig, Tru
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
-pub const VERSION: &str = "v1.1.11";
+pub const VERSION: &str = "v1.3.0";
 /// The client gives up on its own after ~25 s (10 connection attempts).
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LOG_SCAN_BYTES: u64 = 256 * 1024;
@@ -35,15 +35,15 @@ impl Drop for TrustTunnelRuntime {
     }
 }
 
-/// SHA-256 of the executables extracted from the official v1.1.11 release
+/// SHA-256 of the executables extracted from the official v1.3.0 release
 /// archives (see resources/trusttunnel/README.txt).
 fn expected_sha256(platform: &str) -> Option<&'static str> {
     Some(match platform {
-        "windows-x64" => "2572f6397ec4a39e018858da593ab278facf9b2e86c7e276753f4845ed78968d",
-        "windows-arm64" => "39b8a66af90f8670c912377a46191d0026e7e140569e9075c2c04cee6907bf7a",
-        "windows-x86" => "989713b8038e5ba08f312e5e77d788bbb2a602e84be7ef256751b7b04689d744",
-        "linux-x64" => "e01411457f65c498063211fa670d55ea710d3a2d35534acd73438bd514df454a",
-        "linux-arm64" => "8d1fddc866809d1c76f983578ae5cc68a62c7c63237520ef7cbf9294d2768b08",
+        "windows-x64" => "ef91763c9ea5a38bb6aa09f817881af853813bf833f06612755aea428748cce9",
+        "windows-arm64" => "d1feab11bd248f9d2b49e3b3c2e24f3c4dbb0abc8937d1782a57f766b7368e40",
+        "windows-x86" => "474d69ca757b44ace0344485bb68f3e4688300f6271b2e99da5567e3bbd29a8a",
+        "linux-x64" => "d543f9c826b5a3c445f59092b47bf15124b8113baa341f123eb8cee44d7ae3dc",
+        "linux-arm64" => "ff58bb0ea1bbe1149902719c127521f570422b3641c52dee9ec397d35b2fa343",
         _ => return None,
     })
 }

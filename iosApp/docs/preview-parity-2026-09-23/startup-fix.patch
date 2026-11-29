@@ -1,0 +1,19 @@
+--- a/iosApp/Nimbo/VpnController.swift
++++ b/iosApp/Nimbo/VpnController.swift
+@@ -478,10 +478,12 @@
+     /// оставался только запрос на запуск, а причина не попадала никуда.
+     private func reportUnexpectedDisconnect() {
+         let attempt = startAttempt.generation
+-        state = .failed(
+-            code: "IOS_TUNNEL_DROPPED",
+-            message: "VPN отключился во время подключения. Запрашиваем причину у iOS…"
+-        )
++        // NE can recover before its asynchronous error response arrives. Publishing
++        // failure here already sends RootView's error toast, even when the scoped
++        // callback correctly rejects that response after a successful connection.
++        // Keep polling (and the original 30s watchdog) until diagnosis is current.
++        // applyDisconnectError preserves both real system errors and unknown drops.
++        state = .connecting
+ 
+         guard let connection = manager?.connection else { return }
+         if #available(iOS 16.0, *) {

@@ -1,0 +1,628 @@
+--- before/app/src/androidTest/java/com/danila/nimbo/ui/components/NetworkSettingsInteractionTest.kt
++++ after/app/src/androidTest/java/com/danila/nimbo/ui/components/NetworkSettingsInteractionTest.kt
+@@ -0,0 +1,78 @@
++package com.danila.nimbo.ui.components
++
++import androidx.compose.foundation.layout.*
++import androidx.compose.material3.Text
++import androidx.compose.runtime.*
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.test.*
++import androidx.compose.ui.test.junit4.createComposeRule
++import androidx.compose.ui.text.TextLayoutResult
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.unit.dp
++import com.danila.nimbo.ui.theme.NebulaGuardTheme
++import org.junit.Assert.*
++import org.junit.Rule
++import org.junit.Test
++
++class NetworkSettingsInteractionTest {
++    @get:Rule val compose = createComposeRule()
++
++    @Composable private fun Narrow(content: @Composable () -> Unit) {
++        val density = LocalDensity.current.density
++        CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.25f)) {
++            NebulaGuardTheme(backgroundAnimationEnabled = false) {
++                Box(Modifier.width(320.dp).padding(16.dp)) { NimboPanel { content() } }
++            }
++        }
++    }
++
++    @Test fun dnsChoicesStackAt320AndDispatchExactSelectionOnce() {
++        val selected = mutableIntStateOf(0)
++        val changes = mutableListOf<Int>()
++        compose.setContent { Narrow {
++            NetworkSettingsChoices(listOf("VPN", "Direct only for special networks", "Hybrid"),
++                selected.intValue, { selected.intValue = it; changes += it }, Modifier.fillMaxWidth().padding(16.dp))
++        } }
++        compose.onNodeWithTag("network-choices-stacked").assertExists()
++        compose.onNodeWithText("VPN").assertIsSelected().performClick()
++        compose.runOnIdle { assertTrue(changes.isEmpty()) }
++        compose.onNodeWithText("Direct only for special networks").performClick()
++        compose.runOnIdle { assertEquals(listOf(1), changes) }
++        compose.onNodeWithText("Direct only for special networks").assertIsSelected()
++    }
++
++    @Test fun tlsMtuExplanationWrapsWithoutEllipsisAndDisabledControlCannotDispatch() {
++        val explanation = "TLS Fragment and packet fragmentation lower MTU only when explicitly enabled; existing transport settings remain unchanged."
++        var changes = 0
++        compose.setContent { Narrow {
++            NetworkSettingsToggleRow("TLS / MTU", explanation, false, { changes++ }, enabled = false)
++        } }
++        compose.onNodeWithTag("network-row-stacked").assertExists()
++        val layouts = mutableListOf<TextLayoutResult>()
++        compose.onNodeWithText(explanation).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
++        compose.runOnIdle {
++            assertTrue(layouts.single().lineCount > 1)
++            assertFalse(layouts.single().hasVisualOverflow)
++            assertEquals(0, changes)
++        }
++        compose.onNode(isToggleable()).assertIsNotEnabled()
++    }
++
++    @Test fun urlFieldPassesTypedValueThroughWithoutNormalizingIt() {
++        val value = mutableStateOf("https://example.test/original")
++        compose.setContent { Narrow {
++            NetworkSettingsTextField(value.value, { value.value = it }, "URL", Modifier.fillMaxWidth())
++        } }
++        compose.onNode(hasSetTextAction()).performTextReplacement("https://example.test/probe?x=1")
++        compose.runOnIdle { assertEquals("https://example.test/probe?x=1", value.value) }
++    }
++
++    @Test fun wideChoicesStayCompact() {
++        compose.setContent { NebulaGuardTheme(backgroundAnimationEnabled = false) {
++            Box(Modifier.width(480.dp)) { NetworkSettingsChoices(listOf("VPN", "Direct", "Hybrid"), 0, {}) }
++        } }
++        compose.onNodeWithTag("network-choices-inline").assertExists()
++    }
++}
+--- before/app/src/main/java/com/danila/nimbo/ui/components/NetworkSettingsControls.kt
++++ after/app/src/main/java/com/danila/nimbo/ui/components/NetworkSettingsControls.kt
+@@ -0,0 +1,129 @@
++package com.danila.nimbo.ui.components
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.*
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.role
++import androidx.compose.ui.semantics.selected
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import com.danila.nimbo.ui.theme.LocalNebulaColors
++
++/** Layout decisions only: no network policy, preference mapping or persistence. */
++internal fun networkRowStacks(widthDp: Float, fontScale: Float): Boolean =
++    widthDp / fontScale.coerceAtLeast(1f) < 320f
++
++internal fun networkChoicesStack(widthDp: Float, fontScale: Float, count: Int): Boolean =
++    count > 0 && widthDp / fontScale.coerceAtLeast(1f) / count < 88f
++
++@Composable
++internal fun NetworkSettingsLabel(title: String, subtitle: String?, icon: ImageVector?, modifier: Modifier = Modifier) {
++    val colors = LocalNebulaColors.current
++    Row(modifier, verticalAlignment = Alignment.Top) {
++        if (icon != null) {
++            Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), tint = colors.textSecondary)
++            Spacer(Modifier.width(10.dp))
++        }
++        Column(Modifier.weight(1f)) {
++            Text(title, color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
++            if (!subtitle.isNullOrBlank()) Text(subtitle, color = colors.textSecondary,
++                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
++        }
++    }
++}
++
++@Composable
++internal fun NetworkSettingsRow(title: String, subtitle: String?, icon: ImageVector? = null,
++    control: @Composable () -> Unit) {
++    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
++        if (networkRowStacks(maxWidth.value, LocalDensity.current.fontScale)) {
++            Column(Modifier.fillMaxWidth().testTag("network-row-stacked")) {
++                NetworkSettingsLabel(title, subtitle, icon, Modifier.fillMaxWidth())
++                Spacer(Modifier.height(10.dp))
++                Box(Modifier.align(Alignment.End)) { control() }
++            }
++        } else {
++            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("network-row-inline"),
++                verticalAlignment = Alignment.CenterVertically) {
++                NetworkSettingsLabel(title, subtitle, icon, Modifier.weight(1f))
++                Spacer(Modifier.width(12.dp))
++                control()
++            }
++        }
++    }
++}
++
++@Composable
++internal fun NetworkSettingsToggleRow(title: String, subtitle: String?, checked: Boolean,
++    onCheckedChange: (Boolean) -> Unit, showDivider: Boolean = true, icon: ImageVector? = null,
++    enabled: Boolean = true) {
++    val haptic = LocalHapticFeedback.current
++    NetworkSettingsRow(title, subtitle, icon) {
++        NimboStyleSwitch(checked = checked, enabled = enabled,
++            // Keep the Switch semantics present even when disabled, without dispatching work.
++            onCheckedChange = { if (enabled) { haptic.tick(); onCheckedChange(it) } })
++    }
++    if (showDivider) HorizontalDivider(color = LocalNebulaColors.current.divider)
++}
++
++@Composable
++internal fun NetworkSettingsChoice(title: String, selected: Boolean, onClick: () -> Unit,
++    modifier: Modifier = Modifier, subtitle: String? = null) {
++    val colors = LocalNebulaColors.current
++    Surface(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).semantics {
++        this.selected = selected
++        role = Role.RadioButton
++    }, color = if (selected) colors.controlFill else colors.panelFill,
++        contentColor = colors.textPrimary, shape = RoundedCornerShape(12.dp),
++        border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder)) {
++        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
++            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
++            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
++                color = colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
++        }
++    }
++}
++
++@Composable
++internal fun NetworkSettingsChoices(items: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
++    modifier: Modifier = Modifier) {
++    val haptic = LocalHapticFeedback.current
++    BoxWithConstraints(modifier.selectableGroup()) {
++        val stacked = networkChoicesStack(maxWidth.value, LocalDensity.current.fontScale, items.size)
++        val select: (Int) -> Unit = { index -> if (index != selectedIndex) { haptic.tick(); onSelect(index) } }
++        if (stacked) Column(Modifier.fillMaxWidth().testTag("network-choices-stacked"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++            items.forEachIndexed { index, label ->
++                NetworkSettingsChoice(label, index == selectedIndex, { select(index) }, Modifier.fillMaxWidth())
++            }
++        } else Row(Modifier.fillMaxWidth().testTag("network-choices-inline"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            items.forEachIndexed { index, label ->
++                NetworkSettingsChoice(label, index == selectedIndex, { select(index) }, Modifier.weight(1f))
++            }
++        }
++    }
++}
++
++@Composable
++internal fun NetworkSettingsTextField(value: String, onValueChange: (String) -> Unit, label: String,
++    modifier: Modifier = Modifier, singleLine: Boolean = true) {
++    val colors = LocalNebulaColors.current
++    OutlinedTextField(value, onValueChange, modifier, singleLine = singleLine,
++        label = { Text(label) }, shape = RoundedCornerShape(12.dp),
++        colors = OutlinedTextFieldDefaults.colors(
++            focusedContainerColor = colors.controlFill, unfocusedContainerColor = colors.controlFill,
++            focusedBorderColor = colors.accent, unfocusedBorderColor = colors.panelBorder,
++            focusedTextColor = colors.textPrimary, unfocusedTextColor = colors.textPrimary,
++            focusedLabelColor = colors.textSecondary, unfocusedLabelColor = colors.textSecondary,
++            cursorColor = colors.accent))
++}
+--- before/app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt
++++ after/app/src/main/java/com/danila/nimbo/ui/screens/NimboMiniApp.kt
+@@ -313,6 +313,12 @@
+ import com.danila.nimbo.network.UpdateWorkScheduler
+ import com.danila.nimbo.ui.components.NimboPanel
+ import com.danila.nimbo.ui.components.NimboAction
++import com.danila.nimbo.ui.components.NetworkSettingsRow
++import com.danila.nimbo.ui.components.NetworkSettingsLabel
++import com.danila.nimbo.ui.components.NetworkSettingsChoices
++import com.danila.nimbo.ui.components.NetworkSettingsChoice
++import com.danila.nimbo.ui.components.NetworkSettingsToggleRow
++import com.danila.nimbo.ui.components.NetworkSettingsTextField
+ import com.danila.nimbo.ui.components.NimboConnectionControl
+ import com.danila.nimbo.ui.components.NimboSubscriptionHeader
+ import com.danila.nimbo.ui.components.DeleteProfileDialog
+@@ -8107,14 +8113,14 @@
+ 
+     Spacer(Modifier.height(12.dp))
+     SettingsCompactCard {
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Анализ трафика", "Traffic sniffing"),
+             subtitle = t("Определяет HTTP/TLS/QUIC для маршрутизации", "Detects HTTP/TLS/QUIC for routing"),
+             checked = trafficSniffingEnabled,
+             onCheckedChange = onTrafficSniffingChange,
+             icon = Icons.Default.Visibility
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("TLS Fragment вручную", "Manual TLS Fragment"),
+             subtitle = t(
+                 "Запасной режим: параметры сервиса из подписки применяются автоматически",
+@@ -8124,42 +8130,42 @@
+             onCheckedChange = onTlsFragmentChange,
+             icon = Icons.Default.Security
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Фрагментация пакетов", "Packet fragmentation"),
+             subtitle = t("Снижает MTU до 1280 для проблемных сетей", "Lowers MTU to 1280 for unstable networks"),
+             checked = packetFragmentationEnabled,
+             onCheckedChange = onPacketFragmentationChange,
+             icon = Icons.Default.Tune
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Мультиплексирование", "Mux"),
+             subtitle = t("Объединяет несколько потоков в один канал", "Combines multiple streams into one channel"),
+             checked = muxEnabled,
+             onCheckedChange = onMuxChange,
+             icon = Icons.Default.SwapVert
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Блокировать UDP", "Block UDP"),
+             subtitle = t("Отключает UDP-трафик внутри туннеля", "Disables UDP traffic inside the tunnel"),
+             checked = blockUdp,
+             onCheckedChange = onBlockUdpChange,
+             icon = Icons.Default.Block
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Держать устройство активным", "Keep device active"),
+             subtitle = t("Удерживает wakelock во время работы VPN", "Keeps a wakelock while VPN is running"),
+             checked = keepDeviceActive,
+             onCheckedChange = onKeepDeviceActiveChange,
+             icon = Icons.Default.Bolt
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Исключать LAN", "Exclude LAN"),
+             subtitle = t("Локальные адреса идут напрямую", "Local addresses go directly"),
+             checked = allowLanConnections,
+             onCheckedChange = onAllowLanConnectionsChange,
+             icon = Icons.Default.NetworkWifi
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("Доступ через хотспот", "Hotspot access"),
+             subtitle = t("Разрешает локальный доступ через точку доступа", "Allows local access through hotspot"),
+             checked = allowHotspotAccess,
+@@ -8167,7 +8173,7 @@
+             icon = Icons.Default.Public,
+             enabled = allowLanConnections
+         )
+-        SettingsToggleRow(
++        NetworkSettingsToggleRow(
+             title = t("LAN через прокси", "LAN through proxy"),
+             subtitle = t("Локальный трафик не исключается из туннеля", "Local traffic is not excluded from the tunnel"),
+             checked = lanThroughProxy,
+@@ -8186,13 +8192,12 @@
+                 subtitle = t("IPv4 по умолчанию, dual-stack только при необходимости", "IPv4 by default, dual-stack only when needed"),
+                 icon = Icons.Default.Public
+             ) {
+-                PingSegmentedControl(
++                NetworkSettingsChoices(
+                     items = listOf("IPv4", "IPv4 + IPv6"),
+                     selectedIndex = if (vpnIpType == "dual") 1 else 0,
+                     onSelect = { onVpnIpTypeChange(if (it == 1) "dual" else "ipv4") },
+                     modifier = Modifier
+                         .fillMaxWidth()
+-                        .height(48.dp)
+                 )
+             }
+             Box(Modifier.fillMaxWidth().height(1.dp).background(windowsDivider(LocalNebulaColors.current)))
+@@ -8207,7 +8212,7 @@
+                     "hybrid" -> 2
+                     else -> 0
+                 }
+-                PingSegmentedControl(
++                NetworkSettingsChoices(
+                     items = dnsItems,
+                     selectedIndex = selected,
+                     onSelect = { index ->
+@@ -8221,7 +8226,6 @@
+                     },
+                     modifier = Modifier
+                         .fillMaxWidth()
+-                        .height(48.dp)
+                 )
+             }
+             Box(Modifier.fillMaxWidth().height(1.dp).background(windowsDivider(LocalNebulaColors.current)))
+@@ -8341,59 +8345,10 @@
+     icon: ImageVector,
+     showDivider: Boolean = true
+ ) {
+-    val nebulaColors = LocalNebulaColors.current
+-    Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .heightIn(min = 88.dp)
+-            .padding(horizontal = 16.dp, vertical = 12.dp),
+-        verticalAlignment = Alignment.CenterVertically
+-    ) {
+-        Icon(
+-            imageVector = icon,
+-            contentDescription = null,
+-            tint = nebulaColors.accent,
+-            modifier = Modifier
+-                .padding(end = 12.dp)
+-                .size(24.dp)
+-        )
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(
+-                text = title,
+-                color = nebulaColors.textPrimary,
+-                style = MaterialTheme.typography.bodyLarge,
+-                fontWeight = FontWeight.ExtraBold,
+-                maxLines = 2,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-            Text(
+-                text = subtitle,
+-                color = nebulaColors.textSecondary,
+-                style = MaterialTheme.typography.bodySmall,
+-                fontWeight = FontWeight.SemiBold,
+-                modifier = Modifier.padding(top = 4.dp),
+-                maxLines = 2,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-        }
+-        Spacer(Modifier.width(12.dp))
+-        SettingsStepperControl(
+-            value = value,
+-            valueLabel = valueLabel,
+-            min = min,
+-            max = max,
+-            step = step,
+-            onValueChange = onValueChange
+-        )
+-    }
+-    if (showDivider) {
+-        Box(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .height(1.dp)
+-                .background(windowsDivider(nebulaColors))
+-        )
+-    }
++    NetworkSettingsRow(title, subtitle, icon) {
++        SettingsStepperControl(value, valueLabel, min, max, step, onValueChange)
++    }
++    if (showDivider) HorizontalDivider(color = LocalNebulaColors.current.divider)
+ }
+ 
+ @Composable
+@@ -10926,6 +10881,7 @@
+ 
+ @Composable
+ @Suppress("UNUSED_PARAMETER")
++@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+ private fun ColumnScope.PingSettingsSection(
+     preferencesManager: PreferencesManager,
+     mainViewModel: MainViewModel
+@@ -11017,18 +10973,19 @@
+                 subtitle = t("Готовый адрес или свой HTTP/HTTPS URL", "Preset or custom HTTP/HTTPS URL"),
+                 icon = Icons.Default.Link
+             ) {
+-                NebulaInputField(
++                NetworkSettingsTextField(
+                     value = pingUrl,
+                     onValueChange = { preferencesManager.pingUrl = it },
+                     label = "URL", singleLine = true, modifier = Modifier.fillMaxWidth()
+                 )
+-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
++                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                     listOf(
+                         "Google" to "https://www.gstatic.com/generate_204",
+                         "Cloudflare" to "https://cp.cloudflare.com/generate_204",
+                         "Apple" to "https://captive.apple.com/hotspot-detect.html"
+                     ).forEach { (label, url) ->
+-                        PresetButton(label, pingUrl == url, Modifier.weight(1f)) { preferencesManager.pingUrl = url }
++                        NetworkSettingsChoice(label, pingUrl == url, { preferencesManager.pingUrl = url })
+                     }
+                 }
+                 if (!ActiveProxyPing.validUrl(pingUrl)) {
+@@ -11088,50 +11045,8 @@
+     icon: ImageVector? = null,
+     control: @Composable () -> Unit
+ ) {
+-    val nebulaColors = LocalNebulaColors.current
+-    Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .heightIn(min = if (subtitle == null) 98.dp else 116.dp)
+-            .padding(horizontal = 16.dp, vertical = 14.dp),
+-        verticalAlignment = Alignment.CenterVertically
+-    ) {
+-        if (icon != null) {
+-            Icon(
+-                imageVector = icon,
+-                contentDescription = null,
+-                tint = nebulaColors.accent,
+-                modifier = Modifier
+-                    .padding(end = 12.dp)
+-                    .size(24.dp)
+-            )
+-        }
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(
+-                text = title,
+-                color = nebulaColors.textPrimary,
+-                style = MaterialTheme.typography.titleMedium,
+-                fontWeight = FontWeight.ExtraBold,
+-                maxLines = 3,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-            if (subtitle != null) {
+-                Text(
+-                    text = subtitle,
+-                    color = nebulaColors.textTertiary,
+-                    style = MaterialTheme.typography.bodyMedium,
+-                    fontWeight = FontWeight.SemiBold,
+-                    modifier = Modifier.padding(top = 6.dp),
+-                    maxLines = 3,
+-                    overflow = TextOverflow.Ellipsis
+-                )
+-            }
+-        }
+-        Spacer(Modifier.width(12.dp))
+-        Box(contentAlignment = Alignment.CenterEnd) {
+-            control()
+-        }
+-    }
++    NetworkSettingsRow(title, subtitle, icon, control)
++
+ }
+ 
+ /**
+@@ -11147,50 +11062,12 @@
+     contentSpacing: Dp = 14.dp,
+     content: @Composable ColumnScope.() -> Unit
+ ) {
+-    val nebulaColors = LocalNebulaColors.current
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .padding(horizontal = 16.dp, vertical = 16.dp)
+-    ) {
+-        Row(verticalAlignment = Alignment.Top) {
+-            if (icon != null) {
+-                Icon(
+-                    imageVector = icon,
+-                    contentDescription = null,
+-                    tint = nebulaColors.accent,
+-                    modifier = Modifier
+-                        .padding(top = 2.dp)
+-                        .padding(end = 12.dp)
+-                        .size(24.dp)
+-                )
+-            }
+-            Column(modifier = Modifier.weight(1f)) {
+-                Text(
+-                    text = title,
+-                    color = nebulaColors.textPrimary,
+-                    style = MaterialTheme.typography.titleMedium,
+-                    fontWeight = FontWeight.ExtraBold,
+-                    maxLines = 2,
+-                    overflow = TextOverflow.Ellipsis
+-                )
+-                if (subtitle != null) {
+-                    Text(
+-                        text = subtitle,
+-                        color = nebulaColors.textTertiary,
+-                        style = MaterialTheme.typography.bodyMedium,
+-                        fontWeight = FontWeight.SemiBold,
+-                        lineHeight = 18.sp,
+-                        modifier = Modifier.padding(top = 4.dp),
+-                        maxLines = 3,
+-                        overflow = TextOverflow.Ellipsis
+-                    )
+-                }
+-            }
+-        }
++    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
++        NetworkSettingsLabel(title, subtitle, icon, Modifier.fillMaxWidth())
+         Spacer(Modifier.height(contentSpacing))
+         content()
+     }
++
+ }
+ 
+ /** Small info line under a control explaining what the current choice does. */
+@@ -11404,53 +11281,9 @@
+     selected: Boolean,
+     onClick: () -> Unit
+ ) {
+-    val nebulaColors = LocalNebulaColors.current
+-    Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .height(56.dp)
+-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+-        verticalAlignment = Alignment.CenterVertically
+-    ) {
+-        Box(
+-            modifier = Modifier
+-                .size(20.dp)
+-                .clip(CircleShape)
+-                .border(
+-                    1.5.dp,
+-                    if (selected) nebulaColors.accent else nebulaColors.textSecondary.copy(alpha = 0.65f),
+-                    CircleShape
+-                ),
+-            contentAlignment = Alignment.Center
+-        ) {
+-            if (selected) {
+-                Box(
+-                    modifier = Modifier
+-                        .size(9.dp)
+-                        .clip(CircleShape)
+-                        .background(nebulaColors.accent)
+-                )
+-            }
+-        }
+-        Spacer(Modifier.width(12.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(
+-                text = title,
+-                color = nebulaColors.textPrimary,
+-                style = MaterialTheme.typography.bodyLarge,
+-                fontWeight = FontWeight.SemiBold,
+-                maxLines = 1,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-            Text(
+-                text = subtitle,
+-                color = nebulaColors.textSecondary,
+-                style = MaterialTheme.typography.bodySmall,
+-                maxLines = 1,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-        }
+-    }
++    NetworkSettingsChoice(title, selected, onClick,
++        Modifier.fillMaxWidth().padding(vertical = 4.dp), subtitle)
++
+ }
+ 
+ @Composable
+--- before/app/src/test/java/com/danila/nimbo/ui/components/NetworkSettingsLayoutTest.kt
++++ after/app/src/test/java/com/danila/nimbo/ui/components/NetworkSettingsLayoutTest.kt
+@@ -0,0 +1,31 @@
++package com.danila.nimbo.ui.components
++
++import org.junit.Assert.*
++import org.junit.Test
++
++class NetworkSettingsLayoutTest {
++    @Test fun narrowAndLargeTextUseStackedControls() {
++        listOf(256f, 288f).forEach { width ->
++            listOf(1f, 1.25f, 1.5f, 2f).forEach { scale ->
++                assertTrue(networkRowStacks(width, scale))
++            }
++        }
++        assertTrue(networkRowStacks(326f, 1.25f))
++        assertTrue(networkChoicesStack(256f, 1.25f, 3))
++        assertTrue(networkChoicesStack(256f, 2f, 2))
++    }
++
++    @Test fun normalPhoneAndWideLayoutsAvoidUnnecessaryTallRows() {
++        assertFalse(networkRowStacks(326f, 1f))
++        assertFalse(networkRowStacks(480f, 1.25f))
++        assertFalse(networkChoicesStack(326f, 1f, 3))
++        assertFalse(networkChoicesStack(480f, 1.25f, 3))
++    }
++
++    @Test fun noChoicesAndReducedFontScaleAreSafe() {
++        assertFalse(networkChoicesStack(0f, 1.25f, 0))
++        assertEquals(networkRowStacks(288f, 1f), networkRowStacks(288f, 0.8f))
++        assertEquals(networkChoicesStack(288f, 1f, 3), networkChoicesStack(288f, 0.8f, 3))
++    }
++}
++

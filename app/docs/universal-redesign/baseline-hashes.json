@@ -1,0 +1,2042 @@
+[
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\ExampleInstrumentedTest.kt",
+    "Hash": "46DA0DFAE9C10E8A1EEDB390639C43D2B625BAA9000C44FC53758E237B987CF5"
+  },
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\network\\LinkParserAwgTest.kt",
+    "Hash": "A3ABFCD58931F69336E845764E843A432767586B2F8BE1C7CC1D6E70C0071261"
+  },
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\network\\LinkParserFragmentDescriptionTest.kt",
+    "Hash": "A6212511C3C10AD8F235420CE50AB4A093DCFE9645BA184BE421110DE82F014B"
+  },
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\network\\NimboNodePingProcessTest.kt",
+    "Hash": "ACCD51610CD7A1BC27D15C1F57B2D50583D7660347957C22C30FC366783753B1"
+  },
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\ui\\components\\PingTimeoutControlTest.kt",
+    "Hash": "EAD742EFF3F87D43CDF5A973A88AB30BBBD662B24E190A8A5A2B0F9404C6E4B0"
+  },
+  {
+    "Path": "app\\src\\androidTest\\java\\com\\danila\\nimbo\\utils\\NimboBrandingRenderTest.kt",
+    "Hash": "D70C78B80F63543755377769275254A291F70BE318C516ADCBCD6534A923FB28"
+  },
+  {
+    "Path": "app\\src\\main\\AndroidManifest.xml",
+    "Hash": "A6C44D5D2446D7ADF57360A7267A162DB5F8334EECA05E64011D83FC3C6B0B1F"
+  },
+  {
+    "Path": "app\\src\\main\\ic_launcher-playstore.png",
+    "Hash": "875B8F10104C6C33AECF6942448D8A16CE15F5D50B5482C6DE7BCBB47D164FFC"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\geoip.dat",
+    "Hash": "A405080A7CF35E3B024730A072937C0DC971E870DA7D6616EFBA3CAA693CA60A"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\geosite.dat",
+    "Hash": "CBA83C8BB6803B96EF642DE5A4FEF3FCFF00979220E0A3D1995BE7E4042684B0"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\amneziawg-android.LICENSE",
+    "Hash": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\amneziawg.json",
+    "Hash": "FFAC5B91F9B154EA9DB6B256E898AA648786AAFF9B87702B55CDED458F19463A"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\amneziawg.LICENSE",
+    "Hash": "9EC168D1F4AF53F293BE8BD2E882588F0E35AF0334292D4CA4E5EDE84408420E"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\libxray.json",
+    "Hash": "601FB9D42D6AB473F5DAF1F020D3707129539AD0B70576A9853F05A155E302E6"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\libxray.LICENSE",
+    "Hash": "992CF88A505936A11BD0FFF17B7842ABD9411E8DA41FD69F22F47AE915E9D198"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\naiveproxy.json",
+    "Hash": "5B914CB2A25DE4C9B07B1297EA962C8F7E9F15389A818CC824B9276BCECF9F26"
+  },
+  {
+    "Path": "app\\src\\main\\assets\\third_party\\naiveproxy.LICENSE",
+    "Hash": "B83DA3CE4380924614BDEDDAF0FAFA86A428C6EA02A2AA6E2026CD1A7BF89893"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\BootRestoreReceiver.kt",
+    "Hash": "EC01D8B578F5B8B15A0A95F4B146308ABB2A2C566A113FC3931DFF904D14A15D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\MainActivity.kt",
+    "Hash": "60CA66340569191D0929638547642E279FDE9D303CA289D0A48D8266639967E3"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\MainViewModel.kt",
+    "Hash": "13EEF39DC7F91F74D0D77AEF9093DE78016FCB322A46E0F7D6BBEA5DF852D403"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\NebulaGuardApplication.kt",
+    "Hash": "3B467BDFFEF976EFF0E359BA1929CE9459E282E7CAB51AA36FA6B13D43E7848C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\QuickConnectActivity.kt",
+    "Hash": "5390FE4826255E88FFE641774136329FB45519F89AEFA07D3ED370E0C79707F5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\QuickControlsActivity.kt",
+    "Hash": "6738D32E300C64671CFA531681E6A2C70011DCFD1A559AECE23AB97360906DCB"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\awg\\AmneziaWgLibrary.kt",
+    "Hash": "ADB99C8DB9BCC6AB899E16E864D0035B5D3D7F6EE739C0BA29C00FE257E60E94"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\awg\\AwgConfigBuilder.kt",
+    "Hash": "AD6FEA4B45F199378E258F39EE31C91D61FF917B2C333F08A3B89F427852F68D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\BuiltinRoutingProfiles.kt",
+    "Hash": "579C080CC0A9990DA498867C74422D8BEC88E51BB09AE6EDA3E60885C08F151C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\HomeWidget.kt",
+    "Hash": "CECBBB92C2ED870B8E896E6883CA6F9EC5FB3BA74047F24EF29C0985ED37C3AF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\LogEntry.kt",
+    "Hash": "40056D0C1AB3D5DEB8DCC80E2727D13016A3C077FD313D4CB5288DE7A0BC7D6D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\NetworkEvent.kt",
+    "Hash": "A11FF20E4315163914B9F05E8FE9A422A12182AE03A808EB97801B4E011B37D5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\NetworkPreset.kt",
+    "Hash": "A2F0400CD2F6FF28088D520D825680BBB4088795B0811F61BB3A7E6A0E7F899C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\NotificationItem.kt",
+    "Hash": "474353C757C92E939B0A20D48E3BC3F261E972105A05A93548E353DEDB72CA4D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\PingManager.kt",
+    "Hash": "F8468F964C7C20A090EF45E9AB5A102AA3120B863C376423E9E3EA51383C460E"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\RoutingProfile.kt",
+    "Hash": "A330D3FE074F7769090A6C8198476884D65CA0F8C96ACD76CE90A8B273A3ED28"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\Server.kt",
+    "Hash": "CD0FF5C2121844C008427106BD55AEFBD9D3629D2D673AFAA1D5DE8032C5EBC0"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\ServerSelector.kt",
+    "Hash": "5DE703BF86D9947280BD3DB0808DA660E231DCC9C58EE4D6C9D05B0D172E7735"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\SmartServerGroup.kt",
+    "Hash": "A34677FD89E2F5AED260F22909F105B20E5977A94B50EB65ACCB90F3DF7C6901"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\TrafficBudget.kt",
+    "Hash": "7579673595F12C17C853731D6BF4E8D3C7C651628F4BB6D00025A0B6F2690E0F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\UpdateInfo.kt",
+    "Hash": "F529266D3A914E8BCFB388533D194D10F5D8EF122F84D703884EB0EF8FA7D8AF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\model\\VpnPermission.kt",
+    "Hash": "BB6D77D0E50A6B8B758946A8E68F9212E80C3D6D0806655C381D3CBEE8248CDB"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\ActiveProxyPing.kt",
+    "Hash": "A429D0635DD10D37D9BDFB595ADB03B9C14E42AE60CCEBB15F7B3B4E888996F7"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\ActiveRoutePingPolicy.kt",
+    "Hash": "DFC84193D82CA9638AB47B38238291CAA6013CDB99F5FDCF0C9F9DFED5324495"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\BundledReleaseNotes.kt",
+    "Hash": "9860DED1236619CAA4BBAC1DBB1462658D2AFCB0CFC907F273AD98162E3C0F44"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\CaptivePortalPolicy.kt",
+    "Hash": "A5B3ADC94249DE729B4EAFD9D73F3B0933EA0CCEA54559019E7015E38FB0E159"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\ConnectivityProbePolicy.kt",
+    "Hash": "8CD03366AAA24F9834156AA374D9017895ED15E25619635DA06729DACCCEF08F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\LinkParser.kt",
+    "Hash": "465B766824D959C551B56F6D176E0DDA618383A42DF982EB65B0AF3AC24B926E"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NetworkContextSnapshot.kt",
+    "Hash": "2484326C597889C744AAAD65F61114D573A7F0B6131ED588997D3EC3FF7B5EF1"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NetworkEventJournal.kt",
+    "Hash": "473E89D40E611C70DAB8D3A18B39108EC3FF4C93828415646D601E883A37531E"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NetworkEventSanitizer.kt",
+    "Hash": "B292AC75B1988B08BF2A934C6619D85A7E375391EE96E71A4919FD79011C068A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NetworkPresetMatcher.kt",
+    "Hash": "5FF0D1F3DDDD57568B76C97EC2E7B1FBBC45351BBB283F5AEE4559D0FC1F51F4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboDns.kt",
+    "Hash": "ADF0FD73423782DE44C53997588A01AB7759B45BAB75A5A7F2A2C2DB5FF42BA6"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboNodePing.kt",
+    "Hash": "1D0777A22F521BEF4F1EB80726199D882D37DC853F65A54796BE679E8A67CE8F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboPingDeadline.kt",
+    "Hash": "6894B44674B9E2B945AF9E7AE411A6CE47B61951A8470AAB310CF88A28F97379"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboPingDiagnostics.kt",
+    "Hash": "0A274925BED19EC0A0AD47D7FD1BDEB14E64C8FA6AA0089595B3B7042396BCFA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboPingReadiness.kt",
+    "Hash": "52D2F9F784A431D0931626FECEFCA7BE3115B6ADFB04EFA52C0F720E7A477AD1"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboPingSweep.kt",
+    "Hash": "7103BB8F770175A4E6F0310262F08929E74D7341CD6C9390C260429D454C1243"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NimboProbePorts.kt",
+    "Hash": "50D6ADF6F6A6C0B76B35E26B5811FFAB7D8A676794168BBA30B63DA7D29CAB39"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\NodePingConfig.kt",
+    "Hash": "CEF59899021D0C3F622C459B4A822D6A0CF5502FEE140053D3D8C744758BC1F5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\PingManager.kt",
+    "Hash": "74D84E1127C44E6D980F7D10415F4A290EA0DE497CC178875B3A39E8E03E8043"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\PingPresentation.kt",
+    "Hash": "C90F6FA8E722F3C7A8E46ACC7E51E5F482D315B7101CE916DA0A9387EDAA505A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\PingWorkPlanner.kt",
+    "Hash": "18A87401E09229493151D8CC369BF2F25C11CE85576E627FFE6BBD6B5EB552D4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\RemnawaveApiClient.kt",
+    "Hash": "B433534610CE040FB06B0EA4D08E60DBC248DD64C9AC2F955F45B8F2D0903D22"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\SmartServerGroupStore.kt",
+    "Hash": "DCE354024351CB777C00E9F091A1B946895F1F39B1C5A30B5BF89490D00AFC67"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\SmartServerSelector.kt",
+    "Hash": "D39F2063278A2E40CBBD1083722EADFC146917047D185C0F6A1671EA81F26EDE"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\SubscriptionManager.kt",
+    "Hash": "F53AC10D8F2BCF06C5E95CB5164C545F070E8A19ECE5112DFE7A0F1D85358DEC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\SubscriptionMirrors.kt",
+    "Hash": "122352B3EA301C010CE13ADFC6A8A240BCE05808DB7CE460A0B80859D8FAF381"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\SubscriptionRefreshPolicy.kt",
+    "Hash": "3851F4D91DC56D259469F1A9B4D6CF38A49DC5F2046552A0C346A6D1A4B2D90A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\TemporaryAppRuleManager.kt",
+    "Hash": "52A9B840AAD86AF2E7BC4CE72DD38F406B7B9075A0DEE5DE1A556373F147F9CC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\TlsFragmentConfig.kt",
+    "Hash": "AC0E618FDB81610352A9B1CAE9F60E38800F2BBF29B2D72E6D1A40BFCD4B528A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\TrafficBudgetPolicy.kt",
+    "Hash": "BFC47E9E3BF9B9F950E3F0DE7EC5691978B10810A4405D1F540A4BB287033976"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\TrafficBudgetStore.kt",
+    "Hash": "55ADE824381B93185A3B933065CAA1FDC3F5637C82665C7FA4FFBCDC9C5B336A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdateDownloadPolicy.kt",
+    "Hash": "4E6635EF624A13341B882B7694E0C877697E064C96F994C0B97BF46B3237D929"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdateManager.kt",
+    "Hash": "C3FAB156E38ADE42E2527DD41E143D8990A99AEE1D7741E85C8296717F1AF23A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdateNotificationPolicy.kt",
+    "Hash": "82EA6E5CD67FBC391B9E052820F7D54F7331C34C181C780B97C161D99EC2A338"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdatePolicy.kt",
+    "Hash": "45FAE896EF5C847538D50E27F4014B5C25E6B80D9992B13D9E1D76777BE61C64"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdatePostInstallPolicy.kt",
+    "Hash": "513F0997C808003D4F537C1B4AA1F0316041D72786EACBDD287D03A1E09CEBC9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdateWorker.kt",
+    "Hash": "761B56FFB083008593F95ACA90F93E7CD786758C5747571E4640D4FCECA1D3D9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\network\\UpdateWorkScheduler.kt",
+    "Hash": "98B4A10CFAF2C754767C888438F940205C10BCDFB63D0BD22F9AF39D4CF77801"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\DeviceStatsQuickSettingsTileService.kt",
+    "Hash": "F314C46CD55FAFEE593644AAF87ABB874B6E91E5F18A7A201A05809818FE46FD"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\ProfileStatsQuickSettingsTileService.kt",
+    "Hash": "A85B8F43DD84257C436A39BC6679E7F1C40C23B5691354EBE77DB462D451A391"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\QuickSettingsStatsProvider.kt",
+    "Hash": "F864093E37581320157E2289174BD5FF0A09FCD573B6DD86B69F3CF77482FB86"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\SubscriptionRefreshSchedulePolicy.kt",
+    "Hash": "678F0DBA4515CB00AF9D2AB2DEA2894598FD6DE4B56E8256B39F8704AE1B999B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\SubscriptionUpdateEvents.kt",
+    "Hash": "25F9C4772E0B25D48E99EF7C127D61E64C96592AC3464FE3F732F1556B74AE2C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\SubscriptionUpdateScheduler.kt",
+    "Hash": "1EC4404C0D63FC06DE1682F4A500DBEB08229D5D46A584CFE2BDB99BC3D523A8"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\SubscriptionUpdateWorker.kt",
+    "Hash": "D14B76AF5F00B5689A65C874EA37EB03EAE13C227F9AE2BDEFACD3CFC4AC9C4A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\TrafficStatsQuickSettingsTileService.kt",
+    "Hash": "B58DFAA5B6918F9B3BA39EA83BB84A0F4CD178D18789200C973D1B65D448030F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\service\\VpnQuickSettingsTileService.kt",
+    "Hash": "0A134B4EF382D5C2C69CADAB0D4E54088982A709A5B749360BCDD2271389272C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\subscription\\SubscriptionParserMigration.kt",
+    "Hash": "336BA15184D92DD57F30DD4C28C85A6263E86EFA7B9BD67FF37E0589199D10BA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\sync\\CrossPlatformSync.kt",
+    "Hash": "8FF80269CF57A366E0E792B0B3F8C1D7EEF3D80EAB1DEE70AB80752E2FC7E3FD"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\sync\\CrossSyncDiscovery.kt",
+    "Hash": "F208DA3C5C929967A29D9051F4DE367A9A16100BC895056B712DCFE2EE8B1A4A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\sync\\CrossSyncPairingEngine.kt",
+    "Hash": "7C973E8FC139968AA6CA3949BD30363B2831F03783B53F64E2FC080A29750EFD"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\sync\\CrossSyncPeriodicWorker.kt",
+    "Hash": "0EFD9A9E126009B5A5CBCA6074649CA3D407DADB83F39D1A99BCC66736820251"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\PreferencesCompositionLocal.kt",
+    "Hash": "BE3CF7F46061D7B3CD5193B83AE2300707124D833F48DC9DB9CA30430F58A293"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\AboutInfoRow.kt",
+    "Hash": "F9CE29254128E3D806E2A54B63048995FB540AE3D0315FEAB7B778CD52878326"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\AnimatedGradientBackground.kt",
+    "Hash": "59227DEA81098778B0C43D90ECDE68506C7D05AF4AF8E548F93838930185AC65"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\BottomBar.kt",
+    "Hash": "CF698B725ED64D838C83F49F8BC355DFA7F888C672312EF2F383136AF1E39866"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\ConnectionErrorDialog.kt",
+    "Hash": "069AED68811BD28D122292D7A4A120D7F3E5F5FB8336845E7A35EBD06F6EA046"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\DeleteProfileDialog.kt",
+    "Hash": "25C6A5302A518F70866F30A906D017C1AB03728B60DF699A952A95A512A68F56"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\ExpressiveLoaders.kt",
+    "Hash": "C2E34A6D8C75D65DBDBAA44A2BF645958430283E65DA95450093DBA00F4E7852"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\GlassCard.kt",
+    "Hash": "DEBDA9AC1A40C5658DB905C2D72DE9A2FDE9BB60112AD6D9273586A403331E3D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\GlassHeader.kt",
+    "Hash": "A8BF437B8C97ABE427A4C3EDEEE37C0B700C4167D46DD1A24106EBCF835BAE24"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\GlassSection.kt",
+    "Hash": "4D2F260DE561D63693A62C9ABCBC9EE9E499DD07EA0A5D232A53EEE40AFFF06B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\HapticFeedbackPolicy.kt",
+    "Hash": "062880B724E87D080627CBEC0354EB5EA702F7DE83A4F0958E651250B7D8F2F2"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\HapticStrength.kt",
+    "Hash": "2E1C964876D51C7AF62607A9D9BBACF923D526B70B6535916387EF4F934ED038"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\HapticUtils.kt",
+    "Hash": "2BD5DEE0C9270F6857773FBA38D604CA063F120D420F91F0E07265BE01F02774"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\HomeWidgetEditor.kt",
+    "Hash": "283386EFABD7FE4AAB489910BDCDD33B5FE9DE6CC5E9A2A4628BD7EC3A3F73F3"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassMotion.kt",
+    "Hash": "117B70EB60B933DC74D7B644580195B511A7C32BE12761348A8DC6C6E92366B4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassSurface.kt",
+    "Hash": "5F5FED00563A36E534635588B680052095238BD30FFB6E36ECEB317A8F615B88"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassTiltPolicy.kt",
+    "Hash": "B62829E23BC15B8E1BDBC4635D13D0CD2D593C82B42D3A87E74E5850E82CADAC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\LiquidInteraction.kt",
+    "Hash": "29A8E74042637DB531AE56DD7ADDB6A345055543BAB6E4D21F8118A63AD9236C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\LiquidInteractionPolicy.kt",
+    "Hash": "C3C3CA223A22B4823CB96AEEF73E66F176B6076360F45DE410C5B863DF60A03F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\MangaStyle.kt",
+    "Hash": "4CE55358515165CA8A2213D9A4DCA4AAD77393B8799D897333D659E75AAA0FB6"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\MorphismCircularGauge.kt",
+    "Hash": "39273F8E0400A782D5776884257418668F24C5D6CA9268D6E67B14AB09DBA893"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\NebulaMorphicDialog.kt",
+    "Hash": "325E5E32AC78CD6AA89469F1FC7DC8AD3A817970203420757DE65FFA7F9C0813"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\NetworkEdgeBurst.kt",
+    "Hash": "DE022843CECD35F2E1508C5F3A891BB6C9274467A86A600E3F3072C353106639"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\OnboardingScreen.kt",
+    "Hash": "608C28521F6EAFF19F7BF6BF5188583E26FA2939FE8A1039C1A771A2BD88BDA5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PingDiagnosticSummary.kt",
+    "Hash": "29512DA445D399CD085A0A732AA6BEE81234C0A33918D1DA179E2F5ADF0F9550"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PingDiagnosticText.kt",
+    "Hash": "9D90FE74EF83046E00E9E69BB7F73DAE1C339CFE27D84691BE845FF1FA163A8B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PingTimeoutControl.kt",
+    "Hash": "3E90216AF083073651650391CC1C4BC5307FF21C9DD9297A7335E26C506DFB29"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PingTimeoutInput.kt",
+    "Hash": "EEBFA97E992DB199D38942B3EA0BD2C0B058A3345D6F21DD592E047DEC4559F8"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PingValueContent.kt",
+    "Hash": "89AB29A822E3A48C7B166EF59DE1D883EBAF5CB7E02F8A60B6D56239858593C2"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\PostUpdateDialog.kt",
+    "Hash": "43FA9F5EB837562FBBF00FDF92977AABDBD16839640BD082A395ED70E512E2B7"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\QrCodeDisplayBottomSheet.kt",
+    "Hash": "19C4C8D7957BA1852E2EB7D7CE08DA7245749B32419AA41691DFA70C81ADACCB"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\QrScannerScreen.kt",
+    "Hash": "8E30E36CABA0569CDB54C28A221E12642FCDA72493340515C4FA5FB37C4C80EA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\ScrollAnimationModifiers.kt",
+    "Hash": "11AFBD08CE3C0479566932FB1763BCD71AF1904F4D2BE7DAED88C0E2EF66B8DF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\ServerCard.kt",
+    "Hash": "35D24BC238AB80F436BAB0E494F14B61069F1EBED2AC099FF3817574A616FFC3"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\ServerControlButtons.kt",
+    "Hash": "85E00DBF585730377BDF1393A5B4879A0F74A2FED81662A53126C560DB9D93E8"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\SettingsComponents.kt",
+    "Hash": "4C5E6DDAAA2FB1F4E8A31CDC29B3341265332C11DDB06B93E5632712216027E1"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\SplashScreen.kt",
+    "Hash": "09A26F24A8030A7C1D50BC875F64762617E90C8B06D852090BEF8E653C75EE57"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\StyleDecor.kt",
+    "Hash": "6AA652C919CBFE4115254608B333324539F466738B874BA81E91D3B32A6BF3FB"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\SubscriptionBrandLogo.kt",
+    "Hash": "12161BE9E5708D30DFD773360D1E6381AB98550A50F99C953FA1E5713ED055A4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\SubscriptionInfoCard.kt",
+    "Hash": "017BC0819407374B65F0852CED9DD862AF26B5D06EDD055D00F5D99C91CCCB7F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\TopSnackbars.kt",
+    "Hash": "4F8E8302403492913748EA8F2BCDABC177F92610CCF7146086FA741C8D7C7A38"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\TrafficCharts.kt",
+    "Hash": "75F6B28369710741FAAB54F251CC864857A3F38833A291C54D9DBA217B7C08BC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\UpdateDialog.kt",
+    "Hash": "E69F70F20D3E3F408FF51ABE6FF9FE84B200B874315A611ED56C7D7F54532FDF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\VpnConnectButton.kt",
+    "Hash": "6F5AEFB2476DC3C29AAEC1B9879303579A13771F85D015C228C2826F3F4B4641"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\VpnStatus.kt",
+    "Hash": "5DDF3176467ED724F8740049B22231EEC535E1F293A8B4988F2D1AFF1A3E1784"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\components\\VpnToggle.kt",
+    "Hash": "F514804EDBBB579D9786F17B4B7DCD4B6F3E392FB786DE6926887EB84A732681"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\i18n\\LogPresentation.kt",
+    "Hash": "537134CA17F93A54AFED551F39C6136855CC2E437BBDD7145D51A3EE28748238"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\i18n\\Translate.kt",
+    "Hash": "EE72AEF793130B94363A7E010B512776EC0897A9DECAC758118042617CEBDA56"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\navigation\\BottomBarScrollPolicy.kt",
+    "Hash": "E062CD8A79CD07C16EC1A7FFF3054542488B0FF72652770DBC1B0967931B312C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\navigation\\NavGraph.kt",
+    "Hash": "4D0D8601B729E4B65D25C542E4DBC72BBE9EC6E239A0BE5B470A2D808047C145"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\AboutScreen.kt",
+    "Hash": "DE0B034B931FA69863FA69DA081CD497F924E1DFFBE3F73DF2D49D2A8CCA771B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\AppearanceSettingsScreen.kt",
+    "Hash": "29710F220211958F238CC3490A1BDF652305A37181EF4D10CF804DF1DED8EEFC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\AppIconSettingsScreen.kt",
+    "Hash": "632C2D06DAFD5131AE13E970D9FCA16DE04292696A456B9577945324241B8387"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\AppProxySettingsScreen.kt",
+    "Hash": "DBC852CA95447B30E63AD5D70ECA61946487915A334124978D6B4C9C4AB36B7B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\BackgroundHealthPanel.kt",
+    "Hash": "69B734CF106D6161BAB3E8228EBE9E7E2FA9FE00153B98161B3B58EAEB6D52DD"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\BackupScreen.kt",
+    "Hash": "A134FF562AABA7989EE5ACDE1AD56C4753B243743E0B4AC80DEF89C35169CE52"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\ConnectivityDiagnosticsScreen.kt",
+    "Hash": "BC2C0632D7917F79CDD1C119B81B64C7FF736EC574F0F0BEBEAE7772FBA9F0A2"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\CrossPlatformSyncScreen.kt",
+    "Hash": "F15955CD1AAA4DEE408F62FEE4E9B382DCB9587B77CDEC1281FDF16FCAAA60E9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\DeviceManagementScreen.kt",
+    "Hash": "4132FEF3D91FB5311482C3E50E3928F69173721F48975938662640DCE626FEF5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\HomeScreen.kt",
+    "Hash": "696BEC0EEF4E75F1FE313B46FD3D3A814B30BBB2CA5F967958F2E0F05756FFCA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\LogsScreen.kt",
+    "Hash": "F42BF0808EE7D4501E9A443295135041F10E86B37F85EE5C0737D939C5C3363A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\MainScreen.kt",
+    "Hash": "B4DC19E37393EF0903371C9597885A5358D073538031B5DBA53CDB4F5EDD2D4A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NetworkIntelligenceScreen.kt",
+    "Hash": "BF4691D474E0095B4C110476A0871A14A0D65E1A84D613168A08ADB90120CF04"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NetworkPresetsScreen.kt",
+    "Hash": "33AA49C3B622E99413193A7EC0FCEB5729A646F4BD875D2244A3EB55DD495E39"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NetworkSettingsScreen.kt",
+    "Hash": "2889E53241F8402966A8431188424F42AFC1B4F49A2607AAADDE7E64A8F58437"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NetworkToolsScreens.kt",
+    "Hash": "DD3225C93F2BD27939CD270791E74283E4BB304512FF9B1DBF4711D24B2512A9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NimboMiniApp.kt",
+    "Hash": "CE78EC97EC748208D28079358642613CD3E0E68F29931DD7568D47AAF94BCC73"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\NotificationHistoryScreen.kt",
+    "Hash": "EC7D167EF7BC4E2B0ACCEFC4E2ECE57C57A27EB53C3B02C31E3FBE8054A6FD12"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\PingSettingsScreen.kt",
+    "Hash": "CD83BB649703B5CF190D3BB53416E0A5D0DD44A1F75C6111471A53604946D5BC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\ProfileServersScreen.kt",
+    "Hash": "932A3A1C99B11A5F3411C7E84D67504304E978FAEC9E086395247DEE62FF4C6F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\ProfilesScreen.kt",
+    "Hash": "9D77D3F5CD140166D5688A911071BDF4576C9D57E6A6D6CD84211527A877FA01"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\RoutingScreen.kt",
+    "Hash": "18C6A304407F436FAAC1BBB98733B42A94385B58DDAA20DB8789F3F098AD611F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\SettingsScreen.kt",
+    "Hash": "569F51FCB8CC1FAFE3B12FAECE89F31B4A4D577E3A801887E071EADAD81DD727"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\SubscriptionSettingsScreen.kt",
+    "Hash": "88493F6E34467FB53EBA239EA3907FCE9D2CE6D87EB470F7BA5FFA5F7430DD50"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\SyncMotionPolicy.kt",
+    "Hash": "6F6942A3697E74CB0D1E6E5AA197F8EA67B121AA40C08EEB7B1198CF93E7873B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\TrafficMonitorScreen.kt",
+    "Hash": "99329553BCE47919FEE8AF6539E6A8777BB0377FF17A9671E9F5BF05A9F08850"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\UpdateScreen.kt",
+    "Hash": "5D44DABC3C411C1815DD3FBBFF92D4422E177EC29B704C2B3303AA7E976277B5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\screens\\UpdateUiText.kt",
+    "Hash": "D9B19A9B1120DA92B95F239030F83EFB9B3E3E62946AB52E229EF0AEE143979E"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\theme\\Color.kt",
+    "Hash": "BE4FB8413051314AB020EE68610DCD5D8BD91B4E922A1DA40D2AA76B3E59CB2A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\theme\\NebulaColors.kt",
+    "Hash": "E3FAA15D961873E763E2B960EDE9A7C15A7CB499D1F99FD54F1101AC527AB436"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\theme\\Theme.kt",
+    "Hash": "5EA870BC730AEA4AED87A74B9BAE47792DD38422D0A3A4CDBA1FD5E7F685F903"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\theme\\Type.kt",
+    "Hash": "5F307C95BEFB7ACABC03A2AB43115D3E0CC0CF9E86CDAFCAAB70600F89CEC94B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\theme\\VisualStyle.kt",
+    "Hash": "698A29D0110151F571F2CE3241EEB00B134C69150066DDE889428F46EEC829AC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\ui\\viewmodel\\HomeWidgetViewModel.kt",
+    "Hash": "45ADDE558B285445E168E2F87A5DB975A665BAA60AD0466B995430BA1199088F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\AppIconManager.kt",
+    "Hash": "F79E7290D3D10B919A3B69E35667343436D9779369A71E3E03FE0D9C048303AD"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\AppTrafficStats.kt",
+    "Hash": "3B3B102F47A1B655D143FA0E147AFE93A1587B33BFA0CBA51E8597ABCEEF2770"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\AppVersionManager.kt",
+    "Hash": "B27ED9EC9AE857124953FE6294FE9DEA41125E9FC24134BF920DEB9B7A3EA214"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\AppVisibilityTracker.kt",
+    "Hash": "4A67B7598F3FFF3E7BC301892E2F250BDD5D4CA185CCC8780C5ED283CCA92770"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\BackgroundHealth.kt",
+    "Hash": "86C780DDC18E7900C3B49040F07809FF3BCC22CAE3FFB0FC566A8150C767AB9A"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\BackgroundWorkHistory.kt",
+    "Hash": "64D02FC0DD91BD17362759A16EBBF4BC31A9D7D7195F31D46D5B79A247F6B2B9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\ClipboardUtils.kt",
+    "Hash": "2E98A3C32AFF0260C0296785C67EA068EEECD5131D21D20B5E1F2A6307A1596D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\ConnectivityObserver.kt",
+    "Hash": "92A85B8B63DDE0C0871FF3F58BACCF3901E3F0F584E62C43BD836D23F67730A0"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\CustomAppIconDrawable.kt",
+    "Hash": "18F01AD9F40108486CECF5B67C53D1C75F3990943DD0DADDD53545D540542B5D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\CustomAppIconManager.kt",
+    "Hash": "3F90EB5B2402A6F9BDF80BF09FE46EC22D5E64F7CA187C7E03BE7A0D549EF4FF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\Logger.kt",
+    "Hash": "0A63396D924B4333AADC9D2DD1FEB13F6C45E6B6EA7259C046C566993F9993ED"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\LogSanitizer.kt",
+    "Hash": "E4EF38E5B03FDD3DC3D737EE10A32227FAD50CC1F65F0007CF2D778F2AE606BB"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\NetworkProfileManager.kt",
+    "Hash": "98E59C568EDC5222EE1546744B9091AD81D5AC9B5E25743B4100C359A282C035"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\NetworkUtils.kt",
+    "Hash": "F0569EB74BF5299D90C2D329D6C1BA5CAC01E0C09FA7ADE9669FCB806FAB6DAA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\NimboBranding.kt",
+    "Hash": "3B191AEF95D389C66542110D355455EA74C9183B8352FCB7D948F2D1E427A628"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\NotificationManager.kt",
+    "Hash": "F89F3D319128D80074099360CA16BC22C9C029089F51BF89D35B58EA741664D5"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\PermissionManager.kt",
+    "Hash": "05BFCA1EA43B1C9BBB1B62EA482334BC168FD9C8B82DF5181131A46F2597E0E0"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\PreferencesManager.kt",
+    "Hash": "01EA885261AC89FFD966A36362DB99D2309C9EA9954E656ED1F84750C9C86F4C"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\RotatingLogStore.kt",
+    "Hash": "BF48FCCFC109BB88CE2E20685FC403B1B461AC3195CE2D498E98F16FCDCB1CA4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\SecureStorage.kt",
+    "Hash": "C9B0315C8CB5561A5F81A7C22F86AB27D57C17291F94068B6043D200E838B967"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\ServerPolicyManager.kt",
+    "Hash": "C9E4837E0F961D072F1F18294E3702E4DCA2FF73D2B2F403BA116C67A7911A3B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\SubscriptionLogoCache.kt",
+    "Hash": "35BDFF484E12CB8BBE1A2E488361F2D5F02E80323F204F34644DAF2A20869EE9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\SubscriptionRequestIdentity.kt",
+    "Hash": "0067315DA34FFE9970CF41759C0F6FB5EC519ECFE977036BD268FD843D389DCC"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\TrafficHistory.kt",
+    "Hash": "883E601A01C49632267B4B643F86A01085A949BDA291A1D18E68C3B7E1003426"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\utils\\XrayVersionFormatter.kt",
+    "Hash": "96BF86FB0C2C07F7285D10A907022815CA2A438C5212F6021A87592A5B1F1C44"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\AmneziaWgManager.kt",
+    "Hash": "6C096C1E92A1257F45DDE3D8C47F94534F8386FED58B42F286F55C755C7CDE0B"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\AutoSelectionPolicy.kt",
+    "Hash": "596476A84F97CE02964B266BA7EFCCC83DD8065A78DF8EF26F030FCAA4419882"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\AutoSelectionProbe.kt",
+    "Hash": "3670DD478F672E5376E29C0E97C575804828109814665708E507BEAC2717D300"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\ConnectionAttemptPolicy.kt",
+    "Hash": "BA0FBF699A04137052C2AF8DC42A56CA271951BCC0225639AD09F784E49DF150"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\ConnectionFailure.kt",
+    "Hash": "A8BC103EFFDE8B5949CB458C7F13C211A62E7718FF591CE7A81F214F599FE7B1"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\DiagnosticSocketProtection.kt",
+    "Hash": "56D88364C21EC41506A2566446028298C8799D83A4F75CC6AC54F14798BED1AA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\HealthProxySession.kt",
+    "Hash": "28BC0E59FCEE596754934D5135EBDC0A3BFF412596C656AD71EAA62B68F687B8"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\LocalProxyConfig.kt",
+    "Hash": "7344B2F91C3D8B095ACB1FED73C7C443628B952A33F6506C31322A6A95DF453F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\MyVpnService.kt",
+    "Hash": "C5B6C7AD96EF72F6391D3DC6291214575ACE00960770996E0272C53F774BBEDF"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\NaiveProxyManager.kt",
+    "Hash": "5D4C2228EEF4CF30A601A358117A90D4F49D956A198A8C11090690C374ECD0B8"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\NimboPingService.kt",
+    "Hash": "0591B16A18E6A17313A51E9CB3BED88AF96EF1C3B31D396D7567E4FAB8E852F4"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\RoutingConfigurationApplier.kt",
+    "Hash": "4CCBBDB59DAD65616062AA13641198A520980FC12246F0D6BCF095C2F50DF92F"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\RoutingModuleRules.kt",
+    "Hash": "EB266D318642099B32774713BA4836B35055C817B3BDCCCC1B1F93453EE67329"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\RoutingProfileRules.kt",
+    "Hash": "9053EFF87EEC66E3824B3220B96ED824F76C19486272B1D3C9632606A18F6BED"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\RoutingRuntimePolicy.kt",
+    "Hash": "C75B5425A726D8DA96F1C093D6CFCD772BE9E80D848C74B5CC9F3F54B254BFD3"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\TunnelHealthPolicy.kt",
+    "Hash": "0D14901C91C7D4F56B715551D47EC12A8419CD4A04241FD7EDC076D77AA6A408"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VerifiedLatencyStore.kt",
+    "Hash": "2D4650011CC3B7EDBD4B78B6CA9381A80E66A6F2CF3C8118B5896735CF2510AA"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VpnInterfaceBuilder.kt",
+    "Hash": "2695D204611DC3348CF8854348B27743A87EB9C7EEB0B7613F5476689ED60E38"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VpnManager.kt",
+    "Hash": "8E3B78343BC128EAFC7E4FE5EA7378B34FE282280B073D353060DDB719B66089"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VpnProxyManager.kt",
+    "Hash": "7FDE07C083317FF569559D77041C01DA9605A5E079552AFCFFF0D4877844BCB3"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VpnRecoveryPolicy.kt",
+    "Hash": "73D323117AC0222DD7C7CC1226855416533F8465E72146BD852F353B04EFC0D9"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\VpnTunPolicy.kt",
+    "Hash": "2D92240A6B2CD8FA4E8D37F0687E7D46E76E946A4AFE5B73929818D45B5E131D"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\XrayCoreProtocol.kt",
+    "Hash": "A451404C4703FB2E800AB854F0BF5606C1DE82EA5CACD5E9F92286B2D69A6523"
+  },
+  {
+    "Path": "app\\src\\main\\java\\com\\danila\\nimbo\\vpn\\XrayManager.kt",
+    "Hash": "979D3FF6EBB8C9424E831A6923DF44A8281649D008D9EAA2C702B6F31ED0F279"
+  },
+  {
+    "Path": "app\\src\\main\\jniLibs\\arm64-v8a\\libnaive.so",
+    "Hash": "55B64ADBDA9FC09F4137800D74AC6772B797F96E224C12F69A8E001886BB82EB"
+  },
+  {
+    "Path": "app\\src\\main\\jniLibs\\arm64-v8a\\libwg-go.so",
+    "Hash": "2C40CD7D22AE92278C5FE3AE45B8E847D9FC0F845B547D41F7FC5A4A11F79D84"
+  },
+  {
+    "Path": "app\\src\\main\\jniLibs\\armeabi-v7a\\libnaive.so",
+    "Hash": "B848F96F0605C2E2E5B07280402FB86F109CDEDEEB60BD5880AC7C5B5FF49F38"
+  },
+  {
+    "Path": "app\\src\\main\\jniLibs\\armeabi-v7a\\libwg-go.so",
+    "Hash": "71B710333CC88FD3E75EB631490DB1878190A6244736AC8B055A8B1643CD5F54"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0000.xml",
+    "Hash": "2F52AD75B276BBFF51CD4BE612BE8B08E52B45736DA2E636AC3FE41121610313"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0001.xml",
+    "Hash": "2B44070796E3FE3F780D5BC377C0A9F1F721FF97C7B2AB56489E7780F8CA0151"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0002.xml",
+    "Hash": "75FCE2834C57CE8C8AC3D9D84ADC7BFC39FD3F49ABF5BF4551AD3E32F145373D"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0004.xml",
+    "Hash": "2DED25791E243E70B1BF6A7C1A690F3FFF8B4A50DEB264D135B7FFAA1087CC9E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0005.xml",
+    "Hash": "564C151DD1ADE51C75E6B717FBD3F5448755CC77DC450AF0B8337D0EB1852205"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0006.xml",
+    "Hash": "68E7D83DA6B768818093855F2DFFA79B69235F6D47509F680FA345B54DB55E4C"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0007.xml",
+    "Hash": "31C22E365D809C3E11452408C2A39D935D8C2DC3D5DE0670448446F94F7C0367"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0008.xml",
+    "Hash": "444BEE66FAD586987753A902C100E57805EBDDDCE6A73DC39A6B55939B1CF497"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0009.xml",
+    "Hash": "07594BF1F28D2D2021EAEB18D12B391C9086F3FB00FF7BBF8AF89BF4B4AAFA13"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0010.xml",
+    "Hash": "1A3391DA26623D7849EF969C590B112A0E3B7E90C6870C13E3927554041E538C"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0011.xml",
+    "Hash": "61D7AEC836E3E666505447BE7162B8039ADFFD36B7B1F919D9D31CB2B9E2AB34"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0012.xml",
+    "Hash": "F5D2229315187D4379448FEBE34F6B55950239EFEDB200A2F6B5451651710BB5"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0013.xml",
+    "Hash": "60B53021E6F3FFB9C88E9EF380F53171660C19D420C9A2AD20215DC165926ED9"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0014.xml",
+    "Hash": "E3F04D31EAA5FD9891CC1C60D9406F5ACE9DA671C784EC8F54F6B6B2F625569F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0015.xml",
+    "Hash": "92BE78DBDDCBC4573167FF238F4DC794778A704BBF5757565C92F75C42550623"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0016.xml",
+    "Hash": "5069A3CAFBC3EEABB180B85C62EA6EE720CE5094C04C8607EC180C8CAC83744D"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0017.xml",
+    "Hash": "B487F962FD3E3C6F31AFAF6AAFE2EF1784DBD77E2B8D37D038B9D1F063C5FD11"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_alias_0018.xml",
+    "Hash": "9457EB6E2360214736E6DD119B98449438085D80CB739ACEE7D3739F08D1E30E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_aurora.xml",
+    "Hash": "88C514F1578D7231A23A96BCDEAFB1E5F9070726C1F3753C515930C0D51A01A2"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_electric.xml",
+    "Hash": "C9B42CDF13DCB87D0ADA2A4DC72C85AB66048B1194B972ED904223E9B0F7FC45"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_graphite.xml",
+    "Hash": "3B3E19C452BD4ED087063C9DB72D115D131885EB768EAE31EC48EBC52C8FFE9A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_ice.xml",
+    "Hash": "14D730496559E58BBBF797CD5187B2E709A6E4BB35321555719BA2D0F1C8B028"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_midnight.xml",
+    "Hash": "319715794A6A9665637AB97B73726074050B77F528FC1A8813536185337B65A6"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_mint.xml",
+    "Hash": "D5A0D08EEE4B0465C37B1661295D5B98E402F22B8E2B53F5BB064DE442AF3BFB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_neon.xml",
+    "Hash": "2CE71BA77E3D0116EBE92C65965C955B1D14FFB72E80591A843D06D9B84B4E5C"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_ocean.xml",
+    "Hash": "2A461B51C27986783404766538012FBED1B5484DFD98CB108D588376A55D434F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_pearl.xml",
+    "Hash": "566C963E8D5BAB8ACA8D6DF723D696E2B3F1065C80A0B31B5E0F1FDA0296164A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_rose.xml",
+    "Hash": "344374097BC89181CB23C13C85FB395F694C5375C7BCBFD6F48A521954239752"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_sky.xml",
+    "Hash": "B5F401591811E8BB1F150CCAB16540135E3E474D3A637E8EC735D990D01E5E96"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\bg_nimbo_sunset.xml",
+    "Hash": "1F6F640B610544CE3A528ABF241E710467F0D2C074E19D8DBD230ACA3BFD9523"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\custom_app_icon.xml",
+    "Hash": "87A4E5530FFE8FC8D5CC7BA3D731A162AFF0D09778E1AC2D5634B15F1B12C7EE"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0000.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0001.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0002.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0004.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0005.xml",
+    "Hash": "BB41497072B79A5F704C4BB9E5DFB4578AC52F6CDD99D396A3F288274EF519D0"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0006.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0007.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0008.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0009.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0010.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0011.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0012.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0013.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0014.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0015.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0016.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0017.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_alias_fg_0018.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_background.xml",
+    "Hash": "B897E2498762CD7479C7761C73305494FAC698FC91F90C88DC560F287CA0C385"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_badge_canvas.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_badge_monochrome.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_badge.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_foreground.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_monochrome_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_beta_monochrome.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_foreground_beta_safe_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_foreground_compact_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_foreground_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_foreground.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_monochrome_compact_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_launcher_monochrome_inset.xml",
+    "Hash": "DC7211655506A3F6C3BC0922DBDF32B940534E6F00D116610C1836FCDEC38C87"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_notification_pause.xml",
+    "Hash": "D0CEA36F5B7567C7520DE858828B9A1B82DEBE9A66DC0AAD36F6624FD634A101"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\ic_notification_ping.xml",
+    "Hash": "E2860A63D9C2EEE169C5C953DFA50F377991990F7DE8478C2BB2F1EAD3B5D32A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0000.xml",
+    "Hash": "4C5829F14C5011B5F1E6DFC391041853EC8041850A77E9997251F7978FEB014B"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0001.xml",
+    "Hash": "802253A3CB2BCDFBE4A227C36DEDA0E1EDECF5B94A1CDC8FF5927B0FD06A443D"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0002.xml",
+    "Hash": "79FAB6C1F5B3D90C14D5533783878A645E064FE0A76DAA9364ADFD555A088FAF"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0004.xml",
+    "Hash": "64F6C8710E3E2293F1272EDF3AB33BC95C427ACFC3AE9F2F1CC2971469C0D21A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0005.xml",
+    "Hash": "3680065D1E01E6C819AC5C508B13CDE3AF52DAF5E4BC94ACF38ADE4964B69478"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0006.xml",
+    "Hash": "BFE17A393DAF1A894CD89E3CEBE5920DA626D50EB2322A85E67482D06CD03942"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0007.xml",
+    "Hash": "47E9196BFCF23F59197E5868A9060A90E8D909EA795EF139EE84F44B67DB1D97"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0008.xml",
+    "Hash": "0C02BB4659339E9FF567C950933215EB7383A3CE73E822F5B61263D08731E08F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0009.xml",
+    "Hash": "7A4A3C77331A903584B856CC1BB1E73ED8468D0D1EDC89AC148E3278310D672E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0010.xml",
+    "Hash": "9FD66285313545CFF2188C1E08780B53E1FFE181EE868785CF185E3EA2D13D25"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0011.xml",
+    "Hash": "3D8A4659C7FBAA5EF28EAE1D278F5E2D915861E23636744B607523712B52FE47"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0012.xml",
+    "Hash": "CE1B5AD75E95884DC2CC784CFA032AE9B103A197EE8A2C61DD2EF60F740D7CC7"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0013.xml",
+    "Hash": "B5B2FF2C55854CCEE034865B24A2309F932FDEA4281822B897B4A307083745B1"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0014.xml",
+    "Hash": "33B516746861D3DA589870965DA358423E0E12FB139C8EADF348EA330CAC3872"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0015.xml",
+    "Hash": "831B80F9A4CDE8D6DD6F144EDA3A50E26F513ED3FBFCD151FEFA319C7F669AA3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0016.xml",
+    "Hash": "67BC38FECE7E54235208F85BE7D85EDC3B6A71ACA9606CCBB99B66FD99C5F6BD"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0017.xml",
+    "Hash": "9B6FF129BEBB9BCA3B3736B3A84E2ED16F6A8B1DB530B442EFB9EBBA358189FF"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_alias_0018.xml",
+    "Hash": "D18F8DE4FC8C6C1C3FFBB3277F061B9A98BC0CAB6F2C2445E708957DD88529C0"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_black.png",
+    "Hash": "D74F05E9F184F15D20CF2D1BF3C938716FBA8BACEA364DAAF9D1C5860CA83E52"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_notification_nimbo_blue.xml",
+    "Hash": "F05D9D4579C36FD8587404C0985A1EF864B9E20481545429463DDD424A3E10DE"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_notification.xml",
+    "Hash": "F05D9D4579C36FD8587404C0985A1EF864B9E20481545429463DDD424A3E10DE"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\icon_quick_settings.xml",
+    "Hash": "F05D9D4579C36FD8587404C0985A1EF864B9E20481545429463DDD424A3E10DE"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\nimbo_cloud_adaptive_dark.xml",
+    "Hash": "3A5A5FA3148975E3461C3BA72BA0C3EDE2314DCE37123CC6B46BA57FF3C9BDFC"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\nimbo_cloud_adaptive.xml",
+    "Hash": "ED276B4BAFB7548A26EE5A77F0F6329FD4EAC680B19AB0F8B55332B829D5F850"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\nimbo_cloud_canvas_dark.xml",
+    "Hash": "6B6883D12875B1F08754D866F896DFD370455E328F308C290741DAA21C14304F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\nimbo_cloud_canvas.xml",
+    "Hash": "C1CCB0764AE7136BD9E57040095792C01F9ABB13FFC609798144E74279326199"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\nimbo_cloud.xml",
+    "Hash": "F05D9D4579C36FD8587404C0985A1EF864B9E20481545429463DDD424A3E10DE"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0000.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0001.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0002.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0004.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0005.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0006.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0007.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0008.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0009.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0010.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0011.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0012.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0013.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0014.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0015.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0016.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0017.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable\\sprite_0018.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-hdpi\\ic_stat_name.png",
+    "Hash": "FFC8B21F8D3A4F0F7A2B8E008C10B5948B34DC61AF7D766B9144C9CE25991491"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-mdpi\\ic_stat_name.png",
+    "Hash": "AAAB2DF198AAF63453F73BDE6FA51F2D9BB79E20CD66AE97ED06FB6F0046CB22"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-nodpi\\nimbo_beta_notification.png",
+    "Hash": "E85952908C7BCF7F729A0552A7349E93EFFA79B88804E2B5CDA3067FE07FD8C3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-xhdpi\\ic_stat_name.png",
+    "Hash": "10BA7A2701EF859DC609F97021C610D4061C9EB3B2C9B47F35926A05C59EB2E6"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-xxhdpi\\ic_stat_name.png",
+    "Hash": "4CC4F34A7D0C7A8C25206C4E75C53A868BF69D006D38ADAE3CB2A74AD28B2BBF"
+  },
+  {
+    "Path": "app\\src\\main\\res\\drawable-xxxhdpi\\ic_stat_name.png",
+    "Hash": "0B5EBA2E0DE9EC7A8BAF59CD417BF61FA4A2511899D729FA2A179DB178ACC3DB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0000.xml",
+    "Hash": "4C5829F14C5011B5F1E6DFC391041853EC8041850A77E9997251F7978FEB014B"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0001.xml",
+    "Hash": "802253A3CB2BCDFBE4A227C36DEDA0E1EDECF5B94A1CDC8FF5927B0FD06A443D"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0002.xml",
+    "Hash": "79FAB6C1F5B3D90C14D5533783878A645E064FE0A76DAA9364ADFD555A088FAF"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0004.xml",
+    "Hash": "64F6C8710E3E2293F1272EDF3AB33BC95C427ACFC3AE9F2F1CC2971469C0D21A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0005.xml",
+    "Hash": "3680065D1E01E6C819AC5C508B13CDE3AF52DAF5E4BC94ACF38ADE4964B69478"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0006.xml",
+    "Hash": "BFE17A393DAF1A894CD89E3CEBE5920DA626D50EB2322A85E67482D06CD03942"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0007.xml",
+    "Hash": "47E9196BFCF23F59197E5868A9060A90E8D909EA795EF139EE84F44B67DB1D97"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0008.xml",
+    "Hash": "0C02BB4659339E9FF567C950933215EB7383A3CE73E822F5B61263D08731E08F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0009.xml",
+    "Hash": "7A4A3C77331A903584B856CC1BB1E73ED8468D0D1EDC89AC148E3278310D672E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0010.xml",
+    "Hash": "9FD66285313545CFF2188C1E08780B53E1FFE181EE868785CF185E3EA2D13D25"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0011.xml",
+    "Hash": "3D8A4659C7FBAA5EF28EAE1D278F5E2D915861E23636744B607523712B52FE47"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0012.xml",
+    "Hash": "CE1B5AD75E95884DC2CC784CFA032AE9B103A197EE8A2C61DD2EF60F740D7CC7"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0013.xml",
+    "Hash": "B5B2FF2C55854CCEE034865B24A2309F932FDEA4281822B897B4A307083745B1"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0014.xml",
+    "Hash": "33B516746861D3DA589870965DA358423E0E12FB139C8EADF348EA330CAC3872"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0015.xml",
+    "Hash": "831B80F9A4CDE8D6DD6F144EDA3A50E26F513ED3FBFCD151FEFA319C7F669AA3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0016.xml",
+    "Hash": "67BC38FECE7E54235208F85BE7D85EDC3B6A71ACA9606CCBB99B66FD99C5F6BD"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0017.xml",
+    "Hash": "9B6FF129BEBB9BCA3B3736B3A84E2ED16F6A8B1DB530B442EFB9EBBA358189FF"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi\\ic_alias_0018.xml",
+    "Hash": "D18F8DE4FC8C6C1C3FFBB3277F061B9A98BC0CAB6F2C2445E708957DD88529C0"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0000.xml",
+    "Hash": "573F1C2B0E1A0CDFA258FC34A5B241127BBADA84785CAB3C711DA8971BE2ECF6"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0001.xml",
+    "Hash": "623309E7011EEDACD6778C871B722675C8F2BFFCD23D286E8ADD97FB2AE54AA9"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0002.xml",
+    "Hash": "35A2771271C53C7E0A616CE13495A2DF123DC72FC66A1A2F54594F977DC9D468"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0004.xml",
+    "Hash": "00305570095BE0BCDD4A1A1F76AF53CF18527BD38526F8344CC4FEFD66D7D14A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0005.xml",
+    "Hash": "D7A5317109AF31D5163769F73A2CF2181278AE26B8DEE4A04CF184414835EFB8"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0006.xml",
+    "Hash": "77481D913A2D95AE0C48A7063424DED34B97ACDC0D1C0956BA0FF018BFF709BB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0007.xml",
+    "Hash": "EF6CF2007E814C91BB919DB480E66E2829C21BD6E3032B56EB26128090FFBA33"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0008.xml",
+    "Hash": "EF108CB03FAA1BCFEF6A73CD884F8963CFB5C0B748FD03673ED4BA7405B1EB11"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0009.xml",
+    "Hash": "ABE29C37BC45719AE134D3F272848139F08F7CB5F854276F6DFE6A8404510005"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0010.xml",
+    "Hash": "A3B0DE394CB70AC71684AA1F667A34A314F15F300D8D7571EFA4DF3CDD7C8928"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0011.xml",
+    "Hash": "0C0118A5A8865E6B3541EAD0465F1B60D7067E4810A6F1D531D8FF1F07173806"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0012.xml",
+    "Hash": "9F8E73278FD4C73C6E8E116B898A4FD6B5300B843FAF27916D5272107DC5449E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0013.xml",
+    "Hash": "37E07B7842BBB65AF4CA29EED44C56FEEDC8BFF47E5630ACA18977F6BEBC17A3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0014.xml",
+    "Hash": "EFA394A977C9334FF32A785F91BF8B0ECC1DE086F2694570BE1077AEE7FC3571"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0015.xml",
+    "Hash": "F722E5C66723417DFF561C3C7BD4308A354335495F79C22CAF2DEB3A35EF8E76"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0016.xml",
+    "Hash": "0A94919314771C258EEE8609A7980C206C3FD54E9DA501764CFE4C25D189C733"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0017.xml",
+    "Hash": "42FFCD516E59756087F34149D0D1CD50EDC28DCB57DCD5010D0B5AC69D48BC24"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_alias_0018.xml",
+    "Hash": "29DED549CA25E6876E050F5286D5EC9A0BA1727AE6941D18E03734D1E8A803DA"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo_blue_round.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo_blue_v2_round.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo_blue_v2.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo_blue.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo_round.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_nimbo.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher_round.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-anydpi-v26\\ic_launcher.xml",
+    "Hash": "D95A9BD8C9221DEF137DD9E13F28FA85D6C8171CF2374B2A050A5DED90738D21"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher_foreground.png",
+    "Hash": "3EC8657735204E275C2CAFB8BEF33995B503C8A0C1F6A8F3EB4644B45B8EBB50"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher_monochrome.png",
+    "Hash": "3EC8657735204E275C2CAFB8BEF33995B503C8A0C1F6A8F3EB4644B45B8EBB50"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher_nimbo_blue_v2_round.png",
+    "Hash": "F84227E187F0377BD7B04D29E6DBF5CBE46CF78C0ABEDB7857E8670DBB5DD97E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher_nimbo_blue_v2.png",
+    "Hash": "F84227E187F0377BD7B04D29E6DBF5CBE46CF78C0ABEDB7857E8670DBB5DD97E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher_round.png",
+    "Hash": "F84227E187F0377BD7B04D29E6DBF5CBE46CF78C0ABEDB7857E8670DBB5DD97E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-hdpi\\ic_launcher.png",
+    "Hash": "F84227E187F0377BD7B04D29E6DBF5CBE46CF78C0ABEDB7857E8670DBB5DD97E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher_foreground.png",
+    "Hash": "30299BBDF135C47BF8A9CFCEDF3FBC85581EC341B0BCB187FE09B54CEDB2A259"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher_monochrome.png",
+    "Hash": "30299BBDF135C47BF8A9CFCEDF3FBC85581EC341B0BCB187FE09B54CEDB2A259"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher_nimbo_blue_v2_round.png",
+    "Hash": "6B4F26763EEC75100FFC4D9C49DF7CBF0697D8F7807AC68CF70A2023CB39D2AB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher_nimbo_blue_v2.png",
+    "Hash": "6B4F26763EEC75100FFC4D9C49DF7CBF0697D8F7807AC68CF70A2023CB39D2AB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher_round.png",
+    "Hash": "6B4F26763EEC75100FFC4D9C49DF7CBF0697D8F7807AC68CF70A2023CB39D2AB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-mdpi\\ic_launcher.png",
+    "Hash": "6B4F26763EEC75100FFC4D9C49DF7CBF0697D8F7807AC68CF70A2023CB39D2AB"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher_foreground.png",
+    "Hash": "1CF5F9777571272EB6EE983FD945BCFAA930A04A1FF697D5F4C22A748DA95398"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher_monochrome.png",
+    "Hash": "1CF5F9777571272EB6EE983FD945BCFAA930A04A1FF697D5F4C22A748DA95398"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher_nimbo_blue_v2_round.png",
+    "Hash": "E8401FCCEE8E5BCF3CF055D0EFF86F3E6CBB5238A52CF28D3FA60FEF9D46B81F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher_nimbo_blue_v2.png",
+    "Hash": "E8401FCCEE8E5BCF3CF055D0EFF86F3E6CBB5238A52CF28D3FA60FEF9D46B81F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher_round.png",
+    "Hash": "E8401FCCEE8E5BCF3CF055D0EFF86F3E6CBB5238A52CF28D3FA60FEF9D46B81F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xhdpi\\ic_launcher.png",
+    "Hash": "E8401FCCEE8E5BCF3CF055D0EFF86F3E6CBB5238A52CF28D3FA60FEF9D46B81F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher_foreground.png",
+    "Hash": "76A08AB04918EC4A61E55DA1C46B595E100801ED9B6076D77558B2E94CFE64C6"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher_monochrome.png",
+    "Hash": "76A08AB04918EC4A61E55DA1C46B595E100801ED9B6076D77558B2E94CFE64C6"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher_nimbo_blue_v2_round.png",
+    "Hash": "0879FA67B4C80F5F1DE6767C79A9F68112FE52C6FC2FBC95822D62A19810896E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher_nimbo_blue_v2.png",
+    "Hash": "0879FA67B4C80F5F1DE6767C79A9F68112FE52C6FC2FBC95822D62A19810896E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher_round.png",
+    "Hash": "0879FA67B4C80F5F1DE6767C79A9F68112FE52C6FC2FBC95822D62A19810896E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxhdpi\\ic_launcher.png",
+    "Hash": "0879FA67B4C80F5F1DE6767C79A9F68112FE52C6FC2FBC95822D62A19810896E"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher_foreground.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher_monochrome.png",
+    "Hash": "155B750C37259CE818C4568ABFFC1FC1F1CBD03CE29EA9589C77A8C3E8D9A410"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher_nimbo_blue_v2_round.png",
+    "Hash": "E85952908C7BCF7F729A0552A7349E93EFFA79B88804E2B5CDA3067FE07FD8C3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher_nimbo_blue_v2.png",
+    "Hash": "E85952908C7BCF7F729A0552A7349E93EFFA79B88804E2B5CDA3067FE07FD8C3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher_round.png",
+    "Hash": "E85952908C7BCF7F729A0552A7349E93EFFA79B88804E2B5CDA3067FE07FD8C3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\mipmap-xxxhdpi\\ic_launcher.png",
+    "Hash": "E85952908C7BCF7F729A0552A7349E93EFFA79B88804E2B5CDA3067FE07FD8C3"
+  },
+  {
+    "Path": "app\\src\\main\\res\\values\\colors.xml",
+    "Hash": "B5626527D503417F0D8E5B1E08F338DE7B31173BF0E122815F03E64932ADBD88"
+  },
+  {
+    "Path": "app\\src\\main\\res\\values\\ic_launcher_background.xml",
+    "Hash": "55987D8848A033D06578C075122F08AD988E46B181D2FA070FDAE394F1CDED3A"
+  },
+  {
+    "Path": "app\\src\\main\\res\\values\\strings.xml",
+    "Hash": "6ABE0B5B44D8D6EE63E74E42B9B33CD47C1F3D3DFDC5A7778EF370D9CA571502"
+  },
+  {
+    "Path": "app\\src\\main\\res\\values\\themes.xml",
+    "Hash": "FEC0180B2D6371FD0EC3C25FB75087A939492A1D40A9D134B3276B5611711D8C"
+  },
+  {
+    "Path": "app\\src\\main\\res\\xml\\backup_rules.xml",
+    "Hash": "6CF1A27E6807B1D24E41D3FBE7DDC1BFE1F42226027964F6EAF477D71B43B283"
+  },
+  {
+    "Path": "app\\src\\main\\res\\xml\\data_extraction_rules.xml",
+    "Hash": "CB1FC47AB4A984530ED60E0E6EE638929C3038290E7E7E0B4B03A3A30FBE7381"
+  },
+  {
+    "Path": "app\\src\\main\\res\\xml\\file_paths.xml",
+    "Hash": "1E51C55419255AAA5E175693B2FCD64976E91E2F84CDA56D7CA5C19B19BCBF7F"
+  },
+  {
+    "Path": "app\\src\\main\\res\\xml\\network_security_config.xml",
+    "Hash": "9619B4557E5165452A06A5373DF67E110B448F4C2DBC76191E37DB53A1A86705"
+  },
+  {
+    "Path": "app\\src\\main\\res\\xml\\shortcuts.xml",
+    "Hash": "71EFB26B8E79BED7A7A74A06A5C5111464FBE4E6FF05B6DB10A8B84AC3EE65E0"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\BootRestorePolicyTest.kt",
+    "Hash": "34FCDFCAF585FBFB22304D8ED8BA4BD54B7821CB4314A102131B0BE7B4D71FA5"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ExampleUnitTest.kt",
+    "Hash": "9B19BDB063B7E2DE3C8E6084472A19122D9AAC7D7D70DD8CDF38678D280B721B"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\LinkParserTestStandalone.kt",
+    "Hash": "A22755C9833E14D81F0334F385D740E2A5A09AFF68F2237CEAA62C064FDDF27E"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\awg\\AwgConfigBuilderTest.kt",
+    "Hash": "17AF4B00D4FD3A9F3E652157E8638410D283214695F6A6A5D70149A666ED40B2"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\model\\BuiltinRoutingProfilesTest.kt",
+    "Hash": "C88E77256A66C2D5A9DF97396253A16534062B6FD525C58E183D92DA97EA8533"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\model\\NaiveServerIdentityTest.kt",
+    "Hash": "7D9240C7482BFE5D33F2DB60D18568BC7E693D1CAD48346F9078CC369B682936"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\model\\ServerSelectionTest.kt",
+    "Hash": "523A2A100FA9E207943EE1F8017F6394497D8A752A7B398D194C613E623C92A5"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\ActiveProxyPingTest.kt",
+    "Hash": "50FDD499D9738D20D9A0725807427834410CCB3853B54386EF17A3E8FA8AD493"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\BundledReleaseNotesTest.kt",
+    "Hash": "390BFDBCABF64680C46F1BAF7655114F0A8504C96E5ED0C9AE7973A74830AD71"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\CaptivePortalPolicyTest.kt",
+    "Hash": "89DEFBB0739132623ED2D9CF628D61F5279F583AD1285AD1449E8A38B0748336"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\ConnectivityProbePolicyTest.kt",
+    "Hash": "E1E4FEDDC3068E1994CC6D578EDBAB0E179C29C4D6C495952F025CA128EA00F6"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\LinkParserXhttpTest.kt",
+    "Hash": "F61C7BE33E1886C60BE34D25EA103ED27438A6B7F57C1F57EB2682320B22C513"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NetworkEventSanitizerTest.kt",
+    "Hash": "40477ADAC3BF7C8611B78D97D4A4622ACEFEDF201B56BD66DDB81F4D4195EE9E"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NetworkPresetMatcherTest.kt",
+    "Hash": "E5A6D8583C4BD81387DA9813A593D4E20388455DB2ACF82BBAB98F54AA2C9C46"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NimboPingDeadlineTest.kt",
+    "Hash": "48BF95BB9A093C546BC488F25AEBD3C05ED1BC85095D82DC92FF271F430CF916"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NimboPingDiagnosticsTest.kt",
+    "Hash": "0A3224E2AC41312726B883F3F0396CB155E785A44C08B3CBF3852318EBDAF55B"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NimboPingSweepTest.kt",
+    "Hash": "1311F71B0B8C2E2316DFE0E2FCC450C99EEF5909123FB34A726DFABD527D9310"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NimboReadinessTest.kt",
+    "Hash": "49B061EFA60A2CEDD4F89E4D431D76B0981D9E85A8886BE4D014F33AE2A7E53C"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\NodePingConfigTest.kt",
+    "Hash": "71D17FAE0F816A5FA06C38EFF9F8F589175F7D4CE2290760E9537FBC0EC78245"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\PingManagerTest.kt",
+    "Hash": "FC75CA4413CD690C27891F0470149B63FE014D000797EA0373523F28CD3A3C8E"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\PingParityTest.kt",
+    "Hash": "CDFF44DA6974D6E9CCACC7E7D0C7B1FAA57CCC01EE835BF82638D440439786E8"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\PingWorkPlannerTest.kt",
+    "Hash": "8076AC27D49FF541F5A3D334CAFAA16931BF9C0A0D8AC51C300076D36BA9527A"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\RemnawaveTemplateSelectionTest.kt",
+    "Hash": "CDA96DEC91EE73AFFAA65E87803230F925CA130402CB6D95388E7F8B32E5FDC3"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SmartServerSelectorTest.kt",
+    "Hash": "6AD0B611ACF2DE3CCE4ED4BFF54D712300A40C5D0388C4533F28B64C54D9C2A5"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\StableReleaseDefaultsTest.kt",
+    "Hash": "14582A4F62BA2E5CA25FDCA4ECABBC5B9F15C40BE8AB8EAF9304B493C2398625"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SubscriptionManagerHysteriaJsonTest.kt",
+    "Hash": "70FDD56E3C24001C57A3D66CD5D79986AB95FCB46AE4D982E37AED09BB798FE4"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SubscriptionManagerNamedConfigArrayTest.kt",
+    "Hash": "986364E281570BCA7C59D2C9C21DCC5C9677B3E2189099253461491CEB6C38ED"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SubscriptionManagerXrayBase64Test.kt",
+    "Hash": "F73BF20E24FF3F083273BB9DF6E1D4BBB7B134CB840C46CC7C68410D16D42BD7"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SubscriptionMirrorsTest.kt",
+    "Hash": "34837CDF63D2536D5A6401718C20902A30E27C9DF2A5171EBD23BC5E4CFBB03C"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\SubscriptionRefreshPolicyTest.kt",
+    "Hash": "6B0647BB710924E8A1EB969AD9D7F929A3BEB9DD43BD0495DD3C20DB026C9FDA"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\TlsFragmentConfigTest.kt",
+    "Hash": "F33C4DC7708B137D20863E7E24380353F16D0FBB205897E3022CA16328D78F01"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\TrafficBudgetPolicyTest.kt",
+    "Hash": "F33AC700A734A05E03F4068332AD9B3D6C43DBCF1A57F661E64DD999E7C92DD2"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateDownloadPolicyTest.kt",
+    "Hash": "91EA7F6D84E81331C20DD57AD60EABB58156F673D11343E0AD0AA1B0AA5F2D6F"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateManagerTest.kt",
+    "Hash": "4584BF07C997853DF71DAA0CD093DB2AFAC51E3FDF65A6C0354747E81B7436CE"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateManagerVersionTest.kt",
+    "Hash": "BEF355D8195D199AC82883471C9E7753C76E0E41892F6B33E1A18F3449E5E527"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateNotificationPolicyTest.kt",
+    "Hash": "109B9D4A953EB4D45F410832966AA8253DE7E990671A74F7DD2EB0C6BEB11A91"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdatePolicyTest.kt",
+    "Hash": "22AF24460EE4A7A3001AD002A9919DE320C487B685EF840AC9E2DC7ACD36F01F"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdatePostInstallPolicyTest.kt",
+    "Hash": "D0571A9E6D0C5B058D51C2C1ECA7E20AC9FA66AD27C56025A2909D736C8AFF36"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateSchedulePolicyTest.kt",
+    "Hash": "9FF877A98560E1FC5049A3F07F670B03E33AEC7420967956377E2129269C0BED"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\UpdateWorkSchedulerTest.kt",
+    "Hash": "82BF5C46FFABFAFFA5CBE9023CFDC10BD78A4D9443686FF3F9AAF29B87911E05"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\network\\XhttpStreamUpRoundTripTest.kt",
+    "Hash": "39B21D5FDB5BF8E5F17C6266F8DB7A1969FA3C31614B6AEC80409004C96B60EC"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\service\\SubscriptionRefreshSchedulePolicyTest.kt",
+    "Hash": "4617D4F85304B7815C880CDDFA70652A29D23E672B53815ADAE781E1B8FA7A9F"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\subscription\\SubscriptionParserMigrationTest.kt",
+    "Hash": "0CEA0CC0AB2B326E7F3B743377B918B947597017EDCB45CB1AB177BD087D193C"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\sync\\CrossPlatformSyncTest.kt",
+    "Hash": "9164CC55F383184A2A463B7F74ECDE6B2D48C301C5A9C235053185643EA410C8"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\HapticFeedbackPolicyTest.kt",
+    "Hash": "36DF108098B90EE30CE32DF109D5C854C4CD27C06227C1EB9221A312AF51B98A"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\HapticStrengthTest.kt",
+    "Hash": "65F8ECE8DB277C0004C86D30E71051D88F71A421AA0C348A131BBF14AE2A0275"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassMaterialPolicyTest.kt",
+    "Hash": "69E71AF883847365DB4EE2F14B4D625B895078C49D4A306E9C546945B45730CF"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassRimPolicyTest.kt",
+    "Hash": "3F98AFA93F76A7EB5F43EA82B7D73841C7DED2B91BF48F143E7EA64E18640B18"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\LiquidGlassTiltPolicyTest.kt",
+    "Hash": "BD91B27EED66F362EAB4B48BB81A8FEC1F56C08E4B53D3A1B863459393C0FB46"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\LiquidInteractionPolicyTest.kt",
+    "Hash": "BA4D02E6CE3A3B0DCBBD5BD40FBD0F25080150920F458C4B0BA541046764CBCC"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\NetworkEdgeBurstPolicyTest.kt",
+    "Hash": "EE5ABB16B53BA1071ECE85212E1C9B1D119792BF278459A4FC5545105756B5B8"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\PingDiagnosticTextTest.kt",
+    "Hash": "186C6B415DAAA9159A800F00D1F4D2ED58A5CB51C3ED794C0E26720530551D19"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\components\\PingTimeoutInputTest.kt",
+    "Hash": "67E2A1DE65A103A3CA1AA3DCA25ADB93EC8D1062552EA775E0F8CD03D0A6393B"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\i18n\\CountFormattingTest.kt",
+    "Hash": "CF309B6B846E3B3E01503BE04BC28C7EE87C0E255950BA42F49C161C2A8BC202"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\i18n\\LogPresentationTest.kt",
+    "Hash": "EA0072C49A5A0AC6D6290898361A14566BC8FCEA8BBACE46003E9CFD274DEAD7"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\navigation\\BottomBarScrollPolicyTest.kt",
+    "Hash": "A4154825CDC2F4777067344669F482C76A590EF648293B09C94DC34F3C665959"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\screens\\SyncMotionPolicyTest.kt",
+    "Hash": "F3DA78F1946404AE3BDA24C49FCE41DF2F731621C5180B9F7DE7BD6E8AC15685"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\screens\\UpdateUiTextTest.kt",
+    "Hash": "4EB8E4EA2639A5F8FDDD81A7E3A814953AC4D47C693683D69A7E0680870AD133"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\theme\\BackgroundStyleModeTest.kt",
+    "Hash": "7BBB7500E3D225FC55236581652F5FE30D7CB21FF2BF38AE343CA6E819DC0F79"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\ui\\theme\\VisualStyleTest.kt",
+    "Hash": "DE18E96E6910D5C747927360AA8B138E3136AF1C5898415E2FF2C76F5E2A44F2"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\CustomAppIconManagerTest.kt",
+    "Hash": "0837C18BFAC2FAD95538248F18740044C560BF409DC45AEE2DEBE6AA13D64674"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\CustomAppIconPresetTest.kt",
+    "Hash": "8BBB731AE8EBCFA2E7AC6935D39B752E05E4BEB68A33838C02D13C83ED8DAEA6"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\CustomIconShapeTest.kt",
+    "Hash": "4221F0FD30A3E833C4AD286A3E91398EC89ED89FAC64968E7BF09451E78B9B6A"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\LogSanitizerTest.kt",
+    "Hash": "75B7A73FD5C480A462C68A11C4BE0835DB1B2674EBC4BB2C06B6EC212A5541DA"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\NimboBrandingTest.kt",
+    "Hash": "F2B25AE8CD7A6A1A324A40E1C24587B948C526AE2B5F01AB4B4CFAA311F389DA"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\NoticePlaceholderServerTest.kt",
+    "Hash": "4C7CC41CE26227679A1D09D5BCF3D7E5D643BD7AD395A5CE7ACE544A18E781F7"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\RotatingLogStoreTest.kt",
+    "Hash": "A991FA0CE5379A6630E130AE9066ADED45FD0A979A818875974D3953D4685F47"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\ServerPolicyManagerTest.kt",
+    "Hash": "92941DDEFA61B8C8246BB6F9C26606B8EFB4D97CC74A6A24ACA044A4C6EDB750"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\SubscriptionRequestIdentityTest.kt",
+    "Hash": "1B5661C46C45C700859D6366329764EB0B2CD1CD604412C452C0E955DE15B108"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\TrafficHistoryTest.kt",
+    "Hash": "7CBE68FC6EE5327D6644E489274E0FC8EE466E826BEEE878EA4BDB1D0493BE14"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\utils\\XrayVersionFormatterTest.kt",
+    "Hash": "0B7CE0067DC2425536DC1DCC188484988C4397F40AEE2A3ECFAB837CAE83D923"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\AutoSelectionPolicyTest.kt",
+    "Hash": "BDFBA0C0B0D321CB2F1A5349C6B27C1F8A0419291B5E79B0CE5C965E486D83C5"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\AutoSelectionVerifiedOrderTest.kt",
+    "Hash": "2686F6EF8C4D54CC91AA47FEFA19B1060604D56DD538811BED4170723101FDD9"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\ConnectionAttemptPolicyTest.kt",
+    "Hash": "44A925F8D57643D1D66BC657A798D38BFEC897D8DEC3B83D2A01BA870A69AF66"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\ConnectionFailureClassifierTest.kt",
+    "Hash": "E08FEE2BA6FB71E381514EE7D528E7FCBF10C711276BF9663917A5CF72E1D04D"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\HealthProxyRouteTest.kt",
+    "Hash": "2BE0735BBB97A86495BF43033FA325B3A1667A93D785AFC42D0A324E6D7E4FCF"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\LocalProxyConfigTest.kt",
+    "Hash": "48FA93B0DAFB10E475E4A2C50093B9EBF2EF7E7FE02545E905625029FC089F30"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\RoutingProfileRulesTest.kt",
+    "Hash": "07520FCFC94F6326A444BA60143F3D70292B05C6955E115FBC4A4FFEE5BB65EA"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\RoutingRuntimePolicyTest.kt",
+    "Hash": "449D4DB2DC5EE321596364016399AC6DF78EC83C15F875573470044C562B01CF"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\TunnelHealthPolicyTest.kt",
+    "Hash": "2EB16FCA3B73AC08EB882D12BDA1B96C6BDE26522F7EA79340E01D33E316DE33"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\VpnRecoveryPolicyTest.kt",
+    "Hash": "A5148442D54494C3887A8DB27F525E9C3C894288F8F03D7F06A6FBE34640D63B"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\VpnTunPolicyTest.kt",
+    "Hash": "5743499EE1103A653CD021ADDA0AF4E4624B55C69286828427747784639C3594"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\XrayCoreProtocolTest.kt",
+    "Hash": "98F3E4C65DB8D57E50AB562864B87B8ADAB6620AC22C84B529887A21D8A0102E"
+  },
+  {
+    "Path": "app\\src\\test\\java\\com\\danila\\nimbo\\vpn\\XrayXhttpOutboundTest.kt",
+    "Hash": "02012F087163A44BCE03816F437EC500A332D241CAC2E9DB341ECF7B442CEC39"
+  }
+]

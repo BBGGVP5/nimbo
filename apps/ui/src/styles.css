@@ -12861,3 +12861,361 @@ body[data-ui-style="manga"] .connection-toggle-switch[data-on="true"] span {
   transform: translateX(16px);
   background: var(--manga-ink);
 }
+
+/* ------------------------------------------------------------------ */
+/* Updates                                                             */
+/* ------------------------------------------------------------------ */
+
+.upd-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--color-accent) 11%, transparent), transparent 62%),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-text) 7%, transparent) 1px, transparent 0) 0 0 / 10px 10px,
+    var(--color-card);
+  box-shadow: 0 18px 42px -30px color-mix(in srgb, var(--color-accent) 46%, transparent);
+}
+
+.upd-hero-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.upd-eyebrow {
+  flex: 1;
+  min-width: 0;
+  padding-top: 5px;
+  color: var(--color-text-faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .17em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  animation: upd-fade-in-up 320ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.upd-seal {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--color-status-connected);
+  clip-path: polygon(50.00% 0.00%, 60.35% 11.36%, 75.00% 6.70%, 78.28% 21.72%, 93.30% 25.00%, 88.64% 39.65%, 100.00% 50.00%, 88.64% 60.35%, 93.30% 75.00%, 78.28% 78.28%, 75.00% 93.30%, 60.35% 88.64%, 50.00% 100.00%, 39.65% 88.64%, 25.00% 93.30%, 21.72% 78.28%, 6.70% 75.00%, 11.36% 60.35%, 0.00% 50.00%, 11.36% 39.65%, 6.70% 25.00%, 21.72% 21.72%, 25.00% 6.70%, 39.65% 11.36%);
+}
+
+.upd-seal svg,
+.upd-seal-spinner {
+  width: 28px;
+  height: 28px;
+  animation: upd-seal-in 320ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.upd-seal svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upd-seal-checking {
+  background: var(--color-accent);
+}
+
+.upd-seal-available {
+  background: var(--color-accent);
+}
+
+.upd-seal-error {
+  background: var(--color-status-error);
+}
+
+.upd-seal-spinner {
+  border: 2.5px solid rgba(255, 255, 255, .32);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: upd-spin 1s linear infinite;
+}
+
+.upd-version {
+  display: flex;
+  align-items: center;
+  margin: 24px 0 2px;
+  color: var(--color-text);
+  font-size: clamp(56px, 6.4vw, 82px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.upd-digit {
+  display: inline-block;
+  height: 1.02em;
+  overflow: hidden;
+  line-height: 1.02em;
+}
+
+.upd-digit > span {
+  display: block;
+  animation: upd-roll 420ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.upd-punct {
+  display: inline-block;
+  opacity: .92;
+}
+
+.upd-subtitle {
+  margin: 4px 0 0;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  line-height: 1.45;
+  animation: upd-fade-in-up 340ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.upd-hero-error .upd-subtitle {
+  color: var(--color-status-error);
+}
+
+.upd-cta {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-accent);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  cursor: pointer;
+  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--color-accent) 82%, transparent);
+  transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
+}
+
+.upd-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.upd-cta:active:not(:disabled) {
+  transform: scale(.975);
+}
+
+.upd-cta:disabled {
+  cursor: default;
+  opacity: .62;
+}
+
+.upd-cta svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upd-cta.is-busy svg {
+  animation: upd-spin 900ms linear infinite;
+}
+
+.upd-trailing {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.upd-card {
+  padding: 18px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-card);
+}
+
+.upd-label {
+  display: block;
+  color: var(--color-text-faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.upd-notes h3 {
+  margin: 6px 0 8px;
+  color: var(--color-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+.upd-notes .update-release-notes {
+  max-height: 240px;
+  margin-top: 0;
+}
+
+.upd-notes .update-release-notes p > span {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.upd-notes .update-center-facts {
+  margin-top: 10px;
+}
+
+.upd-release-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.upd-release-link:hover {
+  color: var(--color-accent-bright);
+}
+
+.upd-options {
+  display: grid;
+  gap: 0;
+}
+
+.upd-options > .upd-label {
+  margin-bottom: 4px;
+}
+
+.upd-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 0;
+}
+
+.upd-option-title {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+.upd-option-description {
+  margin-top: 2px;
+  color: var(--color-text-faint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.upd-divider {
+  height: 1px;
+  background: var(--color-settings-divider);
+}
+
+.upd-channel-row {
+  padding-bottom: 4px;
+}
+
+.upd-channel-pills {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.upd-channel-pills button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  color: var(--color-text-dim);
+  background: var(--ui-control-bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.upd-channel-pills button.is-selected {
+  border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .upd-channel-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .upd-channel-pills {
+    margin-top: 10px;
+  }
+
+  .upd-channel-pills button {
+    flex: 1;
+  }
+}
+
+.upd-progress {
+  display: grid;
+  gap: 11px;
+}
+
+.upd-footer {
+  display: grid;
+  gap: 3px;
+  margin-top: 16px;
+  padding-bottom: 6px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  text-align: center;
+}
+
+@keyframes upd-roll {
+  from { transform: translateY(105%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes upd-fade-in-up {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes upd-seal-in {
+  from { transform: scale(.55); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes upd-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upd-digit > span,
+  .upd-eyebrow,
+  .upd-subtitle,
+  .upd-seal svg,
+  .upd-seal-spinner,
+  .upd-cta.is-busy svg {
+    animation: none;
+  }
+}
+

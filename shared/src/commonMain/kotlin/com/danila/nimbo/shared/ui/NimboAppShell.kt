@@ -177,6 +177,8 @@ data class NimboUiState(
     val updateChannel: String = ReleaseDefaults.UPDATE_CHANNEL,
     /** Сообщать ли о новой сборке уведомлением. */
     val updateNotify: Boolean = true,
+    /** Показывать ли блок «Что нового» на экране обновлений. */
+    val updateShowNotes: Boolean = true,
     /** Итог последней проверки для подписи под кнопкой. */
     val updateStatus: String = "",
     /** Ход загрузки файла сборки: проценты или итог. */
