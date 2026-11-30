@@ -21,6 +21,7 @@ pub mod logging;
 pub mod mihomo_proxy;
 pub mod mihomo_runtime;
 pub mod network_check;
+pub mod news;
 pub mod on_demand;
 pub mod platform;
 pub mod recovery_policy;

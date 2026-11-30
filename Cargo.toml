@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "apps/desktop",
     "apps/installer/src-tauri",
     "apps/service",
     "apps/ui/src-tauri",
@@ -48,3 +49,8 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
+
+[patch.crates-io]
+# wgpu 30 + egui_kittest snapshots: gpu-allocator 0.28 must use the same
+# windows crate release as wgpu-hal (0.62) or the DX12 types do not unify.
+gpu-allocator = { path = "tools/vendor/gpu-allocator" }

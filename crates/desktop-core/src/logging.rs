@@ -65,6 +65,9 @@ impl<'a> MakeWriter<'a> for AppLogFactory {
 }
 
 pub fn app_log_path() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("NIMBO_DATA_DIR") {
+        return Some(PathBuf::from(dir).join("logs").join("nimbo.log"));
+    }
     dirs::data_dir().map(|base| base.join("Nimbo").join("logs").join("nimbo.log"))
 }
 
@@ -83,7 +86,9 @@ pub fn init() {
     let _ = rotate_if_needed(&path);
 
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        EnvFilter::new("warn,nimbo_ui=info,nimbo_subscription=info,nimbo_device=info")
+        EnvFilter::new(
+            "warn,nimbo_ui=info,nimbo_desktop=info,nimbo_desktop_core=info,nimbo_subscription=info,nimbo_device=info",
+        )
     });
     let factory = AppLogFactory {
         path,

@@ -1,0 +1,39 @@
+[package]
+name = "nimbo-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.95"
+authors.workspace = true
+license.workspace = true
+description = "Nimbo desktop shell (Rust + egui, no webview)"
+
+[[bin]]
+name = "nimbo-desktop"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+nimbo-desktop-core.workspace = true
+nimbo-mihomo.workspace = true
+nimbo-subscription.workspace = true
+eframe = { version = "0.37", features = ["persistence"] }
+egui = "0.37"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+png = "0.17"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.24", default-features = false }
+winreg = "0.55"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", features = ["snapshot", "wgpu"] }

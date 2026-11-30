@@ -898,6 +898,9 @@ fn replace_file(source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 fn storage_path() -> anyhow::Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("NIMBO_DATA_DIR") {
+        return Ok(PathBuf::from(dir).join(STORAGE_FILE));
+    }
     let base = dirs::data_dir().ok_or_else(|| anyhow::anyhow!("APPDATA not available"))?;
     Ok(base.join("Nimbo").join(STORAGE_FILE))
 }
