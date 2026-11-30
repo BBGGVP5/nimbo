@@ -12,8 +12,9 @@ use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeM
 
 use crate::i18n::Lang;
 use crate::model::{
-    self, Action, AppView, ConnState, CorePref, NewsRow, Screen, ServerRow, StatusView,
-    SubscriptionRow, TrafficView,
+    self, Action, AppRuleRow, AppView, AppsFilter, ConnState, CorePref, InstalledAppRow,
+    ModuleRow, NewsRow, NotificationKind, NotificationRow, RoutingRow, Screen, ServerRow,
+    StatsRange, StatsTab, StatsView, StatusView, SubscriptionRow, SyncDeviceRow,
 };
 use crate::screens;
 use crate::theme::{self, Theme, ThemeOptions};
@@ -101,6 +102,164 @@ fn populated(view: &mut AppView) {
             expire: None,
         },
     ];
+    view.routing = vec![
+        RoutingRow {
+            id: "global".into(),
+            name: "Глобальный".into(),
+            description: "Весь трафик через VPN".into(),
+            builtin: true,
+            rules: 1,
+            action: "block-proxy-direct".into(),
+            strategy: "AsIs".into(),
+            active: true,
+        },
+        RoutingRow {
+            id: "lan".into(),
+            name: "Обход LAN".into(),
+            description: "Локальные адреса напрямую".into(),
+            builtin: true,
+            rules: 8,
+            action: "block-proxy-direct".into(),
+            strategy: "AsIs".into(),
+            active: false,
+        },
+        RoutingRow {
+            id: "cn".into(),
+            name: "Китай".into(),
+            description: "Китайские сайты напрямую".into(),
+            builtin: true,
+            rules: 9,
+            action: "block-proxy-direct".into(),
+            strategy: "IPIfNonMatch".into(),
+            active: false,
+        },
+    ];
+    view.routing_active = "global".into();
+    view.modules = vec![
+        ModuleRow {
+            id: "module-block".into(),
+            name: "Блокировка рекламы".into(),
+            enabled: true,
+            rules: 12,
+            text: "domain:doubleclick.net,block\ndomain:googlesyndication.com,block".into(),
+        },
+        ModuleRow {
+            id: "module-lan".into(),
+            name: "Локальная сеть".into(),
+            enabled: false,
+            rules: 4,
+            text: "ip-cidr:192.168.0.0/16,direct".into(),
+        },
+    ];
+    view.app_rules = vec![
+        AppRuleRow {
+            id: "app-1".into(),
+            name: "Telegram".into(),
+            path: "C:\\Program Files\\Telegram\\Telegram.exe".into(),
+            proxy: true,
+            enabled: true,
+        },
+        AppRuleRow {
+            id: "app-2".into(),
+            name: "Steam".into(),
+            path: "C:\\Program Files (x86)\\Steam\\steam.exe".into(),
+            proxy: false,
+            enabled: true,
+        },
+    ];
+    view.installed_apps = vec![
+        InstalledAppRow {
+            name: "64Gram Desktop".into(),
+            path: "C:\\Program Files\\64Gram\\64Gram.exe".into(),
+        },
+        InstalledAppRow {
+            name: "Firefox".into(),
+            path: "C:\\Program Files\\Mozilla Firefox\\firefox.exe".into(),
+        },
+        InstalledAppRow {
+            name: "Discord".into(),
+            path: "C:\\Users\\Danila\\AppData\\Local\\Discord\\Discord.exe".into(),
+        },
+    ];
+    view.apps_filter = AppsFilter::All;
+    view.stats = StatsView {
+        connected: true,
+        session_up: 84_000_000,
+        session_down: 640_000_000,
+        month_up: 1_100_000_000,
+        month_down: 9_300_000_000,
+        all_up: 4_200_000_000,
+        all_down: 28_400_000_000,
+        proxy_up: 64_000_000,
+        proxy_down: 520_000_000,
+        direct_up: 20_000_000,
+        direct_down: 120_000_000,
+        tcp: 37,
+        udp: 12,
+        up_bps: 1_450_000.0,
+        down_bps: 12_800_000.0,
+        month_period: "Ноябрь 2026".into(),
+        connections: vec![
+            model::ConnectionRow {
+                protocol: "tcp".into(),
+                source: "192.168.1.4:52144".into(),
+                destination: "api.telegram.org:443".into(),
+                route: "proxy".into(),
+                process: "Telegram".into(),
+            },
+            model::ConnectionRow {
+                protocol: "udp".into(),
+                source: "192.168.1.4:53601".into(),
+                destination: "1.1.1.1:53".into(),
+                route: "direct".into(),
+                process: "xray".into(),
+            },
+        ],
+        logs: vec![model::LogRow {
+            source: "xray".into(),
+            level: "info".into(),
+            time: "18:42:05".into(),
+            message: "accepted tcp:api.telegram.org:443".into(),
+        }],
+    };
+    view.stats_tab = StatsTab::Traffic;
+    view.stats_range = StatsRange::Session;
+    view.notifications = vec![
+        NotificationRow {
+            seq: 1,
+            kind: NotificationKind::Update.key().into(),
+            title: "Настройки сохранены.".into(),
+            at_ms: NOW_MILLIS - 4 * 86_400_000,
+        },
+        NotificationRow {
+            seq: 2,
+            kind: NotificationKind::Update.key().into(),
+            title: "Установлена последняя версия.".into(),
+            at_ms: NOW_MILLIS - 5 * 86_400_000,
+        },
+        NotificationRow {
+            seq: 3,
+            kind: NotificationKind::Ready.key().into(),
+            title: "Подписка обновлена: 90 серверов.".into(),
+            at_ms: NOW_MILLIS - 9 * 86_400_000,
+        },
+        NotificationRow {
+            seq: 4,
+            kind: NotificationKind::Error.key().into(),
+            title: "Не удалось подключиться к серверу.".into(),
+            at_ms: NOW_MILLIS - 12 * 86_400_000,
+        },
+    ];
+    view.sync_devices = vec![SyncDeviceRow {
+        id: "device-1".into(),
+        name: "Google Pixel 9 Pro XL".into(),
+        platform: "Android".into(),
+        os_name: "Android".into(),
+        last_seen_ms: NOW_MILLIS - 2 * 3_600_000,
+        auto_sync: true,
+        subscriptions: 2,
+    }];
+    view.sync_expanded = Some("device-1".into());
 }
 
 fn connected(view: &mut AppView) {
@@ -116,17 +275,6 @@ fn connected(view: &mut AppView) {
         error: None,
         mode: ConnectionMode::Tun,
         socks_port: 20_805,
-    };
-    view.traffic = TrafficView {
-        available: true,
-        up_bps: 1_450_000.0,
-        down_bps: 12_800_000.0,
-        session_up: 84_000_000,
-        session_down: 640_000_000,
-        all_time_up: 4_200_000_000,
-        all_time_down: 28_400_000_000,
-        monthly_up: 1_100_000_000,
-        monthly_down: 9_300_000_000,
     };
 }
 
@@ -218,6 +366,25 @@ fn snapshot(name: &str, fixture: Fixture) {
     harness.snapshot(name);
 }
 
+/// Full-window snapshot: title bar, sidebar, breadcrumb and page together.
+fn shell_snapshot(name: &str, fixture: Fixture) {
+    let snaps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1244.0, 820.0))
+        .with_accessibility_check(false)
+        .with_options(egui_kittest::SnapshotOptions::default().output_path(snaps))
+        .with_context_setup(theme::install_fonts)
+        .build_ui_state(
+            |ui, state| {
+                theme::apply(ui.ctx(), &state.theme);
+                crate::app::shell_ui(ui, &mut state.view, &mut state.actions);
+            },
+            fixture,
+        );
+    harness.run();
+    harness.snapshot(name);
+}
+
 fn fixture(mode: ThemeMode, lang: Lang, screen: Screen, seasonal: bool) -> Fixture {
     let theme = theme(mode, seasonal);
     let mut view = base_view(theme.clone(), lang);
@@ -258,16 +425,80 @@ fn desktop_servers_empty() {
 }
 
 #[test]
-fn desktop_subscriptions_list() {
-    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Subscriptions, false);
+fn desktop_profiles_list() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Profiles, false);
     populated(&mut f.view);
-    snapshot("desktop_subscriptions_list", f);
+    snapshot("desktop_profiles_list", f);
 }
 
 #[test]
-fn desktop_subscriptions_empty() {
-    let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Subscriptions, false);
-    snapshot("desktop_subscriptions_empty", f);
+fn desktop_profiles_empty() {
+    let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Profiles, false);
+    snapshot("desktop_profiles_empty", f);
+}
+
+#[test]
+fn desktop_statistics_traffic() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
+    populated(&mut f.view);
+    snapshot("desktop_statistics_traffic", f);
+}
+
+#[test]
+fn desktop_statistics_connections() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
+    populated(&mut f.view);
+    f.view.stats_tab = StatsTab::Connections;
+    f.view.stats_range = StatsRange::Month;
+    snapshot("desktop_statistics_connections", f);
+}
+
+#[test]
+fn desktop_routing_profiles() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Routing, false);
+    populated(&mut f.view);
+    f.view.settings.ad_blocking = false;
+    snapshot("desktop_routing_profiles", f);
+}
+
+#[test]
+fn desktop_modules_list() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Modules, false);
+    populated(&mut f.view);
+    snapshot("desktop_modules_list", f);
+}
+
+#[test]
+fn desktop_modules_empty() {
+    let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Modules, false);
+    snapshot("desktop_modules_empty", f);
+}
+
+#[test]
+fn desktop_applications_rules() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Applications, false);
+    populated(&mut f.view);
+    snapshot("desktop_applications_rules", f);
+}
+
+#[test]
+fn desktop_notifications_history() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Notifications, false);
+    populated(&mut f.view);
+    snapshot("desktop_notifications_history", f);
+}
+
+#[test]
+fn desktop_sync_devices() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Sync, false);
+    populated(&mut f.view);
+    snapshot("desktop_sync_devices", f);
+}
+
+#[test]
+fn desktop_sync_empty() {
+    let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Sync, false);
+    snapshot("desktop_sync_empty", f);
 }
 
 #[test]
@@ -405,6 +636,91 @@ fn state_round_trip_honours_data_dir() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn shell_fixture(screen: Screen, seasonal: bool) -> Fixture {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, screen, seasonal);
+    populated(&mut f.view);
+    if screen == Screen::Home {
+        // The reference Home is disconnected but still has a selected server.
+        f.view.status.state = ConnState::Disconnected;
+        f.view.status.server_name = Some(f.view.servers[0].name.clone());
+    }
+    f
+}
+
+#[test]
+fn desktop_shell_home() {
+    shell_snapshot("desktop_shell_home", shell_fixture(Screen::Home, false));
+}
+
+#[test]
+fn desktop_shell_profiles() {
+    shell_snapshot(
+        "desktop_shell_profiles",
+        shell_fixture(Screen::Profiles, false),
+    );
+}
+
+#[test]
+fn desktop_shell_statistics() {
+    shell_snapshot(
+        "desktop_shell_statistics",
+        shell_fixture(Screen::Statistics, false),
+    );
+}
+
+#[test]
+fn desktop_shell_routing() {
+    shell_snapshot(
+        "desktop_shell_routing",
+        shell_fixture(Screen::Routing, false),
+    );
+}
+
+#[test]
+fn desktop_shell_modules() {
+    shell_snapshot(
+        "desktop_shell_modules",
+        shell_fixture(Screen::Modules, false),
+    );
+}
+
+#[test]
+fn desktop_shell_applications() {
+    shell_snapshot(
+        "desktop_shell_applications",
+        shell_fixture(Screen::Applications, false),
+    );
+}
+
+#[test]
+fn desktop_shell_notifications() {
+    shell_snapshot(
+        "desktop_shell_notifications",
+        shell_fixture(Screen::Notifications, false),
+    );
+}
+
+#[test]
+fn desktop_shell_sync() {
+    shell_snapshot("desktop_shell_sync", shell_fixture(Screen::Sync, false));
+}
+
+#[test]
+fn desktop_shell_settings() {
+    shell_snapshot(
+        "desktop_shell_settings",
+        shell_fixture(Screen::Settings, false),
+    );
+}
+
+#[test]
+fn desktop_shell_home_new_year() {
+    shell_snapshot(
+        "desktop_shell_home_new_year",
+        shell_fixture(Screen::Home, true),
+    );
+}
+
 /// Unused in the default test run; kept so snapshot output can be regenerated
 /// from a single test with `UPDATE_SNAPSHOTS=1`.
 #[allow(dead_code)]
@@ -413,12 +729,31 @@ fn all_snapshots() {
     desktop_home_empty();
     desktop_servers_list();
     desktop_servers_empty();
-    desktop_subscriptions_list();
-    desktop_subscriptions_empty();
+    desktop_profiles_list();
+    desktop_profiles_empty();
+    desktop_statistics_traffic();
+    desktop_statistics_connections();
+    desktop_routing_profiles();
+    desktop_modules_list();
+    desktop_modules_empty();
+    desktop_applications_rules();
+    desktop_notifications_history();
+    desktop_sync_devices();
+    desktop_sync_empty();
     desktop_settings_dark();
     desktop_settings_light();
     desktop_about_news();
     desktop_about_offline();
     desktop_home_new_year();
     desktop_settings_new_year();
+    desktop_shell_home();
+    desktop_shell_profiles();
+    desktop_shell_statistics();
+    desktop_shell_routing();
+    desktop_shell_modules();
+    desktop_shell_applications();
+    desktop_shell_notifications();
+    desktop_shell_sync();
+    desktop_shell_settings();
+    desktop_shell_home_new_year();
 }

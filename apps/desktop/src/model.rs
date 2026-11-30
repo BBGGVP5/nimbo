@@ -12,36 +12,94 @@ use crate::theme::Theme;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Home,
+    Profiles,
     Servers,
-    Subscriptions,
+    Statistics,
+    Routing,
+    Modules,
+    Applications,
+    Notifications,
+    Sync,
     Settings,
     About,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 5] = [
+    /// The nine destinations of the wide sidebar, in design order.
+    #[cfg(test)]
+    pub const ALL: [Screen; 11] = [
         Screen::Home,
+        Screen::Profiles,
         Screen::Servers,
-        Screen::Subscriptions,
+        Screen::Statistics,
+        Screen::Routing,
+        Screen::Modules,
+        Screen::Applications,
+        Screen::Notifications,
+        Screen::Sync,
         Screen::Settings,
         Screen::About,
+    ];
+
+    pub const NAV: [Screen; 9] = [
+        Screen::Home,
+        Screen::Profiles,
+        Screen::Statistics,
+        Screen::Routing,
+        Screen::Modules,
+        Screen::Applications,
+        Screen::Notifications,
+        Screen::Sync,
+        Screen::Settings,
     ];
 
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
             Screen::Home => lang.tr("Главная", "Home"),
+            Screen::Profiles => lang.tr("Профили", "Profiles"),
             Screen::Servers => lang.tr("Серверы", "Servers"),
-            Screen::Subscriptions => lang.tr("Подписки", "Subscriptions"),
+            Screen::Statistics => lang.tr("Статистика", "Statistics"),
+            Screen::Routing => lang.tr("Маршрутизация", "Routing"),
+            Screen::Modules => lang.tr("Модули", "Modules"),
+            Screen::Applications => lang.tr("По приложениям", "Per app"),
+            Screen::Notifications => lang.tr("Уведомления", "Notifications"),
+            Screen::Sync => lang.tr("Синхронизация", "Sync"),
             Screen::Settings => lang.tr("Настройки", "Settings"),
             Screen::About => lang.tr("О программе", "About"),
         }
     }
 
+    /// Sidebar entry that stays selected while this screen is open.
+    pub fn nav_parent(self) -> Screen {
+        match self {
+            Screen::Servers => Screen::Profiles,
+            Screen::About => Screen::Settings,
+            other => other,
+        }
+    }
+
+    pub fn is_utility(self) -> bool {
+        matches!(
+            self,
+            Screen::Modules | Screen::Applications | Screen::Notifications
+        )
+    }
+
+    pub fn has_sidebar_divider_before(self) -> bool {
+        matches!(self, Screen::Routing | Screen::Sync)
+    }
+
     pub fn route(self) -> &'static str {
         match self {
             Screen::Home => "home",
+            Screen::Profiles => "profiles",
             Screen::Servers => "servers",
-            Screen::Subscriptions => "subscriptions",
+            Screen::Statistics => "statistics",
+            Screen::Routing => "routing",
+            Screen::Modules => "modules",
+            Screen::Applications => "applications",
+            Screen::Notifications => "notifications",
+            Screen::Sync => "sync",
             Screen::Settings => "settings",
             Screen::About => "about",
         }
@@ -50,8 +108,14 @@ impl Screen {
     pub fn from_route(route: &str) -> Option<Self> {
         match route {
             "home" => Some(Screen::Home),
+            "profiles" | "subscriptions" => Some(Screen::Profiles),
             "servers" => Some(Screen::Servers),
-            "subscriptions" => Some(Screen::Subscriptions),
+            "statistics" => Some(Screen::Statistics),
+            "routing" => Some(Screen::Routing),
+            "modules" => Some(Screen::Modules),
+            "applications" | "apps" => Some(Screen::Applications),
+            "notifications" => Some(Screen::Notifications),
+            "sync" => Some(Screen::Sync),
             "settings" => Some(Screen::Settings),
             "about" => Some(Screen::About),
             _ => None,
@@ -82,6 +146,37 @@ pub struct StatusView {
 }
 
 impl StatusView {
+    /// Short "ping · uptime" suffix shared by the statistics header.
+    pub fn session_summary(&self, lang: Lang) -> Option<String> {
+        if self.state != ConnState::Connected {
+            return None;
+        }
+        let mut parts = Vec::new();
+        if let Some(ms) = self.ping_ms {
+            parts.push(format!("{ms} {}", lang.tr("мс", "ms")));
+        }
+        if let Some(seconds) = self.uptime_secs {
+            parts.push(if lang.is_ru() {
+                format!("сессия {}", crate::format::uptime(seconds))
+            } else {
+                let hours = seconds / 3600;
+                let minutes = (seconds % 3600) / 60;
+                if hours > 0 {
+                    format!("session {hours}h {minutes:02}m")
+                } else {
+                    format!("session {minutes}m")
+                }
+            });
+        }
+        if parts.is_empty() {
+            None
+        } else {
+            Some(parts.join(" · "))
+        }
+    }
+}
+
+impl StatusView {
     pub fn empty(mode: ConnectionMode) -> Self {
         Self {
             state: ConnState::Disconnected,
@@ -99,25 +194,12 @@ impl StatusView {
 
     pub fn state_label(&self, lang: Lang) -> &'static str {
         match self.state {
-            ConnState::Disconnected => lang.tr("Не подключено", "Disconnected"),
+            ConnState::Disconnected => lang.tr("Отключено", "Disconnected"),
             ConnState::Connecting => lang.tr("Подключение…", "Connecting…"),
             ConnState::Connected => lang.tr("Подключено", "Connected"),
             ConnState::Error => lang.tr("Ошибка", "Error"),
         }
     }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct TrafficView {
-    pub available: bool,
-    pub up_bps: f64,
-    pub down_bps: f64,
-    pub session_up: u64,
-    pub session_down: u64,
-    pub all_time_up: u64,
-    pub all_time_down: u64,
-    pub monthly_up: u64,
-    pub monthly_down: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,6 +233,253 @@ pub struct SubscriptionRow {
     pub used_bytes: Option<u64>,
     pub total_bytes: Option<u64>,
     pub expire: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoutingRow {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub builtin: bool,
+    pub rules: u32,
+    pub action: String,
+    pub strategy: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleRow {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub rules: usize,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppRuleRow {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub proxy: bool,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledAppRow {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppsFilter {
+    All,
+    Enabled,
+    Disabled,
+    FromSubscription,
+}
+
+impl AppsFilter {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            AppsFilter::All => lang.tr("Все", "All"),
+            AppsFilter::Enabled => lang.tr("Включённые", "Enabled"),
+            AppsFilter::Disabled => lang.tr("Выключенные", "Disabled"),
+            AppsFilter::FromSubscription => lang.tr("Из подписки", "From subscription"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppsSort {
+    Default,
+    Name,
+}
+
+impl AppsSort {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            AppsSort::Default => lang.tr("По умолчанию", "Default"),
+            AppsSort::Name => lang.tr("По имени", "By name"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatsTab {
+    Traffic,
+    Connections,
+    Logs,
+}
+
+impl StatsTab {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            StatsTab::Traffic => lang.tr("Статистика", "Statistics"),
+            StatsTab::Connections => lang.tr("Соединения", "Connections"),
+            StatsTab::Logs => lang.tr("Логи", "Logs"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatsRange {
+    Session,
+    Month,
+    AllTime,
+}
+
+impl StatsRange {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            StatsRange::Session => lang.tr("Текущая сессия", "Current session"),
+            StatsRange::Month => lang.tr("Текущий месяц", "Current month"),
+            StatsRange::AllTime => lang.tr("За всё время", "All time"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectionRow {
+    pub protocol: String,
+    pub source: String,
+    pub destination: String,
+    pub route: String,
+    pub process: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogRow {
+    pub source: String,
+    pub level: String,
+    pub time: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StatsView {
+    pub connected: bool,
+    pub session_up: u64,
+    pub session_down: u64,
+    pub month_up: u64,
+    pub month_down: u64,
+    pub all_up: u64,
+    pub all_down: u64,
+    pub proxy_up: u64,
+    pub proxy_down: u64,
+    pub direct_up: u64,
+    pub direct_down: u64,
+    pub tcp: u64,
+    pub udp: u64,
+    pub up_bps: f64,
+    pub down_bps: f64,
+    pub month_period: String,
+    pub connections: Vec<ConnectionRow>,
+    pub logs: Vec<LogRow>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotificationKind {
+    Update,
+    Ready,
+    Error,
+    Activity,
+}
+
+impl NotificationKind {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            NotificationKind::Update => lang.tr("обновление", "update"),
+            NotificationKind::Ready => lang.tr("готово", "ready"),
+            NotificationKind::Error => lang.tr("ошибка", "error"),
+            NotificationKind::Activity => lang.tr("активность", "activity"),
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            NotificationKind::Update => "update",
+            NotificationKind::Ready => "ready",
+            NotificationKind::Error => "error",
+            NotificationKind::Activity => "activity",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "update" => NotificationKind::Update,
+            "ready" => NotificationKind::Ready,
+            "error" => NotificationKind::Error,
+            _ => NotificationKind::Activity,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NotificationRow {
+    #[serde(default)]
+    pub seq: u64,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub at_ms: u64,
+}
+
+impl NotificationRow {
+    pub fn kind(&self) -> NotificationKind {
+        NotificationKind::from_key(&self.kind)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotifFilter {
+    All,
+    Errors,
+    Updates,
+    Ready,
+    Activity,
+}
+
+impl NotifFilter {
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            NotifFilter::All => lang.tr("Все", "All"),
+            NotifFilter::Errors => lang.tr("Ошибки", "Errors"),
+            NotifFilter::Updates => lang.tr("Обновления", "Updates"),
+            NotifFilter::Ready => lang.tr("Готово", "Ready"),
+            NotifFilter::Activity => lang.tr("Активность", "Activity"),
+        }
+    }
+
+    pub fn matches(self, kind: NotificationKind) -> bool {
+        match self {
+            NotifFilter::All => true,
+            NotifFilter::Errors => kind == NotificationKind::Error,
+            NotifFilter::Updates => kind == NotificationKind::Update,
+            NotifFilter::Ready => kind == NotificationKind::Ready,
+            NotifFilter::Activity => kind == NotificationKind::Activity,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncDeviceRow {
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub os_name: String,
+    pub last_seen_ms: u64,
+    pub auto_sync: bool,
+    pub subscriptions: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleDraft {
+    pub id: String,
+    pub name: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,6 +591,7 @@ pub struct SettingsView {
     pub core: CorePref,
     pub connection_mode: ConnectionMode,
     pub kill_switch: bool,
+    pub ad_blocking: bool,
     pub auto_update: bool,
     pub update_interval_hours: u32,
     pub channel: nimbo_desktop_core::state::UpdateChannel,
@@ -275,6 +605,7 @@ pub struct SettingsView {
     pub helper_running: bool,
     pub tun_ready: bool,
     pub tun_message: String,
+    pub run_through_menu: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -358,21 +689,54 @@ pub enum Busy {
     Subscription,
 }
 
+/// Sub-pages reachable from the Settings hub. `None` means the hub itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsPage {
+    Connection,
+    Backup,
+    Network,
+    Appearance,
+    General,
+    Updates,
+}
+
 #[derive(Debug, Clone)]
 pub struct AppView {
     pub screen: Screen,
     pub lang: Lang,
     pub theme: Theme,
     pub status: StatusView,
-    pub traffic: TrafficView,
     pub servers: Vec<ServerRow>,
     pub subscriptions: Vec<SubscriptionRow>,
+    pub routing: Vec<RoutingRow>,
+    pub routing_active: String,
+    pub modules: Vec<ModuleRow>,
+    pub app_rules: Vec<AppRuleRow>,
+    pub installed_apps: Vec<InstalledAppRow>,
+    pub apps_query: String,
+    pub apps_filter: AppsFilter,
+    pub apps_sort: AppsSort,
+    pub apps_bypass: bool,
+    pub stats: StatsView,
+    pub stats_tab: StatsTab,
+    pub stats_range: StatsRange,
+    pub notifications: Vec<NotificationRow>,
+    pub notif_filter: NotifFilter,
+    pub sync_devices: Vec<SyncDeviceRow>,
+    pub sync_expanded: Option<String>,
+    pub sync_pair_code: Option<String>,
+    pub sync_pair_state: Option<String>,
+    pub module_draft: Option<ModuleDraft>,
     pub settings: SettingsView,
+    pub settings_page: Option<SettingsPage>,
+    pub settings_query: String,
+    pub settings_advanced: bool,
     pub about: AboutView,
     pub search: String,
     pub filter: ProtoFilter,
     pub sub_url: String,
     pub sub_error: Option<String>,
+    pub show_add_sub: bool,
     pub busy: Option<Busy>,
     pub toasts: Vec<Toast>,
     pub confirm_remove: Option<String>,
@@ -388,15 +752,37 @@ impl AppView {
             lang,
             theme,
             status: StatusView::empty(mode),
-            traffic: TrafficView::default(),
             servers: Vec::new(),
             subscriptions: Vec::new(),
+            routing: Vec::new(),
+            routing_active: String::new(),
+            modules: Vec::new(),
+            app_rules: Vec::new(),
+            installed_apps: Vec::new(),
+            apps_query: String::new(),
+            apps_filter: AppsFilter::All,
+            apps_sort: AppsSort::Default,
+            apps_bypass: true,
+            stats: StatsView::default(),
+            stats_tab: StatsTab::Traffic,
+            stats_range: StatsRange::Session,
+            notifications: Vec::new(),
+            notif_filter: NotifFilter::All,
+            sync_devices: Vec::new(),
+            sync_expanded: None,
+            sync_pair_code: None,
+            sync_pair_state: None,
+            module_draft: None,
             settings,
+            settings_page: None,
+            settings_query: String::new(),
+            settings_advanced: false,
             about: AboutView::default(),
             search: String::new(),
             filter: ProtoFilter::All,
             sub_url: String::new(),
             sub_error: None,
+            show_add_sub: false,
             busy: None,
             toasts: Vec::new(),
             confirm_remove: None,
@@ -408,6 +794,35 @@ impl AppView {
     pub fn active_server(&self) -> Option<&ServerRow> {
         let active_id = self.status.server_name.as_ref()?;
         self.servers.iter().find(|row| &row.name == active_id)
+    }
+
+    /// Subscription whose servers are currently shown on the Profiles detail.
+    pub fn active_subscription(&self) -> Option<&SubscriptionRow> {
+        let name = self.status.subscription_name.as_ref()?;
+        self.subscriptions.iter().find(|row| &row.name == name)
+    }
+
+    pub fn notification_count(&self, kind: NotificationKind) -> usize {
+        self.notifications
+            .iter()
+            .filter(|row| row.kind() == kind)
+            .count()
+    }
+
+    /// Push a notification row, newest first, capped at 60 entries.
+    pub fn notify(&mut self, kind: NotificationKind, title: impl Into<String>, at_ms: u64) {
+        self.toast_seq += 1;
+        let seq = self.toast_seq;
+        self.notifications.insert(
+            0,
+            NotificationRow {
+                seq,
+                kind: kind.key().to_owned(),
+                title: title.into(),
+                at_ms,
+            },
+        );
+        self.notifications.truncate(60);
     }
 
     pub fn push_toast(&mut self, text: impl Into<String>, kind: ToastKind) {
@@ -437,11 +852,11 @@ pub enum Action {
     RemoveSub(String),
     CancelRemove,
     AddSub(String),
-    SetSubInterval(String, Option<u32>),
     SetSubHome(String, bool),
     PatchPreferences(PrefsPatch),
     SetCore(CorePref),
     CheckUpdates,
+    ExportBackup,
     RefreshNews,
     OpenUrl(String),
     Copy(String),
@@ -449,6 +864,32 @@ pub enum Action {
     ConnectServer(String),
     ToggleTheme,
     InstallTun,
+    ActivateRouting(String),
+    DeleteRouting(String),
+    RefreshRouting,
+    ToggleAdBlocking(bool),
+    ToggleModule(String),
+    SaveModule(ModuleDraft),
+    DeleteModule(String),
+    ToggleAppRule(String),
+    RemoveAppRule(String),
+    SetAppsMode(bool),
+    PickApp,
+    AddAppFromList(String),
+    ExportAppRules,
+    ImportAppRules,
+    SetRunThroughMenu(bool),
+    NewModule,
+    EditModule(String),
+    CloseModuleEditor,
+    ClearNotifications,
+    DismissNotification(u64),
+    RefreshStats,
+    RefreshLogs,
+    ResetTraffic,
+    SyncStart,
+    SyncRemoveDevice(String),
+    SetSyncAuto(String, bool),
     Quit,
 }
 
@@ -460,6 +901,7 @@ pub enum PrefsPatch {
     Language(Language),
     ConnectionMode(ConnectionMode),
     KillSwitch(bool),
+    AdBlocking(bool),
     AutoUpdate(bool),
     UpdateInterval(u32),
     Channel(nimbo_desktop_core::state::UpdateChannel),
@@ -484,6 +926,7 @@ pub fn settings_from(
         core,
         connection_mode,
         kill_switch: preferences.connection_kill_switch,
+        ad_blocking: preferences.ad_blocking_enabled,
         auto_update: preferences.subscriptions_auto_update,
         update_interval_hours: preferences.subscriptions_update_interval_hours,
         channel: preferences.update_channel,
@@ -497,6 +940,7 @@ pub fn settings_from(
         helper_running: false,
         tun_ready: false,
         tun_message: String::new(),
+        run_through_menu: false,
     }
 }
 
@@ -512,6 +956,7 @@ pub fn apply_patch(preferences: &mut AppPreferences, patch: &PrefsPatch) {
         }
         PrefsPatch::Language(language) => preferences.language = *language,
         PrefsPatch::KillSwitch(enabled) => preferences.connection_kill_switch = *enabled,
+        PrefsPatch::AdBlocking(enabled) => preferences.ad_blocking_enabled = *enabled,
         PrefsPatch::AutoUpdate(enabled) => preferences.subscriptions_auto_update = *enabled,
         PrefsPatch::UpdateInterval(hours) => {
             preferences.subscriptions_update_interval_hours = *hours

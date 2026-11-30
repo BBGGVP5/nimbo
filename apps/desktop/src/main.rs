@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod flags;
 mod format;
 mod i18n;
 mod model;
@@ -36,6 +37,7 @@ fn main() -> eframe::Result<()> {
             .with_title("Nimbo")
             .with_inner_size([1180.0, 760.0])
             .with_min_inner_size([980.0, 640.0])
+            .with_decorations(false)
             .with_icon(Arc::new(platform::app_icon())),
         centered: true,
         persist_window: true,

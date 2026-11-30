@@ -1828,6 +1828,37 @@ pub fn export_app_proxy_rules_file(
     Ok(Some(path_to_string(path)))
 }
 
+/// Read `AppProxyRule` entries from a JSON file picked by the user.
+///
+/// Accepts either a bare array or the persisted `{ "app_proxy_rules": [...] }`
+/// shape so an exported Nimbo backup can be reused directly.
+pub fn import_app_proxy_rules_file() -> Result<Option<Vec<AppProxyRule>>, String> {
+    let Some(path) = platform_pick_app_rules_import_path()? else {
+        return Ok(None);
+    };
+    let data = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Не удалось прочитать файл правил приложений: {e}"))?;
+    let rules = parse_app_proxy_rules_json(&data)?;
+    Ok(Some(rules))
+}
+
+fn parse_app_proxy_rules_json(data: &str) -> Result<Vec<AppProxyRule>, String> {
+    if let Ok(rules) = serde_json::from_str::<Vec<AppProxyRule>>(data) {
+        return Ok(rules);
+    }
+    #[derive(Deserialize)]
+    struct Wrapper {
+        #[serde(default)]
+        app_proxy_rules: Vec<AppProxyRule>,
+    }
+    if let Ok(wrapper) = serde_json::from_str::<Wrapper>(data) {
+        if !wrapper.app_proxy_rules.is_empty() {
+            return Ok(wrapper.app_proxy_rules);
+        }
+    }
+    Err("Файл не содержит правил приложений Nimbo".into())
+}
+
 const CONFLICTING_PROCESS_NAMES: &[&str] = &[
     "Cloudflare WARP",
     "CloudflareWARP",
@@ -2584,6 +2615,48 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     } else {
         Some(PathBuf::from(selected))
     })
+}
+
+#[cfg(windows)]
+fn platform_pick_app_rules_import_path() -> Result<Option<PathBuf>, String> {
+    let script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Title = 'Импорт правил приложений'
+$dialog.Filter = 'JSON (*.json)|*.json|Все файлы (*.*)|*.*'
+$dialog.CheckFileExists = $true
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::Out.Write($dialog.FileName)
+}
+"#;
+
+    let output = hidden_output_command("powershell")
+        .arg("-NoProfile")
+        .arg("-ExecutionPolicy")
+        .arg("Bypass")
+        .arg("-STA")
+        .arg("-Command")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("Не удалось открыть импорт правил приложений: {e}"))?;
+
+    if !output.status.success() {
+        return Err("Не удалось открыть импорт правил приложений".into());
+    }
+
+    let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(if selected.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(selected))
+    })
+}
+
+#[cfg(not(windows))]
+fn platform_pick_app_rules_import_path() -> Result<Option<PathBuf>, String> {
+    Ok(None)
 }
 
 #[cfg(not(windows))]

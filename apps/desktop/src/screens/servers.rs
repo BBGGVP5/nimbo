@@ -135,7 +135,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                         )
                         .clicked()
                         {
-                            actions.push(Action::Navigate(crate::model::Screen::Subscriptions));
+                            actions.push(Action::Navigate(crate::model::Screen::Profiles));
                         }
                     });
                 }

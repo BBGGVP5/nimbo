@@ -7,10 +7,10 @@
 
 | Check | Result |
 |---|---|
-| `cargo test -p nimbo-desktop` | 33 passed (12 snapshot tests) |
+| `cargo test -p nimbo-desktop` | 54 passed (33 snapshot tests) |
 | `cargo clippy --workspace --all-targets --exclude nimbo-installer -- -D warnings` | clean |
 | `cargo build --release -p nimbo-desktop` | ok |
-| `target/release/nimbo-desktop.exe` | 23.81 MB (limit 40 MB) |
+| `target/release/nimbo-desktop.exe` | 25.06 MB (limit 40 MB) |
 | `cargo tree -p nimbo-desktop` | no `tauri`, no `wry`, no `webkit2gtk` |
 | Manual smoke | window opens, 90-server subscription loads, connect/disconnect works, tray icon registered |
 
@@ -40,7 +40,13 @@ The egui shell reproduces the shipped desktop look: same gradients, palette,
 manrope/golos typography, cards, switches, segmented controls and the seasonal
 New Year layer. Reference captures of the shipped Tauri UI live in
 `artifacts/desktop-design-reference/` (`old-dark-*.png`) so visual diffs stay
-reviewable. Outstanding differences are tracked in
+reviewable.
+
+The shell is a fixed title bar + 225 px sidebar + workspace bar; each page is a
+scrolling column with a shared header. Nine nav sections are visible (Home,
+Profiles, Statistics, Routing, Modules, Applications, Notifications, Sync,
+Settings), with `Servers` nested under Profiles and `About` under Settings.
+Section-by-section status and the remaining deltas are tracked in
 `docs/desktop-ui-parity.md`.
 
 ## Notes

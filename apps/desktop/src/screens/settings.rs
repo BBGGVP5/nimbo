@@ -1,12 +1,15 @@
-//! Settings: appearance, language, core, network, updates, startup.
+//! Settings: a hub with search, a simple/advanced switch and detail pages.
 
-use eframe::egui::{self, Align, Layout, RichText, Ui, Vec2};
+use eframe::egui::{
+    self, Align, Align2, CornerRadius, FontId, Layout, Margin, RichText, Sense, Stroke, Ui, Vec2,
+};
 
 use nimbo_desktop_core::state::{ConnectionMode, Language, ThemeMode, UpdateChannel};
 
-use crate::model::{Action, AppView, CorePref, PrefsPatch};
-use crate::screens::{page_header, scroll_page};
-use crate::widgets;
+use crate::model::{Action, AppView, CorePref, PrefsPatch, Screen, SettingsPage, StatsTab};
+use crate::screens::{page_header, page_header_actions, scroll_page};
+use crate::theme::Theme;
+use crate::widgets::{self, Glyph};
 
 const ACCENTS: [(&str, &str); 6] = [
     ("#75a7ff", "Небо"),
@@ -17,50 +20,488 @@ const ACCENTS: [(&str, &str); 6] = [
     ("#c3a6ff", "Сирень"),
 ];
 
+#[derive(Clone, Copy)]
+enum TileTarget {
+    Page(SettingsPage),
+    Screen(Screen),
+    Logs,
+    Ping,
+}
+
+struct Tile {
+    glyph: Glyph,
+    title: String,
+    subtitle: String,
+    target: TileTarget,
+}
+
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+    scroll_page(ui, "settings", |ui| match app.settings_page {
+        Some(page) => detail(ui, app, actions, page),
+        None => hub(ui, app, actions),
+    });
+}
+
+fn hub(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let theme = app.theme.clone();
-    scroll_page(ui, "settings", |ui| {
-        page_header(
+    let lang = app.lang;
+    page_header(
+        ui,
+        app,
+        lang.tr("Настройки", "Settings"),
+        lang.tr("Всё нужное — на своём месте.", "Everything in its place."),
+    );
+    ui.add_space(14.0);
+
+    let width = ui.available_width();
+    ui.horizontal(|ui| {
+        let search_width = (width - 232.0).max(240.0);
+        ui.allocate_ui_with_layout(
+            Vec2::new(search_width, 46.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.set_width(search_width);
+                widgets::search_field(
+                    ui,
+                    &theme,
+                    &mut app.settings_query,
+                    lang.tr("Поиск: DNS, ядро, тема…", "Search: DNS, core, theme…"),
+                );
+            },
+        );
+        ui.add_space(12.0);
+        let options = [
+            (false, lang.tr("Простой", "Simple")),
+            (true, lang.tr("Расширенный", "Advanced")),
+        ];
+        if let Some(advanced) =
+            widgets::segmented(ui, &theme, "settings-mode", &options, app.settings_advanced)
+        {
+            app.settings_advanced = advanced;
+        }
+    });
+    ui.add_space(20.0);
+
+    if app.settings_advanced {
+        advanced_cards(ui, app, actions);
+        return;
+    }
+
+    let q = app.settings_query.trim().to_lowercase();
+    let keep = |tile: &Tile| {
+        q.is_empty()
+            || tile.title.to_lowercase().contains(&q)
+            || tile.subtitle.to_lowercase().contains(&q)
+    };
+
+    let connection = vec![Tile {
+        glyph: Glyph::Power,
+        title: lang.tr("Соединение", "Connection").to_owned(),
+        subtitle: lang
+            .tr("Ядро: Xray · TUN · Kill Switch", "Core: Xray · TUN · Kill switch")
+            .to_owned(),
+        target: TileTarget::Page(SettingsPage::Connection),
+    }];
+    let diagnostics = vec![
+        Tile {
+            glyph: Glyph::Ping,
+            title: lang.tr("Проверка задержки", "Latency check").to_owned(),
+            subtitle: "Nimbo Ping".to_owned(),
+            target: TileTarget::Ping,
+        },
+        Tile {
+            glyph: Glyph::Info,
+            title: lang.tr("Проверка сети", "Network check").to_owned(),
+            subtitle: lang
+                .tr("Белые списки, пинг и скорость", "Allowlists, ping and speed")
+                .to_owned(),
+            target: TileTarget::Page(SettingsPage::Network),
+        },
+        Tile {
+            glyph: Glyph::Copy,
+            title: lang.tr("Логи", "Logs").to_owned(),
+            subtitle: lang
+                .tr("Отчёт об ошибке · журнал ядра", "Bug report · core log")
+                .to_owned(),
+            target: TileTarget::Logs,
+        },
+    ];
+    let subscriptions = vec![
+        Tile {
+            glyph: Glyph::Refresh,
+            title: lang.tr("Подписки", "Subscriptions").to_owned(),
+            subtitle: lang
+                .tr("Обновление и импорт", "Updates and import")
+                .to_owned(),
+            target: TileTarget::Screen(Screen::Profiles),
+        },
+        Tile {
+            glyph: Glyph::Folder,
+            title: lang.tr("Резервная копия", "Backup").to_owned(),
+            subtitle: lang
+                .tr("Экспорт и восстановление", "Export and restore")
+                .to_owned(),
+            target: TileTarget::Page(SettingsPage::Backup),
+        },
+    ];
+    let application = vec![
+        Tile {
+            glyph: Glyph::Star,
+            title: lang.tr("Внешний вид", "Appearance").to_owned(),
+            subtitle: lang
+                .tr("Тема, цвет и язык", "Theme, colour and language")
+                .to_owned(),
+            target: TileTarget::Page(SettingsPage::Appearance),
+        },
+        Tile {
+            glyph: Glyph::ChevronDown,
+            title: lang.tr("Общие", "General").to_owned(),
+            subtitle: lang
+                .tr("Запуск и поведение", "Startup and behaviour")
+                .to_owned(),
+            target: TileTarget::Page(SettingsPage::General),
+        },
+        Tile {
+            glyph: Glyph::ArrowDown,
+            title: lang.tr("Обновления", "Updates").to_owned(),
+            subtitle: format!("v{}", app.about.version),
+            target: TileTarget::Page(SettingsPage::Updates),
+        },
+    ];
+
+    let connection: Vec<_> = connection.into_iter().filter(|t| keep(t)).collect();
+    let diagnostics: Vec<_> = diagnostics.into_iter().filter(|t| keep(t)).collect();
+    let subscriptions: Vec<_> = subscriptions.into_iter().filter(|t| keep(t)).collect();
+    let application: Vec<_> = application.into_iter().filter(|t| keep(t)).collect();
+
+    if connection.is_empty()
+        && diagnostics.is_empty()
+        && subscriptions.is_empty()
+        && application.is_empty()
+    {
+        widgets::empty_state(
             ui,
-            app,
-            app.lang.tr("Настройки", "Settings"),
-            app.lang.tr(
-                "Внешний вид, ядро, сеть и обновления",
-                "Appearance, core, network and updates",
+            &theme,
+            lang.tr("Ничего не найдено", "Nothing found"),
+            lang.tr(
+                "Попробуйте другой запрос: DNS, ядро, тема.",
+                "Try another query: DNS, core, theme.",
             ),
         );
-        ui.add_space(14.0);
+        return;
+    }
 
-        let width = ui.available_width();
+    let column = (width - 18.0) / 2.0;
+    if !connection.is_empty() || !subscriptions.is_empty() {
         ui.horizontal_top(|ui| {
-            let column = (width - 14.0) / 2.0;
             ui.allocate_ui_with_layout(
                 Vec2::new(column, 0.0),
                 Layout::top_down(Align::Min),
                 |ui| {
-                    appearance_card(ui, app, actions);
-                    ui.add_space(12.0);
-                    language_card(ui, app, actions);
+                    if !connection.is_empty() {
+                        group(
+                            ui,
+                            app,
+                            actions,
+                            lang.tr("Соединение", "Connection"),
+                            &connection,
+                        );
+                    }
                 },
             );
-            ui.add_space(14.0);
+            ui.add_space(18.0);
             ui.allocate_ui_with_layout(
                 Vec2::new(column, 0.0),
                 Layout::top_down(Align::Min),
                 |ui| {
-                    network_card(ui, app, actions);
-                    ui.add_space(12.0);
-                    startup_card(ui, app, actions);
+                    if !subscriptions.is_empty() {
+                        group(
+                            ui,
+                            app,
+                            actions,
+                            lang.tr("Подписки", "Subscriptions"),
+                            &subscriptions,
+                        );
+                    }
                 },
             );
         });
+        if !diagnostics.is_empty() || !application.is_empty() {
+            ui.add_space(30.0);
+        }
+    }
+    if !diagnostics.is_empty() || !application.is_empty() {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                Vec2::new(column, 0.0),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    if !diagnostics.is_empty() {
+                        group(
+                            ui,
+                            app,
+                            actions,
+                            lang.tr("Диагностика", "Diagnostics"),
+                            &diagnostics,
+                        );
+                    }
+                },
+            );
+            ui.add_space(18.0);
+            ui.allocate_ui_with_layout(
+                Vec2::new(column, 0.0),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    if !application.is_empty() {
+                        group(
+                            ui,
+                            app,
+                            actions,
+                            lang.tr("Приложение", "Application"),
+                            &application,
+                        );
+                    }
+                },
+            );
+        });
+    }
+}
 
+fn advanced_cards(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+    let width = ui.available_width();
+    ui.horizontal_top(|ui| {
+        let column = (width - 14.0) / 2.0;
+        ui.allocate_ui_with_layout(
+            Vec2::new(column, 0.0),
+            Layout::top_down(Align::Min),
+            |ui| {
+                appearance_card(ui, app, actions);
+                ui.add_space(12.0);
+                language_card(ui, app, actions);
+            },
+        );
+        ui.add_space(14.0);
+        ui.allocate_ui_with_layout(
+            Vec2::new(column, 0.0),
+            Layout::top_down(Align::Min),
+            |ui| {
+                network_card(ui, app, actions);
+                ui.add_space(12.0);
+                startup_card(ui, app, actions);
+            },
+        );
+    });
+    ui.add_space(12.0);
+    core_card(ui, app, actions);
+    ui.add_space(12.0);
+    updates_card(ui, app, actions);
+}
+
+fn group(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, label: &str, tiles: &[Tile]) {
+    let theme = app.theme.clone();
+    widgets::group_label(ui, &theme, label);
+    ui.add_space(7.0);
+    egui::Frame::new()
+        .fill(theme.palette.surface_strong)
+        .stroke(Stroke::new(1.0, theme.palette.border))
+        .corner_radius(CornerRadius::same(18))
+        .inner_margin(Margin::same(6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            for (index, tile) in tiles.iter().enumerate() {
+                if index > 0 {
+                    ui.add_space(2.0);
+                    egui::Frame::new()
+                        .inner_margin(Margin::symmetric(16, 0))
+                        .show(ui, |ui| widgets::divider(ui, &theme));
+                    ui.add_space(2.0);
+                }
+                if tile_row(ui, &theme, tile) {
+                    match tile.target {
+                        TileTarget::Page(page) => app.settings_page = Some(page),
+                        TileTarget::Screen(screen) => actions.push(Action::Navigate(screen)),
+                        TileTarget::Logs => {
+                            app.stats_tab = StatsTab::Logs;
+                            actions.push(Action::Navigate(Screen::Statistics));
+                        }
+                        TileTarget::Ping => {
+                            actions.push(Action::PingAll);
+                            actions.push(Action::Navigate(Screen::Servers));
+                        }
+                    }
+                }
+            }
+        });
+}
+
+fn tile_row(ui: &mut Ui, theme: &Theme, tile: &Tile) -> bool {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 72.0), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.hovered() {
+        ui.painter().rect_filled(
+            rect.shrink2(Vec2::new(0.0, 2.0)),
+            CornerRadius::same(12),
+            theme.palette.soft,
+        );
+    }
+    let icon = egui::Rect::from_min_size(
+        rect.left_top() + Vec2::new(14.0, 16.0),
+        Vec2::splat(40.0),
+    );
+    ui.painter()
+        .rect_filled(icon, CornerRadius::same(12), theme.palette.control);
+    widgets::paint_glyph(ui.painter(), icon.center(), tile.glyph, theme.palette.text);
+    let text_x = icon.right() + 14.0;
+    ui.painter().text(
+        egui::pos2(text_x, rect.center().y - 10.0),
+        Align2::LEFT_CENTER,
+        &tile.title,
+        FontId::new(15.0, egui::FontFamily::Proportional),
+        theme.palette.text,
+    );
+    ui.painter().text(
+        egui::pos2(text_x, rect.center().y + 11.0),
+        Align2::LEFT_CENTER,
+        &tile.subtitle,
+        FontId::new(12.0, egui::FontFamily::Proportional),
+        theme.palette.text_secondary,
+    );
+    widgets::paint_glyph(
+        ui.painter(),
+        egui::pos2(rect.right() - 20.0, rect.center().y),
+        Glyph::ChevronRight,
+        theme.palette.text_secondary,
+    );
+    response.clicked()
+}
+
+fn detail(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, page: SettingsPage) {
+    let theme = app.theme.clone();
+    let lang = app.lang;
+    let (title, subtitle) = match page {
+        SettingsPage::Connection => (
+            lang.tr("Соединение", "Connection"),
+            lang.tr(
+                "Ядро, режим подключения и Kill Switch",
+                "Core, connection mode and kill switch",
+            ),
+        ),
+        SettingsPage::Backup => (
+            lang.tr("Резервная копия", "Backup"),
+            lang.tr(
+                "Экспорт и восстановление конфигурации",
+                "Export and restore your configuration",
+            ),
+        ),
+        SettingsPage::Network => (
+            lang.tr("Проверка сети", "Network check"),
+            lang.tr(
+                "Помощник, TUN и проверка серверов",
+                "Helper, TUN and server checks",
+            ),
+        ),
+        SettingsPage::Appearance => (
+            lang.tr("Внешний вид", "Appearance"),
+            lang.tr("Тема, цвет и язык", "Theme, colour and language"),
+        ),
+        SettingsPage::General => (
+            lang.tr("Общие", "General"),
+            lang.tr("Запуск и поведение", "Startup and behaviour"),
+        ),
+        SettingsPage::Updates => (
+            lang.tr("Обновления", "Updates"),
+            lang.tr(
+                "Канал обновлений и новости проекта",
+                "Update channel and project news",
+            ),
+        ),
+    };
+    let mut back = false;
+    page_header_actions(ui, app, title, subtitle, |ui| {
+        if widgets::secondary_button(ui, &theme, lang.tr("Назад", "Back")).clicked() {
+            back = true;
+        }
+    });
+    ui.add_space(14.0);
+
+    match page {
+        SettingsPage::Connection => {
+            network_card(ui, app, actions);
+            ui.add_space(12.0);
+            core_card(ui, app, actions);
+        }
+        SettingsPage::Backup => backup_card(ui, app, actions),
+        SettingsPage::Network => {
+            network_card(ui, app, actions);
+            ui.add_space(12.0);
+            ping_card(ui, app, actions);
+        }
+        SettingsPage::Appearance => {
+            appearance_card(ui, app, actions);
+            ui.add_space(12.0);
+            language_card(ui, app, actions);
+        }
+        SettingsPage::General => {
+            startup_card(ui, app, actions);
+        }
+        SettingsPage::Updates => {
+            updates_card(ui, app, actions);
+            ui.add_space(12.0);
+            core_card(ui, app, actions);
+        }
+    }
+    if back {
+        app.settings_page = None;
+    }
+}
+
+fn backup_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
+    let theme = &app.theme;
+    widgets::card(ui, theme, |ui| {
+        widgets::section_title(ui, theme, app.lang.tr("Резервная копия", "Backup"));
+        ui.add_space(6.0);
+        widgets::muted(
+            ui,
+            theme,
+            app.lang.tr(
+                "Подписки, маршрутизация и настройки в одном JSON-файле.",
+                "Subscriptions, routing and settings in one JSON file.",
+            ),
+        );
         ui.add_space(12.0);
-        core_card(ui, app, actions);
+        if widgets::primary_button(
+            ui,
+            theme,
+            app.lang.tr("Скопировать резервную копию", "Copy backup"),
+            true,
+        )
+        .clicked()
+        {
+            actions.push(Action::ExportBackup);
+        }
+    });
+}
+
+fn ping_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
+    let theme = &app.theme;
+    widgets::card(ui, theme, |ui| {
+        widgets::section_title(ui, theme, app.lang.tr("Проверка задержки", "Latency check"));
+        ui.add_space(6.0);
+        widgets::muted(
+            ui,
+            theme,
+            app.lang.tr(
+                "Пингует все серверы активной подписки и показывает задержку.",
+                "Pings every server in the active subscription and shows latencies.",
+            ),
+        );
         ui.add_space(12.0);
-        updates_card(ui, app, actions);
-        ui.add_space(10.0);
-        let _ = &theme;
+        if widgets::primary_button(ui, theme, app.lang.tr("Пинговать все", "Ping all"), true)
+            .clicked()
+        {
+            actions.push(Action::PingAll);
+        }
     });
 }
 
