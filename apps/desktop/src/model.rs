@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeMode};
 use nimbo_desktop_core::news::{NewsItem, NewsOrigin};
+use nimbo_desktop_core::updater::UpdateInfo;
 
 use crate::i18n::Lang;
 use crate::theme::Theme;
@@ -22,12 +23,13 @@ pub enum Screen {
     Sync,
     Settings,
     About,
+    Mihomo,
 }
 
 impl Screen {
     /// The nine destinations of the wide sidebar, in design order.
     #[cfg(test)]
-    pub const ALL: [Screen; 11] = [
+    pub const ALL: [Screen; 12] = [
         Screen::Home,
         Screen::Profiles,
         Screen::Servers,
@@ -39,6 +41,7 @@ impl Screen {
         Screen::Sync,
         Screen::Settings,
         Screen::About,
+        Screen::Mihomo,
     ];
 
     pub const NAV: [Screen; 9] = [
@@ -66,6 +69,7 @@ impl Screen {
             Screen::Sync => lang.tr("Синхронизация", "Sync"),
             Screen::Settings => lang.tr("Настройки", "Settings"),
             Screen::About => lang.tr("О программе", "About"),
+            Screen::Mihomo => lang.tr("Профили Mihomo", "Mihomo profiles"),
         }
     }
 
@@ -73,6 +77,7 @@ impl Screen {
     pub fn nav_parent(self) -> Screen {
         match self {
             Screen::Servers => Screen::Profiles,
+            Screen::Mihomo => Screen::Profiles,
             Screen::About => Screen::Settings,
             other => other,
         }
@@ -102,6 +107,7 @@ impl Screen {
             Screen::Sync => "sync",
             Screen::Settings => "settings",
             Screen::About => "about",
+            Screen::Mihomo => "mihomo",
         }
     }
 
@@ -118,6 +124,7 @@ impl Screen {
             "sync" => Some(Screen::Sync),
             "settings" => Some(Screen::Settings),
             "about" => Some(Screen::About),
+            "mihomo" => Some(Screen::Mihomo),
             _ => None,
         }
     }
@@ -694,10 +701,58 @@ pub enum Busy {
 pub enum SettingsPage {
     Connection,
     Backup,
-    Network,
+    NetworkCheck,
     Appearance,
     General,
     Updates,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct NetworkCheckView {
+    pub running: bool,
+    pub ran: bool,
+    pub via_proxy: bool,
+    pub items: Vec<NetworkCheckItemRow>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkCheckItemRow {
+    pub id: String,
+    pub group: String,
+    pub available: bool,
+    pub elapsed_ms: Option<u64>,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MihomoView {
+    pub loaded: bool,
+    pub profiles: Vec<MihomoProfileRow>,
+    pub preferred_core: String,
+    pub url: String,
+    pub error: Option<String>,
+    pub busy: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MihomoProfileRow {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub revision: u64,
+    pub issues: usize,
+    pub validated: bool,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct UpdateView {
+    pub checking: bool,
+    pub info: Option<UpdateInfo>,
+    pub error: Option<String>,
+    pub downloading: bool,
+    pub downloaded_path: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -720,6 +775,9 @@ pub struct AppView {
     pub stats: StatsView,
     pub stats_tab: StatsTab,
     pub stats_range: StatsRange,
+    pub network_check: NetworkCheckView,
+    pub updates: UpdateView,
+    pub mihomo: MihomoView,
     pub notifications: Vec<NotificationRow>,
     pub notif_filter: NotifFilter,
     pub sync_devices: Vec<SyncDeviceRow>,
@@ -766,6 +824,9 @@ impl AppView {
             stats: StatsView::default(),
             stats_tab: StatsTab::Traffic,
             stats_range: StatsRange::Session,
+            network_check: NetworkCheckView::default(),
+            updates: UpdateView::default(),
+            mihomo: MihomoView::default(),
             notifications: Vec::new(),
             notif_filter: NotifFilter::All,
             sync_devices: Vec::new(),
@@ -856,6 +917,8 @@ pub enum Action {
     PatchPreferences(PrefsPatch),
     SetCore(CorePref),
     CheckUpdates,
+    DownloadUpdate,
+    RunNetworkCheck,
     ExportBackup,
     RefreshNews,
     OpenUrl(String),
@@ -867,6 +930,12 @@ pub enum Action {
     ActivateRouting(String),
     DeleteRouting(String),
     RefreshRouting,
+    RefreshMihomo,
+    ImportMihomoFile,
+    ImportMihomoUrl(String),
+    ConnectMihomo(String),
+    RemoveMihomo(String),
+    PrepareMihomoTun,
     ToggleAdBlocking(bool),
     ToggleModule(String),
     SaveModule(ModuleDraft),

@@ -13,7 +13,8 @@ use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeM
 use crate::i18n::Lang;
 use crate::model::{
     self, Action, AppRuleRow, AppView, AppsFilter, ConnState, CorePref, InstalledAppRow,
-    ModuleRow, NewsRow, NotificationKind, NotificationRow, RoutingRow, Screen, ServerRow,
+    MihomoProfileRow, MihomoView, ModuleRow, NewsRow, NotificationKind, NotificationRow,
+    NetworkCheckItemRow, NetworkCheckView, RoutingRow, Screen, ServerRow, SettingsPage,
     StatsRange, StatsTab, StatsView, StatusView, SubscriptionRow, SyncDeviceRow,
 };
 use crate::screens;
@@ -438,6 +439,47 @@ fn desktop_profiles_empty() {
 }
 
 #[test]
+fn desktop_mihomo_profiles() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Mihomo, false);
+    f.view.mihomo = MihomoView {
+        loaded: true,
+        preferred_core: "mihomo".into(),
+        url: String::new(),
+        error: None,
+        busy: false,
+        profiles: vec![
+            MihomoProfileRow {
+                id: "p1".into(),
+                name: "Home YAML".into(),
+                kind: "mihomo yaml".into(),
+                revision: 4,
+                issues: 0,
+                validated: true,
+                active: true,
+            },
+            MihomoProfileRow {
+                id: "p2".into(),
+                name: "Work".into(),
+                kind: "mihomo yaml".into(),
+                revision: 2,
+                issues: 1,
+                validated: true,
+                active: false,
+            },
+        ],
+    };
+    snapshot("desktop_mihomo_profiles", f);
+}
+
+#[test]
+fn desktop_mihomo_empty() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Mihomo, false);
+    f.view.mihomo.loaded = true;
+    f.view.mihomo.preferred_core = "auto".into();
+    snapshot("desktop_mihomo_empty", f);
+}
+
+#[test]
 fn desktop_statistics_traffic() {
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
     populated(&mut f.view);
@@ -511,6 +553,72 @@ fn desktop_settings_dark() {
 fn desktop_settings_light() {
     let f = fixture(ThemeMode::Light, Lang::En, Screen::Settings, false);
     snapshot("desktop_settings_light", f);
+}
+
+#[test]
+fn desktop_settings_network_check() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Settings, false);
+    f.view.settings_page = Some(SettingsPage::NetworkCheck);
+    f.view.network_check = NetworkCheckView {
+        running: false,
+        ran: true,
+        via_proxy: true,
+        error: None,
+        items: vec![
+            NetworkCheckItemRow {
+                id: "Google".into(),
+                group: "international".into(),
+                available: true,
+                elapsed_ms: Some(42),
+                detail: "HTTP 204".into(),
+            },
+            NetworkCheckItemRow {
+                id: "GitHub".into(),
+                group: "international".into(),
+                available: true,
+                elapsed_ms: Some(118),
+                detail: "HTTP 200".into(),
+            },
+            NetworkCheckItemRow {
+                id: "Яндекс".into(),
+                group: "local".into(),
+                available: false,
+                elapsed_ms: None,
+                detail: "Нет ответа".into(),
+            },
+            NetworkCheckItemRow {
+                id: "DNS Google".into(),
+                group: "infra".into(),
+                available: true,
+                elapsed_ms: Some(12),
+                detail: "TCP".into(),
+            },
+        ],
+    };
+    snapshot("desktop_settings_network_check", f);
+}
+
+#[test]
+fn desktop_settings_updates() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Settings, false);
+    f.view.settings_page = Some(SettingsPage::Updates);
+    f.view.updates.info = Some(nimbo_desktop_core::updater::UpdateInfo {
+        available: true,
+        channel: nimbo_desktop_core::state::UpdateChannel::Beta,
+        current_version: "1.4.0-beta.1".into(),
+        latest_version: "1.4.0-beta.2".into(),
+        release_name: "Nimbo 1.4.0 beta 2".into(),
+        notes: Some("Нативный Rust-клиент для Windows и Linux.\nНовый сезонный стиль.".into()),
+        release_url: "https://example.com/releases".into(),
+        published_at: Some("2026-12-02T10:00:00Z".into()),
+        asset: Some(nimbo_desktop_core::updater::UpdateAsset {
+            name: "Nimbo-Setup-x64.exe".into(),
+            url: "https://example.com/Nimbo-Setup-x64.exe".into(),
+            size: 25 * 1024 * 1024,
+            digest: Some("sha256:0".into()),
+        }),
+    });
+    snapshot("desktop_settings_updates", f);
 }
 
 #[test]

@@ -174,19 +174,19 @@ const TARGETS: &[(&str, &str, Probe)] = &[
     ),
 ];
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NetworkCheckItem {
-    id: String,
-    group: String,
-    available: bool,
-    elapsed_ms: Option<u64>,
-    detail: String,
+    pub id: String,
+    pub group: String,
+    pub available: bool,
+    pub elapsed_ms: Option<u64>,
+    pub detail: String,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NetworkCheckReport {
-    via_proxy: bool,
-    items: Vec<NetworkCheckItem>,
+    pub via_proxy: bool,
+    pub items: Vec<NetworkCheckItem>,
 }
 
 fn elapsed(start: Instant) -> u64 {

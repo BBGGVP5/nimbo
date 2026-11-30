@@ -40,6 +40,10 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         lang.tr("Профили", "Profiles"),
         &subtitle,
         |ui| {
+            if widgets::secondary_button(ui, &theme, "Mihomo").clicked() {
+                actions.push(Action::Navigate(Screen::Mihomo));
+            }
+            ui.add_space(8.0);
             if widgets::icon_button(ui, &theme, Glyph::Plus, lang.tr("Добавить подписку", "Add subscription"))
                 .clicked()
             {

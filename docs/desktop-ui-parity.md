@@ -35,7 +35,10 @@ scroll, so the title bar, sidebar and workspace bar stay fixed.
 | Applications | parity | rule table, per-app proxy switch, "Из файла" import, name/default sort chip |
 | Notifications | parity | filter chips, unread markers, grouped history, clear action |
 | Sync | parity | pairing code, device cards, auto-sync switch, remove device |
-| Settings | parity | hub with search, Simple/Advanced switch and grouped tiles; detail pages for Connection, Backup, Network, Appearance, General, Updates |
+| Settings | parity | hub with search, Simple/Advanced switch and grouped tiles; detail pages for Connection, Backup, Network check, Appearance, General, Updates |
+| Network check | parity | grouped service/telemetry/DNS checks, proxy badge, retry |
+| Mihomo profiles | parity | full-YAML import from file/URL, connect, remove, TUN prepare |
+| Updates | parity | GitHub release check by channel, digest-verified download, opens the installer |
 | About | parity | version/build/hostname/device id, user agent, project news list with source badge |
 
 Settings hub layout uses a 2×2 tile grid per group so `Диагностика` and
@@ -65,6 +68,8 @@ so `desktop_shell_home_new_year` is stable across runs.
 - Routing exposes activation and deletion of existing profiles; there is no
   "new profile" draft model yet (the `+` opens a new module, as in the shipped
   toolbar).
+- Update install is handed to the OS after the digest check; the Tauri shell's
+  in-app progress bar and rollback flow move in Phase 10.
 
 ## Checking
 

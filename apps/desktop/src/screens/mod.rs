@@ -4,6 +4,7 @@
 pub mod about;
 pub mod applications;
 pub mod home;
+pub mod mihomo;
 pub mod modules;
 pub mod notifications;
 pub mod profiles;
@@ -31,6 +32,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         Screen::Sync => sync::show(ui, app, actions, now_millis),
         Screen::Settings => settings::show(ui, app, actions),
         Screen::About => about::show(ui, app, actions),
+        Screen::Mihomo => mihomo::show(ui, app, actions),
     }
 }
 

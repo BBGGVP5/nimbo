@@ -206,6 +206,27 @@ pub fn open_external(url: &str) -> Result<(), String> {
     }
 }
 
+/// Opens a verified local file (installer/package) with the OS handler.
+pub fn open_path(path: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        shell_open(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        std::process::Command::new(opener)
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+}
+
 #[cfg(windows)]
 fn shell_open(target: &str) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;

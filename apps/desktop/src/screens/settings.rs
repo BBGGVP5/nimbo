@@ -115,7 +115,7 @@ fn hub(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             subtitle: lang
                 .tr("Белые списки, пинг и скорость", "Allowlists, ping and speed")
                 .to_owned(),
-            target: TileTarget::Page(SettingsPage::Network),
+            target: TileTarget::Page(SettingsPage::NetworkCheck),
         },
         Tile {
             glyph: Glyph::Copy,
@@ -394,11 +394,11 @@ fn detail(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, page: Setti
                 "Export and restore your configuration",
             ),
         ),
-        SettingsPage::Network => (
+        SettingsPage::NetworkCheck => (
             lang.tr("Проверка сети", "Network check"),
             lang.tr(
-                "Помощник, TUN и проверка серверов",
-                "Helper, TUN and server checks",
+                "Доступность сервисов, телеметрия и DNS",
+                "Service reachability, telemetry and DNS",
             ),
         ),
         SettingsPage::Appearance => (
@@ -432,8 +432,8 @@ fn detail(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, page: Setti
             core_card(ui, app, actions);
         }
         SettingsPage::Backup => backup_card(ui, app, actions),
-        SettingsPage::Network => {
-            network_card(ui, app, actions);
+        SettingsPage::NetworkCheck => {
+            network_check_page(ui, app, actions);
             ui.add_space(12.0);
             ping_card(ui, app, actions);
         }
@@ -605,6 +605,128 @@ fn language_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                 "The interface switches immediately, without a restart.",
             ),
         );
+    });
+}
+
+fn network_check_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
+    let theme = &app.theme;
+    let lang = app.lang;
+    widgets::card(ui, theme, |ui| {
+        ui.horizontal(|ui| {
+            widgets::section_title(ui, theme, lang.tr("Проверка сети", "Network check"));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if app.network_check.running {
+                    ui.spinner();
+                } else if widgets::primary_button(
+                    ui,
+                    theme,
+                    lang.tr("Проверить", "Run check"),
+                    true,
+                )
+                .clicked()
+                {
+                    actions.push(Action::RunNetworkCheck);
+                }
+            });
+        });
+        ui.add_space(6.0);
+        widgets::muted(
+            ui,
+            theme,
+            lang.tr(
+                "Проверяет доступность сервисов, телеметрию и DNS через текущий маршрут.",
+                "Checks services, telemetry and DNS through the current route.",
+            ),
+        );
+
+        if let Some(error) = &app.network_check.error {
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(error)
+                    .size(12.0)
+                    .color(theme.palette.red),
+            );
+        }
+
+        if app.network_check.ran {
+            ui.add_space(10.0);
+            widgets::pill(
+                ui,
+                theme,
+                if app.network_check.via_proxy {
+                    lang.tr("Через прокси Nimbo", "Through the Nimbo proxy")
+                } else {
+                    lang.tr("Напрямую", "Direct")
+                },
+                theme.palette.text_secondary,
+            );
+        }
+
+        let groups = [
+            (
+                "international",
+                lang.tr("Международные", "International"),
+            ),
+            ("local", lang.tr("Локальные", "Local")),
+            ("telemetry", lang.tr("Телеметрия", "Telemetry")),
+            ("infra", lang.tr("Инфраструктура", "Infrastructure")),
+        ];
+        for (key, label) in groups {
+            let items: Vec<_> = app
+                .network_check
+                .items
+                .iter()
+                .filter(|item| item.group == key)
+                .collect();
+            if items.is_empty() {
+                continue;
+            }
+            ui.add_space(12.0);
+            widgets::divider(ui, theme);
+            ui.add_space(8.0);
+            widgets::group_label(ui, theme, label);
+            ui.add_space(4.0);
+            for item in items {
+                ui.horizontal(|ui| {
+                    let color = if item.available {
+                        theme.palette.green
+                    } else {
+                        theme.palette.red
+                    };
+                    widgets::dot(ui, color);
+                    ui.label(
+                        RichText::new(&item.id)
+                            .size(12.5)
+                            .color(theme.palette.text),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let value = match item.elapsed_ms {
+                            Some(ms) => format!("{ms} {}", lang.tr("мс", "ms")),
+                            None => item.detail.clone(),
+                        };
+                        ui.label(
+                            RichText::new(value)
+                                .size(11.5)
+                                .color(theme.palette.text_secondary),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+            }
+        }
+
+        if app.network_check.ran && app.network_check.items.is_empty() {
+            ui.add_space(12.0);
+            widgets::empty_state(
+                ui,
+                theme,
+                lang.tr("Нет результатов", "No results"),
+                lang.tr(
+                    "Запустите проверку, когда соединение установлено.",
+                    "Run the check once a connection is active.",
+                ),
+            );
+        }
     });
 }
 
@@ -834,6 +956,118 @@ fn updates_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             });
         });
         ui.add_space(8.0);
+        if app.updates.checking {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(
+                    RichText::new(app.lang.tr("Проверяем обновления…", "Checking for updates…"))
+                        .size(12.0)
+                        .color(theme.palette.text_secondary),
+                );
+            });
+        } else if let Some(error) = &app.updates.error {
+            ui.label(
+                RichText::new(error)
+                    .size(12.0)
+                    .color(theme.palette.red),
+            );
+        } else if let Some(info) = &app.updates.info {
+            if info.available {
+                widgets::pill(
+                    ui,
+                    theme,
+                    &format!(
+                        "{} {}",
+                        app.lang.tr("Доступна версия", "Version available"),
+                        info.latest_version
+                    ),
+                    theme.palette.green,
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(&info.release_name)
+                        .size(13.0)
+                        .color(theme.palette.text),
+                );
+                if let Some(notes) = &info.notes {
+                    ui.add_space(4.0);
+                    let preview: Vec<&str> = notes.lines().take(6).collect();
+                    widgets::muted(ui, theme, &preview.join("\n"));
+                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if app.updates.downloading {
+                        ui.spinner();
+                        ui.label(
+                            RichText::new(
+                                app.lang
+                                    .tr("Скачиваем установщик…", "Downloading the installer…"),
+                            )
+                            .size(12.0)
+                            .color(theme.palette.text_secondary),
+                        );
+                    } else if widgets::primary_button(
+                        ui,
+                        theme,
+                        app.lang.tr("Скачать и установить", "Download and install"),
+                        true,
+                    )
+                    .clicked()
+                    {
+                        actions.push(Action::DownloadUpdate);
+                    }
+                    if let Some(asset) = &info.asset {
+                        ui.add_space(8.0);
+                        let size = asset.size as f64 / (1024.0 * 1024.0);
+                        ui.label(
+                            RichText::new(format!("{} · {size:.1} {}", asset.name, app.lang.tr("МБ", "MB")))
+                                .size(11.5)
+                                .color(theme.palette.text_secondary),
+                        );
+                    }
+                });
+                if let Some(path) = &app.updates.downloaded_path {
+                    ui.add_space(4.0);
+                    widgets::muted(
+                        ui,
+                        theme,
+                        &format!(
+                            "{} {path}",
+                            app.lang.tr("Установщик открыт:", "Installer opened:")
+                        ),
+                    );
+                }
+                ui.add_space(4.0);
+                if widgets::secondary_button(
+                    ui,
+                    theme,
+                    app.lang.tr("Открыть страницу релиза", "Open release page"),
+                )
+                .clicked()
+                {
+                    actions.push(Action::OpenUrl(info.release_url.clone()));
+                }
+            } else {
+                widgets::pill(
+                    ui,
+                    theme,
+                    app.lang.tr("Установлена последняя версия", "You are up to date"),
+                    theme.palette.text_secondary,
+                );
+            }
+        } else {
+            widgets::muted(
+                ui,
+                theme,
+                app.lang.tr(
+                    "Проверка идёт через GitHub Releases.",
+                    "Checks run against GitHub Releases.",
+                ),
+            );
+        }
+        ui.add_space(12.0);
+        widgets::divider(ui, theme);
+        ui.add_space(10.0);
         ui.label(
             RichText::new(app.lang.tr("Канал", "Channel"))
                 .size(12.5)
@@ -879,11 +1113,12 @@ fn updates_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                         .color(theme.palette.text_secondary),
                 );
                 let mut hours = app.settings.update_interval_hours as f64;
+                let suffix = format!(" {}", app.lang.tr("ч", "h"));
                 if ui
                     .add(
                         egui::Slider::new(&mut hours, 1.0..=48.0)
                             .integer()
-                            .suffix(" ч"),
+                            .suffix(suffix),
                     )
                     .changed()
                 {

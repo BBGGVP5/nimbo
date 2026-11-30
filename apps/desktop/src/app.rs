@@ -69,6 +69,12 @@ enum Msg {
     Tun(Result<TunInstallStatus, String>),
     Stats(Result<TrafficStats, String>),
     Connections(Result<Vec<ActiveConnection>, String>),
+    NetworkCheck(
+        Result<nimbo_desktop_core::network_check::NetworkCheckReport, String>,
+    ),
+    UpdateChecked(Result<nimbo_desktop_core::updater::UpdateInfo, String>),
+    UpdateDownloaded(Result<std::path::PathBuf, String>),
+    Mihomo(Result<Option<Toast>, String>),
     Apps(Vec<nimbo_desktop_core::commands::InstalledApp>),
     PickedApp(Result<Option<String>, String>),
     ImportedAppRules(
@@ -173,6 +179,7 @@ impl NimboApp {
         app.reload_modules();
         app.reload_app_rules();
         app.reload_sync_devices();
+        app.reload_mihomo();
         app.view.settings.run_through_menu =
             commands::get_run_through_nimbo_context_menu_enabled().unwrap_or(false);
         app.refresh_now();
@@ -218,6 +225,61 @@ impl NimboApp {
         self.view.subscriptions = subscription_rows(&snapshot);
         self.view.routing_active = snapshot.active_routing_profile.clone();
         self.view.about.build = option_env!("NIMBO_GIT_SHA").unwrap_or("dev").to_owned();
+    }
+
+    fn reload_mihomo(&mut self) {
+        let value = nimbo_desktop_core::mihomo_runtime::get_core_profiles(self.handle.state());
+        self.view.mihomo.preferred_core = value
+            .get("preferred_core")
+            .and_then(|value| value.as_str())
+            .unwrap_or("auto")
+            .to_owned();
+        let active = value
+            .get("active_profile_id")
+            .and_then(|value| value.as_str())
+            .map(str::to_owned);
+        self.view.mihomo.profiles = value
+            .get("profiles")
+            .and_then(|value| value.as_array())
+            .map(|profiles| {
+                profiles
+                    .iter()
+                    .filter_map(|profile| {
+                        let id = profile.get("id")?.as_str()?.to_owned();
+                        let name = profile.get("name")?.as_str()?.to_owned();
+                        let kind = profile
+                            .get("kind")
+                            .and_then(|value| value.as_str())
+                            .unwrap_or("mihomo_yaml")
+                            .replace('_', " ");
+                        let revision = profile
+                            .get("revision")
+                            .and_then(|value| value.as_u64())
+                            .unwrap_or(0);
+                        let inspection = profile.get("inspection");
+                        let issues = inspection
+                            .and_then(|value| value.get("issues"))
+                            .and_then(|value| value.as_array())
+                            .map(|issues| issues.len())
+                            .unwrap_or(0);
+                        let validated = inspection
+                            .and_then(|value| value.get("native_validated"))
+                            .and_then(|value| value.as_bool())
+                            .unwrap_or(false);
+                        Some(model::MihomoProfileRow {
+                            active: active.as_deref() == Some(id.as_str()),
+                            id,
+                            name,
+                            kind,
+                            revision,
+                            issues,
+                            validated,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.view.mihomo.loaded = true;
     }
 
     fn reload_routing(&mut self) {
@@ -521,11 +583,15 @@ impl NimboApp {
             self.spawn(ctx, async move {
                 Msg::Stats(commands::get_traffic_stats(handle.clone(), handle.state()).await)
             });
-            if self.view.stats_tab == model::StatsTab::Connections {
-                let handle = self.handle.clone();
-                self.spawn(ctx, async move {
-                    Msg::Connections(commands::list_active_connections(handle.state()).await)
-                });
+            match self.view.stats_tab {
+                model::StatsTab::Connections => {
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        Msg::Connections(commands::list_active_connections(handle.state()).await)
+                    });
+                }
+                model::StatsTab::Logs => self.refresh_logs(),
+                model::StatsTab::Traffic => {}
             }
         }
         self.view.prune_toasts(Duration::from_secs(5));
@@ -560,6 +626,75 @@ impl NimboApp {
                 Ok(stats) => self.view.stats = stats_view(&stats, self.view.stats.clone()),
                 Err(error) => screens::backend_error(&mut self.view, error),
             },
+            Msg::Mihomo(result) => {
+                self.view.mihomo.busy = false;
+                self.reload_mihomo();
+                self.refresh_now();
+                match result {
+                    Ok(Some(toast)) => self.view.push_toast(toast.text, toast.kind),
+                    Ok(None) => {}
+                    Err(error) => {
+                        self.view.mihomo.error = Some(error.clone());
+                        screens::backend_error(&mut self.view, error);
+                    }
+                }
+            }
+            Msg::UpdateChecked(result) => {
+                self.view.updates.checking = false;
+                match result {
+                    Ok(info) => self.view.updates.info = Some(info),
+                    Err(error) => {
+                        self.view.updates.error = Some(error);
+                    }
+                }
+            }
+            Msg::UpdateDownloaded(result) => {
+                self.view.updates.downloading = false;
+                match result {
+                    Ok(path) => {
+                        let path = path.display().to_string();
+                        self.view.updates.downloaded_path = Some(path.clone());
+                        if let Err(error) = crate::platform::open_path(&path) {
+                            self.view.updates.error = Some(error);
+                        }
+                    }
+                    Err(error) => {
+                        self.view.updates.error = Some(error);
+                    }
+                }
+            }
+            Msg::NetworkCheck(result) => {
+                self.view.network_check.running = false;
+                self.view.network_check.ran = true;
+                match result {
+                    Ok(report) => {
+                        self.view.network_check.via_proxy = report.via_proxy;
+                        self.view.network_check.items = report
+                            .items
+                            .into_iter()
+                            .map(|item| model::NetworkCheckItemRow {
+                                id: item.id,
+                                group: item.group,
+                                available: item.available,
+                                elapsed_ms: item.elapsed_ms,
+                                detail: item.detail,
+                            })
+                            .collect();
+                    }
+                    Err(error) => {
+                        let message = self
+                            .view
+                            .lang
+                            .tr(
+                                "Проверка не удалась. Попробуйте ещё раз.",
+                                "The check failed. Try again.",
+                            )
+                            .to_owned();
+                        screens::backend_error(&mut self.view, error);
+                        self.view.network_check.error = Some(message);
+                    }
+                }
+            }
             Msg::Connections(result) => match result {
                 Ok(connections) => {
                     self.view.stats.connections = connections
@@ -737,6 +872,7 @@ impl NimboApp {
                 self.view.screen = screen;
                 match screen {
                     Screen::Routing => self.reload_routing(),
+                    Screen::Mihomo => self.reload_mihomo(),
                     Screen::Modules => self.reload_modules(),
                     Screen::Applications => {
                         self.reload_app_rules();
@@ -802,6 +938,117 @@ impl NimboApp {
                 }
             }
             Action::RefreshRouting => self.reload_routing(),
+            Action::RefreshMihomo => self.reload_mihomo(),
+            Action::ImportMihomoFile => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    let picked = tokio::task::spawn_blocking(commands::pick_mihomo_profile_file).await;
+                    let result = match picked {
+                        Ok(Ok(Some((name, source)))) => {
+                            nimbo_desktop_core::mihomo_runtime::import_mihomo_profile(
+                                handle.clone(),
+                                handle.state(),
+                                name,
+                                source,
+                            )
+                            .await
+                            .map(|_| {
+                                Some(Toast::success(lang.tr(
+                                    "Профиль Mihomo импортирован",
+                                    "Mihomo profile imported",
+                                )))
+                            })
+                        }
+                        Ok(Ok(None)) => Ok(None),
+                        Ok(Err(error)) => Err(error),
+                        Err(error) => Err(error.to_string()),
+                    };
+                    Msg::Mihomo(result)
+                });
+            }
+            Action::ImportMihomoUrl(url) => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    let result = nimbo_desktop_core::mihomo_runtime::import_mihomo_profile_url(
+                        handle.clone(),
+                        handle.state(),
+                        "Mihomo".to_owned(),
+                        url,
+                    )
+                    .await
+                    .map(|_| {
+                        Some(Toast::success(lang.tr(
+                            "Профиль Mihomo импортирован",
+                            "Mihomo profile imported",
+                        )))
+                    });
+                    Msg::Mihomo(result)
+                });
+            }
+            Action::ConnectMihomo(id) => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    let result = nimbo_desktop_core::mihomo_runtime::connect_mihomo_profile(
+                        handle.clone(),
+                        handle.state(),
+                        id,
+                    )
+                    .await
+                    .map(|_| {
+                        Some(Toast::success(
+                            lang.tr("Mihomo подключён", "Mihomo connected"),
+                        ))
+                    });
+                    Msg::Mihomo(result)
+                });
+            }
+            Action::RemoveMihomo(id) => {
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    let result = nimbo_desktop_core::mihomo_runtime::remove_core_profile(
+                        handle.state(),
+                        id,
+                    )
+                    .await
+                    .map(|_| {
+                        Some(Toast::success(lang.tr(
+                            "Профиль Mihomo удалён",
+                            "Mihomo profile removed",
+                        )))
+                    });
+                    Msg::Mihomo(result)
+                });
+            }
+            Action::PrepareMihomoTun => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    let result = nimbo_desktop_core::mihomo_runtime::prepare_mihomo_tun(
+                        handle.clone(),
+                        handle.state(),
+                    )
+                    .await
+                    .map(|_| {
+                        Some(Toast::success(lang.tr(
+                            "Mihomo TUN готов",
+                            "Mihomo TUN is ready",
+                        )))
+                    });
+                    Msg::Mihomo(result)
+                });
+            }
             Action::ToggleAdBlocking(enabled) => {
                 self.handle_action(Action::PatchPreferences(PrefsPatch::AdBlocking(enabled)), ctx);
             }
@@ -1137,15 +1384,51 @@ impl NimboApp {
                     }
                 });
             }
+            Action::RunNetworkCheck => {
+                if !self.view.network_check.running {
+                    self.view.network_check.running = true;
+                    self.view.network_check.error = None;
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        let result = commands::run_network_check(handle.state()).await;
+                        Msg::NetworkCheck(result)
+                    });
+                }
+            }
             Action::CheckUpdates => {
-                self.view.screen = Screen::About;
-                self.refresh_news(ctx, true);
-                self.view.push_toast(
-                    self.view
-                        .lang
-                        .tr("Проверяем обновления…", "Checking for updates…"),
-                    ToastKind::Info,
-                );
+                if !self.view.updates.checking {
+                    self.view.updates.checking = true;
+                    self.view.updates.error = None;
+                    self.view.updates.downloaded_path = None;
+                    let channel = self.view.settings.channel;
+                    self.spawn(ctx, async move {
+                        let result = nimbo_desktop_core::updater::check(
+                            env!("CARGO_PKG_VERSION"),
+                            channel,
+                        )
+                        .await;
+                        Msg::UpdateChecked(result)
+                    });
+                }
+            }
+            Action::DownloadUpdate => {
+                if !self.view.updates.downloading {
+                    if let Some(asset) = self
+                        .view
+                        .updates
+                        .info
+                        .as_ref()
+                        .and_then(|info| info.asset.clone())
+                    {
+                        self.view.updates.downloading = true;
+                        self.view.updates.error = None;
+                        self.spawn(ctx, async move {
+                            Msg::UpdateDownloaded(
+                                nimbo_desktop_core::updater::download(&asset).await,
+                            )
+                        });
+                    }
+                }
             }
             Action::ExportBackup => {
                 match commands::export_app_backup(self.handle.state()) {
@@ -1992,7 +2275,7 @@ fn paint_nav_icon(painter: &egui::Painter, center: egui::Pos2, screen: Screen, c
                 );
             }
         }
-        Screen::Profiles => {
+        Screen::Profiles | Screen::Mihomo => {
             painter.circle_stroke(center, 7.0, stroke);
             painter.line_segment(
                 [

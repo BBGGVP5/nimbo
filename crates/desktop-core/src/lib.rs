@@ -28,6 +28,7 @@ pub mod recovery_policy;
 pub mod resources;
 pub mod state;
 pub mod trusttunnel_runtime;
+pub mod updater;
 pub mod xray_release;
 
 pub use platform::{AppHandle, LogLevel, Platform, UiEvent, UiSink};

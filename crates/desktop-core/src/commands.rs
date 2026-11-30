@@ -1832,6 +1832,60 @@ pub fn export_app_proxy_rules_file(
 ///
 /// Accepts either a bare array or the persisted `{ "app_proxy_rules": [...] }`
 /// shape so an exported Nimbo backup can be reused directly.
+pub fn pick_mihomo_profile_file() -> Result<Option<(String, String)>, String> {
+    let Some(path) = platform_pick_mihomo_profile()? else {
+        return Ok(None);
+    };
+    let source = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Не удалось прочитать профиль: {e}"))?;
+    let name = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_string())
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or_else(|| "Mihomo".to_owned());
+    Ok(Some((name, source)))
+}
+
+#[cfg(windows)]
+fn platform_pick_mihomo_profile() -> Result<Option<PathBuf>, String> {
+    let script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Title = 'Импорт профиля Mihomo'
+$dialog.Filter = 'Mihomo (*.yaml;*.yml)|*.yaml;*.yml|Все файлы (*.*)|*.*'
+$dialog.CheckFileExists = $true
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::Out.Write($dialog.FileName)
+}
+"#;
+
+    let output = hidden_output_command("powershell")
+        .arg("-NoProfile")
+        .arg("-ExecutionPolicy")
+        .arg("Bypass")
+        .arg("-STA")
+        .arg("-Command")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("Не удалось открыть импорт профиля: {e}"))?;
+    if !output.status.success() {
+        return Err("Не удалось открыть импорт профиля".into());
+    }
+    let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(if selected.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(selected))
+    })
+}
+
+#[cfg(not(windows))]
+fn platform_pick_mihomo_profile() -> Result<Option<PathBuf>, String> {
+    Ok(None)
+}
+
 pub fn import_app_proxy_rules_file() -> Result<Option<Vec<AppProxyRule>>, String> {
     let Some(path) = platform_pick_app_rules_import_path()? else {
         return Ok(None);
@@ -4753,6 +4807,12 @@ fn parse_log_line(source: &str, raw: &str) -> Option<TunnelLogEntry> {
         timestamp,
         message: rest,
     })
+}
+
+pub async fn run_network_check(
+    state: &AppState,
+) -> Result<crate::network_check::NetworkCheckReport, String> {
+    crate::network_check::network_check_run(state).await
 }
 
 pub fn get_tunnel_logs(limit: Option<usize>) -> Result<Vec<TunnelLogEntry>, String> {

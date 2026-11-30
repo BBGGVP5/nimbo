@@ -158,8 +158,8 @@ pub fn get_core_profiles(state: &AppState) -> Value {
 }
 #[derive(Serialize)]
 pub struct ImportResult {
-    profile: ProfileSummary,
-    inspection_error: Option<String>,
+    pub profile: ProfileSummary,
+    pub inspection_error: Option<String>,
 }
 pub async fn import_mihomo_profile(
     app: AppHandle,
