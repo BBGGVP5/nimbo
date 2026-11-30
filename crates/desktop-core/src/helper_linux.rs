@@ -15,7 +15,7 @@ use std::io::{BufReader, BufWriter, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 use nimbo_ipc::{
     decode_response, encode_command, framing, Command, Response, TunRequest, TunState,
@@ -179,7 +179,7 @@ pub(crate) fn helper_binary(app: &AppHandle) -> Result<PathBuf, String> {
     }
     candidates.push(PathBuf::from(INSTALLED_HELPER));
     #[cfg(debug_assertions)]
-    candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/helper/linux/nimbo-svc"));
+    candidates.push(crate::resources::dir().join("helper/linux/nimbo-svc"));
     if let Some(path) = candidates
         .into_iter()
         .find(|path| verified(path, expected_digest()))

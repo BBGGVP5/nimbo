@@ -27,6 +27,7 @@ serde_json.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+nimbo-desktop-core.workspace = true
 nimbo-device.workspace = true
 nimbo-ipc.workspace = true
 nimbo-subscription.workspace = true

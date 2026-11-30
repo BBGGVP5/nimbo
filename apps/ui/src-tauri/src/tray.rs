@@ -1,4 +1,4 @@
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -220,7 +220,7 @@ pub fn note_tray_menu_hidden() {
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let snapshot = app.state::<AppState>().snapshot();
+    let snapshot = app.state::<Arc<AppState>>().snapshot();
     let icon = get_tray_icon(snapshot.connected)?;
 
     TrayIconBuilder::with_id(TRAY_ID)
@@ -267,7 +267,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn refresh_tray_menu(app: &AppHandle) -> tauri::Result<()> {
-    let snapshot = app.state::<AppState>().snapshot();
+    let snapshot = app.state::<Arc<AppState>>().snapshot();
     let connected = snapshot.connected;
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         tray.set_icon(Some(get_tray_icon(connected)?))?;
@@ -447,7 +447,7 @@ fn tray_core_profile(snapshot: &PersistedState) -> Option<&nimbo_mihomo::FullPro
 /// Snapshot the data the popup needs to render itself.
 #[tauri::command]
 pub fn tray_menu_state(app: AppHandle) -> TrayMenuState {
-    let snapshot = app.state::<AppState>().snapshot();
+    let snapshot = app.state::<Arc<AppState>>().snapshot();
     let language = match snapshot.preferences.language.resolved() {
         Language::En => "en",
         _ => "ru",
@@ -688,7 +688,7 @@ pub(crate) fn show_main_window(app: &AppHandle) {
 fn refresh_all_subscriptions(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if app.state::<AppState>().snapshot().connected {
+        if app.state::<Arc<AppState>>().snapshot().connected {
             let _ = app.emit_to(
                 MENU_WINDOW,
                 "tray-menu:action-done",
@@ -699,7 +699,7 @@ fn refresh_all_subscriptions(app: &AppHandle) {
             return;
         }
         let urls = app
-            .state::<AppState>()
+            .state::<Arc<AppState>>()
             .snapshot()
             .subscriptions
             .iter()
@@ -710,11 +710,11 @@ fn refresh_all_subscriptions(app: &AppHandle) {
         let mut ok = 0usize;
         let total = urls.len();
         for url in urls {
-            let state = app.state::<AppState>();
+            let state = app.state::<Arc<AppState>>();
             if state.snapshot().connected {
                 break;
             }
-            if crate::commands::refresh_subscription(state, url)
+            if crate::commands::refresh_subscription(app.clone(), url)
                 .await
                 .is_ok()
             {
@@ -725,7 +725,7 @@ fn refresh_all_subscriptions(app: &AppHandle) {
         let _ = refresh_tray_menu(&app);
 
         let servers = app
-            .state::<AppState>()
+            .state::<Arc<AppState>>()
             .snapshot()
             .subscriptions
             .iter()
@@ -748,7 +748,7 @@ fn ping_all_servers(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let server_ids = app
-            .state::<AppState>()
+            .state::<Arc<AppState>>()
             .snapshot()
             .subscriptions
             .iter()
@@ -758,8 +758,7 @@ fn ping_all_servers(app: &AppHandle) {
         let mut count = 0usize;
         let mut best: Option<u64> = None;
         if !server_ids.is_empty() {
-            let state = app.state::<AppState>();
-            if let Ok(results) = crate::commands::ping_servers(app.clone(), state, server_ids).await
+            if let Ok(results) = crate::commands::ping_servers(app.clone(), server_ids).await
             {
                 for result in &results {
                     if let Some(latency) = result.latency_ms {
@@ -785,22 +784,19 @@ fn ping_all_servers(app: &AppHandle) {
 }
 
 fn connect_active_server(app: &AppHandle) {
-    let profile_id = tray_core_profile(&app.state::<AppState>().snapshot()).map(|p| p.id.clone());
+    let profile_id = tray_core_profile(&app.state::<Arc<AppState>>().snapshot()).map(|p| p.id.clone());
     if let Some(profile_id) = profile_id {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            let result = crate::mihomo_runtime::connect_mihomo_profile(
-                app.clone(),
-                app.state::<AppState>(),
-                profile_id,
-            )
+            let result =
+                crate::mihomo_runtime::connect_mihomo_profile(app.clone(), profile_id)
             .await;
             let _ = refresh_tray_menu(&app);
             emit_connect_result(&app, "connect", result.is_ok(), result.err());
         });
         return;
     }
-    let Some(server_id) = app.state::<AppState>().snapshot().active_server_id else {
+    let Some(server_id) = app.state::<Arc<AppState>>().snapshot().active_server_id else {
         // No server selected — nothing connected, so report failure to let the
         // flyout drop the switching state instead of waiting for the timeout.
         emit_connect_result(app, "connect", false, None);
@@ -812,8 +808,7 @@ fn connect_active_server(app: &AppHandle) {
 fn connect_specific_server(app: &AppHandle, server_id: String) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        let result = crate::commands::connect_server(app.clone(), state, server_id).await;
+        let result = crate::commands::connect_server(app.clone(), server_id).await;
         let _ = refresh_tray_menu(&app);
         emit_connect_result(&app, "connect", result.is_ok(), result.err());
     });
@@ -822,8 +817,7 @@ fn connect_specific_server(app: &AppHandle, server_id: String) {
 fn disconnect(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        let result = crate::commands::disconnect_server(app.clone(), state).await;
+        let result = crate::commands::disconnect_server(app.clone()).await;
         let _ = refresh_tray_menu(&app);
         emit_connect_result(&app, "disconnect", result.is_ok(), result.err());
     });

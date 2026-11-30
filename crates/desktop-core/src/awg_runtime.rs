@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use nimbo_subscription::{AwgLocalSocks, Protocol, Server};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 pub const VERSION: &str = "v3.1.20261116";
 const START_TIMEOUT: Duration = Duration::from_secs(15);
@@ -204,15 +204,14 @@ pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
     }
     #[cfg(debug_assertions)]
     paths.push(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("resources")
+        crate::resources::dir()
             .join(&relative),
     );
     let path = paths
         .into_iter()
         .find(|p| p.is_file())
         .ok_or("Бинарник AWG не включён в эту сборку Nimbo")?;
-    let expected = env!("NIMBO_AWG_SHA256");
+    let expected = option_env!("NIMBO_AWG_SHA256").unwrap_or("");
     let bytes = std::fs::read(&path).map_err(|_| "Не удалось проверить AWG runtime")?;
     if expected.is_empty() || format!("{:x}", Sha256::digest(&bytes)) != expected {
         return Err(

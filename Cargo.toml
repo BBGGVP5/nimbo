@@ -5,6 +5,7 @@ members = [
     "apps/service",
     "apps/ui/src-tauri",
     "crates/device",
+    "crates/desktop-core",
     "crates/ipc",
     "crates/subscription",
     "crates/xray-config",
@@ -27,6 +28,7 @@ thiserror = "2.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 nimbo-device = { path = "crates/device" }
+nimbo-desktop-core = { path = "crates/desktop-core" }
 nimbo-ipc = { path = "crates/ipc" }
 nimbo-subscription = { path = "crates/subscription" }
 nimbo-xray-config = { path = "crates/xray-config" }

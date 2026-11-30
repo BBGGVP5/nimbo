@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use nimbo_subscription::{AwgLocalSocks, Protocol, Server, TrustTunnelConfig, TrustTunnelUpstream};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 pub const VERSION: &str = "v1.3.0";
 /// The client gives up on its own after ~25 s (10 connection attempts).
@@ -101,8 +101,7 @@ pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
     }
     #[cfg(debug_assertions)]
     paths.push(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("resources")
+        crate::resources::dir()
             .join(&relative),
     );
     let source = paths
@@ -523,8 +522,7 @@ mod tests {
         let Some(platform) = crate::awg_runtime::platform() else {
             return;
         };
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("resources/trusttunnel")
+        let path = crate::resources::dir().join("trusttunnel")
             .join(platform)
             .join(exe_name());
         verify(&path, expected_sha256(platform).unwrap()).unwrap();
@@ -533,7 +531,7 @@ mod tests {
     #[test]
     fn readme_documents_the_pinned_version_and_hashes() {
         let readme = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/trusttunnel/README.txt"),
+            crate::resources::dir().join("trusttunnel/README.txt"),
         )
         .unwrap();
         assert!(readme.contains(&format!("Version: {VERSION}")));
@@ -560,8 +558,7 @@ mod tests {
             unreachable!()
         };
         let platform = crate::awg_runtime::platform().unwrap();
-        let binary = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("resources/trusttunnel")
+        let binary = crate::resources::dir().join("trusttunnel")
             .join(platform)
             .join(exe_name());
         let dir = std::env::temp_dir().join(format!("nimbo-tt-live-{}", uuid::Uuid::new_v4()));

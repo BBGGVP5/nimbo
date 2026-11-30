@@ -151,7 +151,7 @@ async fn actual_windows_broker_session_tcp_udp_dns_selection_and_cleanup() {
 }
 
 // Compile the actual GUI proxy implementation, not a test-only registry writer.
-#[path = "../../../apps/ui/src-tauri/src/mihomo_proxy.rs"]
+#[path = "../../../crates/desktop-core/src/mihomo_proxy.rs"]
 mod owned_proxy;
 mod state {
     #[derive(Clone, Debug, PartialEq, Eq)]

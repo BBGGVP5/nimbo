@@ -36,7 +36,7 @@ pub(crate) struct Asset {
 pub(crate) fn release() -> &'static Release {
     static RELEASE: OnceLock<Release> = OnceLock::new();
     RELEASE.get_or_init(|| {
-        serde_json::from_str(include_str!("../xray-release.json")).expect("reviewed Xray pins")
+        serde_json::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/ui/src-tauri/xray-release.json"))).expect("reviewed Xray pins")
     })
 }
 

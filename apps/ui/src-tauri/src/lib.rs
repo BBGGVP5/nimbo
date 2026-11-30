@@ -1,28 +1,16 @@
 mod auto_route;
-mod awg_routes;
-mod awg_runtime;
-pub mod commands;
-pub mod cross_sync;
-mod diagnostic_template;
-mod diagnostics;
-#[cfg(windows)]
-pub mod helper;
-#[cfg(target_os = "linux")]
-pub mod helper_linux;
-mod latency;
+mod commands;
+mod core_bridge;
+mod cross_sync;
 pub mod logging;
-mod mihomo_proxy;
 mod mihomo_runtime;
 mod network_check;
 mod on_demand;
-mod recovery_policy;
 pub mod state;
 pub mod tray;
-mod trusttunnel_runtime;
 pub mod updater;
 #[cfg(windows)]
 mod window_activation;
-mod xray_release;
 
 use crate::commands::{
     add_subscription, app_ready, clear_tunnel_logs, connect_server, delete_routing_module,
@@ -50,6 +38,7 @@ use crate::cross_sync::{
     cross_sync_status, CrossSyncManager,
 };
 use crate::state::AppState;
+use std::sync::Arc;
 use crate::tray::{tray_menu_action, tray_menu_resize, tray_menu_state};
 use crate::updater::{
     check_app_update, dismiss_post_update_info, get_post_update_info, install_app_update,
@@ -79,7 +68,7 @@ pub fn apply_main_window_background(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let theme = app.state::<AppState>().snapshot().preferences.theme_mode;
+    let theme = app.state::<Arc<AppState>>().snapshot().preferences.theme_mode;
     let color = match theme {
         crate::state::ThemeMode::Light => Color(246, 245, 250, 255),
         crate::state::ThemeMode::Black => Color(4, 5, 10, 255),
@@ -101,7 +90,8 @@ fn cleanup_once(app: &AppHandle) {
         return;
     }
     hide_all_windows(app);
-    crate::commands::cleanup_runtime_for_exit(app);
+    let core = core_bridge::handle(app);
+    nimbo_desktop_core::commands::cleanup_runtime_for_exit(&core);
 }
 
 #[cfg(windows)]
@@ -174,7 +164,7 @@ pub fn handle_cli_args() -> bool {
     }
 
     if std::env::args().any(|arg| arg == "--install-tun") {
-        if let Err(error) = crate::commands::install_tun_dependencies_for_installer() {
+        if let Err(error) = nimbo_desktop_core::commands::install_tun_dependencies_for_installer() {
             eprintln!("failed to install TUN dependencies: {error}");
             std::process::exit(1);
         }
@@ -329,13 +319,13 @@ pub fn run() {
         return;
     };
     tracing::info!(phase = "singleton_acquired", "nimbo-ui startup");
-    let app_state = match AppState::load() {
+    let app_state = Arc::new(match AppState::load() {
         Ok(state) => state,
         Err(error) => {
             tracing::error!(?error, "failed to load app state");
             return;
         }
-    };
+    });
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
@@ -354,7 +344,7 @@ pub fn run() {
                 return;
             }
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let snapshot = window.app_handle().state::<AppState>().snapshot();
+                let snapshot = window.app_handle().state::<Arc<AppState>>().snapshot();
                 // Auto is explicitly a background mode. Closing the main window
                 // must leave its native health owner alive in the tray; the tray's
                 // Quit action remains the explicit way to stop the process.
@@ -379,18 +369,24 @@ pub fn run() {
                 app.deep_link().register_all()?;
             }
 
+            let shared_state = app.state::<Arc<AppState>>().inner().clone();
+            app.manage(core_bridge::TauriPlatform::new(
+                app.handle().clone(),
+                shared_state,
+            ));
+
             tray::setup_tray(app.handle())?;
             apply_main_window_background(app.handle());
-            crate::commands::cleanup_disconnected_runtime_on_startup(app.handle());
-            auto_route::start_monitor(app.handle().clone());
-            on_demand::start_monitor(app.handle().clone());
+            nimbo_desktop_core::commands::cleanup_disconnected_runtime_on_startup(&core_bridge::handle(app.handle()));
+            nimbo_desktop_core::auto_route::start_monitor(core_bridge::handle(app.handle()));
+            nimbo_desktop_core::on_demand::start_monitor(core_bridge::handle(app.handle()));
 
             // Long-lived sync server: runs for the whole app lifetime so paired
             // phones can keep syncing after the sync tab is closed.
             let app_handle = app.handle().clone();
             app_handle
                 .state::<CrossSyncManager>()
-                .attach(app_handle.clone());
+                .attach(core_bridge::handle(&app_handle));
             let startup_manager = app_handle.state::<CrossSyncManager>().inner().clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = startup_manager.ensure_server().await {
@@ -445,7 +441,7 @@ pub fn run() {
             });
 
             if app
-                .state::<AppState>()
+                .state::<Arc<AppState>>()
                 .snapshot()
                 .preferences
                 .start_minimized
@@ -459,7 +455,10 @@ pub fn run() {
             {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    if let Err(error) = crate::commands::ensure_tun_dependencies(&handle).await {
+                    if let Err(error) =
+                        nimbo_desktop_core::commands::ensure_tun_dependencies(&core_bridge::handle(&handle))
+                            .await
+                    {
                         tracing::warn!(?error, "failed to auto-install TUN dependencies");
                     }
                 });
@@ -599,14 +598,14 @@ pub fn run() {
         }
     };
 
-    crate::commands::start_resume_monitor(app.handle().clone());
+    nimbo_desktop_core::commands::start_resume_monitor(core_bridge::handle(app.handle()));
     tracing::info!(phase = "event_loop_started", "nimbo-ui startup");
     app.run(|app_handle, event| match event {
         RunEvent::ExitRequested { .. } | RunEvent::Exit => {
             cleanup_once(app_handle);
         }
         RunEvent::Resumed => {
-            crate::commands::reconnect_runtime_after_resume(app_handle);
+            nimbo_desktop_core::commands::reconnect_runtime_after_resume(&core_bridge::handle(app_handle));
         }
         _ => {}
     });

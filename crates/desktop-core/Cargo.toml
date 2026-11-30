@@ -1,0 +1,57 @@
+[package]
+name = "nimbo-desktop-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Nimbo desktop backend shared by the Tauri shell and the egui app"
+
+[lib]
+name = "nimbo_desktop_core"
+path = "src/lib.rs"
+
+[dependencies]
+nimbo-device.workspace = true
+nimbo-ipc.workspace = true
+nimbo-subscription.workspace = true
+nimbo-xray-config.workspace = true
+nimbo-mihomo.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+url.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+dirs.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+ring = "0.17"
+base64.workspace = true
+arboard = "3.6"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+png = "0.17"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+winapi = { version = "0.3", features = ["shellapi", "wingdi", "winuser", "libloaderapi", "winnls"] }
+windows-service = "0.7"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Networking_WinSock",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_IO",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }

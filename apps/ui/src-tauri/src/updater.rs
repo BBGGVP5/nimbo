@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use crate::state::{AppState, Language, UpdateChannel};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -130,7 +131,7 @@ struct UpdateReceipt {
 #[tauri::command]
 pub async fn check_app_update(
     app: AppHandle,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     channel: UpdateChannel,
 ) -> Result<AppUpdateInfo, String> {
     let current_version = env!("CARGO_PKG_VERSION").to_string();
@@ -222,7 +223,7 @@ pub async fn check_app_update(
 #[tauri::command]
 pub async fn install_app_update(
     app: AppHandle,
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     fingerprint: String,
     latest_version: String,
     channel: UpdateChannel,
