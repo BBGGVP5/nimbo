@@ -114,6 +114,7 @@ impl NimboApp {
         platform: Arc<DesktopPlatform>,
         handle: AppHandle,
         cc: &eframe::CreationContext<'_>,
+        initial_route: Option<String>,
     ) -> Self {
         let persisted = cc
             .storage
@@ -143,6 +144,12 @@ impl NimboApp {
         }
         let mut view = AppView::new(lang, theme.clone(), settings);
         view.screen = Screen::from_route(&persisted.screen).unwrap_or(Screen::Home);
+        if let Some(route) = initial_route
+            .as_deref()
+            .and_then(Screen::from_route)
+        {
+            view.screen = route;
+        }
         view.notifications = persisted.notifications.clone();
         view.notifications.truncate(60);
         theme::apply(&cc.egui_ctx, &theme);

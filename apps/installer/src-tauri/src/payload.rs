@@ -103,7 +103,7 @@ const MAIN_APP_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../target/",
     env!("NIMBO_TARGET_TRIPLE"),
-    "/release/nimbo-ui.exe"
+    "/release/nimbo-desktop.exe"
 ));
 #[cfg(not(windows))]
 #[cfg(not(test))]
@@ -111,7 +111,7 @@ const MAIN_APP_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../target/",
     env!("NIMBO_TARGET_TRIPLE"),
-    "/release/nimbo-ui"
+    "/release/nimbo-desktop"
 ));
 #[cfg(windows)]
 #[cfg(not(test))]
@@ -1419,6 +1419,7 @@ fn stop_nimbo_runtime_processes() {
     for image in [
         APP_EXE,
         "nimbo-ui.exe",
+        "nimbo-desktop.exe",
         "tun2socks.exe",
         "xray.exe",
         "naive.exe",

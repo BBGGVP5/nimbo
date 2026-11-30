@@ -184,6 +184,19 @@ pub fn platform() -> Option<&'static str> {
     }
 }
 
+/// Reads the pinned SHA-256 from a sidecar manifest. The Tauri build script
+/// injects it at compile time, but `nimbo-desktop-core` is also compiled on its
+/// own, where the manifest next to the binary is the source of truth.
+fn manifest_sha(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("sha256")?
+        .as_str()
+        .filter(|sha| sha.len() == 64)
+        .map(str::to_owned)
+}
+
 pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
     let platform = platform().ok_or("AWG runtime не поддерживает эту платформу")?;
     let name = if cfg!(windows) {
@@ -211,9 +224,16 @@ pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
         .into_iter()
         .find(|p| p.is_file())
         .ok_or("Бинарник AWG не включён в эту сборку Nimbo")?;
-    let expected = option_env!("NIMBO_AWG_SHA256").unwrap_or("");
+    let expected = option_env!("NIMBO_AWG_SHA256")
+        .filter(|value| value.len() == 64)
+        .map(str::to_owned)
+        .or_else(|| manifest_sha(&path.with_file_name(format!("{name}.manifest.json"))))
+        .unwrap_or_default();
+    if expected.is_empty() {
+        return Err("Манифест AWG runtime отсутствует или повреждён".into());
+    }
     let bytes = std::fs::read(&path).map_err(|_| "Не удалось проверить AWG runtime")?;
-    if expected.is_empty() || format!("{:x}", Sha256::digest(&bytes)) != expected {
+    if format!("{:x}", Sha256::digest(&bytes)) != expected {
         return Err(
             "Контрольная сумма AWG runtime не совпала. Пересоберите или переустановите Nimbo"
                 .into(),
@@ -286,6 +306,23 @@ pub fn pin(server: &mut Server, ip: IpAddr) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn staged_awg_manifest_supplies_the_digest() {
+        let platform = platform().expect("supported AWG platform");
+        let name = if cfg!(windows) {
+            "nimbo-awg.exe"
+        } else {
+            "nimbo-awg"
+        };
+        let manifest = crate::resources::dir()
+            .join("awg")
+            .join(platform)
+            .join(format!("{name}.manifest.json"));
+        let sha = manifest_sha(&manifest).expect("staged AWG manifest");
+        assert_eq!(sha.len(), 64);
+    }
+
     #[test]
     fn bounded_versioned_readiness_never_echoes_secrets() {
         assert_eq!(

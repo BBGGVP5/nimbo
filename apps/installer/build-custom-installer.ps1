@@ -129,38 +129,15 @@ if ($Target.Count -eq 0) {
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 if (-not $ReuseCompiledPayloads) {
-  Push-Location $uiDir
-  try {
-    & npm run build
-    if ($LASTEXITCODE -ne 0) { throw "npm run build failed for Nimbo UI." }
-  } finally {
-    Pop-Location
-  }
-
-  # Touch tauri.conf.json so tauri-build re-embeds the latest dist/ even if
-  # cargo's incremental cache thinks the crate is up to date. Without this,
-  # nimbo-ui.exe can ship with a stale (or empty) frontend, causing the
-  # installed Nimbo to hit ERR_CONNECTION_REFUSED on 127.0.0.1 because the
-  # WebView falls back to the dev URL.
-  $tauriConfPath = Join-Path $uiDir "src-tauri\tauri.conf.json"
-  (Get-Item -LiteralPath $tauriConfPath).LastWriteTime = Get-Date
-  $distIndex = Join-Path $uiDir "dist\index.html"
-  if (Test-Path -LiteralPath $distIndex) {
-    (Get-Item -LiteralPath $distIndex).LastWriteTime = Get-Date
-  }
-
   Push-Location $repoRoot
   try {
     foreach ($targetTriple in $Target) {
       Write-Host "Building app payload for $targetTriple..."
 
-      # `--features custom-protocol` is required for the Tauri runtime to use the
-      # embedded frontend assets. Without it, `tauri::generate_context!` compiles
-      # nimbo-ui in dev mode and the installed app tries to load
-      # http://127.0.0.1:1420 (ERR_CONNECTION_REFUSED). `cargo tauri build`
-      # passes this automatically; this raw `cargo build` does not.
-      & cargo build --locked -p nimbo-ui --release --features custom-protocol --target $targetTriple
-      if ($LASTEXITCODE -ne 0) { throw "cargo build -p nimbo-ui failed for $targetTriple." }
+      # The desktop shell is Rust/egui: no web assets are bundled, so the
+      # installer embeds the native binary and the privileged helper.
+      & cargo build --locked -p nimbo-desktop --release --target $targetTriple
+      if ($LASTEXITCODE -ne 0) { throw "cargo build -p nimbo-desktop failed for $targetTriple." }
 
       & cargo build --locked -p nimbo-svc --release --target $targetTriple
       if ($LASTEXITCODE -ne 0) { throw "cargo build -p nimbo-svc failed for $targetTriple." }
@@ -170,7 +147,7 @@ if (-not $ReuseCompiledPayloads) {
   }
 } else {
   foreach ($targetTriple in $Target) {
-    foreach ($payloadName in @("nimbo-ui.exe", "nimbo-svc.exe")) {
+    foreach ($payloadName in @("nimbo-desktop.exe", "nimbo-svc.exe")) {
       $payloadPath = Join-Path $repoRoot "target\$targetTriple\release\$payloadName"
       if (-not (Test-Path -LiteralPath $payloadPath)) {
         throw "Cannot reuse compiled payload; file is missing: $payloadPath"

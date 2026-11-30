@@ -11687,7 +11687,7 @@ pub async fn reset_kill_switch(state: &AppState) -> Result<(), String> {
     let _operation = CONNECTION_OPERATION.lock().await;
     #[cfg(windows)]
     if state.snapshot().pending_mihomo_kill_switch
-        || nimbo_mihomo::helper::capabilities(option_env!("NIMBO_MIHOMO_SHA256").unwrap_or("")).2
+        || nimbo_mihomo::helper::capabilities(&crate::mihomo_runtime::expected_sha_portable()).2
     {
         nimbo_mihomo::helper::reset_kill_switch().await?;
         state

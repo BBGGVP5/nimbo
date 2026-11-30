@@ -12,12 +12,81 @@ use serde_json::Value;
 use std::{path::Path, sync::atomic::Ordering};
 #[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
+/// Resource folder for this build. The Tauri build script injects it, but the
+/// shared core is also compiled standalone; fall back to the running target.
+fn platform() -> &'static str {
+    if let Some(value) = option_env!("NIMBO_MIHOMO_PLATFORM") {
+        if !value.is_empty() {
+            return value;
+        }
+    }
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => "windows-x64",
+        ("windows", "x86") => "windows-x86",
+        ("windows", "aarch64") => "windows-arm64",
+        ("linux", "x86_64") => "linux-x64",
+        ("linux", "aarch64") => "linux-arm64",
+        _ => "",
+    }
+}
+
+fn manifest_sha(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("sha256")?
+        .as_str()
+        .filter(|sha| sha.len() == 64)
+        .map(str::to_owned)
+}
+
+/// Pinned core digest: build-time env first, then the staged manifest.
+fn expected_sha(app: &AppHandle) -> String {
+    let mut roots = Vec::new();
+    if let Ok(root) = app.path().resource_dir() {
+        roots.push(root.join("resources"));
+        roots.push(root);
+    }
+    expected_sha_in(&roots)
+}
+
+/// Same digest lookup without an `AppHandle` (used by standalone commands).
+pub(crate) fn expected_sha_portable() -> String {
+    expected_sha_in(&[])
+}
+
+fn expected_sha_in(extra_roots: &[std::path::PathBuf]) -> String {
+    if let Some(value) = option_env!("NIMBO_MIHOMO_SHA256") {
+        if value.len() == 64 {
+            return value.to_owned();
+        }
+    }
+    let platform = platform();
+    if platform.is_empty() {
+        return String::new();
+    }
+    let mut roots = extra_roots.to_vec();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            roots.push(dir.join("resources"));
+        }
+    }
+    #[cfg(debug_assertions)]
+    roots.push(crate::resources::dir());
+    roots
+        .into_iter()
+        .find_map(|root| {
+            manifest_sha(&root.join("mihomo").join(platform).join("build-manifest.json"))
+        })
+        .unwrap_or_default()
+}
+
 fn binary(app: &AppHandle) -> Result<VerifiedBinary, String> {
-    let expected = option_env!("NIMBO_MIHOMO_SHA256").unwrap_or("");
+    let expected = expected_sha(app);
     if expected.is_empty() {
         return Err("CORE_UNAVAILABLE".into());
     }
-    let platform = option_env!("NIMBO_MIHOMO_PLATFORM").unwrap_or("");
+    let platform = platform();
     let name = if cfg!(windows) {
         "nimbo-mihomo.exe"
     } else {
@@ -41,7 +110,7 @@ fn binary(app: &AppHandle) -> Result<VerifiedBinary, String> {
     );
     if let Some(binary) = paths
         .into_iter()
-        .find_map(|p| VerifiedBinary::verify(&p, expected).ok())
+        .find_map(|p| VerifiedBinary::verify(&p, &expected).ok())
     {
         return Ok(binary);
     }
@@ -97,12 +166,13 @@ pub fn get_core_availability(app: AppHandle) -> Vec<CoreAvailability> {
     let tun = crate::commands::get_tun_status(app.clone())
         .is_ok_and(|status| status.installed && !status.needs_admin_restart);
     let mihomo = binary(&app).is_ok();
+    let mihomo_sha = expected_sha(&app);
     #[cfg(windows)]
     let (mihomo_tun, mihomo_both, mihomo_ks) =
-        nimbo_mihomo::helper::capabilities(option_env!("NIMBO_MIHOMO_SHA256").unwrap_or(""));
+        nimbo_mihomo::helper::capabilities(&mihomo_sha);
     #[cfg(target_os = "linux")]
     let (mihomo_tun, mihomo_both, mihomo_ks) = (
-        nimbo_mihomo::helper::available(option_env!("NIMBO_MIHOMO_SHA256").unwrap_or("")),
+        nimbo_mihomo::helper::available(&mihomo_sha),
         false,
         false,
     );
@@ -445,23 +515,25 @@ pub async fn prepare_mihomo_tun(app: AppHandle, state: &AppState) -> Result<(), 
     #[cfg(target_os = "linux")]
     {
         let binary = binary(&app)?;
+        let sha = expected_sha(&app);
         tokio::task::spawn_blocking(move || {
             crate::helper_linux::install_mihomo(&app, binary.path())
         })
         .await
         .map_err(|_| "HELPER_INSTALL_FAILED")??;
-        if !nimbo_mihomo::helper::available(option_env!("NIMBO_MIHOMO_SHA256").unwrap_or("")) {
+        if !nimbo_mihomo::helper::available(&sha) {
             return Err("MIHOMO_HELPER_REQUIRED".into());
         }
         Ok(())
     }
     #[cfg(windows)]
     {
+        let sha = expected_sha(&app);
         tokio::task::spawn_blocking(move || crate::helper::install(&app))
             .await
             .map_err(|_| "HELPER_INSTALL_FAILED")?
             .map_err(|_| "HELPER_INSTALL_FAILED")?;
-        if !nimbo_mihomo::helper::available(option_env!("NIMBO_MIHOMO_SHA256").unwrap_or("")) {
+        if !nimbo_mihomo::helper::available(&sha) {
             return Err("MIHOMO_HELPER_REQUIRED".into());
         }
         Ok(())
@@ -889,6 +961,14 @@ pub async fn reconcile_process_exit(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn staged_manifest_supplies_the_core_digest() {
+        let sha = expected_sha_portable();
+        assert_eq!(sha.len(), 64, "no staged Mihomo manifest: {sha:?}");
+        assert!(sha.chars().all(|ch| ch.is_ascii_hexdigit()));
+    }
+
     #[test]
     fn offline_probe_admission_is_readonly_and_does_not_require_connection_mode() {
         let mut state = PersistedState::default();
