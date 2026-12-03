@@ -1,20 +1,33 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
-import { resolve, extname, sep } from 'node:path';
+import { readFile, mkdir, readdir } from 'node:fs/promises';
+import { resolve, extname, posix } from 'node:path';
 import { chromium } from 'playwright';
 
 // Production assets, mocked IPC only: never installs or changes the host.
 const root = resolve('dist');
-const server = createServer(async (request, response) => {
-  try {
-    const path = resolve(root, '.' + new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '/index.html'));
-    assert(path.startsWith(root + sep));
-    response.setHeader('Content-Type', ({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'})[extname(path)] ?? 'application/octet-stream');
-    response.end(await readFile(path));
-  } catch { response.writeHead(404); response.end(); }
-});
-await new Promise(done => server.listen(0, '127.0.0.1', done));
+const origin = 'http://nimbo-installer.local';
+const mimeTypes = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const distFiles = new Map();
+async function collectDist(dir, prefix = '/') {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name);
+    const routePath = posix.join(prefix, entry.name);
+    if (entry.isDirectory()) await collectDist(full, routePath);
+    else distFiles.set(routePath, {
+      body: await readFile(full),
+      contentType: mimeTypes[extname(entry.name)] ?? 'application/octet-stream',
+    });
+  }
+}
+await collectDist(root);
+async function attachDist(target) {
+  await target.route(`${origin}/**`, async route => {
+    const pathname = new URL(route.request().url()).pathname.replace(/\/$/, '/index.html');
+    const asset = distFiles.get(pathname);
+    if (!asset) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ status: 200, contentType: asset.contentType, body: asset.body });
+  });
+}
 const browser = await chromium.launch({ headless:true, ...(process.env.NIMBO_CHROMIUM_PATH ? {executablePath:process.env.NIMBO_CHROMIUM_PATH} : {}) });
 const screenshots = process.env.NIMBO_LAYOUT_ARTIFACT_DIR;
 if (screenshots) await mkdir(screenshots,{recursive:true});
@@ -25,6 +38,7 @@ try {
       for (const style of ['signal','material_you','dotted']) {
       for (const theme of ['dark','light']) {
         const context = await browser.newContext({viewport,reducedMotion:'reduce'});
+        await attachDist(context);
         const page = await context.newPage();
         const errors=[]; page.on('pageerror', error=>errors.push(error.message));
         await page.addInitScript(({mode,theme,style})=> {
@@ -44,7 +58,7 @@ try {
               return null;
             }};
         },{mode,theme,style});
-        await page.goto(`http://127.0.0.1:${server.address().port}/`);
+        await page.goto(`${origin}/`);
         await page.locator('.path-input').waitFor();
         await page.locator('.hero-title').waitFor();
         const metrics=await page.evaluate(()=> {
@@ -74,7 +88,8 @@ try {
     }
   }
   const page=await browser.newPage({viewport:{width:360,height:520}});
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await attachDist(page);
+  await page.goto(`${origin}/`);
   await page.locator('.path-input').waitFor();
   assert(await page.evaluate(()=>document.querySelector('.installer-shell').scrollWidth<=innerWidth),'narrow fallback horizontal overflow');
   await page.locator('.primary-button').scrollIntoViewIfNeeded();
@@ -84,9 +99,10 @@ try {
     for (const theme of ['dark','light']) {
       for (const style of ['signal','material_you','dotted']) {
         const context=await browser.newContext({viewport,reducedMotion:'reduce'});
+        await attachDist(context);
         const page=await context.newPage();
         await mockRecovery(page,{theme,style});
-        await page.goto(`http://127.0.0.1:${server.address().port}/`);
+        await page.goto(`${origin}/`);
         await page.getByRole('button',{name:'Установить обновление',exact:true}).click();
         await page.locator('.permission-recovery').waitFor();
         const action=page.getByRole('button',{name:'Исправить и продолжить',exact:true});
@@ -116,8 +132,9 @@ try {
   }
   for (const failure of ['unsupported','uac']) {
     const page=await browser.newPage({viewport:{width:1080,height:680}});
+    await attachDist(page);
     await mockRecovery(page,{theme:'dark',style:'signal',failure});
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`${origin}/`);
     await page.getByRole('button',{name:'Установить обновление',exact:true}).click();
     if(failure==='unsupported') {
       await page.locator('.error-box').waitFor();
@@ -136,11 +153,12 @@ try {
     for (const theme of ['dark','light']) for (const style of ['signal','material_you','dotted']) {
       for (const mode of ['install','update','uninstall-retain','uninstall-remove']) {
         const context=await browser.newContext({viewport,reducedMotion:'reduce',deviceScaleFactor:2});
+        await attachDist(context);
         const page=await context.newPage();
         const errors=[];page.on('pageerror',error=>errors.push(error.message));
         const path='C:\\Users\\Очень длинное имя пользователя\\AppData\\Local\\Programs\\' + 'Nimbo'.repeat(18);
         await mockCompletion(page,{theme,style,mode,path});
-        await page.goto(`http://127.0.0.1:${server.address().port}/`);
+        await page.goto(`${origin}/`);
         const uninstall=mode.startsWith('uninstall');
         if(mode==='uninstall-remove')await page.getByRole('checkbox').check();
         await page.getByRole('button',{name:uninstall?'Удалить Nimbo':mode==='update'?'Установить обновление':'Установить',exact:true}).click();
@@ -184,14 +202,15 @@ try {
   }
   if(screenshots) for(const theme of ['dark','light']) {
     const page=await browser.newPage({viewport:{width:1080,height:680},deviceScaleFactor:2,reducedMotion:'reduce'});
+    await attachDist(page);
     await mockCompletion(page,{theme,style:'signal',mode:'update',path:'C:\\Users\\Danila\\AppData\\Local\\Programs\\Nimbo'});
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`${origin}/`);
     await page.getByRole('button',{name:'Установить обновление',exact:true}).click();
     await page.getByRole('heading',{name:'Nimbo установлен',exact:true}).waitFor();
     await page.screenshot({path:resolve(screenshots,`completion-normal-${theme}@2x.png`)});await page.close();
   }
   console.log(`PASS: ${cases} layout cases; wizard/recovery/completion; centered results, adjacent actions, selectable paths and narrow fallback`);
-} finally {await browser.close();await new Promise(done=>server.close(done));}
+} finally {await browser.close();}
 
 async function mockRecovery(page,options) {
   await page.addInitScript(({theme,style,failure})=>{

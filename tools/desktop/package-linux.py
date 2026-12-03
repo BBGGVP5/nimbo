@@ -80,6 +80,8 @@ def stage_resources(stage: Path, platform: str, resources_root: Path) -> None:
     for name in ("awg", "naive", "trusttunnel"):
         source = resources_root / name / platform
         if not source.is_dir():
+            if name == "naive" and platform != "linux-x64":
+                continue
             raise SystemExit(f"missing staged {name} payload: {source}")
         copy_tree(source, resources / name / platform)
 
@@ -237,6 +239,7 @@ def build_rpm(stage: Path, out: Path, version: str, arch: str, app_name: str) ->
         f"""\
 %global debug_package %{{nil}}
 %global _build_id_links none
+%global __os_install_post %{{nil}}
 Name: nimbo
 Version: {rpm_version_value}
 Release: {release}
