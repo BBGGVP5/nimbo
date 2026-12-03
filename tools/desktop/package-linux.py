@@ -99,6 +99,7 @@ def stage_resources(stage: Path, platform: str, resources_root: Path) -> None:
     if not mihomo.is_dir():
         raise SystemExit(f"missing staged Mihomo payload: {mihomo}")
     target = resources / "mihomo" / platform
+    target.mkdir(parents=True, exist_ok=True)
     for name in ("nimbo-mihomo.zip", "build-manifest.json"):
         source = mihomo / name
         if not source.is_file():

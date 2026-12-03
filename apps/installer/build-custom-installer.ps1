@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string[]]$Target = @("x86_64-pc-windows-msvc"),
   [switch]$All,
   [switch]$ReuseCompiledPayloads
@@ -158,6 +158,9 @@ if (-not $ReuseCompiledPayloads) {
 }
 
 foreach ($targetTriple in $Target) {
+  Write-Host "Building AWG sidecar for $targetTriple..."
+  & node (Join-Path $uiDir "scripts\build-awg.mjs") $targetTriple
+  if ($LASTEXITCODE -ne 0) { throw "Verified AWG sidecar build failed for $targetTriple" }
   Install-XrayPayload $targetTriple
 }
 
