@@ -3,8 +3,8 @@
 
 use std::time::Instant;
 
-use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeMode};
 use nimbo_desktop_core::news::{NewsItem, NewsOrigin};
+use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeMode};
 use nimbo_desktop_core::updater::UpdateInfo;
 
 use crate::i18n::Lang;
@@ -60,7 +60,7 @@ impl Screen {
         match self {
             Screen::Home => lang.tr("Главная", "Home"),
             Screen::Profiles => lang.tr("Профили", "Profiles"),
-            Screen::Servers => lang.tr("Серверы", "Servers"),
+            Screen::Servers => lang.tr("Профили", "Profiles"),
             Screen::Statistics => lang.tr("Статистика", "Statistics"),
             Screen::Routing => lang.tr("Маршрутизация", "Routing"),
             Screen::Modules => lang.tr("Модули", "Modules"),
@@ -77,7 +77,8 @@ impl Screen {
     pub fn nav_parent(self) -> Screen {
         match self {
             Screen::Servers => Screen::Profiles,
-            Screen::Mihomo => Screen::Profiles,
+            // React highlights no sidebar entry on /mihomo.
+            Screen::Mihomo => Screen::Mihomo,
             Screen::About => Screen::Settings,
             other => other,
         }
@@ -91,7 +92,8 @@ impl Screen {
     }
 
     pub fn has_sidebar_divider_before(self) -> bool {
-        matches!(self, Screen::Routing | Screen::Sync)
+        // React sidebar: separators before Routing, Sync and Settings.
+        matches!(self, Screen::Routing | Screen::Sync | Screen::Settings)
     }
 
     pub fn route(self) -> &'static str {
@@ -152,36 +154,7 @@ pub struct StatusView {
     pub socks_port: u16,
 }
 
-impl StatusView {
-    /// Short "ping · uptime" suffix shared by the statistics header.
-    pub fn session_summary(&self, lang: Lang) -> Option<String> {
-        if self.state != ConnState::Connected {
-            return None;
-        }
-        let mut parts = Vec::new();
-        if let Some(ms) = self.ping_ms {
-            parts.push(format!("{ms} {}", lang.tr("мс", "ms")));
-        }
-        if let Some(seconds) = self.uptime_secs {
-            parts.push(if lang.is_ru() {
-                format!("сессия {}", crate::format::uptime(seconds))
-            } else {
-                let hours = seconds / 3600;
-                let minutes = (seconds % 3600) / 60;
-                if hours > 0 {
-                    format!("session {hours}h {minutes:02}m")
-                } else {
-                    format!("session {minutes}m")
-                }
-            });
-        }
-        if parts.is_empty() {
-            None
-        } else {
-            Some(parts.join(" · "))
-        }
-    }
-}
+impl StatusView {}
 
 impl StatusView {
     pub fn empty(mode: ConnectionMode) -> Self {
@@ -220,6 +193,7 @@ pub struct ServerRow {
 }
 
 impl ServerRow {
+    #[allow(dead_code)] // search moved to the React-style name+protocol filter
     pub fn matches(&self, query: &str) -> bool {
         let query = query.trim().to_lowercase();
         query.is_empty()
@@ -336,24 +310,173 @@ pub enum StatsRange {
     AllTime,
 }
 
-impl StatsRange {
-    pub fn label(self, lang: Lang) -> &'static str {
-        match self {
-            StatsRange::Session => lang.tr("Текущая сессия", "Current session"),
-            StatsRange::Month => lang.tr("Текущий месяц", "Current month"),
-            StatsRange::AllTime => lang.tr("За всё время", "All time"),
+impl StatsRange {}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConnectionRow {
+    pub id: String,
+    pub protocol: String,
+    /// Core connection state (`ESTABLISHED`, …), React's `.connections-kind`.
+    pub state: String,
+    pub source: String,
+    pub destination: String,
+    pub remote_address: String,
+    pub remote_port: u16,
+    pub route: String,
+    /// Routing rule that matched (fallback detail when there is no path/server).
+    pub rule: String,
+    pub process: String,
+    pub process_path: Option<String>,
+    pub server_name: Option<String>,
+    pub server_protocol: Option<String>,
+}
+
+impl ConnectionRow {
+    /// `displayProcessName` of `Connections.tsx`.
+    pub fn display_process(&self) -> String {
+        let process = self.process.trim();
+        if !process.is_empty() && process != "Unknown process" {
+            return process.to_owned();
+        }
+        self.process_path
+            .as_deref()
+            .and_then(|path| path.split(['\\', '/']).rfind(|part| !part.is_empty()))
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                if process.is_empty() {
+                    "Unknown process".to_owned()
+                } else {
+                    process.to_owned()
+                }
+            })
+    }
+
+    /// `processDetail`: compact executable path, or the matched rule.
+    pub fn process_detail(&self) -> String {
+        match self.process_path.as_deref().map(str::trim) {
+            Some(path) if !path.is_empty() => {
+                let parts: Vec<&str> = path.split(['\\', '/']).filter(|p| !p.is_empty()).collect();
+                if parts.len() <= 2 {
+                    path.to_owned()
+                } else {
+                    format!("...\\{}", parts[parts.len() - 2..].join("\\"))
+                }
+            }
+            _ => self.rule.clone(),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConnectionRow {
-    pub protocol: String,
-    pub source: String,
-    pub destination: String,
-    pub route: String,
-    pub process: String,
+/// Action of a routing-profile rule (`FirewallAction` in `Connections.tsx`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleAction {
+    Block,
+    Direct,
+    Proxy,
 }
+
+/// One rule of the active routing profile, as React's Connections "Rules" tab lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleRow {
+    pub target: String,
+    pub action: RuleAction,
+    /// IP matcher (`*_ips` list) rather than a domain matcher.
+    pub ip: bool,
+}
+
+/// `normalizeTarget` of `Connections.tsx`: IP/geoip and prefixed domain matchers
+/// pass through, anything URL-like becomes `domain:<host>`. Returns (target, is_ip).
+pub fn normalize_rule_target(raw: &str) -> Option<(String, bool)> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    let is_ipv4 = {
+        let parts: Vec<&str> = value.split('.').collect();
+        parts.len() == 4
+            && parts
+                .iter()
+                .all(|p| (1..=3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()))
+    };
+    let is_ipv6ish = value.chars().all(|c| c.is_ascii_hexdigit() || c == ':');
+    if lower.starts_with("geoip:")
+        || value.contains('/') && !value.contains("://")
+        || is_ipv4
+        || is_ipv6ish
+    {
+        return Some((value.to_owned(), true));
+    }
+    if ["domain:", "geosite:", "regexp:", "keyword:", "full:"]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+    {
+        return Some((value.to_owned(), false));
+    }
+    let rest = match lower.split_once("://") {
+        Some((scheme, rest))
+            if !scheme.is_empty()
+                && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) =>
+        {
+            rest
+        }
+        Some(_) => return None,
+        None => lower.as_str(),
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or("");
+    let host = host_port
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.');
+    let valid = !host.is_empty()
+        && host.contains('.')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.' || !c.is_ascii());
+    valid.then(|| (format!("domain:{host}"), false))
+}
+
+/// One speed sample (`TrafficSample` of the React store), at most 60 kept.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpeedSample {
+    pub at_ms: u64,
+    pub download: f64,
+    pub upload: f64,
+}
+
+/// Per-app byte estimate kept with a finished session.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SessionApp {
+    pub name: String,
+    pub bytes: u64,
+}
+
+/// A finished VPN session (`SessionRecord` of the React store, persisted like
+/// React's `nimbo.sessionHistory.v1`, newest first, at most 60).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SessionRecord {
+    pub id: String,
+    pub started_at_ms: u64,
+    pub ended_at_ms: u64,
+    #[serde(default)]
+    pub server_id: Option<String>,
+    #[serde(default)]
+    pub server_name: String,
+    pub download: u64,
+    pub upload: u64,
+    #[serde(default)]
+    pub ping: Option<u64>,
+    #[serde(default)]
+    pub apps: Vec<SessionApp>,
+}
+
+pub const SESSION_HISTORY_LIMIT: usize = 60;
+pub const SPEED_HISTORY_LIMIT: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogRow {
@@ -382,7 +505,27 @@ pub struct StatsView {
     pub down_bps: f64,
     pub month_period: String,
     pub connections: Vec<ConnectionRow>,
+    /// Local time (`HH:MM:SS`) of the last connections poll.
+    pub connections_updated: Option<String>,
     pub logs: Vec<LogRow>,
+    /// Download/upload speed samples of the running session (oldest first).
+    pub speed_history: Vec<SpeedSample>,
+    /// Start (epoch ms) of the running session, `None` while disconnected.
+    pub session_started_ms: Option<u64>,
+    /// Last measured (download, upload) of the running session; survives the
+    /// zeroed poll that follows a disconnect so the history row keeps its bytes.
+    pub session_last: Option<(u64, u64)>,
+    /// Server (id, name, ping) the running session was on, captured while connected.
+    pub session_server: Option<(Option<String>, String, Option<u64>)>,
+    /// Finished sessions, newest first.
+    pub sessions: Vec<SessionRecord>,
+    /// Estimated per-app tunnel bytes of the running session: name -> (down, up).
+    pub app_traffic: std::collections::BTreeMap<String, (f64, f64)>,
+    /// Session counters at the last per-app sample (down, up).
+    pub app_traffic_mark: (u64, u64),
+    /// Rules of the active routing profile (Connections → Rules).
+    pub rules: Vec<RuleRow>,
+    pub rules_loaded: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -396,10 +539,10 @@ pub enum NotificationKind {
 impl NotificationKind {
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            NotificationKind::Update => lang.tr("обновление", "update"),
-            NotificationKind::Ready => lang.tr("готово", "ready"),
-            NotificationKind::Error => lang.tr("ошибка", "error"),
-            NotificationKind::Activity => lang.tr("активность", "activity"),
+            NotificationKind::Update => lang.tr("Обновление", "Update"),
+            NotificationKind::Ready => lang.tr("Готово", "Completed"),
+            NotificationKind::Error => lang.tr("Ошибка", "Error"),
+            NotificationKind::Activity => lang.tr("Внимание", "Attention"),
         }
     }
 
@@ -455,7 +598,7 @@ impl NotifFilter {
             NotifFilter::All => lang.tr("Все", "All"),
             NotifFilter::Errors => lang.tr("Ошибки", "Errors"),
             NotifFilter::Updates => lang.tr("Обновления", "Updates"),
-            NotifFilter::Ready => lang.tr("Готово", "Ready"),
+            NotifFilter::Ready => lang.tr("Готово", "Completed"),
             NotifFilter::Activity => lang.tr("Активность", "Activity"),
         }
     }
@@ -480,6 +623,37 @@ pub struct SyncDeviceRow {
     pub last_seen_ms: u64,
     pub auto_sync: bool,
     pub subscriptions: u32,
+    pub subscription_names: Vec<String>,
+    pub app_version: String,
+    pub created_at_ms: u64,
+    /// Per-device categories: subscriptions, appearance, connection, automation, routing.
+    pub categories: [bool; 5],
+}
+
+/// Remote side of a pairing session (`remote_device_info` + inventory).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncRemoteView {
+    pub name: String,
+    pub platform: String,
+    pub os: String,
+    pub app_version: String,
+    pub architecture: String,
+    pub subscriptions: u32,
+    pub subscription_names: Vec<String>,
+}
+
+/// Live pairing session of the sync page (React `CrossSyncSession`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncSessionView {
+    pub qr_payload: Option<String>,
+    pub expires_at_ms: Option<u64>,
+    pub remote: Option<SyncRemoteView>,
+    pub error: Option<String>,
+    pub added_subscriptions: usize,
+    /// Direction for the approval: `true` = phone → computer.
+    pub phone_to_pc: bool,
+    /// A start/approve/import call is in flight.
+    pub busy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -489,6 +663,8 @@ pub struct ModuleDraft {
     pub text: String,
 }
 
+/// Protocol filter of the former flat server list (React has none on `/subscriptions/:url`).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProtoFilter {
     All,
@@ -501,6 +677,7 @@ pub enum ProtoFilter {
     Other,
 }
 
+#[allow(dead_code)]
 impl ProtoFilter {
     pub const ALL: [ProtoFilter; 8] = [
         ProtoFilter::All,
@@ -535,16 +712,19 @@ impl ProtoFilter {
             ProtoFilter::Shadowsocks => protocol.to_lowercase().contains("shadow"),
             ProtoFilter::Hysteria2 => protocol.to_lowercase().contains("hysteria"),
             ProtoFilter::Awg => protocol.to_lowercase().contains("awg"),
-            ProtoFilter::Other => !matches!(
-                protocol.to_lowercase().as_str(),
-                "vless" | "vmess" | "trojan"
-            ) && !protocol.to_lowercase().contains("shadow")
-                && !protocol.to_lowercase().contains("hysteria")
-                && !protocol.to_lowercase().contains("awg"),
+            ProtoFilter::Other => {
+                !matches!(
+                    protocol.to_lowercase().as_str(),
+                    "vless" | "vmess" | "trojan"
+                ) && !protocol.to_lowercase().contains("shadow")
+                    && !protocol.to_lowercase().contains("hysteria")
+                    && !protocol.to_lowercase().contains("awg")
+            }
         }
     }
 }
 
+#[allow(dead_code)]
 impl ProtoFilter {
     pub fn localized_label(self, lang: Lang) -> &'static str {
         match self {
@@ -564,8 +744,12 @@ pub enum CorePref {
 }
 
 impl CorePref {
-    pub const ALL: [CorePref; 4] =
-        [CorePref::Auto, CorePref::Xray, CorePref::Awg, CorePref::Mihomo];
+    pub const ALL: [CorePref; 4] = [
+        CorePref::Auto,
+        CorePref::Xray,
+        CorePref::Awg,
+        CorePref::Mihomo,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -578,10 +762,7 @@ impl CorePref {
 
     pub fn description(self, lang: Lang) -> &'static str {
         match self {
-            CorePref::Auto => lang.tr(
-                "По формату подписки",
-                "Follow the subscription format",
-            ),
+            CorePref::Auto => lang.tr("По формату подписки", "Follow the subscription format"),
             CorePref::Xray => lang.tr("Xray для ссылок", "Xray for links"),
             CorePref::Awg => lang.tr("AmneziaWG для .conf", "AmneziaWG for .conf"),
             CorePref::Mihomo => lang.tr("Mihomo для YAML", "Mihomo for YAML"),
@@ -613,6 +794,12 @@ pub struct SettingsView {
     pub tun_ready: bool,
     pub tun_message: String,
     pub run_through_menu: bool,
+    /// `preferences.home_view == "map"`: Home shows the world map instead of the round button.
+    pub home_view_map: bool,
+    /// `latency_protocol` preference ("nimbo" = Nimbo Ping), shown on the settings hub.
+    pub latency_protocol: String,
+    /// Full preferences for the settings rows that have no dedicated field.
+    pub prefs: AppPreferences,
 }
 
 #[derive(Debug, Clone)]
@@ -700,6 +887,11 @@ pub enum Busy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsPage {
     Connection,
+    Tunnel,
+    Lan,
+    Subscriptions,
+    Servers,
+    Latency,
     Backup,
     NetworkCheck,
     Appearance,
@@ -784,6 +976,11 @@ pub struct AppView {
     pub sync_expanded: Option<String>,
     pub sync_pair_code: Option<String>,
     pub sync_pair_state: Option<String>,
+    /// Pairing panel of the sync page: `None` = auto (open while no device is paired).
+    pub sync_pairing: Option<bool>,
+    /// "What to sync" choice: subscriptions, appearance, connection, automation, routing.
+    pub sync_categories: [bool; 5],
+    pub sync_session: SyncSessionView,
     pub module_draft: Option<ModuleDraft>,
     pub settings: SettingsView,
     pub settings_page: Option<SettingsPage>,
@@ -791,6 +988,7 @@ pub struct AppView {
     pub settings_advanced: bool,
     pub about: AboutView,
     pub search: String,
+    #[allow(dead_code)]
     pub filter: ProtoFilter,
     pub sub_url: String,
     pub sub_error: Option<String>,
@@ -800,6 +998,12 @@ pub struct AppView {
     pub confirm_remove: Option<String>,
     pub new_year_hint: bool,
     pub toast_seq: u64,
+    /// Server id -> transport label ("TCP · REALITY"), see [`transport_label`].
+    pub server_transports: std::collections::HashMap<String, String>,
+    /// Profile name typed on the Mihomo page (React `.mihomo-import__name`).
+    pub mihomo_name: String,
+    /// State of the settings / profiles / mihomo / routing parity tools.
+    pub extras: ExtrasView,
 }
 
 impl AppView {
@@ -833,6 +1037,9 @@ impl AppView {
             sync_expanded: None,
             sync_pair_code: None,
             sync_pair_state: None,
+            sync_pairing: None,
+            sync_categories: [true; 5],
+            sync_session: SyncSessionView::default(),
             module_draft: None,
             settings,
             settings_page: None,
@@ -849,6 +1056,9 @@ impl AppView {
             confirm_remove: None,
             new_year_hint: false,
             toast_seq: 0,
+            server_transports: std::collections::HashMap::new(),
+            mihomo_name: String::new(),
+            extras: ExtrasView::default(),
         }
     }
 
@@ -899,7 +1109,66 @@ impl AppView {
     }
 
     pub fn prune_toasts(&mut self, max_age: std::time::Duration) {
-        self.toasts.retain(|toast| toast.created.elapsed() < max_age);
+        self.toasts
+            .retain(|toast| toast.created.elapsed() < max_age);
+    }
+}
+
+/// Fill [`AppView::server_transports`] with it when building server rows.
+/// React `transportLabel`: "TCP · REALITY", "QUIC", "aes-256-gcm" (empty when unknown).
+#[allow(dead_code)]
+pub fn transport_label(protocol: &nimbo_subscription::model::Protocol) -> String {
+    use nimbo_subscription::model::{
+        NaiveTransport, Network, Protocol, Security, TrustTunnelUpstream,
+    };
+    let stream = match protocol {
+        Protocol::Shadowsocks(config) => return config.method.clone(),
+        Protocol::Hysteria2(config) => {
+            let mut parts = vec![if config.sni.is_some() {
+                "TLS".to_owned()
+            } else {
+                "QUIC".to_owned()
+            }];
+            if let Some(alpn) = config.alpn.as_ref().filter(|alpn| !alpn.is_empty()) {
+                parts.push(alpn.join(", "));
+            }
+            return parts.join(" · ");
+        }
+        Protocol::Naive(config) => {
+            return if config.transport == NaiveTransport::Quic {
+                "QUIC"
+            } else {
+                "HTTPS"
+            }
+            .into()
+        }
+        Protocol::Awg(_) => return "UDP".into(),
+        Protocol::TrustTunnel(config) => {
+            return if config.upstream == TrustTunnelUpstream::Http3 {
+                "HTTP/3 · QUIC"
+            } else {
+                "HTTP/2 · TLS"
+            }
+            .into()
+        }
+        Protocol::Vless(config) => &config.stream,
+        Protocol::Vmess(config) => &config.stream,
+        Protocol::Trojan(config) => &config.stream,
+    };
+    let network = match stream.network {
+        Network::Tcp => "TCP",
+        Network::Ws => "WS",
+        Network::Grpc => "GRPC",
+        Network::H2 => "H2",
+        Network::Xhttp => "XHTTP",
+        Network::HttpUpgrade => "HTTP-UPGRADE",
+        Network::Quic => "QUIC",
+        Network::Kcp => "KCP",
+    };
+    match stream.security {
+        Security::None => network.to_owned(),
+        Security::Tls => format!("{network} · TLS"),
+        Security::Reality => format!("{network} · REALITY"),
     }
 }
 
@@ -956,9 +1225,41 @@ pub enum Action {
     RefreshStats,
     RefreshLogs,
     ResetTraffic,
+    OpenLogsFolder,
+    ClearLogs,
+    /// Put a domain/IP target into the active routing profile (`None` removes it).
+    RouteTarget(String, Option<RuleAction>),
+    /// Per-app rule from a live connection: (executable path, display name, proxy?).
+    RouteProcess(String, String, bool),
     SyncStart,
     SyncRemoveDevice(String),
     SetSyncAuto(String, bool),
+    SetSyncDeviceCategories(String, [bool; 5]),
+    SyncCancel,
+    SyncApprove,
+    SyncReject,
+    SyncAcceptImport,
+    /// Settings / network check / profiles / mihomo / routing parity actions.
+    SetProxySettings(ProxyPatch),
+    ResetKillSwitch,
+    SaveOnDemand(nimbo_desktop_core::on_demand::Settings),
+    ImportBackup(String),
+    NetworkPing(String),
+    NetworkSpeed,
+    NetworkSpeedStop,
+    SetUserAgent(Option<String>),
+    RefreshAllSubs,
+    PasteSubscription,
+    ConnectAuto(String),
+    MoveSub(String, i32),
+    SaveSubSettings(SubSettingsDraft),
+    ImportMihomoText(String),
+    InspectMihomo(String),
+    CopyMihomoYaml(String),
+    SelectServer(String),
+    PasteRouting,
+    CopyRouting(String),
+    OpenRoutingFolder,
     Quit,
 }
 
@@ -980,6 +1281,8 @@ pub enum PrefsPatch {
     MinimizeToTray(bool),
     CheckUpdates(bool),
     PingOnLaunch(bool),
+    /// Any other preference field (see [`PrefField`]).
+    Pref(PrefField),
 }
 
 pub fn settings_from(
@@ -1010,6 +1313,9 @@ pub fn settings_from(
         tun_ready: false,
         tun_message: String::new(),
         run_through_menu: false,
+        home_view_map: preferences.home_view.trim() == "map",
+        latency_protocol: preferences.latency_protocol.clone(),
+        prefs: preferences.clone(),
     }
 }
 
@@ -1038,7 +1344,192 @@ pub fn apply_patch(preferences: &mut AppPreferences, patch: &PrefsPatch) {
         PrefsPatch::CheckUpdates(enabled) => preferences.check_updates_on_launch = *enabled,
         PrefsPatch::PingOnLaunch(enabled) => preferences.ping_on_launch = *enabled,
         PrefsPatch::ConnectionMode(_) => {}
+        PrefsPatch::Pref(field) => field.apply(preferences),
     }
+}
+
+/// SOCKS settings change from the connection page (React `ProxySettingsPatch`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProxyPatch {
+    Username(String),
+    Password(String),
+    RequireAuth(bool),
+    BlockUdp(bool),
+}
+
+/// Preference fields without a dedicated [`PrefsPatch`] variant.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PrefField {
+    AutoConnectFastest(bool),
+    ShowSpeedChart(bool),
+    ShowMemoryUsage(bool),
+    HomeViewMap(bool),
+    NavIconMotion(bool),
+    ShowSubscriptionLogo(bool),
+    ProviderTheme(bool),
+    TunnelSniffing(bool),
+    TunnelMux(bool),
+    TunnelMuxConcurrency(u32),
+    TunnelXudpConcurrency(i32),
+    TunnelXudpUdp443(String),
+    TunnelTlsFragmentation(bool),
+    TunnelDns(String),
+    TunnelMtu(u32),
+    LanAllowConnections(bool),
+    LanAllowTethering(bool),
+    LanProxy(bool),
+    LanTcpIdleTimeout(u32),
+    LanMaxTcp(u32),
+    LanMaxUdp(u32),
+    LanIpFamily(String),
+    SubscriptionsNotifyExpiration(bool),
+    SubscriptionsExpirationThresholdDays(u32),
+    SubscriptionsNotifyUpdates(bool),
+    SubscriptionsUpdateOnLaunch(bool),
+    SubscriptionsPingAfterUpdate(bool),
+    ServersSorting(String),
+    ServersUiScale(u32),
+    ServersProxyOnlyButton(bool),
+    LatencyProtocol(String),
+    LatencyTestUrl(String),
+    LatencyTimeoutMs(u32),
+    LatencyDisplayFormat(String),
+}
+
+impl PrefField {
+    pub fn apply(&self, p: &mut AppPreferences) {
+        match self {
+            PrefField::AutoConnectFastest(v) => p.auto_connect_fastest = *v,
+            PrefField::ShowSpeedChart(v) => p.show_speed_chart = *v,
+            PrefField::ShowMemoryUsage(v) => p.show_memory_usage = *v,
+            PrefField::HomeViewMap(v) => p.home_view = if *v { "map" } else { "button" }.into(),
+            PrefField::NavIconMotion(v) => p.nav_icon_motion = *v,
+            PrefField::ShowSubscriptionLogo(v) => p.show_subscription_logo = *v,
+            PrefField::ProviderTheme(v) => p.provider_theme = *v,
+            PrefField::TunnelSniffing(v) => p.tunnel_sniffing = *v,
+            PrefField::TunnelMux(v) => p.tunnel_mux_enabled = *v,
+            PrefField::TunnelMuxConcurrency(v) => p.tunnel_mux_concurrency = *v,
+            PrefField::TunnelXudpConcurrency(v) => p.tunnel_xudp_concurrency = *v,
+            PrefField::TunnelXudpUdp443(v) => p.tunnel_xudp_udp443 = v.clone(),
+            PrefField::TunnelTlsFragmentation(v) => p.tunnel_tls_fragmentation = *v,
+            PrefField::TunnelDns(v) => p.tunnel_dns = v.clone(),
+            PrefField::TunnelMtu(v) => p.tunnel_mtu = *v,
+            PrefField::LanAllowConnections(v) => p.lan_allow_connections = *v,
+            PrefField::LanAllowTethering(v) => p.lan_allow_tethering = *v,
+            PrefField::LanProxy(v) => p.lan_proxy_enabled = *v,
+            PrefField::LanTcpIdleTimeout(v) => p.lan_tcp_idle_timeout_sec = *v,
+            PrefField::LanMaxTcp(v) => p.lan_max_tcp_connections = *v,
+            PrefField::LanMaxUdp(v) => p.lan_max_udp_connections = *v,
+            PrefField::LanIpFamily(v) => p.lan_preferred_ip_family = v.clone(),
+            PrefField::SubscriptionsNotifyExpiration(v) => p.subscriptions_notify_expiration = *v,
+            PrefField::SubscriptionsExpirationThresholdDays(v) => {
+                p.subscriptions_expiration_threshold_days = *v
+            }
+            PrefField::SubscriptionsNotifyUpdates(v) => p.subscriptions_notify_updates = *v,
+            PrefField::SubscriptionsUpdateOnLaunch(v) => p.subscriptions_update_on_launch = *v,
+            PrefField::SubscriptionsPingAfterUpdate(v) => p.subscriptions_ping_after_update = *v,
+            PrefField::ServersSorting(v) => p.servers_sorting = v.clone(),
+            PrefField::ServersUiScale(v) => p.servers_ui_scale = *v,
+            PrefField::ServersProxyOnlyButton(v) => p.servers_proxy_only_button = *v,
+            PrefField::LatencyProtocol(v) => p.latency_protocol = v.clone(),
+            PrefField::LatencyTestUrl(v) => p.latency_test_url = v.clone(),
+            PrefField::LatencyTimeoutMs(v) => p.latency_timeout_ms = *v,
+            PrefField::LatencyDisplayFormat(v) => p.latency_display_format = v.clone(),
+        }
+    }
+}
+
+/// Subscription settings dialog (React `SubscriptionSettingsDialog`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubSettingsDraft {
+    pub url: String,
+    pub name: String,
+    pub show_on_home: bool,
+    pub interval_minutes: u32,
+}
+
+/// Provider texts of a subscription for the info dialog.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SubMeta {
+    pub description: String,
+    pub support_url: Option<String>,
+    pub website_url: Option<String>,
+}
+
+/// Live SOCKS/HTTP proxy settings (`AppStatus`), with editable drafts.
+#[derive(Debug, Clone, Default)]
+pub struct ProxyView {
+    pub socks_port: u16,
+    pub http_port: u16,
+    pub username: String,
+    pub password: String,
+    pub require_auth: bool,
+    pub block_udp: bool,
+    pub username_draft: Option<String>,
+    pub password_draft: Option<String>,
+}
+
+/// «Автоподключение по сети» (`on_demand`), a local draft until «Сохранить».
+#[derive(Debug, Clone, Default)]
+pub struct OnDemandView {
+    pub loaded: bool,
+    pub supported: bool,
+    pub phase: String,
+    pub paused: bool,
+    pub target_name: Option<String>,
+    pub draft: nimbo_desktop_core::on_demand::Settings,
+    pub ssids: String,
+    pub dirty: bool,
+    pub saving: bool,
+    pub saved: bool,
+    pub error: Option<String>,
+}
+
+/// Network check «Пинг» tab.
+#[derive(Debug, Clone, Default)]
+pub struct NetPingView {
+    pub running: bool,
+    pub host: String,
+    pub via_proxy: bool,
+    pub samples: Vec<Option<u64>>,
+    pub error: Option<String>,
+}
+
+/// Network check «Скорость» tab; values arrive stage by stage.
+#[derive(Debug, Clone, Default)]
+pub struct NetSpeedView {
+    pub running: bool,
+    /// "latency" | "download" | "upload" | "done" | "" (idle).
+    pub stage: String,
+    pub latency_ms: Option<f64>,
+    pub download_mbps: Option<f64>,
+    pub upload_mbps: Option<f64>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ExtrasView {
+    pub proxy: ProxyView,
+    pub on_demand: OnDemandView,
+    pub net_ping: NetPingView,
+    pub net_speed: NetSpeedView,
+    pub backup_password: String,
+    pub backup_payload: String,
+    pub backup_busy: bool,
+    /// React keeps «Показывать „Что нового“» in localStorage; here it lives in the UI state.
+    pub hide_release_notes: bool,
+    pub kill_switch_busy: bool,
+    pub confirm_clear_notifications: bool,
+    pub sub_info: Option<String>,
+    pub sub_settings: Option<SubSettingsDraft>,
+    pub sub_meta: std::collections::HashMap<String, SubMeta>,
+    /// Subscription url whose «Авто» search is running.
+    pub auto_searching: Option<String>,
+    pub mihomo_source: String,
+    pub mihomo_message: Option<String>,
+    pub ua_override: Option<String>,
+    pub ua_custom_draft: String,
+    pub speed_run_id: u64,
 }
 
 #[cfg(test)]

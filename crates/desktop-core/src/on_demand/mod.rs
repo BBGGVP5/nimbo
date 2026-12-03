@@ -1,20 +1,21 @@
 mod network;
 pub mod policy;
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use crate::{
     commands::{self, CONNECTION_INTENT, CONNECTION_OPERATION},
     state::{AppState, PersistedState},
 };
 use nimbo_mihomo::selection::CorePreference;
-use policy::{Action, Network, Schedule};
 pub use policy::Settings;
+use policy::{Action, Network, Schedule};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Mutex,
 };
 use std::time::{Duration, Instant};
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 static PHASE: Mutex<&str> = Mutex::new("waiting");
 static ALLOW_RECOVERY: AtomicBool = AtomicBool::new(false);
@@ -63,13 +64,13 @@ fn preflight(app: &AppHandle, snapshot: &PersistedState, target: &Target) -> Res
     .map_err(|_| "TARGET_UNAVAILABLE".into())
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Status {
-    settings: Settings,
-    paused: bool,
-    phase: String,
-    target_name: Option<String>,
-    supported: bool,
+    pub settings: Settings,
+    pub paused: bool,
+    pub phase: String,
+    pub target_name: Option<String>,
+    pub supported: bool,
 }
 pub fn get_on_demand(state: &AppState) -> Status {
     state.read(|snapshot| {
@@ -293,14 +294,11 @@ pub fn start_monitor(app: AppHandle) {
             }
             set_phase("connecting");
             let result = match target {
-                Target::Server { id, core } => commands::connect_server_inner(
-                    app.clone(),
-                    state,
-                    id.clone(),
-                    core.core(),
-                )
-                .await
-                .map(|_| ()),
+                Target::Server { id, core } => {
+                    commands::connect_server_inner(app.clone(), state, id.clone(), core.core())
+                        .await
+                        .map(|_| ())
+                }
                 Target::Profile { id, core } => {
                     let mut saved = snapshot;
                     saved.core_profiles.preferred_core = core.core();

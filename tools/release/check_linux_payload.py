@@ -88,14 +88,31 @@ def load_manifest(target):
     return manifest
 
 
+def appimage_names(package):
+    offset = int(run(package.resolve(), "--appimage-offset").strip())
+    listing = run("unsquashfs", "-o", str(offset), "-l", str(package)).decode()
+    return [line.split()[-1].removeprefix("squashfs-root/").lstrip("/") for line in listing.splitlines() if line.strip()]
+
+
+def assert_rust_desktop_payload(names, package):
+    """The shipped app must be the native shell, never the React/Tauri dist."""
+    assert "usr/lib/Nimbo/nimbo-desktop" in names, f"Rust desktop binary missing from {package.name}"
+    for name in names:
+        assert not (name.endswith(".html") and ("/dist/" in name or "/assets/" in name)), \
+            f"web bundle shipped in {package.name}: {name}"
+
+
 def inspect_package(package, manifest):
     if package.suffix == ".AppImage":
+        names = appimage_names(package)
+        assert_rust_desktop_payload(names, package)
         with tempfile.TemporaryDirectory(prefix="nimbo-appimage-check-") as temporary:
             helper = extracted_appimage_helper(package, Path(temporary) / "payload")
             verify_helper(helper.read_bytes(), helper.stat().st_mode, manifest)
     else:
         entries = (tar_entries(run("dpkg-deb", "--fsys-tarfile", package)) if package.suffix == ".deb"
                    else tar_entries(run("bsdtar", "-cf", "-", "--format=pax", f"@{package}")))
+        assert_rust_desktop_payload(entries.keys(), package)
         assert HELPER in entries, f"Helper missing from {package.name}"
         mode, data = entries[HELPER]
         verify_helper(data, mode, manifest)

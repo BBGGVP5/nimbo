@@ -6,9 +6,10 @@
 
 use std::time::{Duration, Instant};
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use base64::Engine;
 use serde::Serialize;
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -364,17 +365,14 @@ fn clean_host(input: &str) -> Result<String, String> {
     Ok(host.trim_matches(['[', ']']).to_string())
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NetworkPingReport {
-    host: String,
-    via_proxy: bool,
-    samples: Vec<Option<u64>>,
+    pub host: String,
+    pub via_proxy: bool,
+    pub samples: Vec<Option<u64>>,
 }
 
-pub async fn network_ping(
-    state: &AppState,
-    target: String,
-) -> Result<NetworkPingReport, String> {
+pub async fn network_ping(state: &AppState, target: String) -> Result<NetworkPingReport, String> {
     let host = clean_host(&target)?;
     let route = route(state);
     let mut samples = Vec::with_capacity(PING_ATTEMPTS);

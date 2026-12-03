@@ -20,7 +20,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui,
             app,
             lang.tr("О программе", "About"),
-            lang.tr("Версия, устройство и новости проекта", "Version, device and project news"),
+            lang.tr(
+                "Версия, устройство и новости проекта",
+                "Version, device and project news",
+            ),
         );
         ui.add_space(14.0);
 
@@ -31,17 +34,13 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui.horizontal_top(|ui| {
             let left = (width * 0.46).min(width - 280.0).max(260.0);
             let right = (width - left - 14.0).max(240.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(left, 0.0),
-                Layout::top_down(Align::Min),
-                |ui| device_card(ui, app, actions),
-            );
+            ui.allocate_ui_with_layout(Vec2::new(left, 0.0), Layout::top_down(Align::Min), |ui| {
+                device_card(ui, app, actions)
+            });
             ui.add_space(14.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(right, 0.0),
-                Layout::top_down(Align::Min),
-                |ui| links_card(ui, app, actions),
-            );
+            ui.allocate_ui_with_layout(Vec2::new(right, 0.0), Layout::top_down(Align::Min), |ui| {
+                links_card(ui, app, actions)
+            });
         });
 
         ui.add_space(16.0);
@@ -73,7 +72,12 @@ fn hero(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                 );
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    widgets::pill(ui, theme, &format!("v{}", app.about.version), theme.palette.accent);
+                    widgets::pill(
+                        ui,
+                        theme,
+                        &format!("v{}", app.about.version),
+                        theme.palette.accent,
+                    );
                     widgets::pill(
                         ui,
                         theme,
@@ -84,12 +88,7 @@ fn hero(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                 });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::secondary_button(
-                    ui,
-                    theme,
-                    app.lang.tr("Релизы", "Releases"),
-                )
-                .clicked()
+                if widgets::secondary_button(ui, theme, app.lang.tr("Релизы", "Releases")).clicked()
                 {
                     actions.push(Action::OpenUrl(RELEASES_URL.into()));
                 }
@@ -185,7 +184,8 @@ fn device_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                 )
                 .truncate(),
             );
-            if widgets::secondary_button(ui, theme, app.lang.tr("Копировать", "Copy")).clicked() {
+            if widgets::secondary_button(ui, theme, app.lang.tr("Копировать", "Copy")).clicked()
+            {
                 actions.push(Action::Copy(app.about.user_agent.clone()));
             }
         });
@@ -202,27 +202,23 @@ fn info_row(
     actions: &mut Vec<Action>,
 ) {
     ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(title)
-                    .size(12.0)
-                    .color(theme.palette.text_secondary),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if let Some(copy) = copy {
-                    if widgets::secondary_button(ui, theme, lang.tr("Копировать", "Copy")).clicked()
-                    {
-                        actions.push(Action::Copy(copy));
-                    }
+        ui.label(
+            RichText::new(title)
+                .size(12.0)
+                .color(theme.palette.text_secondary),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(copy) = copy {
+                if widgets::secondary_button(ui, theme, lang.tr("Копировать", "Copy")).clicked()
+                {
+                    actions.push(Action::Copy(copy));
                 }
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(value)
-                            .size(12.0)
-                            .color(theme.palette.text),
-                    )
+            }
+            ui.add(
+                egui::Label::new(RichText::new(value).size(12.0).color(theme.palette.text))
                     .truncate(),
-                );
-            });
+            );
+        });
     });
 }
 
@@ -232,7 +228,13 @@ fn links_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         widgets::section_title(ui, theme, app.lang.tr("Ссылки", "Links"));
         ui.add_space(6.0);
         link_row(ui, theme, "GitHub", REPO_URL, actions);
-        link_row(ui, theme, app.lang.tr("Релизы", "Releases"), RELEASES_URL, actions);
+        link_row(
+            ui,
+            theme,
+            app.lang.tr("Релизы", "Releases"),
+            RELEASES_URL,
+            actions,
+        );
         link_row(
             ui,
             theme,
@@ -302,7 +304,11 @@ fn news_section(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         widgets::card(ui, theme, |ui| {
             ui.horizontal(|ui| {
                 ui.spinner();
-                widgets::muted(ui, theme, app.lang.tr("Загружаем новости…", "Loading news…"));
+                widgets::muted(
+                    ui,
+                    theme,
+                    app.lang.tr("Загружаем новости…", "Loading news…"),
+                );
             });
         });
         return;
@@ -316,18 +322,16 @@ fn news_section(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                 app.lang.tr("Новости недоступны", "News unavailable"),
                 &app.about.error.clone().unwrap_or_else(|| {
                     app.lang
-                        .tr("Проверьте соединение и повторите.", "Check the connection and retry.")
+                        .tr(
+                            "Проверьте соединение и повторите.",
+                            "Check the connection and retry.",
+                        )
                         .to_owned()
                 }),
             );
             ui.vertical_centered(|ui| {
-                if widgets::primary_button(
-                    ui,
-                    theme,
-                    app.lang.tr("Повторить", "Retry"),
-                    true,
-                )
-                .clicked()
+                if widgets::primary_button(ui, theme, app.lang.tr("Повторить", "Retry"), true)
+                    .clicked()
                 {
                     actions.push(Action::RefreshNews);
                 }
@@ -344,10 +348,7 @@ fn news_section(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
 
 fn origin_badge(ui: &mut Ui, app: &AppView) {
     let (label, color) = match app.about.origin {
-        NewsOrigin::Network => (
-            app.lang.tr("Обновлено", "Fresh"),
-            app.theme.palette.green,
-        ),
+        NewsOrigin::Network => (app.lang.tr("Обновлено", "Fresh"), app.theme.palette.green),
         NewsOrigin::Cache => (
             app.lang.tr("Из кэша", "From cache"),
             app.theme.palette.amber,
@@ -370,12 +371,7 @@ fn news_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, item: &crate
         ui.horizontal(|ui| {
             widgets::pill(ui, theme, &item.tag, theme.palette.accent);
             if item.prerelease {
-                widgets::pill(
-                    ui,
-                    theme,
-                    app.lang.tr("бета", "beta"),
-                    theme.palette.amber,
-                );
+                widgets::pill(ui, theme, app.lang.tr("бета", "beta"), theme.palette.amber);
             }
             ui.label(
                 RichText::new(&item.date)
@@ -383,12 +379,7 @@ fn news_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, item: &crate
                     .color(theme.palette.text_secondary),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::secondary_button(
-                    ui,
-                    theme,
-                    app.lang.tr("Открыть", "Open"),
-                )
-                .clicked()
+                if widgets::secondary_button(ui, theme, app.lang.tr("Открыть", "Open")).clicked()
                 {
                     actions.push(Action::OpenUrl(item.url.clone()));
                 }

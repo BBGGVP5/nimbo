@@ -115,32 +115,23 @@ ensure_node_modules() {
 
 mkdir -p "$out_dir"
 
-ensure_node_modules "$ui_dir"
-(cd "$ui_dir" && npm run build)
-
-# Force tauri-build to re-embed the fresh frontend dist even when cargo's
-# incremental cache would otherwise keep an old generated context.
-touch "$ui_dir/src-tauri/tauri.conf.json"
-[[ -f "$ui_dir/dist/index.html" ]] && touch "$ui_dir/dist/index.html"
-
 for target_triple in "${targets[@]}"; do
-  # Хелпер вшивается в установщик, поэтому собирается первым.
-  echo "Building Linux helper for $target_triple..."
-  (cd "$repo_root" && cargo build --locked -p nimbo-svc --release --target "$target_triple")
-
+  # The helper and the portable Mihomo core are prepared by the shared script;
+  # it also verifies and stages the Linux helper archive.
+  echo "Preparing Linux helper and resources for $target_triple..."
   node "$ui_dir/scripts/build-linux.mjs" --prepare-only --target "$target_triple"
 
   echo "Building Linux app payload for $target_triple..."
-  (cd "$repo_root" && cargo build --locked -p nimbo-ui --release --features custom-protocol --target "$target_triple")
+  (cd "$repo_root" && cargo build --locked -p nimbo-desktop --release --target "$target_triple")
 
-  built_app="$cargo_target_dir/$target_triple/release/nimbo-ui"
+  built_app="$cargo_target_dir/$target_triple/release/nimbo-desktop"
   payload_dir="$repo_root/target/$target_triple/release"
   if [[ ! -f "$built_app" ]]; then
     echo "Linux app payload was not found: $built_app" >&2
     exit 1
   fi
   mkdir -p "$payload_dir"
-  payload_app="$payload_dir/nimbo-ui"
+  payload_app="$payload_dir/nimbo-desktop"
   if [[ "$built_app" != "$payload_app" ]]; then
     cp -f "$built_app" "$payload_app"
   fi

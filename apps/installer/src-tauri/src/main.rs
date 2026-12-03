@@ -89,6 +89,29 @@ fn main() {
         return;
     }
 
+    // Headless install: `NimboSetup.exe --install --silent [--dir D:\Nimbo]`.
+    // Used by packaging smoke tests and unattended deployments. No window is
+    // created, so the process exits as soon as the payload is on disk.
+    let install_arg = args.iter().any(|arg| arg == "--install");
+    if install_arg && silent_flag {
+        let requested_dir = args
+            .iter()
+            .position(|arg| arg == "--dir")
+            .and_then(|index| args.get(index + 1))
+            .cloned();
+        let code = match payload::install_from_cli(requested_dir) {
+            Ok(result) => {
+                eprintln!("Nimbo installed into {}", result.install_dir);
+                0
+            }
+            Err(error) => {
+                eprintln!("Nimbo install failed: {error}");
+                1
+            }
+        };
+        std::process::exit(code);
+    }
+
     let uninstall_mode = invoked_as_uninstaller || uninstall_arg;
     if uninstall_mode {
         payload::set_uninstall_mode();

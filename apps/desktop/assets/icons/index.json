@@ -1,0 +1,2852 @@
+[
+ {
+  "id": "11934bc7",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "home",
+    "size": [
+     56,
+     56
+    ],
+    "color": "rgb(18, 18, 18)",
+    "chain": "connection-state-morph < signal-btn.signal-btn--primary.nimbo-connect-action < universal-power < universal-connect-control",
+    "label": "",
+    "aria": "Подключиться"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "modules",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "apps",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "connections",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "c7486d6a",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     26,
+     26
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "home",
+    "size": [
+     31,
+     31
+    ],
+    "color": "rgb(18, 18, 18)",
+    "chain": "connection-state-morph < signal-btn.signal-btn--primary.nimbo-connect-action < universal-power < universal-connect-control",
+    "label": "",
+    "aria": "Подключиться"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     26,
+     26
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "modules",
+    "size": [
+     26,
+     26
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "apps",
+    "size": [
+     26,
+     26
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   },
+   {
+    "screen": "connections",
+    "size": [
+     26,
+     26
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "connection-state-morph < signal-rail-mark < signal-rail-brand < signal-rail",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "e04a24c5",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-sidebar-collapse < signal-rail-brand < signal-rail < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Свернуть до значков"
+   }
+  ]
+ },
+ {
+  "id": "fde303d9",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-nav-icon < signal-nav-item.is-active < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Главная",
+    "aria": "Главная"
+   }
+  ]
+ },
+ {
+  "id": "b79d9af9",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Профили",
+    "aria": "Профили"
+   }
+  ]
+ },
+ {
+  "id": "eb56aae6",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Статистика",
+    "aria": "Статистика"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Статистика",
+    "aria": "Статистика"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Статистика",
+    "aria": "Статистика"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Статистика",
+    "aria": "Статистика"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Статистика",
+    "aria": "Статистика"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Статистика"
+   }
+  ]
+ },
+ {
+  "id": "f851eac4",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-nav-icon < signal-nav-item.is-active < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Маршрутизация",
+    "aria": "Маршрутизация"
+   }
+  ]
+ },
+ {
+  "id": "4fdd22d8",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-nav-icon < signal-nav-item.is-active < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Модули",
+    "aria": "Модули"
+   }
+  ]
+ },
+ {
+  "id": "b35d4553",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-nav-icon < signal-nav-item.is-active < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "По приложениям",
+    "aria": "По приложениям"
+   }
+  ]
+ },
+ {
+  "id": "efe1c72a",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Уведомления 1",
+    "aria": "Уведомления"
+   }
+  ]
+ },
+ {
+  "id": "45b38899",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Синхронизация",
+    "aria": "Синхронизация"
+   }
+  ]
+ },
+ {
+  "id": "63ce2271",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-nav-icon < signal-nav-item < signal-rail-slot < signal-rail-nav",
+    "label": "Настройки",
+    "aria": "Настройки"
+   }
+  ]
+ },
+ {
+  "id": "d7dc632f",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-notifications < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Уведомления"
+   }
+  ]
+ },
+ {
+  "id": "60c40d6e",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   },
+   {
+    "screen": "modules",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < universal-workspace-bar.parity-workspace-bar < app-workspace-header",
+    "label": "",
+    "aria": "Сменить тему"
+   }
+  ]
+ },
+ {
+  "id": "82257366",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-selected-server < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Выбранный сервер Amsterdam · NL-01 Nimbo Premium · VLESS · T"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-selected-server < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Выбранный сервер Amsterdam · NL-01 Nimbo Premium · VLESS · T"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "universal-selected-server < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Выбранный сервер Amsterdam · NL-01 Nimbo Premium · VLESS · T"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   }
+  ]
+ },
+ {
+  "id": "f3a510cf",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Время сессии"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Время сессии"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Время сессии"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Время сессии"
+   }
+  ]
+ },
+ {
+  "id": "fb43d9ec",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Пинг сервера"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Пинг сервера"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Пинг сервера"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-session < universal-surface.universal-connection.universal-connection--idle",
+    "label": "Пинг сервера"
+   }
+  ]
+ },
+ {
+  "id": "86c7504b",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "universal-route-summary < universal-surface.universal-connection.universal-connection--idle < universal-connection-section < universal-home-grid",
+    "label": "Маршрутизация TUN · Выключена · не заданы"
+   }
+  ]
+ },
+ {
+  "id": "afc507b6",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Nimbo Premium: раскрыть"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Backup: раскрыть"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Nimbo Premium: раскрыть"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Backup: раскрыть"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Nimbo Premium: раскрыть"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "signal-icon-btn.nimbo-profile-disclosure < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Backup: раскрыть"
+   }
+  ]
+ },
+ {
+  "id": "1c431442",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Nimbo Premium"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Backup"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Nimbo Premium"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Backup"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Nimbo Premium"
+   },
+   {
+    "screen": "home",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "signal-icon-btn < signal-profile-head < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "",
+    "aria": "Описание: Backup"
+   }
+  ]
+ },
+ {
+  "id": "7e3d206a",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "151 GB / 186 GB"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "151 GB / 186 GB"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "151 GB / 186 GB"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   }
+  ]
+ },
+ {
+  "id": "8a419622",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "30 нояб. 2026 г. (истекла)"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "30 нояб. 2026 г. (истекла)"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "30 нояб. 2026 г. (истекла)"
+   },
+   {
+    "screen": "home",
+    "size": [
+     13,
+     13
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "universal-subscription-summary < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "—"
+   }
+  ]
+ },
+ {
+  "id": "d62e2263",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Пинг",
+    "aria": "Проверить задержку"
+   }
+  ]
+ },
+ {
+  "id": "85cd5bc3",
+  "uses": [
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   },
+   {
+    "screen": "home",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "signal-btn.signal-btn--sm.signal-btn--ghost < universal-subscription-footer < signal-profile.universal-subscription.is-collapsed < universal-home-subscriptions",
+    "label": "Обновить",
+    "aria": "Обновить подписку"
+   }
+  ]
+ },
+ {
+  "id": "718d68c9",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-action-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": ""
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-action-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "1bc440cb",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-action-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": ""
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Подписки Обновление и импорт ›"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-action-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": ""
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Подписки Обновление и импорт ›"
+   }
+  ]
+ },
+ {
+  "id": "59b1d87f",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(18, 18, 18)",
+    "chain": "routing-add-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": "",
+    "aria": "Добавить свой"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Добавить своё"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 255, 255)",
+    "chain": "routing-add-button < routing-header-actions < routing-header < routing-page.h-full.overflow-auto",
+    "label": "",
+    "aria": "Добавить свой"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Добавить своё"
+   }
+  ]
+ },
+ {
+  "id": "24cb07df",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     24,
+     24
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "ad-blocking-icon < ad-blocking-heading < ad-blocking-control < routing-page.h-full.overflow-auto",
+    "label": ""
+   },
+   {
+    "screen": "routing",
+    "size": [
+     24,
+     24
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "ad-blocking-icon < ad-blocking-heading < ad-blocking-control < routing-page.h-full.overflow-auto",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "0c6d4ed9",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Вставить"
+   }
+  ]
+ },
+ {
+  "id": "452ae765",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Скопировать"
+   }
+  ]
+ },
+ {
+  "id": "947cca53",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-card-icon-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Редактировать профиль"
+   }
+  ]
+ },
+ {
+  "id": "3a8b4efd",
+  "uses": [
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   },
+   {
+    "screen": "routing",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "routing-card-icon-btn.routing-card-danger-btn < routing-card-actions < routing-card.routing-card-active < routing-list",
+    "label": "",
+    "aria": "Удалить"
+   }
+  ]
+ },
+ {
+  "id": "f99c165c",
+  "uses": [
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Из файла"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Из файла"
+   }
+  ]
+ },
+ {
+  "id": "33cb81e3",
+  "uses": [
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Экспорт"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "interactive.flex.shrink-0 < apps-catalog-toolbar < universal-surface.apps-catalog < apps-workspace",
+    "label": "Экспорт"
+   }
+  ]
+ },
+ {
+  "id": "26b5d10b",
+  "uses": [
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "interactive.ml-auto.flex < mb-4.flex.flex-wrap < universal-surface.apps-catalog < apps-workspace",
+    "label": "По умолчанию"
+   },
+   {
+    "screen": "apps",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "interactive.ml-auto.flex < mb-4.flex.flex-wrap < universal-surface.apps-catalog < apps-workspace",
+    "label": "По умолчанию"
+   }
+  ]
+ },
+ {
+  "id": "25f952f6",
+  "uses": [
+   {
+    "screen": "connections",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "app-activity-link.is-active < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "app-activity-link.is-active < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Соединения"
+   }
+  ]
+ },
+ {
+  "id": "5e460c08",
+  "uses": [
+   {
+    "screen": "connections",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "app-activity-link.is-active < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "app-activity-link < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "app-activity-link.is-active < app-activity-nav < app-main.flex-1.overflow-auto < app-shell.flex.h-full",
+    "label": "Логи"
+   }
+  ]
+ },
+ {
+  "id": "4268579c",
+  "uses": [
+   {
+    "screen": "connections",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "connections-icon-button < connections-section-header.connections-live-section-header < universal-surface.connections-section < page-view.secondary-page.connections-page",
+    "label": "",
+    "aria": "Обновить соединения"
+   },
+   {
+    "screen": "connections",
+    "size": [
+     17,
+     17
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "connections-icon-button < connections-section-header.connections-live-section-header < universal-surface.connections-section < page-view.secondary-page.connections-page",
+    "label": "",
+    "aria": "Обновить соединения"
+   }
+  ]
+ },
+ {
+  "id": "e4a2e354",
+  "uses": [
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "traffic-direction-icon < traffic-volume-heading < traffic-volume-card.traffic-upload < traffic-volume-grid",
+    "label": ""
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "traffic-direction-icon < traffic-volume-heading < traffic-volume-card.traffic-upload < traffic-volume-grid",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "d5eb9c55",
+  "uses": [
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "traffic-direction-icon < traffic-volume-heading < traffic-volume-card.traffic-download < traffic-volume-grid",
+    "label": ""
+   },
+   {
+    "screen": "statistics",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "traffic-direction-icon < traffic-volume-heading < traffic-volume-card.traffic-download < traffic-volume-grid",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "3c625a5e",
+  "uses": [
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "tunnel-logs-search < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": ""
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "tunnel-logs-search < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "cac9c6ac",
+  "uses": [
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "nimbo-select.tunnel-logs-select < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "Все · 0",
+    "aria": "Все"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "nimbo-select.tunnel-logs-select.tunnel-logs-source-select < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "Все источники",
+    "aria": "Все источники"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "nimbo-select.tunnel-logs-select < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "Все · 0",
+    "aria": "Все"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "nimbo-select.tunnel-logs-select.tunnel-logs-source-select < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "Все источники",
+    "aria": "Все источники"
+   }
+  ]
+ },
+ {
+  "id": "5ca7153b",
+  "uses": [
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     22,
+     22
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Обновить"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     21,
+     21
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Обновить"
+   }
+  ]
+ },
+ {
+  "id": "11521f9b",
+  "uses": [
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Открыть папку логов"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Открыть папку логов"
+   }
+  ]
+ },
+ {
+  "id": "5432ed37",
+  "uses": [
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(241, 241, 241)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Очистить"
+   },
+   {
+    "screen": "notifications",
+    "size": [
+     14,
+     14
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "notification-history-delete < notification-history-item < notification-history-group-items < notification-history-group",
+    "label": "",
+    "aria": "Скрыть уведомление"
+   },
+   {
+    "screen": "tunnel-logs",
+    "size": [
+     16,
+     16
+    ],
+    "color": "rgb(32, 32, 32)",
+    "chain": "tunnel-logs-icon-btn < tunnel-logs-actions < universal-surface.logs-controls < page-view.secondary-page.tunnel-logs-page",
+    "label": "",
+    "aria": "Очистить"
+   },
+   {
+    "screen": "notifications",
+    "size": [
+     14,
+     14
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "notification-history-delete < notification-history-item < notification-history-group-items < notification-history-group",
+    "label": "",
+    "aria": "Скрыть уведомление"
+   }
+  ]
+ },
+ {
+  "id": "9925515f",
+  "uses": [
+   {
+    "screen": "notifications",
+    "size": [
+     14,
+     14
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "notification-section-label < notification-filters < universal-surface.notification-workspace < page-view.secondary-page.notification-page",
+    "label": "ФИЛЬТРЫ"
+   },
+   {
+    "screen": "notifications",
+    "size": [
+     14,
+     14
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "notification-section-label < notification-filters < universal-surface.notification-workspace < page-view.secondary-page.notification-page",
+    "label": "ФИЛЬТРЫ"
+   }
+  ]
+ },
+ {
+  "id": "78970f4f",
+  "uses": [
+   {
+    "screen": "notifications",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 122, 122)",
+    "chain": "notification-history-icon < notification-history-item < notification-history-group-items < notification-history-group",
+    "label": ""
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 122, 122)",
+    "chain": "grid.h-5.w-5 < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": ""
+   },
+   {
+    "screen": "home",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 122, 122)",
+    "chain": "grid.h-5.w-5 < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": ""
+   },
+   {
+    "screen": "notifications",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 122, 122)",
+    "chain": "notification-history-icon < notification-history-item < notification-history-group-items < notification-history-group",
+    "label": ""
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     20,
+     20
+    ],
+    "color": "rgb(255, 122, 122)",
+    "chain": "grid.h-5.w-5 < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": ""
+   }
+  ]
+ },
+ {
+  "id": "db218b67",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "settings-search < settings-discovery < settings-page.h-full.overflow-auto < app-main.flex-1.overflow-auto",
+    "label": "Поиск настроек"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     18,
+     18
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "settings-search < settings-discovery < settings-page.h-full.overflow-auto < app-main.flex-1.overflow-auto",
+    "label": "Поиск настроек"
+   }
+  ]
+ },
+ {
+  "id": "3ffa649a",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Соединение Ядро: Выбор ядра · TUN · Kill Switch ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Соединение Ядро: Выбор ядра · TUN · Kill Switch ›"
+   }
+  ]
+ },
+ {
+  "id": "8a277582",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Резервная копия Экспорт и восстановление ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Резервная копия Экспорт и восстановление ›"
+   }
+  ]
+ },
+ {
+  "id": "5400eb67",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Проверка задержки Nimbo Ping ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Проверка задержки Nimbo Ping ›"
+   }
+  ]
+ },
+ {
+  "id": "f2cd42f7",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Проверка сети Белые списки, пинг и скорость ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Проверка сети Белые списки, пинг и скорость ›"
+   }
+  ]
+ },
+ {
+  "id": "643212cf",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Логи Отчёт об ошибке · журнал ядра ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Логи Отчёт об ошибке · журнал ядра ›"
+   }
+  ]
+ },
+ {
+  "id": "7f4951f1",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Внешний вид Тема, цвет и язык ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Внешний вид Тема, цвет и язык ›"
+   }
+  ]
+ },
+ {
+  "id": "8ad2e1c9",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Общие Запуск и поведение ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Общие Запуск и поведение ›"
+   }
+  ]
+ },
+ {
+  "id": "6a151fe0",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Обновления v1.4.0-beta.1 ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "Обновления v1.4.0-beta.1 ›"
+   }
+  ]
+ },
+ {
+  "id": "fd1c2e26",
+  "uses": [
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "О программе Nimbo · 1.4.0-beta.1 ›"
+   },
+   {
+    "screen": "settings",
+    "size": [
+     19,
+     19
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "parity-setting-icon < parity-setting-link < parity-settings-list < parity-settings-group",
+    "label": "О программе Nimbo · 1.4.0-beta.1 ›"
+   }
+  ]
+ },
+ {
+  "id": "d20730b0",
+  "uses": [
+   {
+    "screen": "home-map",
+    "size": [
+     10,
+     10
+    ],
+    "color": "rgb(160, 160, 160)",
+    "chain": "notification-toast-close < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Закрыть"
+   },
+   {
+    "screen": "home",
+    "size": [
+     10,
+     10
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "notification-toast-close < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Закрыть"
+   },
+   {
+    "screen": "home-map",
+    "size": [
+     10,
+     10
+    ],
+    "color": "rgb(103, 103, 103)",
+    "chain": "notification-toast-close < notification-toast.pointer-events-auto.flex < pointer-events-none.fixed.right-4 < app-shell.flex.h-full",
+    "label": "",
+    "aria": "Закрыть"
+   }
+  ]
+ }
+]

@@ -6,6 +6,7 @@ mod app;
 mod flags;
 mod format;
 mod i18n;
+mod icons;
 mod model;
 mod platform;
 mod screens;
@@ -27,6 +28,8 @@ fn main() -> eframe::Result<()> {
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--update-health-check" => run_update_health_check(),
+            "--update-check" => run_update_check(),
+            "--update-download" => run_update_download(),
             "--install-tun" => run_install_tun(),
             other => {
                 if let Some(route) = route_from_deep_link(other) {
@@ -48,9 +51,10 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Nimbo")
-            .with_inner_size([1180.0, 760.0])
-            .with_min_inner_size([980.0, 640.0])
-            .with_decorations(false)
+            // Same window as the Tauri build: native frame, 1100×720 by default.
+            .with_inner_size([1100.0, 720.0])
+            .with_min_inner_size([320.0, 520.0])
+            .with_decorations(true)
             .with_icon(Arc::new(platform::app_icon())),
         centered: true,
         persist_window: true,
@@ -89,6 +93,78 @@ fn run_update_health_check() -> ! {
         eprintln!("update health check failed: {error}");
     }
     std::process::exit(if result.is_ok() { 0 } else { 1 });
+}
+
+/// Updater probe: prints the GitHub release check result as JSON.
+fn run_update_check() -> ! {
+    let result = (|| -> Result<String, String> {
+        let channel = nimbo_desktop_core::state::AppState::load()
+            .map(|state| state.snapshot().preferences.update_channel)
+            .unwrap_or_default();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| format!("cannot start the updater runtime: {error}"))?;
+        let info = runtime
+            .block_on(nimbo_desktop_core::updater::check(
+                env!("CARGO_PKG_VERSION"),
+                channel,
+            ))
+            .map_err(|error| format!("update check failed: {error}"))?;
+        serde_json::to_string_pretty(&info).map_err(|error| error.to_string())
+    })();
+    match result {
+        Ok(json) => {
+            println!("{json}");
+            std::process::exit(0);
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Updater probe: downloads and digest-verifies the available package.
+fn run_update_download() -> ! {
+    let result = (|| -> Result<String, String> {
+        let state = nimbo_desktop_core::state::AppState::load()
+            .map_err(|error| format!("cannot load state: {error}"))?;
+        let channel = state.snapshot().preferences.update_channel;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| format!("cannot start the updater runtime: {error}"))?;
+        let info = runtime
+            .block_on(nimbo_desktop_core::updater::check(
+                env!("CARGO_PKG_VERSION"),
+                channel,
+            ))
+            .map_err(|error| format!("update check failed: {error}"))?;
+        let asset = info
+            .asset
+            .clone()
+            .ok_or_else(|| "no package is available for this platform".to_owned())?;
+        let path = runtime
+            .block_on(nimbo_desktop_core::updater::download(&asset))
+            .map_err(|error| format!("update download failed: {error}"))?;
+        Ok(format!(
+            "downloaded {} ({} bytes, digest verified) to {}",
+            asset.name,
+            asset.size,
+            path.display()
+        ))
+    })();
+    match result {
+        Ok(message) => {
+            println!("{message}");
+            std::process::exit(0);
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
 }
 
 /// Legacy installer hook that stages the Windows TUN binaries.

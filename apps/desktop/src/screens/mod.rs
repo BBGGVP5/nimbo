@@ -61,22 +61,30 @@ pub fn page_header_actions<R>(
                 );
                 ui.add_space(6.0);
             }
-            ui.label(
-                RichText::new(title)
-                    .size(32.0)
-                    .color(app.theme.palette.text)
-                    .family(display_family()),
+            // React `.universal-page-heading`: h1 Manrope 28/650, line 35,
+            // letter spacing -0.98; subtitle 13 px dim, 8 px below.
+            let title_job = egui::text::LayoutJob::single_section(
+                title.to_owned(),
+                egui::TextFormat {
+                    font_id: crate::theme::display(28.0, 650),
+                    color: app.theme.palette.text,
+                    extra_letter_spacing: -0.98,
+                    line_height: Some(35.0),
+                    ..Default::default()
+                },
             );
+            ui.label(title_job);
             if !subtitle.is_empty() {
-                ui.add_space(1.0);
+                // item_spacing (8 px) already separates the subtitle.
                 ui.label(
                     RichText::new(subtitle)
-                        .size(13.5)
+                        .font(crate::theme::sans(13.0, 400))
                         .color(app.theme.palette.text_secondary),
                 );
             }
         });
-        ui.with_layout(Layout::right_to_left(Align::Center), add).inner
+        ui.with_layout(Layout::right_to_left(Align::Center), add)
+            .inner
     })
     .inner
 }

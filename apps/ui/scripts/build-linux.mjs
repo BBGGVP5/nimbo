@@ -80,12 +80,19 @@ export function buildLinux(args) {
   run('python3', ['scripts/ci/build-mihomo-desktop.py', '--target', nativeTarget, '--output', nativeDir], root);
   run('python3', ['scripts/ci/stage-mihomo-desktop.py', '--source', nativeDir], root);
   run('cargo', ['build', '--locked', '-p', 'nimbo-svc', '--release', '--target', target], root);
+  if (!prepareOnly) {
+    // The desktop shell is native Rust/egui: no web assets, no Tauri bundler.
+    run('cargo', ['build', '--locked', '-p', 'nimbo-desktop', '--release', '--target', target], root);
+  }
   const targetDir = resolve(root, process.env.CARGO_TARGET_DIR || 'target');
   const source = resolve(targetDir, target, 'release/nimbo-svc');
   const version = JSON.parse(readFileSync(resolve(ui, 'package.json'), 'utf8')).version;
   const receipt = stageLinuxHelper(source, resolve(ui, 'src-tauri/resources/helper/linux/nimbo-svc'), target, version);
   console.log(`Staged Linux helper ${receipt.version} for ${target}: ${receipt.sha256}`);
-  if (!prepareOnly) run(process.execPath, [resolve(ui, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', '--bundles', 'appimage,deb,rpm', ...(explicitTarget ? ['--target', target] : []), ...forwarded], ui);
+  if (!prepareOnly) {
+    const packager = resolve(root, 'tools/desktop/package-linux.py');
+    run('python3', [packager, '--target', target, '--version', version, ...forwarded], root);
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

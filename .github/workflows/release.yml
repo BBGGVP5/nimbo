@@ -90,10 +90,6 @@ jobs:
         shell: powershell
         run: choco install nsis --no-progress -y
 
-      - name: Установить зависимости интерфейса
-        working-directory: apps/ui
-        run: npm ci
-
       - name: Собрать фирменные установщики
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File apps/installer/build-custom-installer.ps1 -All
@@ -145,7 +141,9 @@ jobs:
           sudo apt-get install -y \
             build-essential file patchelf pkg-config rpm xdg-utils squashfs-tools policykit-1 libarchive-tools \
             libwebkit2gtk-4.1-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev
+            libayatana-appindicator3-dev librsvg2-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxinerama-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev
 
       - name: Установить Python для проверки метаданных
         uses: actions/setup-python@v5
@@ -182,11 +180,24 @@ jobs:
           cache: npm
           cache-dependency-path: apps/ui/package-lock.json
 
-      - name: Собрать AppImage, DEB и RPM
-        working-directory: apps/ui
+      - name: Установить appimagetool
+        shell: bash
         run: |
-          npm ci
-          npm run build:linux
+          case "${{ matrix.asset_arch }}" in
+            x64) arch=x86_64 ;;
+            arm64) arch=aarch64 ;;
+            *) echo "Unsupported architecture" >&2; exit 1 ;;
+          esac
+          curl -fL --retry 3 -o "$RUNNER_TEMP/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${arch}.AppImage"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Собрать AppImage, DEB и RPM из Rust-сборки
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+        run: node apps/ui/scripts/build-linux.mjs --target '${{ matrix.target }}'
 
       - name: Проверить helper во всех Linux-пакетах
         run: |

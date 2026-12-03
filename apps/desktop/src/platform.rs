@@ -29,14 +29,22 @@ impl EguiSink {
     }
 
     pub fn take_events(&self) -> Vec<UiEvent> {
-        std::mem::take(&mut *self.events.lock().unwrap_or_else(|error| error.into_inner()))
+        std::mem::take(
+            &mut *self
+                .events
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()),
+        )
     }
 }
 
 impl UiSink for EguiSink {
     fn emit(&self, event: UiEvent) {
         {
-            let mut events = self.events.lock().unwrap_or_else(|error| error.into_inner());
+            let mut events = self
+                .events
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
             events.push(event);
             if events.len() > 32 {
                 events.remove(0);
@@ -64,7 +72,8 @@ pub struct DesktopPlatform {
 }
 
 impl DesktopPlatform {
-    pub fn new() -> anyhow::Result<Arc<Self>> {        Ok(Arc::new(Self {
+    pub fn new() -> anyhow::Result<Arc<Self>> {
+        Ok(Arc::new(Self {
             state: AppState::load()?,
             resource_dir: resolve_resource_dir(),
             cache_dir: resolve_cache_dir(),

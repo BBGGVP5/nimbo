@@ -13,9 +13,9 @@ use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeM
 use crate::i18n::Lang;
 use crate::model::{
     self, Action, AppRuleRow, AppView, AppsFilter, ConnState, CorePref, InstalledAppRow,
-    MihomoProfileRow, MihomoView, ModuleRow, NewsRow, NotificationKind, NotificationRow,
-    NetworkCheckItemRow, NetworkCheckView, RoutingRow, Screen, ServerRow, SettingsPage,
-    StatsRange, StatsTab, StatsView, StatusView, SubscriptionRow, SyncDeviceRow,
+    MihomoProfileRow, MihomoView, ModuleRow, NetworkCheckItemRow, NetworkCheckView, NewsRow,
+    NotificationKind, NotificationRow, RoutingRow, Screen, ServerRow, SettingsPage, StatsRange,
+    StatsTab, StatsView, StatusView, SubscriptionRow, SyncDeviceRow,
 };
 use crate::screens;
 use crate::theme::{self, Theme, ThemeOptions};
@@ -33,7 +33,7 @@ fn theme(mode: ThemeMode, seasonal: bool) -> Theme {
     theme::resolve(ThemeOptions {
         mode,
         seasonal,
-        accent: theme::parse_hex("#75A7FF"),
+        accent: None,
         system_dark: true,
     })
 }
@@ -79,6 +79,16 @@ fn populated(view: &mut AppView) {
             active: false,
         },
     ];
+    // Same transports as the React fixture (tools/design-parity/capture-react.mjs).
+    view.server_transports = [
+        ("srv-1", "TCP · REALITY"),
+        ("srv-2", "QUIC"),
+        ("srv-3", "TCP · TLS"),
+        ("srv-4", "aes-256-gcm"),
+    ]
+    .into_iter()
+    .map(|(id, t)| (id.to_owned(), t.to_owned()))
+    .collect();
     view.subscriptions = vec![
         SubscriptionRow {
             url: "https://example.com/nimbo-premium".into(),
@@ -202,18 +212,34 @@ fn populated(view: &mut AppView) {
         month_period: "Ноябрь 2026".into(),
         connections: vec![
             model::ConnectionRow {
+                id: "1".into(),
                 protocol: "tcp".into(),
+                state: "ESTABLISHED".into(),
                 source: "192.168.1.4:52144".into(),
                 destination: "api.telegram.org:443".into(),
+                remote_address: "149.154.167.220".into(),
+                remote_port: 443,
                 route: "proxy".into(),
+                rule: "default".into(),
                 process: "Telegram".into(),
+                process_path: Some(
+                    r"C:\Users\Danila\AppData\Roaming\Telegram Desktop\Telegram.exe".into(),
+                ),
+                server_name: Some("Amsterdam · NL-01".into()),
+                server_protocol: Some("VLESS".into()),
             },
             model::ConnectionRow {
+                id: "2".into(),
                 protocol: "udp".into(),
+                state: "ESTABLISHED".into(),
                 source: "192.168.1.4:53601".into(),
                 destination: "1.1.1.1:53".into(),
+                remote_address: "1.1.1.1".into(),
+                remote_port: 53,
                 route: "direct".into(),
+                rule: "geoip:private".into(),
                 process: "xray".into(),
+                ..Default::default()
             },
         ],
         logs: vec![model::LogRow {
@@ -222,6 +248,43 @@ fn populated(view: &mut AppView) {
             time: "18:42:05".into(),
             message: "accepted tcp:api.telegram.org:443".into(),
         }],
+        speed_history: (0..30)
+            .map(|i| {
+                let t = i as f64;
+                model::SpeedSample {
+                    at_ms: 1_796_000_000_000 + i * 1000,
+                    download: 6_000_000.0 + 5_000_000.0 * (t / 4.0).sin().abs(),
+                    upload: 900_000.0 + 600_000.0 * (t / 3.0).cos().abs(),
+                }
+            })
+            .collect(),
+        sessions: vec![model::SessionRecord {
+            id: "1795990000000".into(),
+            started_at_ms: 1_795_990_000_000,
+            ended_at_ms: 1_795_993_600_000,
+            server_id: Some("srv-2".into()),
+            server_name: "Frankfurt · DE-04".into(),
+            download: 1_200_000_000,
+            upload: 90_000_000,
+            ping: Some(51),
+            apps: vec![model::SessionApp {
+                name: "Telegram".into(),
+                bytes: 800_000_000,
+            }],
+        }],
+        app_traffic: [
+            ("Telegram".to_owned(), (420_000_000.0, 50_000_000.0)),
+            ("Discord".to_owned(), (120_000_000.0, 20_000_000.0)),
+        ]
+        .into_iter()
+        .collect(),
+        rules: vec![model::RuleRow {
+            target: "domain:ads.example.com".into(),
+            action: model::RuleAction::Block,
+            ip: false,
+        }],
+        rules_loaded: true,
+        ..Default::default()
     };
     view.stats_tab = StatsTab::Traffic;
     view.stats_range = StatsRange::Session;
@@ -259,8 +322,30 @@ fn populated(view: &mut AppView) {
         last_seen_ms: NOW_MILLIS - 2 * 3_600_000,
         auto_sync: true,
         subscriptions: 2,
+        subscription_names: vec!["Nimbo Premium".into(), "Резерв".into()],
+        app_version: "1.4.0".into(),
+        created_at_ms: NOW_MILLIS - 30 * 86_400_000,
+        categories: [true, true, false, true, true],
     }];
     view.sync_expanded = Some("device-1".into());
+}
+
+/// React browser preview of the sync page: nothing paired, a fresh one-time QR.
+fn sync_pairing_fixture(view: &mut AppView, now_millis: u64) {
+    view.sync_devices.clear();
+    view.sync_expanded = None;
+    view.sync_pairing = Some(true);
+    view.sync_pair_state = Some("showing_qr".into());
+    view.sync_pair_code = Some("382104".into());
+    view.sync_session = crate::model::SyncSessionView {
+        qr_payload: Some(
+            "nimbo-sync://pair?v=1&host=192.168.1.20&port=42000&sid=browser-preview\
+             &key=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&exp=1796006475000&code=382104"
+                .into(),
+        ),
+        expires_at_ms: Some(now_millis + 75_000),
+        ..Default::default()
+    };
 }
 
 fn connected(view: &mut AppView) {
@@ -538,6 +623,13 @@ fn desktop_sync_devices() {
 }
 
 #[test]
+fn desktop_sync_pairing() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Sync, false);
+    sync_pairing_fixture(&mut f.view, NOW_MILLIS);
+    snapshot("desktop_sync_pairing", f);
+}
+
+#[test]
 fn desktop_sync_empty() {
     let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Sync, false);
     snapshot("desktop_sync_empty", f);
@@ -691,10 +783,7 @@ fn screen_routes_round_trip() {
 #[test]
 fn preferences_patch_is_applied() {
     let mut prefs = AppPreferences::default();
-    model::apply_patch(
-        &mut prefs,
-        &model::PrefsPatch::Language(Language::En),
-    );
+    model::apply_patch(&mut prefs, &model::PrefsPatch::Language(Language::En));
     assert_eq!(prefs.language, Language::En);
     model::apply_patch(&mut prefs, &model::PrefsPatch::Seasonal(true));
     assert_eq!(prefs.seasonal_theme, "new_year");
@@ -847,6 +936,7 @@ fn all_snapshots() {
     desktop_applications_rules();
     desktop_notifications_history();
     desktop_sync_devices();
+    desktop_sync_pairing();
     desktop_sync_empty();
     desktop_settings_dark();
     desktop_settings_light();
@@ -864,4 +954,137 @@ fn all_snapshots() {
     desktop_shell_sync();
     desktop_shell_settings();
     desktop_shell_home_new_year();
+}
+
+#[test]
+fn deep_links_select_existing_shell_routes() {
+    for (url, expected) in [
+        ("nimbo://home", Some(Screen::Home)),
+        ("nimbo://settings?section=updates", Some(Screen::Settings)),
+        ("nimbo://about/", Some(Screen::About)),
+        ("nimbo://servers#top", Some(Screen::Servers)),
+        ("nimbo://", None),
+        ("https://example.com/settings", None),
+    ] {
+        let route = crate::route_from_deep_link(url);
+        assert_eq!(
+            route.as_deref().and_then(Screen::from_route),
+            expected,
+            "{url}"
+        );
+    }
+}
+
+// ------------------------------------------------- design parity (React → egui)
+
+/// Renders every screen the way `tools/design-parity/capture-react.mjs` captures the
+/// React UI: same data, same 1244×788 client area, native frame (no custom title bar).
+/// Run: `cargo test -p nimbo-desktop design_parity_snapshots -- --ignored`
+#[test]
+#[ignore]
+fn design_parity_snapshots() {
+    // NIMBO_PARITY_SIZE=1100x720 renders the default window (icon rail) into egui-1100/.
+    let size = std::env::var("NIMBO_PARITY_SIZE").unwrap_or_else(|_| "1244x788".into());
+    let (w, h) = size
+        .split_once('x')
+        .map(|(w, h)| (w.parse::<f32>().unwrap(), h.parse::<f32>().unwrap()))
+        .unwrap();
+    let dir = if size == "1244x788" {
+        "egui".to_owned()
+    } else {
+        format!("egui-{}", w as u32)
+    };
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/design-parity")
+        .join(dir);
+    std::fs::create_dir_all(&out).unwrap();
+    std::env::set_var("UPDATE_SNAPSHOTS", "1");
+    let mut results = egui_kittest::SnapshotResults::new();
+    let pages: [(&str, Screen, Option<SettingsPage>, Option<StatsTab>); 14] = [
+        ("home", Screen::Home, None, None),
+        ("subscriptions", Screen::Profiles, None, None),
+        ("servers", Screen::Servers, None, None),
+        ("routing", Screen::Routing, None, None),
+        ("modules", Screen::Modules, None, None),
+        ("apps", Screen::Applications, None, None),
+        (
+            "connections",
+            Screen::Statistics,
+            None,
+            Some(StatsTab::Connections),
+        ),
+        (
+            "statistics",
+            Screen::Statistics,
+            None,
+            Some(StatsTab::Traffic),
+        ),
+        (
+            "tunnel-logs",
+            Screen::Statistics,
+            None,
+            Some(StatsTab::Logs),
+        ),
+        (
+            "network-check",
+            Screen::Settings,
+            Some(SettingsPage::NetworkCheck),
+            None,
+        ),
+        ("notifications", Screen::Notifications, None, None),
+        ("sync", Screen::Sync, None, None),
+        ("settings", Screen::Settings, None, None),
+        ("mihomo", Screen::Mihomo, None, None),
+    ];
+    // NIMBO_PARITY_ONLY=home,settings renders only screens whose name contains one of these.
+    let only: Vec<String> = std::env::var("NIMBO_PARITY_ONLY")
+        .map(|v| {
+            v.split(',')
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    for (theme_name, mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
+        for (name, screen, page, tab) in pages {
+            if !only.is_empty() && !only.iter().any(|o| name.contains(o.as_str())) {
+                continue;
+            }
+            let mut f = fixture(mode, Lang::Ru, screen, false);
+            populated(&mut f.view);
+            f.view.status.state = ConnState::Disconnected;
+            f.view.status.server_name = Some(f.view.servers[0].name.clone());
+            f.view.settings_page = page;
+            if screen == Screen::Sync {
+                // The shell renders with the wall clock: keep 75 s on the timer.
+                sync_pairing_fixture(
+                    &mut f.view,
+                    nimbo_desktop_core::news::now_epoch_millis() - 600,
+                );
+            }
+            if let Some(tab) = tab {
+                f.view.stats_tab = tab;
+            }
+            let mut harness = Harness::builder()
+                .with_size(egui::vec2(w, h))
+                .with_accessibility_check(false)
+                .with_options(egui_kittest::SnapshotOptions::default().output_path(&out))
+                .with_context_setup(theme::install_fonts)
+                .build_ui_state(
+                    |ui, state| {
+                        theme::apply(ui.ctx(), &state.theme);
+                        // The live app draws edge to edge: escape the harness panel margin.
+                        let full = ui.ctx().content_rect();
+                        let mut root = ui.new_child(egui::UiBuilder::new().max_rect(full));
+                        root.set_clip_rect(full);
+                        crate::app::shell_ui(&mut root, &mut state.view, &mut state.actions);
+                    },
+                    f,
+                );
+            harness.run_steps(6);
+            harness.snapshot(format!("{theme_name}-{name}"));
+            results.extend(harness.take_snapshot_results());
+        }
+    }
+    drop(results);
 }

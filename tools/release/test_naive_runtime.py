@@ -21,7 +21,7 @@ class NaiveRuntimeTests(unittest.TestCase):
                 if ph[0]==1:self.assertGreaterEqual(ph[7],16384 if bits==2 else 4096)
 
     def test_desktop_checksum_pins_match_real_payloads(self):
-        commands=(ROOT/'apps/ui/src-tauri/src/commands.rs').read_text(encoding='utf-8-sig')
+        commands=(ROOT/'crates/desktop-core/src/commands.rs').read_text(encoding='utf-8-sig')
         for platform,file in [('windows-x64','naive.exe'),('linux-x64','naive')]:
             b=(ROOT/f'apps/ui/src-tauri/resources/naive/{platform}/{file}').read_bytes();sha=hashlib.sha256(b).hexdigest()
             self.assertIn(sha,commands)

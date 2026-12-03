@@ -24,10 +24,11 @@ use nimbo_subscription::{Protocol, Subscription};
 use crate::format;
 use crate::i18n::Lang;
 
+use crate::icons;
 use crate::model::{
     self, Action, AppRuleRow, AppView, Busy, ConnState, ConnectionRow, CorePref, LogRow,
-    ModuleDraft, ModuleRow, NotificationKind, NotificationRow, PrefsPatch, RoutingRow, Screen,
-    StatsView, StatusView, SyncDeviceRow, ToastKind,
+    ModuleDraft, ModuleRow, NotificationKind, NotificationRow, PrefsPatch, ProxyPatch, RoutingRow,
+    Screen, StatsView, StatusView, SyncDeviceRow, ToastKind,
 };
 use crate::platform::DesktopPlatform;
 use crate::screens;
@@ -69,17 +70,20 @@ enum Msg {
     Tun(Result<TunInstallStatus, String>),
     Stats(Result<TrafficStats, String>),
     Connections(Result<Vec<ActiveConnection>, String>),
-    NetworkCheck(
-        Result<nimbo_desktop_core::network_check::NetworkCheckReport, String>,
-    ),
+    NetworkCheck(Result<nimbo_desktop_core::network_check::NetworkCheckReport, String>),
+    NetPing(Result<nimbo_desktop_core::network_check::NetworkPingReport, String>),
+    NetSpeedStage(u64, &'static str, Result<f64, String>),
+    OnDemand(Result<nimbo_desktop_core::on_demand::Status, String>),
+    KillSwitchReset(Result<(), String>),
+    BackupImported(Result<Box<PersistedState>, String>),
     UpdateChecked(Result<nimbo_desktop_core::updater::UpdateInfo, String>),
     UpdateDownloaded(Result<std::path::PathBuf, String>),
     Mihomo(Result<Option<Toast>, String>),
+    MihomoInspect(Result<nimbo_mihomo::ProfileSummary, String>),
     Apps(Vec<nimbo_desktop_core::commands::InstalledApp>),
     PickedApp(Result<Option<String>, String>),
-    ImportedAppRules(
-        Result<Option<Vec<nimbo_desktop_core::state::AppProxyRule>>, String>,
-    ),
+    ImportedAppRules(Result<Option<Vec<nimbo_desktop_core::state::AppProxyRule>>, String>),
+    SyncSession(Result<cross_sync::SyncSessionView, String>),
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -90,6 +94,9 @@ struct PersistedUi {
     hint_dismissed: bool,
     #[serde(default)]
     notifications: Vec<NotificationRow>,
+    /// Finished VPN sessions (React keeps them in localStorage `nimbo.sessionHistory.v1`).
+    #[serde(default)]
+    sessions: Vec<model::SessionRecord>,
 }
 
 pub struct NimboApp {
@@ -106,6 +113,10 @@ pub struct NimboApp {
     hint_dismissed: bool,
     last_status: Instant,
     last_stats: Instant,
+    /// Stats polls since start; every third one also samples connections for
+    /// the per-app estimate (React samples them every 3 s while connected).
+    stats_ticks: u32,
+    last_sync_poll: Instant,
     news_inflight: bool,
 }
 
@@ -144,13 +155,12 @@ impl NimboApp {
         }
         let mut view = AppView::new(lang, theme.clone(), settings);
         view.screen = Screen::from_route(&persisted.screen).unwrap_or(Screen::Home);
-        if let Some(route) = initial_route
-            .as_deref()
-            .and_then(Screen::from_route)
-        {
+        if let Some(route) = initial_route.as_deref().and_then(Screen::from_route) {
             view.screen = route;
         }
         view.notifications = persisted.notifications.clone();
+        view.stats.sessions = persisted.sessions.clone();
+        view.stats.sessions.truncate(model::SESSION_HISTORY_LIMIT);
         view.notifications.truncate(60);
         theme::apply(&cc.egui_ctx, &theme);
         theme::install_fonts(&cc.egui_ctx);
@@ -169,6 +179,8 @@ impl NimboApp {
             sync: CrossSyncManager::default(),
             last_status: Instant::now() - Duration::from_secs(5),
             last_stats: Instant::now() - Duration::from_secs(5),
+            stats_ticks: 0,
+            last_sync_poll: Instant::now() - Duration::from_secs(5),
             news_inflight: false,
         };
 
@@ -229,9 +241,54 @@ impl NimboApp {
         self.view.settings.connection_mode = snapshot.connection_mode;
         self.view.settings.ad_blocking = snapshot.preferences.ad_blocking_enabled;
         self.view.servers = server_rows(&snapshot);
+        self.view.server_transports = snapshot
+            .subscriptions
+            .iter()
+            .flat_map(|sub| sub.servers.iter())
+            .map(|server| (server.id.clone(), model::transport_label(&server.protocol)))
+            .collect();
         self.view.subscriptions = subscription_rows(&snapshot);
+        self.view.extras.proxy.socks_port = status.socks_port;
+        self.view.extras.proxy.http_port = status.http_port;
+        self.view.extras.proxy.username = status.socks_username.clone();
+        self.view.extras.proxy.password = status.socks_password.clone();
+        self.view.extras.proxy.require_auth = status.require_socks_auth;
+        self.view.extras.proxy.block_udp = status.block_socks_udp;
+        self.view.extras.ua_override = snapshot.user_agent_override.clone();
+        self.view.extras.sub_meta = snapshot
+            .subscriptions
+            .iter()
+            .filter_map(|sub| {
+                let desc = sub.meta.description.clone().unwrap_or_default();
+                let support = sub.meta.support_url.clone();
+                let website = sub.meta.website_url.clone();
+                if desc.is_empty() && support.is_none() && website.is_none() {
+                    None
+                } else {
+                    Some((
+                        sub.url.clone(),
+                        model::SubMeta {
+                            description: desc,
+                            support_url: support,
+                            website_url: website,
+                        },
+                    ))
+                }
+            })
+            .collect();
+        let od = nimbo_desktop_core::on_demand::get_on_demand(state);
+        self.view.extras.on_demand.supported = od.supported;
+        self.view.extras.on_demand.phase = od.phase;
+        self.view.extras.on_demand.paused = od.paused;
+        self.view.extras.on_demand.target_name = od.target_name;
+        if !self.view.extras.on_demand.loaded {
+            self.view.extras.on_demand.loaded = true;
+            self.view.extras.on_demand.ssids = od.settings.trusted_ssids.join("\n");
+            self.view.extras.on_demand.draft = od.settings;
+        }
         self.view.routing_active = snapshot.active_routing_profile.clone();
         self.view.about.build = option_env!("NIMBO_GIT_SHA").unwrap_or("dev").to_owned();
+        self.track_session(status.connected_at);
     }
 
     fn reload_mihomo(&mut self) {
@@ -313,7 +370,11 @@ impl NimboApp {
         self.view.modules = commands::list_routing_modules(self.handle.state())
             .into_iter()
             .map(|module| ModuleRow {
-                rules: module.text.lines().filter(|line| !line.trim().is_empty()).count(),
+                rules: module
+                    .text
+                    .lines()
+                    .filter(|line| !line.trim().is_empty())
+                    .count(),
                 id: module.id,
                 name: module.name,
                 enabled: module.enabled,
@@ -338,16 +399,277 @@ impl NimboApp {
     fn reload_sync_devices(&mut self) {
         self.view.sync_devices = cross_sync::cross_sync_list_devices(self.handle.state())
             .into_iter()
-            .map(|device| SyncDeviceRow {
-                id: device.device_id,
-                name: device.name,
-                platform: device.platform,
-                os_name: device.os_name,
-                last_seen_ms: device.last_seen_ms,
-                auto_sync: device.auto_sync,
-                subscriptions: device.last_subscription_count,
-            })
+            .map(sync_device_row)
             .collect();
+    }
+
+    /// Copies the core pairing session into the sync page view (React `setSession`).
+    fn apply_sync_session(&mut self, session: cross_sync::SyncSessionView) {
+        let live = matches!(
+            session.state.as_str(),
+            "showing_qr"
+                | "awaiting_approval"
+                | "paired"
+                | "awaiting_import_confirmation"
+                | "export_authorized"
+                | "completed"
+        );
+        let finished_now = session.state == "completed"
+            && self.view.sync_pair_state.as_deref() != Some("completed");
+        if finished_now {
+            // React refreshes every subscription the import added.
+            if let Some(result) = &session.result {
+                for url in &result.added_subscriptions {
+                    self.actions.push(Action::RefreshSub(url.clone()));
+                }
+            }
+        }
+        let view = &mut self.view;
+        view.sync_pair_state = Some(session.state.clone());
+        view.sync_pair_code = if live { session.comparison_code } else { None };
+        let remote = session.remote_device.map(|fallback| {
+            let info = session.remote_device_info.unwrap_or_default();
+            model::SyncRemoteView {
+                name: if info.name.is_empty() {
+                    fallback
+                } else {
+                    info.name
+                },
+                platform: if info.platform.is_empty() {
+                    "android".into()
+                } else {
+                    info.platform
+                },
+                os: [Some(info.os_name), info.os_version]
+                    .into_iter()
+                    .flatten()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                app_version: info.app_version.unwrap_or_default(),
+                architecture: info.architecture.unwrap_or_default(),
+                subscriptions: session
+                    .remote_inventory
+                    .as_ref()
+                    .map_or(0, |inventory| inventory.subscriptions as u32),
+                subscription_names: session.remote_subscriptions,
+            }
+        });
+        let pairing = &mut view.sync_session;
+        pairing.qr_payload = if live { session.qr_payload } else { None };
+        pairing.expires_at_ms = session.expires_at_ms;
+        pairing.remote = remote;
+        pairing.error = session.error;
+        pairing.added_subscriptions = session
+            .result
+            .map_or(0, |result| result.added_subscriptions.len());
+        view.sync_devices = session.devices.into_iter().map(sync_device_row).collect();
+    }
+
+    /// React polls traffic every second while connected (speed history, session
+    /// totals for the history) and connections every 3 s (per-app estimate); the
+    /// Statistics screen additionally refreshes its open tab.
+    fn poll_stats(&mut self, now: Instant, ctx: &egui::Context) {
+        let connected = self.view.status.state == ConnState::Connected;
+        let on_stats = self.view.screen == Screen::Statistics;
+        let period = if connected {
+            Duration::from_secs(1)
+        } else {
+            Duration::from_secs(2)
+        };
+        if !(connected || on_stats) || now.duration_since(self.last_stats) < period {
+            return;
+        }
+        self.last_stats = now;
+        self.stats_ticks = self.stats_ticks.wrapping_add(1);
+        self.refresh_stats(ctx);
+        let tab = on_stats.then_some(self.view.stats_tab);
+        if tab == Some(model::StatsTab::Connections) {
+            self.reload_stats_rules();
+        }
+        if connected
+            && (tab == Some(model::StatsTab::Connections) || self.stats_ticks.is_multiple_of(3))
+        {
+            self.refresh_connections(ctx);
+        }
+        if tab == Some(model::StatsTab::Logs) {
+            self.refresh_logs();
+        }
+    }
+
+    /// Rules of the active routing profile, flattened like React's `rules` memo.
+    fn reload_stats_rules(&mut self) {
+        let state = self.handle.state();
+        let active = commands::list_routing_profiles(state).active;
+        self.view.stats.rules = commands::get_routing_profile(state, active)
+            .map(|profile| stats_rules(&profile))
+            .unwrap_or_default();
+        self.view.stats.rules_loaded = true;
+    }
+
+    /// `applyTarget` of `Connections.tsx`: move `raw` into the chosen list of the
+    /// active routing profile (or drop it), save, and reconnect if connected.
+    fn route_target(&mut self, raw: &str, action: Option<model::RuleAction>, ctx: &egui::Context) {
+        let lang = self.view.lang;
+        let Some((target, ip)) = model::normalize_rule_target(raw) else {
+            self.view.push_toast(
+                lang.tr(
+                    "Введите домен, IP или geo/geosite правило.",
+                    "Enter a domain, IP, or geo/geosite rule.",
+                ),
+                ToastKind::Error,
+            );
+            return;
+        };
+        let state = self.handle.state();
+        let active = commands::list_routing_profiles(state).active;
+        let result = commands::get_routing_profile(state, active).and_then(|mut profile| {
+            for list in [
+                &mut profile.block_domains,
+                &mut profile.block_ips,
+                &mut profile.proxy_domains,
+                &mut profile.proxy_ips,
+                &mut profile.direct_domains,
+                &mut profile.direct_ips,
+            ] {
+                list.retain(|item| item != &target);
+            }
+            if let Some(action) = action {
+                let list = match (action, ip) {
+                    (model::RuleAction::Block, false) => &mut profile.block_domains,
+                    (model::RuleAction::Block, true) => &mut profile.block_ips,
+                    (model::RuleAction::Proxy, false) => &mut profile.proxy_domains,
+                    (model::RuleAction::Proxy, true) => &mut profile.proxy_ips,
+                    (model::RuleAction::Direct, false) => &mut profile.direct_domains,
+                    (model::RuleAction::Direct, true) => &mut profile.direct_ips,
+                };
+                list.push(target.clone());
+            }
+            commands::update_routing_profile(state, profile)
+        });
+        match result {
+            Ok(profile) => {
+                self.view.stats.rules = stats_rules(&profile);
+                self.view.stats.rules_loaded = true;
+                self.reload_routing();
+                self.view.push_toast(
+                    if action.is_some() {
+                        lang.tr("Правило сохранено", "Rule saved")
+                    } else {
+                        lang.tr("Правило удалено", "Rule removed")
+                    },
+                    ToastKind::Info,
+                );
+                self.reapply_if_connected(ctx);
+            }
+            Err(error) => screens::backend_error(&mut self.view, error),
+        }
+    }
+
+    /// `applyProcessRule` of `Connections.tsx`: upsert a per-app rule by executable.
+    fn route_process(&mut self, path: &str, name: &str, proxy: bool, ctx: &egui::Context) {
+        let lang = self.view.lang;
+        let path = path.trim();
+        if path.is_empty() {
+            self.view.push_toast(
+                lang.tr(
+                    "Windows не сообщил путь процесса — правило приложения создать нельзя.",
+                    "Windows did not report the process path, so an app rule cannot be created.",
+                ),
+                ToastKind::Error,
+            );
+            return;
+        }
+        let key = |value: &str| {
+            let normalized = value.trim().replace('\\', "/").to_lowercase();
+            normalized
+                .rsplit('/')
+                .find(|part| !part.is_empty())
+                .map(str::to_owned)
+                .unwrap_or(normalized)
+        };
+        let wanted = key(path);
+        let state = self.handle.state();
+        let mut rules = commands::list_app_proxy_rules(state);
+        let id = rules
+            .iter()
+            .find(|rule| key(&rule.executable_path) == wanted)
+            .map(|rule| rule.id.clone())
+            .unwrap_or_else(|| format!("{}-{}", now_secs() * 1000, rules.len()));
+        rules.retain(|rule| key(&rule.executable_path) != wanted);
+        rules.push(AppProxyRule {
+            id,
+            name: name.to_owned(),
+            executable_path: path.to_owned(),
+            mode: if proxy {
+                nimbo_desktop_core::state::AppProxyMode::Proxy
+            } else {
+                nimbo_desktop_core::state::AppProxyMode::Direct
+            },
+            enabled: true,
+        });
+        match commands::set_app_proxy_rules(state, rules) {
+            Ok(_) => {
+                self.reload_app_rules();
+                self.view.push_toast(
+                    lang.tr("Правило приложения применено.", "App rule applied."),
+                    ToastKind::Info,
+                );
+                self.reapply_if_connected(ctx);
+            }
+            Err(error) => screens::backend_error(&mut self.view, error),
+        }
+    }
+
+    fn reapply_if_connected(&mut self, ctx: &egui::Context) {
+        if self.view.status.state != ConnState::Connected || self.view.status.server_id.is_none() {
+            return;
+        }
+        self.view.push_toast(
+            self.view
+                .lang
+                .tr("Переподключаем туннель...", "Reconnecting the tunnel..."),
+            ToastKind::Info,
+        );
+        let handle = self.handle.clone();
+        self.spawn(ctx, async move {
+            Msg::Done(
+                commands::reapply_runtime_config(handle.clone(), handle.state())
+                    .await
+                    .map(|_| None),
+            )
+        });
+    }
+
+    /// Port of the React store's session bookkeeping (`sessionStartedAt` resets and
+    /// `closeSession`): runs after every status refresh.
+    fn track_session(&mut self, connected_at: Option<u64>) {
+        let connected = self.view.status.state == ConnState::Connected;
+        let started = if connected {
+            connected_at.map(|secs| secs * 1000)
+        } else {
+            None
+        };
+        let status = &self.view.status;
+        let stats = &mut self.view.stats;
+        if connected {
+            stats.session_server = Some((
+                status.server_id.clone(),
+                status.server_name.clone().unwrap_or_default(),
+                status.ping_ms,
+            ));
+        }
+        if started == stats.session_started_ms {
+            return;
+        }
+        if let Some(previous) = stats.session_started_ms {
+            close_session(stats, previous, now_secs() * 1000);
+        }
+        stats.session_started_ms = started;
+        stats.session_last = None;
+        stats.speed_history.clear();
+        stats.app_traffic.clear();
+        stats.app_traffic_mark = (0, 0);
     }
 
     fn refresh_stats(&self, ctx: &egui::Context) {
@@ -425,8 +747,10 @@ impl NimboApp {
         match commands::set_app_proxy_rules(self.handle.state(), rules) {
             Ok(_) => {
                 self.reload_app_rules();
-                self.view
-                    .push_toast(self.view.lang.tr("Приложение добавлено", "App added"), ToastKind::Success);
+                self.view.push_toast(
+                    self.view.lang.tr("Приложение добавлено", "App added"),
+                    ToastKind::Success,
+                );
             }
             Err(error) => screens::backend_error(&mut self.view, error),
         }
@@ -441,11 +765,8 @@ impl NimboApp {
         let helper_running = self.view.settings.helper_running;
         let tun_ready = self.view.settings.tun_ready;
         let tun_message = self.view.settings.tun_message.clone();
-        self.view.settings = model::settings_from(
-            &self.prefs,
-            core_pref(&snapshot),
-            snapshot.connection_mode,
-        );
+        self.view.settings =
+            model::settings_from(&self.prefs, core_pref(&snapshot), snapshot.connection_mode);
         self.view.settings.helper_installed = helper_installed;
         self.view.settings.helper_running = helper_running;
         self.view.settings.tun_ready = tun_ready;
@@ -513,9 +834,7 @@ impl NimboApp {
         self.spawn(ctx, async move {
             let result = commands::connect_server(handle.clone(), handle.state(), id).await;
             match result {
-                Ok(_) => Msg::Done(Ok(Some(Toast::success(
-                    lang.tr("Подключено", "Connected"),
-                )))),
+                Ok(_) => Msg::Done(Ok(Some(Toast::success(lang.tr("Подключено", "Connected"))))),
                 Err(error) => Msg::Done(Err(error)),
             }
         });
@@ -528,9 +847,7 @@ impl NimboApp {
         self.spawn(ctx, async move {
             let result = commands::disconnect_server(handle.clone(), handle.state()).await;
             match result {
-                Ok(_) => Msg::Done(Ok(Some(Toast::info(
-                    lang.tr("Отключено", "Disconnected"),
-                )))),
+                Ok(_) => Msg::Done(Ok(Some(Toast::info(lang.tr("Отключено", "Disconnected"))))),
                 Err(error) => Msg::Done(Err(error)),
             }
         });
@@ -582,24 +899,13 @@ impl NimboApp {
             self.last_status = now;
             self.refresh_now();
         }
-        if self.view.screen == Screen::Statistics
-            && now.duration_since(self.last_stats) >= Duration::from_secs(2)
+        self.poll_stats(now, ctx);
+        if self.view.screen == Screen::Sync
+            && now.duration_since(self.last_sync_poll) >= Duration::from_millis(800)
         {
-            self.last_stats = now;
-            let handle = self.handle.clone();
-            self.spawn(ctx, async move {
-                Msg::Stats(commands::get_traffic_stats(handle.clone(), handle.state()).await)
-            });
-            match self.view.stats_tab {
-                model::StatsTab::Connections => {
-                    let handle = self.handle.clone();
-                    self.spawn(ctx, async move {
-                        Msg::Connections(commands::list_active_connections(handle.state()).await)
-                    });
-                }
-                model::StatsTab::Logs => self.refresh_logs(),
-                model::StatsTab::Traffic => {}
-            }
+            self.last_sync_poll = now;
+            let session = cross_sync::cross_sync_status(self.handle.state(), &self.sync);
+            self.apply_sync_session(session);
         }
         self.view.prune_toasts(Duration::from_secs(5));
     }
@@ -629,9 +935,41 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::SyncSession(result) => {
+                self.view.sync_session.busy = false;
+                match result {
+                    Ok(session) => self.apply_sync_session(session),
+                    Err(error) => self.view.sync_session.error = Some(error),
+                }
+            }
             Msg::Stats(result) => match result {
-                Ok(stats) => self.view.stats = stats_view(&stats, self.view.stats.clone()),
-                Err(error) => screens::backend_error(&mut self.view, error),
+                Ok(stats) => {
+                    let connected = self.view.status.state == ConnState::Connected;
+                    let mut next = stats_view(&stats, std::mem::take(&mut self.view.stats));
+                    if !connected {
+                        next.speed_history.clear();
+                    } else if stats.session_available {
+                        next.session_last = Some((stats.session_download, stats.session_upload));
+                        if stats.speed_available {
+                            next.speed_history.push(model::SpeedSample {
+                                at_ms: now_secs() * 1000,
+                                download: stats.download_speed,
+                                upload: stats.upload_speed,
+                            });
+                            let extra = next
+                                .speed_history
+                                .len()
+                                .saturating_sub(model::SPEED_HISTORY_LIMIT);
+                            next.speed_history.drain(..extra);
+                        }
+                    }
+                    self.view.stats = next;
+                }
+                // Background polls run on every screen; only surface errors here.
+                Err(error) if self.view.screen == Screen::Statistics => {
+                    screens::backend_error(&mut self.view, error)
+                }
+                Err(_) => {}
             },
             Msg::Mihomo(result) => {
                 self.view.mihomo.busy = false;
@@ -702,25 +1040,161 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::NetPing(result) => {
+                self.view.extras.net_ping.running = false;
+                match result {
+                    Ok(report) => {
+                        self.view.extras.net_ping.host = report.host;
+                        self.view.extras.net_ping.via_proxy = report.via_proxy;
+                        self.view.extras.net_ping.samples = report.samples;
+                        self.view.extras.net_ping.error = None;
+                    }
+                    Err(error) => {
+                        self.view.extras.net_ping.samples.clear();
+                        self.view.extras.net_ping.error = Some(error);
+                    }
+                }
+            }
+            Msg::NetSpeedStage(run_id, stage, result) => {
+                if run_id != self.view.extras.speed_run_id {
+                    return;
+                }
+                match result {
+                    Ok(value) => match stage {
+                        "latency" => {
+                            self.view.extras.net_speed.latency_ms = Some(value);
+                            self.view.extras.net_speed.stage = "download".into();
+                        }
+                        "download" => {
+                            self.view.extras.net_speed.download_mbps = Some(value);
+                            self.view.extras.net_speed.stage = "upload".into();
+                        }
+                        "upload" => {
+                            self.view.extras.net_speed.upload_mbps = Some(value);
+                            self.view.extras.net_speed.stage = "done".into();
+                            self.view.extras.net_speed.running = false;
+                        }
+                        _ => {}
+                    },
+                    Err(error) => {
+                        self.view.extras.net_speed.running = false;
+                        self.view.extras.net_speed.stage.clear();
+                        self.view.extras.net_speed.error = Some(error);
+                    }
+                }
+            }
+            Msg::OnDemand(result) => {
+                self.view.extras.on_demand.saving = false;
+                match result {
+                    Ok(status) => {
+                        self.view.extras.on_demand.supported = status.supported;
+                        self.view.extras.on_demand.phase = status.phase;
+                        self.view.extras.on_demand.paused = status.paused;
+                        self.view.extras.on_demand.target_name = status.target_name;
+                        self.view.extras.on_demand.ssids = status.settings.trusted_ssids.join("\n");
+                        self.view.extras.on_demand.draft = status.settings;
+                        self.view.extras.on_demand.dirty = false;
+                        self.view.extras.on_demand.saved = true;
+                        self.view.extras.on_demand.error = None;
+                    }
+                    Err(error) => {
+                        self.view.extras.on_demand.error = Some(error);
+                    }
+                }
+            }
+            Msg::KillSwitchReset(result) => {
+                self.view.extras.kill_switch_busy = false;
+                match result {
+                    Ok(()) => self.view.push_toast(
+                        self.view
+                            .lang
+                            .tr("Kill Switch сброшен", "Kill Switch reset"),
+                        ToastKind::Success,
+                    ),
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Msg::BackupImported(result) => {
+                self.view.extras.backup_busy = false;
+                match result {
+                    Ok(state) => {
+                        self.apply_preferences(state.preferences, ctx);
+                        self.reload_routing();
+                        self.reload_modules();
+                        self.reload_app_rules();
+                        self.reload_mihomo();
+                        self.refresh_now();
+                        self.view.push_toast(
+                            self.view
+                                .lang
+                                .tr("Резервная копия восстановлена", "Backup restored"),
+                            ToastKind::Success,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Msg::MihomoInspect(result) => {
+                self.view.mihomo.busy = false;
+                self.reload_mihomo();
+                match result {
+                    Ok(summary) => {
+                        let issues = summary
+                            .inspection
+                            .as_ref()
+                            .map(|i| i.issues.len())
+                            .unwrap_or(0);
+                        let msg = if self.view.lang.is_ru() {
+                            format!("Профиль «{}» проверен: {issues} замечаний", summary.name)
+                        } else {
+                            format!("Profile \"{}\" inspected: {issues} issues", summary.name)
+                        };
+                        self.view.extras.mihomo_message = Some(msg);
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
             Msg::Connections(result) => match result {
                 Ok(connections) => {
                     self.view.stats.connections = connections
                         .into_iter()
                         .map(|row| ConnectionRow {
+                            id: row.id,
                             protocol: row.protocol,
+                            state: row.state,
                             source: row.source,
                             destination: row.destination,
+                            remote_address: row.remote_address,
+                            remote_port: row.remote_port,
                             route: match row.route {
                                 commands::ActiveConnectionRoute::Proxy => "proxy".into(),
                                 commands::ActiveConnectionRoute::Direct => "direct".into(),
                                 commands::ActiveConnectionRoute::Block => "block".into(),
                                 commands::ActiveConnectionRoute::Unknown => "unknown".into(),
                             },
+                            rule: row.rule,
                             process: row.process,
+                            process_path: row.process_path,
+                            server_name: row.server_name,
+                            server_protocol: row.server_protocol,
                         })
                         .collect();
+                    let secs = format::local_ms(now_secs() as i64 * 1000).div_euclid(1000);
+                    let day = secs.rem_euclid(86_400);
+                    self.view.stats.connections_updated = Some(format!(
+                        "{:02}:{:02}:{:02}",
+                        day / 3600,
+                        day % 3600 / 60,
+                        day % 60
+                    ));
+                    if self.view.status.state == ConnState::Connected {
+                        record_app_traffic(&mut self.view.stats);
+                    }
                 }
-                Err(_) => self.view.stats.connections.clear(),
+                Err(_) => {
+                    self.view.stats.connections.clear();
+                    self.view.stats.connections_updated = None;
+                }
             },
             Msg::Apps(apps) => {
                 self.view.installed_apps = apps
@@ -767,9 +1241,7 @@ impl NimboApp {
                             self.view.push_toast(
                                 format!(
                                     "{}: {added}",
-                                    self.view
-                                        .lang
-                                        .tr("Правил импортировано", "Rules imported")
+                                    self.view.lang.tr("Правил импортировано", "Rules imported")
                                 ),
                                 ToastKind::Success,
                             );
@@ -828,21 +1300,20 @@ impl NimboApp {
                 self.view.about.news = snapshot.items.iter().map(model::NewsRow::from).collect();
                 self.view.about.origin = snapshot.origin;
                 self.view.about.fetched_at_ms = snapshot.fetched_at_epoch_millis;
-                self.view.about.error = if snapshot.items.is_empty()
-                    && matches!(snapshot.origin, NewsOrigin::None)
-                {
-                    Some(
-                        self.view
-                            .lang
-                            .tr(
-                                "Не удалось загрузить новости проекта.",
-                                "Could not load project news.",
-                            )
-                            .to_owned(),
-                    )
-                } else {
-                    None
-                };
+                self.view.about.error =
+                    if snapshot.items.is_empty() && matches!(snapshot.origin, NewsOrigin::None) {
+                        Some(
+                            self.view
+                                .lang
+                                .tr(
+                                    "Не удалось загрузить новости проекта.",
+                                    "Could not load project news.",
+                                )
+                                .to_owned(),
+                        )
+                    } else {
+                        None
+                    };
             }
             Msg::Tun(result) => match result {
                 Ok(status) => {
@@ -876,6 +1347,12 @@ impl NimboApp {
     fn handle_action(&mut self, action: Action, ctx: &egui::Context) {
         match action {
             Action::Navigate(screen) => {
+                if self.view.screen == Screen::Sync && screen != Screen::Sync {
+                    // React cancels a QR that is still waiting when the page unmounts.
+                    let session = cross_sync::cross_sync_cancel(self.handle.state(), &self.sync);
+                    self.apply_sync_session(session);
+                    self.view.sync_pairing = None;
+                }
                 self.view.screen = screen;
                 match screen {
                     Screen::Routing => self.reload_routing(),
@@ -916,7 +1393,8 @@ impl NimboApp {
                 if self.handle.state().snapshot().connected {
                     let handle = self.handle.clone();
                     self.spawn(ctx, async move {
-                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await {
+                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await
+                        {
                             Ok(_) => Msg::Done(Ok(None)),
                             Err(error) => Msg::Done(Err(error)),
                         }
@@ -937,7 +1415,8 @@ impl NimboApp {
                 if self.handle.state().snapshot().connected {
                     let handle = self.handle.clone();
                     self.spawn(ctx, async move {
-                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await {
+                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await
+                        {
                             Ok(_) => Msg::Done(Ok(None)),
                             Err(error) => Msg::Done(Err(error)),
                         }
@@ -952,7 +1431,8 @@ impl NimboApp {
                 let handle = self.handle.clone();
                 let lang = self.view.lang;
                 self.spawn(ctx, async move {
-                    let picked = tokio::task::spawn_blocking(commands::pick_mihomo_profile_file).await;
+                    let picked =
+                        tokio::task::spawn_blocking(commands::pick_mihomo_profile_file).await;
                     let result = match picked {
                         Ok(Ok(Some((name, source)))) => {
                             nimbo_desktop_core::mihomo_runtime::import_mihomo_profile(
@@ -981,11 +1461,15 @@ impl NimboApp {
                 self.view.mihomo.error = None;
                 let handle = self.handle.clone();
                 let lang = self.view.lang;
+                let name = match self.view.mihomo_name.trim() {
+                    "" => "Mihomo".to_owned(),
+                    name => name.to_owned(),
+                };
                 self.spawn(ctx, async move {
                     let result = nimbo_desktop_core::mihomo_runtime::import_mihomo_profile_url(
                         handle.clone(),
                         handle.state(),
-                        "Mihomo".to_owned(),
+                        name,
                         url,
                     )
                     .await
@@ -1022,17 +1506,14 @@ impl NimboApp {
                 let handle = self.handle.clone();
                 let lang = self.view.lang;
                 self.spawn(ctx, async move {
-                    let result = nimbo_desktop_core::mihomo_runtime::remove_core_profile(
-                        handle.state(),
-                        id,
-                    )
-                    .await
-                    .map(|_| {
-                        Some(Toast::success(lang.tr(
-                            "Профиль Mihomo удалён",
-                            "Mihomo profile removed",
-                        )))
-                    });
+                    let result =
+                        nimbo_desktop_core::mihomo_runtime::remove_core_profile(handle.state(), id)
+                            .await
+                            .map(|_| {
+                                Some(Toast::success(
+                                    lang.tr("Профиль Mihomo удалён", "Mihomo profile removed"),
+                                ))
+                            });
                     Msg::Mihomo(result)
                 });
             }
@@ -1048,16 +1529,18 @@ impl NimboApp {
                     )
                     .await
                     .map(|_| {
-                        Some(Toast::success(lang.tr(
-                            "Mihomo TUN готов",
-                            "Mihomo TUN is ready",
-                        )))
+                        Some(Toast::success(
+                            lang.tr("Mihomo TUN готов", "Mihomo TUN is ready"),
+                        ))
                     });
                     Msg::Mihomo(result)
                 });
             }
             Action::ToggleAdBlocking(enabled) => {
-                self.handle_action(Action::PatchPreferences(PrefsPatch::AdBlocking(enabled)), ctx);
+                self.handle_action(
+                    Action::PatchPreferences(PrefsPatch::AdBlocking(enabled)),
+                    ctx,
+                );
             }
             Action::ToggleModule(id) => {
                 match commands::toggle_routing_module(self.handle.state(), id) {
@@ -1077,7 +1560,8 @@ impl NimboApp {
                 if self.handle.state().snapshot().connected {
                     let handle = self.handle.clone();
                     self.spawn(ctx, async move {
-                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await {
+                        match commands::reapply_runtime_config(handle.clone(), handle.state()).await
+                        {
                             Ok(_) => Msg::Done(Ok(None)),
                             Err(error) => Msg::Done(Err(error)),
                         }
@@ -1213,49 +1697,76 @@ impl NimboApp {
             Action::RefreshStats => {
                 self.refresh_stats(ctx);
                 if self.view.stats_tab == model::StatsTab::Connections {
-                    self.refresh_connections(ctx);
-                }
-            }
-            Action::RefreshLogs => self.refresh_logs(),
-            Action::ResetTraffic => {
-                match commands::reset_traffic_totals(self.handle.state()) {
-                    Ok(_) => {
-                        self.refresh_stats(ctx);
-                        self.view.push_toast(
-                            self.view.lang.tr("Статистика сброшена", "Traffic reset"),
-                            ToastKind::Success,
-                        );
+                    self.reload_stats_rules();
+                    if self.view.status.state == ConnState::Connected {
+                        self.refresh_connections(ctx);
                     }
-                    Err(error) => screens::backend_error(&mut self.view, error),
                 }
             }
+            Action::OpenLogsFolder => {
+                if let Err(error) = commands::open_logs_folder() {
+                    screens::backend_error(&mut self.view, error);
+                }
+            }
+            Action::ClearLogs => match commands::clear_tunnel_logs() {
+                Ok(()) => {
+                    self.refresh_logs();
+                    self.view.push_toast(
+                        self.view.lang.tr("Логи очищены", "Logs cleared"),
+                        ToastKind::Info,
+                    );
+                }
+                Err(error) => screens::backend_error(&mut self.view, error),
+            },
+            Action::RouteTarget(target, action) => self.route_target(&target, action, ctx),
+            Action::RouteProcess(path, name, proxy) => self.route_process(&path, &name, proxy, ctx),
+            Action::RefreshLogs => self.refresh_logs(),
+            Action::ResetTraffic => match commands::reset_traffic_totals(self.handle.state()) {
+                Ok(_) => {
+                    self.refresh_stats(ctx);
+                    self.view.push_toast(
+                        self.view.lang.tr("Статистика сброшена", "Traffic reset"),
+                        ToastKind::Success,
+                    );
+                }
+                Err(error) => screens::backend_error(&mut self.view, error),
+            },
             Action::SyncStart => {
+                self.view.sync_session.busy = true;
+                self.view.sync_session.error = None;
                 let handle = self.handle.clone();
                 let manager = self.sync.clone();
                 self.spawn(ctx, async move {
-                    match cross_sync::cross_sync_start(handle.state(), &manager).await {
-                        Ok(_) => Msg::Done(Ok(Some(Toast::success(
-                            "Откройте Nimbo на телефоне и отсканируйте код",
-                        )))),
-                        Err(error) => Msg::Done(Err(error)),
-                    }
+                    Msg::SyncSession(cross_sync::cross_sync_start(handle.state(), &manager).await)
                 });
+            }
+            Action::SyncCancel => {
+                self.view.sync_session.error = None;
+                let session = cross_sync::cross_sync_cancel(self.handle.state(), &self.sync);
+                self.apply_sync_session(session);
+            }
+            Action::SyncApprove => {
+                let categories = sync_categories(self.view.sync_categories);
+                let direction = if self.view.sync_session.phone_to_pc {
+                    cross_sync::SyncDirection::AndroidToDesktop
+                } else {
+                    cross_sync::SyncDirection::DesktopToAndroid
+                };
+                let result = cross_sync::cross_sync_approve(&self.sync, categories, direction);
+                self.apply_message(Msg::SyncSession(result), ctx);
+            }
+            Action::SyncReject => {
+                let result = cross_sync::cross_sync_reject(&self.sync);
+                self.apply_message(Msg::SyncSession(result), ctx);
+            }
+            Action::SyncAcceptImport => {
+                let result = cross_sync::cross_sync_accept_import(self.handle.state(), &self.sync);
+                self.apply_message(Msg::SyncSession(result), ctx);
             }
             Action::SyncRemoveDevice(id) => {
                 match cross_sync::cross_sync_remove_device(self.handle.state(), id) {
                     Ok(devices) => {
-                        self.view.sync_devices = devices
-                            .into_iter()
-                            .map(|device| SyncDeviceRow {
-                                id: device.device_id,
-                                name: device.name,
-                                platform: device.platform,
-                                os_name: device.os_name,
-                                last_seen_ms: device.last_seen_ms,
-                                auto_sync: device.auto_sync,
-                                subscriptions: device.last_subscription_count,
-                            })
-                            .collect();
+                        self.view.sync_devices = devices.into_iter().map(sync_device_row).collect();
                     }
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
@@ -1263,18 +1774,20 @@ impl NimboApp {
             Action::SetSyncAuto(id, enabled) => {
                 match cross_sync::cross_sync_set_auto_sync(self.handle.state(), id, enabled) {
                     Ok(devices) => {
-                        self.view.sync_devices = devices
-                            .into_iter()
-                            .map(|device| SyncDeviceRow {
-                                id: device.device_id,
-                                name: device.name,
-                                platform: device.platform,
-                                os_name: device.os_name,
-                                last_seen_ms: device.last_seen_ms,
-                                auto_sync: device.auto_sync,
-                                subscriptions: device.last_subscription_count,
-                            })
-                            .collect();
+                        self.view.sync_devices = devices.into_iter().map(sync_device_row).collect();
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::SetSyncDeviceCategories(id, categories) => {
+                let categories = sync_categories(categories);
+                match cross_sync::cross_sync_set_device_categories(
+                    self.handle.state(),
+                    id,
+                    categories,
+                ) {
+                    Ok(devices) => {
+                        self.view.sync_devices = devices.into_iter().map(sync_device_row).collect();
                     }
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
@@ -1330,11 +1843,9 @@ impl NimboApp {
                 self.spawn(ctx, async move {
                     let result = commands::add_subscription(handle.state(), url, None).await;
                     match result {
-                        Ok(_) => {
-                            Msg::SubDone(Ok(Some(Toast::success(
-                                lang.tr("Подписка добавлена", "Subscription added"),
-                            ))))
-                        }
+                        Ok(_) => Msg::SubDone(Ok(Some(Toast::success(
+                            lang.tr("Подписка добавлена", "Subscription added"),
+                        )))),
                         Err(error) => Msg::SubDone(Err(error)),
                     }
                 });
@@ -1409,11 +1920,9 @@ impl NimboApp {
                     self.view.updates.downloaded_path = None;
                     let channel = self.view.settings.channel;
                     self.spawn(ctx, async move {
-                        let result = nimbo_desktop_core::updater::check(
-                            env!("CARGO_PKG_VERSION"),
-                            channel,
-                        )
-                        .await;
+                        let result =
+                            nimbo_desktop_core::updater::check(env!("CARGO_PKG_VERSION"), channel)
+                                .await;
                         Msg::UpdateChecked(result)
                     });
                 }
@@ -1437,21 +1946,19 @@ impl NimboApp {
                     }
                 }
             }
-            Action::ExportBackup => {
-                match commands::export_app_backup(self.handle.state()) {
-                    Ok(json) => match commands::write_clipboard_text(json) {
-                        Ok(()) => self.view.push_toast(
-                            self.view.lang.tr(
-                                "Резервная копия скопирована в буфер обмена",
-                                "Backup copied to the clipboard",
-                            ),
-                            ToastKind::Success,
+            Action::ExportBackup => match commands::export_app_backup(self.handle.state()) {
+                Ok(json) => match commands::write_clipboard_text(json) {
+                    Ok(()) => self.view.push_toast(
+                        self.view.lang.tr(
+                            "Резервная копия скопирована в буфер обмена",
+                            "Backup copied to the clipboard",
                         ),
-                        Err(error) => screens::backend_error(&mut self.view, error),
-                    },
+                        ToastKind::Success,
+                    ),
                     Err(error) => screens::backend_error(&mut self.view, error),
-                }
-            }
+                },
+                Err(error) => screens::backend_error(&mut self.view, error),
+            },
             Action::RefreshNews => self.refresh_news(ctx, true),
             Action::OpenUrl(url) => {
                 if url.starts_with("nimbo://") {
@@ -1500,6 +2007,368 @@ impl NimboApp {
                     Msg::Tun(commands::install_tun(handle.clone()).await)
                 });
             }
+            Action::SetProxySettings(patch) => {
+                let cmd_patch = match patch {
+                    ProxyPatch::Username(u) => commands::ProxySettingsPatch {
+                        socks_username: Some(u),
+                        socks_password: None,
+                        require_socks_auth: None,
+                        block_socks_udp: None,
+                    },
+                    ProxyPatch::Password(p) => commands::ProxySettingsPatch {
+                        socks_username: None,
+                        socks_password: Some(p),
+                        require_socks_auth: None,
+                        block_socks_udp: None,
+                    },
+                    ProxyPatch::RequireAuth(v) => commands::ProxySettingsPatch {
+                        socks_username: None,
+                        socks_password: None,
+                        require_socks_auth: Some(v),
+                        block_socks_udp: None,
+                    },
+                    ProxyPatch::BlockUdp(v) => commands::ProxySettingsPatch {
+                        socks_username: None,
+                        socks_password: None,
+                        require_socks_auth: None,
+                        block_socks_udp: Some(v),
+                    },
+                };
+                match commands::set_proxy_settings(self.handle.state(), cmd_patch) {
+                    Ok(_) => {
+                        self.refresh_now();
+                        self.view.push_toast(
+                            self.view
+                                .lang
+                                .tr("Настройки прокси сохранены", "Proxy settings saved"),
+                            ToastKind::Success,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::ResetKillSwitch => {
+                if !self.view.extras.kill_switch_busy {
+                    self.view.extras.kill_switch_busy = true;
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        Msg::KillSwitchReset(commands::reset_kill_switch(handle.state()).await)
+                    });
+                }
+            }
+            Action::SaveOnDemand(settings) => {
+                self.view.extras.on_demand.saving = true;
+                self.view.extras.on_demand.saved = false;
+                self.view.extras.on_demand.error = None;
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    Msg::OnDemand(
+                        nimbo_desktop_core::on_demand::set_on_demand(
+                            handle.clone(),
+                            handle.state(),
+                            settings,
+                        )
+                        .await,
+                    )
+                });
+            }
+            Action::ImportBackup(payload) => {
+                if !self.view.extras.backup_busy {
+                    let source = if payload.trim().is_empty() {
+                        commands::read_clipboard_text().unwrap_or_default()
+                    } else {
+                        payload
+                    };
+                    if source.trim().is_empty() {
+                        self.view.push_toast(
+                            self.view.lang.tr(
+                                "Вставьте JSON резервной копии или скопируйте его в буфер обмена",
+                                "Paste backup JSON or copy it to the clipboard",
+                            ),
+                            ToastKind::Error,
+                        );
+                    } else {
+                        self.view.extras.backup_busy = true;
+                        let handle = self.handle.clone();
+                        self.spawn(ctx, async move {
+                            Msg::BackupImported(
+                                commands::import_app_backup(handle.state(), source)
+                                    .await
+                                    .map(Box::new),
+                            )
+                        });
+                    }
+                }
+            }
+            Action::NetworkPing(host) => {
+                if !self.view.extras.net_ping.running {
+                    self.view.extras.net_ping.running = true;
+                    self.view.extras.net_ping.host = host.clone();
+                    self.view.extras.net_ping.error = None;
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        Msg::NetPing(
+                            nimbo_desktop_core::network_check::network_ping(handle.state(), host)
+                                .await,
+                        )
+                    });
+                }
+            }
+            Action::NetworkSpeed => {
+                if !self.view.extras.net_speed.running {
+                    self.view.extras.speed_run_id += 1;
+                    let run_id = self.view.extras.speed_run_id;
+                    self.view.extras.net_speed.running = true;
+                    self.view.extras.net_speed.stage = "latency".into();
+                    self.view.extras.net_speed.latency_ms = None;
+                    self.view.extras.net_speed.download_mbps = None;
+                    self.view.extras.net_speed.upload_mbps = None;
+                    self.view.extras.net_speed.error = None;
+                    let handle = self.handle.clone();
+                    let tx = self.tx.clone();
+                    let ctx = ctx.clone();
+                    self.runtime.spawn(async move {
+                        for stage in ["latency", "download", "upload"] {
+                            let res = nimbo_desktop_core::network_check::network_speed(
+                                handle.state(),
+                                stage.to_owned(),
+                            )
+                            .await;
+                            let failed = res.is_err();
+                            let _ = tx.send(Msg::NetSpeedStage(run_id, stage, res));
+                            ctx.request_repaint();
+                            if failed {
+                                break;
+                            }
+                        }
+                    });
+                }
+            }
+            Action::NetworkSpeedStop => {
+                self.view.extras.speed_run_id += 1;
+                self.view.extras.net_speed.running = false;
+                self.view.extras.net_speed.stage.clear();
+            }
+            Action::SetUserAgent(ua) => {
+                match commands::set_user_agent_override(self.handle.state(), ua) {
+                    Ok(state) => {
+                        self.view.extras.ua_override = state.user_agent_override;
+                        self.view.push_toast(
+                            self.view
+                                .lang
+                                .tr("User-Agent обновлён", "User-Agent updated"),
+                            ToastKind::Success,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::RefreshAllSubs => {
+                let urls: Vec<String> = self
+                    .view
+                    .subscriptions
+                    .iter()
+                    .map(|s| s.url.clone())
+                    .collect();
+                if !urls.is_empty() {
+                    self.view.busy = Some(Busy::Subscription);
+                    self.view.sub_error = None;
+                    let lang = self.view.lang;
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        for url in urls {
+                            if let Err(error) =
+                                commands::refresh_subscription(handle.state(), url).await
+                            {
+                                return Msg::SubDone(Err(error));
+                            }
+                        }
+                        Msg::SubDone(Ok(Some(Toast::success(
+                            lang.tr("Подписки обновлены", "Subscriptions refreshed"),
+                        ))))
+                    });
+                }
+            }
+            Action::PasteSubscription => match commands::read_clipboard_text() {
+                Ok(text) => {
+                    let trimmed = text.trim().to_owned();
+                    if trimmed.is_empty() {
+                        self.view.push_toast(
+                            self.view.lang.tr("Буфер обмена пуст", "Clipboard is empty"),
+                            ToastKind::Info,
+                        );
+                    } else {
+                        self.view.sub_url = trimmed;
+                    }
+                }
+                Err(error) => screens::backend_error(&mut self.view, error),
+            },
+            Action::ConnectAuto(url) => {
+                let sub_name = self
+                    .view
+                    .subscriptions
+                    .iter()
+                    .find(|s| s.url == url)
+                    .map(|s| s.name.as_str())
+                    .unwrap_or("");
+                let candidate = self
+                    .view
+                    .servers
+                    .iter()
+                    .filter(|s| s.subscription == sub_name)
+                    .min_by_key(|s| s.ping_ms.unwrap_or(u64::MAX))
+                    .map(|s| s.id.clone());
+                if let Some(id) = candidate {
+                    self.view.extras.auto_searching = None;
+                    self.connect(id, ctx);
+                }
+            }
+            Action::MoveSub(url, delta) => {
+                let mut urls: Vec<String> = self
+                    .view
+                    .subscriptions
+                    .iter()
+                    .map(|s| s.url.clone())
+                    .collect();
+                if let Some(pos) = urls.iter().position(|u| u == &url) {
+                    let target = if delta < 0 {
+                        pos.saturating_sub(1)
+                    } else {
+                        (pos + 1).min(urls.len().saturating_sub(1))
+                    };
+                    if target != pos {
+                        urls.swap(pos, target);
+                        match commands::reorder_subscriptions(self.handle.state(), urls) {
+                            Ok(_) => self.refresh_now(),
+                            Err(error) => screens::backend_error(&mut self.view, error),
+                        }
+                    }
+                }
+            }
+            Action::SaveSubSettings(draft) => {
+                let patch = SubscriptionSettingsPatch {
+                    name: Some(draft.name),
+                    show_on_home: Some(draft.show_on_home),
+                    update_interval_minutes: Some(draft.interval_minutes),
+                };
+                match commands::update_subscription_settings(self.handle.state(), draft.url, patch)
+                {
+                    Ok(_) => {
+                        self.refresh_now();
+                        self.view.push_toast(
+                            self.view.lang.tr(
+                                "Настройки подписки сохранены",
+                                "Subscription settings saved",
+                            ),
+                            ToastKind::Success,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::ImportMihomoText(source) => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                let lang = self.view.lang;
+                let name = match self.view.mihomo_name.trim() {
+                    "" => "Mihomo".to_owned(),
+                    name => name.to_owned(),
+                };
+                self.spawn(ctx, async move {
+                    let result = nimbo_desktop_core::mihomo_runtime::import_mihomo_profile(
+                        handle.clone(),
+                        handle.state(),
+                        name,
+                        source,
+                    )
+                    .await
+                    .map(|_| {
+                        Some(Toast::success(lang.tr(
+                            "Профиль Mihomo импортирован",
+                            "Mihomo profile imported",
+                        )))
+                    });
+                    Msg::Mihomo(result)
+                });
+            }
+            Action::InspectMihomo(id) => {
+                self.view.mihomo.busy = true;
+                self.view.mihomo.error = None;
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    Msg::MihomoInspect(
+                        nimbo_desktop_core::mihomo_runtime::inspect_core_profile(
+                            handle.clone(),
+                            handle.state(),
+                            id,
+                        )
+                        .await,
+                    )
+                });
+            }
+            Action::CopyMihomoYaml(id) => {
+                match nimbo_desktop_core::mihomo_runtime::export_core_profile(
+                    self.handle.state(),
+                    id,
+                ) {
+                    Ok(yaml) => match commands::write_clipboard_text(yaml) {
+                        Ok(()) => self.view.push_toast(
+                            self.view.lang.tr("YAML скопирован", "YAML copied"),
+                            ToastKind::Success,
+                        ),
+                        Err(error) => screens::backend_error(&mut self.view, error),
+                    },
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::SelectServer(id) => {
+                match commands::set_active_server(self.handle.state(), Some(id)) {
+                    Ok(_) => {
+                        self.refresh_now();
+                        self.view.push_toast(
+                            self.view.lang.tr("Сервер выбран", "Server selected"),
+                            ToastKind::Info,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::PasteRouting => match commands::read_clipboard_text() {
+                Ok(text) => match commands::import_routing_profile(self.handle.state(), text) {
+                    Ok(_) => {
+                        self.reload_routing();
+                        self.view.push_toast(
+                            self.view.lang.tr(
+                                "Профиль маршрутизации импортирован",
+                                "Routing profile imported",
+                            ),
+                            ToastKind::Success,
+                        );
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                },
+                Err(error) => screens::backend_error(&mut self.view, error),
+            },
+            Action::CopyRouting(id) => {
+                match commands::export_routing_profile(self.handle.state(), id) {
+                    Ok(json) => match commands::write_clipboard_text(json) {
+                        Ok(()) => self.view.push_toast(
+                            self.view
+                                .lang
+                                .tr("Профиль маршрутизации скопирован", "Routing profile copied"),
+                            ToastKind::Success,
+                        ),
+                        Err(error) => screens::backend_error(&mut self.view, error),
+                    },
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Action::OpenRoutingFolder => {
+                if let Err(error) = commands::open_routing_folder() {
+                    screens::backend_error(&mut self.view, error);
+                }
+            }
         }
     }
 
@@ -1517,179 +2386,204 @@ impl NimboApp {
         });
     }
 
-    fn title_bar(ui: &mut egui::Ui, theme: &Theme) {
-        let width = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 32.0), egui::Sense::hover());
-        let painter = ui.painter();
-        painter.rect_filled(rect, CornerRadius::ZERO, theme.palette.background_deep);
+    fn nav(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        // React `.signal-rail`: 220 px, padding 30/14/16, flat background and a
+        // 1 px border on the right edge.
+        let theme = view.theme.clone();
+        let lang = view.lang;
+        let rect = ui.max_rect();
+        ui.painter()
+            .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
+        let inner = Rect::from_min_max(
+            egui::pos2(rect.left() + 14.0, rect.top() + 30.0),
+            egui::pos2(rect.right() - 15.0, rect.bottom() - 16.0),
+        );
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(inner)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        let ui = &mut child;
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        sidebar_brand(ui, &theme);
+        // .signal-rail-nav: 4 px top padding + 4 px gap; items 46 px every 52 px.
+        ui.add_space(9.0);
+        let notifications = view.notification_count(NotificationKind::Error);
+        for screen in Screen::NAV {
+            if screen.has_sidebar_divider_before() {
+                ui.add_space(7.0);
+                let (sep, _) = ui.allocate_exact_size(
+                    Vec2::new(ui.available_width(), 1.0),
+                    egui::Sense::hover(),
+                );
+                ui.painter().rect_filled(
+                    Rect::from_min_max(
+                        egui::pos2(sep.left() + 10.0, sep.top()),
+                        egui::pos2(sep.right() - 10.0, sep.bottom()),
+                    ),
+                    CornerRadius::ZERO,
+                    theme.palette.border,
+                );
+                ui.add_space(13.0);
+            }
+            let selected = view.screen.nav_parent() == screen
+                && !(view.screen == Screen::Statistics
+                    && view.stats_tab != model::StatsTab::Traffic)
+                && !(view.screen == Screen::Settings
+                    && view.settings_page == Some(model::SettingsPage::NetworkCheck));
+            let badge =
+                (screen == Screen::Notifications && notifications > 0).then_some(notifications);
+            let response = nav_item(ui, &theme, selected, screen.label(lang), screen, badge);
+            if response.clicked() {
+                actions.push(Action::Navigate(screen));
+            }
+            ui.add_space(6.0);
+        }
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            nav_status(ui, &theme, view);
+        });
+        let border = Rect::from_min_max(
+            egui::pos2(rect.right() - 1.0, rect.top()),
+            egui::pos2(rect.right(), rect.bottom()),
+        );
+        child.painter().rect_filled(
+            border.expand2(Vec2::new(0.0, 0.0)),
+            CornerRadius::ZERO,
+            theme.palette.border,
+        );
+    }
+
+    /// React `.signal-rail` at 960–1199 px: 76 px, surface fill, padding 20/10,
+    /// 38 px mark, icon-only items 55×46 every 52 px, separators in 64 px slots.
+    fn nav_rail(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let theme = view.theme.clone();
+        let lang = view.lang;
+        let rect = ui.max_rect();
+        ui.painter()
+            .rect_filled(rect, CornerRadius::ZERO, theme.palette.surface);
+        let painter = ui.painter().clone();
+        let mark = Rect::from_min_size(
+            egui::pos2(rect.left() + 19.0, rect.top() + 20.0),
+            Vec2::splat(38.0),
+        );
+        icons::paint(
+            ui,
+            "c7486d6a",
+            Rect::from_center_size(mark.center(), Vec2::splat(26.0)),
+            theme.palette.text,
+        );
+        let notifications = view.notification_count(NotificationKind::Error);
+        let mut y = rect.top() + 90.0;
+        for screen in Screen::NAV {
+            if screen.has_sidebar_divider_before() {
+                painter.rect_filled(
+                    Rect::from_min_size(
+                        egui::pos2(rect.left() + 20.0, y + 8.0),
+                        Vec2::new(35.0, 1.0),
+                    ),
+                    CornerRadius::ZERO,
+                    theme.palette.border,
+                );
+                y += 16.0;
+            }
+            let item = Rect::from_min_size(
+                egui::pos2(rect.left() + 10.0, y + 1.0),
+                Vec2::new(55.0, 46.0),
+            );
+            let response = ui
+                .interact(
+                    item,
+                    egui::Id::NULL.with(("rail-item", screen as u8)),
+                    egui::Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(screen.label(lang));
+            let selected = view.screen.nav_parent() == screen
+                && !(view.screen == Screen::Statistics
+                    && view.stats_tab != model::StatsTab::Traffic)
+                && !(view.screen == Screen::Settings
+                    && view.settings_page == Some(model::SettingsPage::NetworkCheck));
+            if selected {
+                painter.rect(
+                    item,
+                    CornerRadius::same(12),
+                    theme.palette.surface_strong,
+                    Stroke::new(1.0, theme.palette.border),
+                    egui::StrokeKind::Inside,
+                );
+            } else if response.hovered() {
+                painter.rect_filled(
+                    item,
+                    CornerRadius::same(12),
+                    theme.palette.surface_strong.gamma_multiply(0.6),
+                );
+            }
+            let color = if selected {
+                theme.palette.text
+            } else {
+                theme.palette.text_secondary
+            };
+            let badge =
+                (screen == Screen::Notifications && notifications > 0).then_some(notifications);
+            let icon_left = if badge.is_some() {
+                item.left() + 3.0
+            } else {
+                item.center().x - 10.0
+            };
+            icons::paint(
+                ui,
+                nav_icon(screen),
+                Rect::from_min_size(
+                    egui::pos2(icon_left, item.center().y - 10.0),
+                    Vec2::splat(20.0),
+                ),
+                color,
+            );
+            if let Some(count) = badge {
+                let galley = painter.layout_no_wrap(
+                    count.to_string(),
+                    FontId::new(10.0, egui::FontFamily::Monospace),
+                    theme.palette.accent_ice,
+                );
+                let pill = Rect::from_min_size(
+                    egui::pos2(item.left() + 35.0, item.center().y - 8.5),
+                    Vec2::new(galley.size().x + 12.0, 17.0),
+                );
+                painter.rect_filled(
+                    pill,
+                    CornerRadius::same(255),
+                    theme.palette.accent.gamma_multiply(0.2),
+                );
+                painter.galley(
+                    pill.center() - galley.size() / 2.0,
+                    galley,
+                    theme.palette.accent_ice,
+                );
+            }
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::accesskit::Role::Button,
+                    true,
+                    selected,
+                    screen.label(lang),
+                )
+            });
+            if response.clicked() {
+                actions.push(Action::Navigate(screen));
+            }
+            y += 52.0;
+        }
         painter.rect_filled(
             Rect::from_min_max(
-                egui::pos2(rect.left(), rect.bottom() - 1.0),
+                egui::pos2(rect.right() - 1.0, rect.top()),
                 rect.right_bottom(),
             ),
             CornerRadius::ZERO,
             theme.palette.border,
         );
-
-        let drag_rect = Rect::from_min_max(
-            rect.left_top(),
-            egui::pos2(rect.right() - 102.0, rect.bottom()),
-        );
-        let drag = ui.interact(
-            drag_rect,
-            Id::unique("title-drag"),
-            egui::Sense::click_and_drag(),
-        );
-        if drag.drag_started() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-        }
-        if drag.double_clicked() {
-            let maximized = ui.ctx().input(|input| input.viewport().maximized.unwrap_or(false));
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-        }
-        let icon_rect = Rect::from_min_size(
-            egui::pos2(rect.left() + 12.0, rect.top() + 8.0),
-            Vec2::splat(16.0),
-        );
-        paint_cloud(painter, icon_rect.center(), theme.palette.text_secondary);
-        painter.text(
-            egui::pos2(icon_rect.right() + 8.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            "Nimbo",
-            FontId::new(12.0, egui::FontFamily::Proportional),
-            theme.palette.text_secondary,
-        );
-
-        let buttons = [
-            ("min", rect.right() - 102.0),
-            ("max", rect.right() - 68.0),
-            ("close", rect.right() - 34.0),
-        ];
-        for (kind, left) in buttons {
-            let button_rect = Rect::from_min_size(
-                egui::pos2(left, rect.top()),
-                Vec2::new(34.0, 32.0),
-            );
-            let response = ui.interact(
-                button_rect,
-                Id::unique(("window-button", kind)),
-                egui::Sense::click(),
-            );
-            let hovered = response.hovered();
-            if hovered {
-                let fill = if kind == "close" {
-                    Color32::from_rgb(196, 43, 28)
-                } else {
-                    theme.palette.control
-                };
-                ui.painter().rect_filled(button_rect, CornerRadius::ZERO, fill);
-            }
-            let color = if hovered && kind == "close" {
-                Color32::WHITE
-            } else {
-                theme.palette.text_secondary
-            };
-            let center = button_rect.center();
-            let stroke = Stroke::new(1.1, color);
-            match kind {
-                "min" => {
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(center.x - 5.0, center.y + 3.0),
-                            egui::pos2(center.x + 5.0, center.y + 3.0),
-                        ],
-                        stroke,
-                    );
-                }
-                "max" => {
-                    ui.painter().rect_stroke(
-                        Rect::from_center_size(center, Vec2::splat(9.0)),
-                        CornerRadius::same(1),
-                        stroke,
-                        egui::StrokeKind::Inside,
-                    );
-                }
-                _ => {
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(center.x - 4.0, center.y - 4.0),
-                            egui::pos2(center.x + 4.0, center.y + 4.0),
-                        ],
-                        stroke,
-                    );
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(center.x + 4.0, center.y - 4.0),
-                            egui::pos2(center.x - 4.0, center.y + 4.0),
-                        ],
-                        stroke,
-                    );
-                }
-            }
-            if response.clicked() {
-                match kind {
-                    "min" => ui
-                        .ctx()
-                        .send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
-                    "max" => {
-                        let maximized =
-                            ui.ctx().input(|input| input.viewport().maximized.unwrap_or(false));
-                        ui.ctx()
-                            .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-                    }
-                    _ => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
-                }
-            }
-        }
     }
 
-    fn nav(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let theme = view.theme.clone();
-        let lang = view.lang;
-        let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
-        egui::Frame::new()
-            .inner_margin(Margin::symmetric(14, 12))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    sidebar_logo(ui, &theme);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
-                        paint_chevron_left(ui.painter(), rect.center(), theme.palette.text_secondary);
-                    });
-                });
-                ui.add_space(16.0);
-
-                for screen in Screen::NAV {
-                    if screen.has_sidebar_divider_before() {
-                        ui.add_space(6.0);
-                        egui::Frame::new()
-                            .inner_margin(Margin::symmetric(10, 0))
-                            .show(ui, |ui| widgets::divider(ui, &theme));
-                        ui.add_space(8.0);
-                    }
-                    let selected = view.screen.nav_parent() == screen;
-                    let response = nav_item(ui, &theme, selected, screen.label(lang), screen);
-                    if response.clicked() {
-                        actions.push(Action::Navigate(screen));
-                    }
-                }
-
-                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    nav_status(ui, &theme, view);
-                    ui.add_space(14.0);
-                });
-            });
-        let border = Rect::from_min_max(
-            egui::pos2(rect.right() - 1.0, rect.top()),
-            egui::pos2(rect.right(), rect.bottom()),
-        );
-        ui.painter().rect_filled(border, CornerRadius::ZERO, theme.palette.border);
-    }
-
-    fn central(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    fn central(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>, mode: ShellMode) {
         let rect = ui.max_rect();
         let theme = view.theme.clone();
         if theme.seasonal {
@@ -1706,70 +2600,99 @@ impl NimboApp {
                 ui.ctx().input(|input| input.time) as f32,
             );
         }
-
-        Self::workspace_bar(view, ui, actions);
-        widgets::divider(ui, &theme);
+        // React `.app-main`: padding 28 32 40 32 (20 on every side with the icon
+        // rail); the workspace bar is 72 px with a bottom border and the page
+        // heading starts 20 px below it.
+        // Narrow: padding 16 20 (12 px sides below 480 px).
+        let (side, top) = match mode {
+            ShellMode::Wide => (32, 28),
+            ShellMode::Rail => (20, 20),
+            ShellMode::Narrow if ui.max_rect().width() <= 480.0 => (12, 16),
+            ShellMode::Narrow => (20, 16),
+        };
         egui::Frame::new()
             .inner_margin(Margin {
-                left: 26,
-                right: 26,
-                top: 8,
-                bottom: 36,
+                left: side,
+                right: side,
+                top,
+                bottom: 0,
             })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 0.0;
+                Self::workspace_bar(view, ui, actions);
+                ui.add_space(20.0);
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
                 screens::show(ui, view, actions, news::now_epoch_millis());
             });
     }
 
     fn workspace_bar(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        // React `.parity-workspace-bar`: 72 px, crumbs 12 px, profile name,
+        // notifications link (36 px) and the theme button (44 px).
         let theme = view.theme.clone();
         let lang = view.lang;
         let screen = view.screen;
-        let hostname = if view.about.hostname.trim().is_empty() {
-            "NIMBO".to_owned()
-        } else {
-            view.about.hostname.to_uppercase()
-        };
-        let height = 61.0;
         let width = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 72.0), egui::Sense::hover());
+        ui.painter().rect_filled(
+            Rect::from_min_max(
+                egui::pos2(rect.left(), rect.bottom() - 1.0),
+                rect.right_bottom(),
+            ),
+            CornerRadius::ZERO,
+            theme.palette.border,
+        );
+        let content = Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.bottom() - 1.0));
         let mut child = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(rect.shrink2(Vec2::new(26.0, 0.0)))
+                .max_rect(content)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        child.label(
-            RichText::new(lang.tr("Рабочее пространство", "Workspace"))
-                .size(13.0)
-                .color(theme.palette.text_secondary),
-        );
-        child.add_space(10.0);
-        child.label(
-            RichText::new("/")
-                .size(13.0)
-                .color(theme.palette.text_secondary.gamma_multiply(0.6)),
-        );
-        child.add_space(10.0);
-        child.label(
-            RichText::new(screen.label(lang))
-                .size(13.5)
-                .color(theme.palette.text),
-        );
+        child.spacing_mut().item_spacing.x = 12.0;
+        let crumb = |text: &str, weight: u16, color: Color32| {
+            RichText::new(text)
+                .font(theme::sans(12.0, weight))
+                .color(color)
+        };
+        // React hides the workspace crumb at ≤480 px and the profile name below 960 px.
+        let window_width = ui.ctx().content_rect().width();
+        if window_width > 480.0 {
+            child.label(crumb(
+                lang.tr("Рабочее пространство", "Workspace"),
+                400,
+                theme.palette.text_secondary,
+            ));
+            child.label(crumb("/", 400, theme.palette.text_secondary));
+        }
+        let network_check = screen == Screen::Settings
+            && view.settings_page == Some(model::SettingsPage::NetworkCheck);
+        let page = if screen == Screen::Statistics {
+            view.stats_tab.label(lang)
+        } else if screen == Screen::Modules {
+            lang.tr("Маршрутизация", "Routing")
+        } else if network_check {
+            lang.tr("Проверка сети", "Network check")
+        } else {
+            screen.label(lang)
+        };
+        child.label(crumb(page, 500, theme.palette.text));
+        let profile = view
+            .status
+            .subscription_name
+            .clone()
+            .or_else(|| view.active_server().map(|row| row.subscription.clone()));
         child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            avatar_button(ui, &theme, actions);
-            ui.add_space(10.0);
-            if bell_button(ui, &theme, view.notification_count(NotificationKind::Error) > 0)
-                .clicked()
-            {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            if theme_button(ui, &theme).clicked() {
+                actions.push(Action::ToggleTheme);
+            }
+            if bell_button(ui, &theme).clicked() {
                 actions.push(Action::Navigate(Screen::Notifications));
             }
-            ui.add_space(12.0);
-            ui.label(
-                RichText::new(&hostname)
-                    .size(13.0)
-                    .color(theme.palette.text),
-            );
+            if let Some(name) = profile.filter(|_| window_width >= 960.0) {
+                ui.label(crumb(&name, 400, theme.palette.text_secondary));
+            }
         });
     }
 
@@ -1791,11 +2714,7 @@ impl NimboApp {
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .show(ctx, |ui| {
                     ui.set_min_width(330.0);
-                    ui.label(
-                        RichText::new(&name)
-                            .size(14.0)
-                            .color(theme.palette.text),
-                    );
+                    ui.label(RichText::new(&name).size(14.0).color(theme.palette.text));
                     widgets::muted(
                         ui,
                         &theme,
@@ -1953,6 +2872,7 @@ impl eframe::App for NimboApp {
             screen: self.view.screen.route().to_owned(),
             hint_dismissed: self.hint_dismissed,
             notifications: self.view.notifications.clone(),
+            sessions: self.view.stats.sessions.clone(),
         };
         eframe::set_value(storage, UI_STATE_KEY, &persisted);
     }
@@ -1970,36 +2890,50 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
     let theme = view.theme.clone();
     let rect = ui.max_rect();
     if theme.seasonal {
-        widgets::paint_gradient(
-            ui,
-            rect,
-            theme.gradient[0],
-            theme.gradient[2],
-        );
+        widgets::paint_gradient(ui, rect, theme.gradient[0], theme.gradient[2]);
     } else {
         ui.painter()
             .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
     }
-    NimboApp::title_bar(ui, &theme);
-
     let body = ui.available_rect_before_wrap();
-    let nav_rect = Rect::from_min_size(body.min, Vec2::new(225.0, body.height()));
-    let central_rect =
-        Rect::from_min_max(egui::pos2(nav_rect.right(), body.top()), body.right_bottom());
-
-    let mut nav_ui = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(nav_rect)
-            .layout(Layout::top_down(Align::Min)),
-    );
-    NimboApp::nav(view, &mut nav_ui, actions);
+    // React `desktop-shell.css`: ≥1200 px full sidebar, 960–1199 px a 76 px icon
+    // rail, below 960 px no sidebar and a four-item bottom bar.
+    let mode = ShellMode::for_width(body.width());
+    let central_rect = match mode {
+        ShellMode::Narrow => {
+            let bar = Rect::from_min_max(
+                egui::pos2(body.left(), body.bottom() - 68.0),
+                body.right_bottom(),
+            );
+            bottom_nav(ui, view, actions, bar);
+            Rect::from_min_max(body.min, egui::pos2(body.right(), bar.top()))
+        }
+        ShellMode::Rail | ShellMode::Wide => {
+            let nav_width = if mode == ShellMode::Rail { 76.0 } else { 220.0 };
+            let nav_rect = Rect::from_min_size(body.min, Vec2::new(nav_width, body.height()));
+            let mut nav_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(nav_rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            if mode == ShellMode::Rail {
+                NimboApp::nav_rail(view, &mut nav_ui, actions);
+            } else {
+                NimboApp::nav(view, &mut nav_ui, actions);
+            }
+            Rect::from_min_max(
+                egui::pos2(nav_rect.right(), body.top()),
+                body.right_bottom(),
+            )
+        }
+    };
 
     let mut central_ui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(central_rect)
             .layout(Layout::top_down(Align::Min)),
     );
-    NimboApp::central(view, &mut central_ui, actions);
+    NimboApp::central(view, &mut central_ui, actions, mode);
 
     if theme.seasonal {
         let strip = Rect::from_min_max(
@@ -2015,7 +2949,17 @@ fn resolve_theme(prefs: &AppPreferences, system: Option<egui::Theme>) -> Theme {
     theme::resolve(ThemeOptions {
         mode: prefs.theme_mode,
         seasonal: prefs.seasonal_theme == "new_year",
-        accent: theme::parse_hex(&prefs.accent_color),
+        // Same rule as React `visualTheme.ts`: an untouched preset accent shows
+        // the Signal accent of the theme; any chosen colour wins.
+        accent: if prefs.accent_mode == nimbo_desktop_core::state::AccentMode::Preset
+            && prefs
+                .accent_color
+                .eq_ignore_ascii_case(theme::DEFAULT_ACCENT_HEX)
+        {
+            None
+        } else {
+            theme::parse_hex(&prefs.accent_color)
+        },
         system_dark: matches!(system, Some(egui::Theme::Dark)),
     })
 }
@@ -2026,6 +2970,43 @@ fn core_pref(snapshot: &PersistedState) -> CorePref {
         CorePreference::Xray => CorePref::Xray,
         CorePreference::Awg => CorePref::Awg,
         CorePreference::Mihomo => CorePref::Mihomo,
+    }
+}
+
+/// Core paired device -> sync page row.
+fn sync_device_row(device: cross_sync::PairedDeviceView) -> SyncDeviceRow {
+    let categories = device.categories;
+    SyncDeviceRow {
+        id: device.device_id,
+        name: device.name,
+        platform: device.platform,
+        os_name: device.os_name,
+        last_seen_ms: device.last_seen_ms,
+        auto_sync: device.auto_sync,
+        subscriptions: device.last_subscription_count,
+        subscription_names: device.last_subscription_names,
+        app_version: device.app_version.unwrap_or_default(),
+        created_at_ms: device.created_at_ms,
+        categories: [
+            categories.subscriptions,
+            categories.appearance,
+            categories.connection,
+            categories.automation,
+            categories.routing,
+        ],
+    }
+}
+
+/// Sync page category toggles (subscriptions, appearance, connection, automation, routing).
+fn sync_categories(
+    [subscriptions, appearance, connection, automation, routing]: [bool; 5],
+) -> cross_sync::SyncCategories {
+    cross_sync::SyncCategories {
+        subscriptions,
+        appearance,
+        connection,
+        automation,
+        routing,
     }
 }
 
@@ -2122,7 +3103,7 @@ fn subscription_rows(snapshot: &PersistedState) -> Vec<model::SubscriptionRow> {
                 servers: subscription.servers.len(),
                 fetched_at_ms: subscription.fetched_at,
                 interval_minutes: subscription.meta.update_interval_minutes,
-                show_on_home: subscription.meta.show_on_home.unwrap_or(false),
+                show_on_home: subscription.meta.show_on_home.unwrap_or(true),
                 used_bytes: used,
                 total_bytes: total,
                 expire,
@@ -2172,9 +3153,103 @@ fn stats_view(stats: &TrafficStats, previous: StatsView) -> StatsView {
         up_bps: stats.upload_speed,
         down_bps: stats.download_speed,
         month_period: stats.monthly_period.clone(),
-        connections: previous.connections,
-        logs: previous.logs,
+        ..previous
     }
+}
+
+/// Flattens the six target lists of a routing profile in React's order.
+fn stats_rules(profile: &nimbo_desktop_core::state::RoutingProfile) -> Vec<model::RuleRow> {
+    use model::RuleAction::{Block, Direct, Proxy};
+    [
+        (&profile.block_domains, Block, false),
+        (&profile.block_ips, Block, true),
+        (&profile.proxy_domains, Proxy, false),
+        (&profile.proxy_ips, Proxy, true),
+        (&profile.direct_domains, Direct, false),
+        (&profile.direct_ips, Direct, true),
+    ]
+    .into_iter()
+    .flat_map(|(items, action, ip)| {
+        items
+            .iter()
+            .map(|item| item.trim())
+            .filter(|item| !item.is_empty())
+            .map(move |item| model::RuleRow {
+                target: item.to_owned(),
+                action,
+                ip,
+            })
+    })
+    .collect()
+}
+
+/// `recordAppTraffic` of the React store: spreads the session byte delta since
+/// the last sample over processes with proxied connections, by connection count.
+pub(crate) fn record_app_traffic(stats: &mut StatsView) {
+    let Some((down, up)) = stats.session_last else {
+        return;
+    };
+    let (mark_down, mark_up) = stats.app_traffic_mark;
+    let delta_down = down.saturating_sub(mark_down) as f64;
+    let delta_up = up.saturating_sub(mark_up) as f64;
+    stats.app_traffic_mark = (down, up);
+    if delta_down + delta_up == 0.0 {
+        return;
+    }
+    let mut weights = std::collections::BTreeMap::<String, f64>::new();
+    for row in &stats.connections {
+        let name = row.process.trim();
+        if row.route == "proxy" && !name.is_empty() {
+            *weights.entry(name.to_owned()).or_default() += 1.0;
+        }
+    }
+    let total: f64 = weights.values().sum();
+    if total == 0.0 {
+        return;
+    }
+    for (name, count) in weights {
+        let share = count / total;
+        let entry = stats.app_traffic.entry(name).or_default();
+        entry.0 += delta_down * share;
+        entry.1 += delta_up * share;
+    }
+}
+
+/// `closeSession` of the React store: records the finished session (newest
+/// first) unless it carried no traffic and lasted under five seconds.
+pub(crate) fn close_session(stats: &mut StatsView, started_ms: u64, ended_ms: u64) {
+    let Some((download, upload)) = stats.session_last else {
+        return;
+    };
+    if download + upload == 0 && ended_ms.saturating_sub(started_ms) < 5_000 {
+        return;
+    }
+    let (server_id, server_name, ping) = stats.session_server.clone().unwrap_or_default();
+    let mut apps: Vec<model::SessionApp> = stats
+        .app_traffic
+        .iter()
+        .map(|(name, (down, up))| model::SessionApp {
+            name: name.clone(),
+            bytes: (down + up).round() as u64,
+        })
+        .filter(|app| app.bytes > 0)
+        .collect();
+    apps.sort_by_key(|a| std::cmp::Reverse(a.bytes));
+    apps.truncate(8);
+    let record = model::SessionRecord {
+        id: started_ms.to_string(),
+        started_at_ms: started_ms,
+        ended_at_ms: ended_ms,
+        server_id,
+        server_name: server_name.trim().to_owned(),
+        download,
+        upload,
+        ping,
+        apps,
+    };
+    stats.sessions.retain(|row| row.id != record.id);
+    stats.sessions.insert(0, record);
+    stats.sessions.truncate(model::SESSION_HISTORY_LIMIT);
 }
 
 fn notif_kind(kind: ToastKind) -> NotificationKind {
@@ -2202,21 +3277,32 @@ fn friendly_subscription_error(code: &str) -> String {
     format!("Не удалось загрузить подписку: {code}")
 }
 
-fn nav_item(ui: &mut egui::Ui, theme: &Theme, selected: bool, label: &str, screen: Screen) -> egui::Response {
+fn nav_item(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    selected: bool,
+    label: &str,
+    screen: Screen,
+    badge: Option<usize>,
+) -> egui::Response {
+    // React `.signal-nav-item`: 46 px, radius 12, padding 10, 20 px icon,
+    // 12 px label (500, active 650), active fill = card + 1 px border.
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 44.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 46.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if selected {
-        ui.painter().rect_filled(
+        ui.painter().rect(
             rect,
             CornerRadius::same(12),
-            theme.palette.control,
+            theme.palette.surface_strong,
+            Stroke::new(1.0, theme.palette.border),
+            egui::StrokeKind::Inside,
         );
     } else if response.hovered() {
         ui.painter().rect_filled(
             rect,
             CornerRadius::same(12),
-            theme.palette.control.gamma_multiply(0.55),
+            theme.palette.surface_strong.gamma_multiply(0.6),
         );
     }
     let color = if selected {
@@ -2224,221 +3310,119 @@ fn nav_item(ui: &mut egui::Ui, theme: &Theme, selected: bool, label: &str, scree
     } else {
         theme.palette.text_secondary
     };
-    paint_nav_icon(
-        ui.painter(),
-        egui::pos2(rect.left() + 16.0, rect.center().y),
-        screen,
-        color,
+    let icon = Rect::from_min_size(
+        egui::pos2(rect.left() + 11.0, rect.center().y - 10.0),
+        Vec2::splat(20.0),
     );
+    icons::paint(ui, nav_icon(screen), icon, color);
     ui.painter().text(
-        egui::pos2(rect.left() + 40.0, rect.center().y),
+        egui::pos2(icon.right() + 10.0, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        FontId::new(14.0, egui::FontFamily::Proportional),
+        theme::sans(12.0, if selected { 650 } else { 500 }),
         color,
     );
+    if let Some(count) = badge {
+        let font = FontId::new(10.0, egui::FontFamily::Monospace);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(count.to_string(), font, theme.palette.accent_ice);
+        let pill = Rect::from_min_size(
+            egui::pos2(
+                rect.right() - 11.0 - (galley.size().x + 12.0),
+                rect.center().y - 8.5,
+            ),
+            Vec2::new(galley.size().x + 12.0, 17.0),
+        );
+        ui.painter().rect_filled(
+            pill,
+            CornerRadius::same(255),
+            theme.palette.accent.gamma_multiply(0.2),
+        );
+        ui.painter().galley(
+            pill.center() - galley.size() / 2.0,
+            galley,
+            theme.palette.accent_ice,
+        );
+    }
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, selected, label)
     });
     response
 }
 
-fn paint_nav_icon(painter: &egui::Painter, center: egui::Pos2, screen: Screen, color: Color32) {
-    let stroke = Stroke::new(1.6, color);
+/// Sidebar icon ids from `assets/icons/index.json` (`.signal-nav-icon`).
+fn nav_icon(screen: Screen) -> &'static str {
     match screen {
-        Screen::Home => {
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    egui::pos2(center.x - 7.0, center.y - 1.0),
-                    egui::pos2(center.x, center.y - 7.0),
-                    egui::pos2(center.x + 7.0, center.y - 1.0),
-                ],
-                color,
-                Stroke::NONE,
-            ));
-            painter.rect_stroke(
-                Rect::from_min_max(
-                    egui::pos2(center.x - 5.0, center.y - 1.0),
-                    egui::pos2(center.x + 5.0, center.y + 6.0),
-                ),
-                CornerRadius::same(2),
-                stroke,
-                egui::StrokeKind::Inside,
-            );
-        }
-        Screen::Servers => {
-            for offset in [-5.0_f32, 0.0, 5.0] {
-                painter.line_segment(
-                    [
-                        egui::pos2(center.x - 7.0, center.y + offset),
-                        egui::pos2(center.x + 7.0, center.y + offset),
-                    ],
-                    stroke,
-                );
-                painter.circle_filled(
-                    egui::pos2(center.x - 7.0, center.y + offset),
-                    1.4,
-                    color,
-                );
-            }
-        }
-        Screen::Profiles | Screen::Mihomo => {
-            painter.circle_stroke(center, 7.0, stroke);
-            painter.line_segment(
-                [
-                    egui::pos2(center.x - 7.0, center.y),
-                    egui::pos2(center.x + 7.0, center.y),
-                ],
-                stroke,
-            );
-            painter.add(egui::Shape::line(
-                vec![
-                    egui::pos2(center.x - 4.6, center.y - 5.0),
-                    egui::pos2(center.x - 2.2, center.y),
-                    egui::pos2(center.x - 4.6, center.y + 5.0),
-                ],
-                stroke,
-            ));
-            painter.add(egui::Shape::line(
-                vec![
-                    egui::pos2(center.x + 4.6, center.y - 5.0),
-                    egui::pos2(center.x + 2.2, center.y),
-                    egui::pos2(center.x + 4.6, center.y + 5.0),
-                ],
-                stroke,
-            ));
-        }
-        Screen::Statistics => {
-            painter.line_segment(
-                [
-                    egui::pos2(center.x - 7.0, center.y + 6.0),
-                    egui::pos2(center.x + 7.0, center.y + 6.0),
-                ],
-                stroke,
-            );
-            for (offset, height) in [(-4.5_f32, 6.0_f32), (0.0, 11.0), (4.5, 8.0)] {
-                painter.rect_filled(
-                    Rect::from_min_max(
-                        egui::pos2(center.x + offset - 1.4, center.y + 6.0 - height),
-                        egui::pos2(center.x + offset + 1.4, center.y + 6.0),
-                    ),
-                    CornerRadius::same(1),
-                    color,
-                );
-            }
-        }
-        Screen::Routing => {
-            painter.line_segment(
-                [
-                    egui::pos2(center.x - 6.0, center.y + 5.0),
-                    egui::pos2(center.x - 3.0, center.y - 2.0),
-                ],
-                stroke,
-            );
-            painter.line_segment(
-                [
-                    egui::pos2(center.x - 3.0, center.y - 2.0),
-                    egui::pos2(center.x + 4.0, center.y - 5.0),
-                ],
-                stroke,
-            );
-            painter.circle_filled(egui::pos2(center.x - 6.0, center.y + 5.0), 1.9, color);
-            painter.circle_stroke(egui::pos2(center.x - 3.0, center.y - 2.0), 1.6, stroke);
-            painter.circle_filled(egui::pos2(center.x + 4.5, center.y - 5.0), 1.9, color);
-        }
-        Screen::Modules => {
-            for (dx, dy) in [(-4.5_f32, -4.5_f32), (2.0, -4.5), (-4.5, 2.0), (2.0, 2.0)] {
-                painter.rect_stroke(
-                    Rect::from_min_size(
-                        egui::pos2(center.x + dx, center.y + dy),
-                        Vec2::splat(5.0),
-                    ),
-                    CornerRadius::same(1),
-                    stroke,
-                    egui::StrokeKind::Inside,
-                );
-                painter.circle_filled(
-                    egui::pos2(center.x + dx + 2.5, center.y + dy + 2.5),
-                    0.8,
-                    color,
-                );
-            }
-        }
-        Screen::Applications => {
-            painter.rect_stroke(
-                Rect::from_center_size(center, Vec2::new(11.0, 16.0)),
-                CornerRadius::same(3),
-                stroke,
-                egui::StrokeKind::Inside,
-            );
-            painter.circle_filled(egui::pos2(center.x, center.y + 5.0), 1.0, color);
-        }
-        Screen::Notifications => {
-            paint_bell(painter, center, color, 7.0);
-        }
-        Screen::Sync => {
-            painter.rect_stroke(
-                Rect::from_min_size(
-                    egui::pos2(center.x - 7.0, center.y - 6.0),
-                    Vec2::new(8.5, 8.5),
-                ),
-                CornerRadius::same(2),
-                stroke,
-                egui::StrokeKind::Inside,
-            );
-            painter.rect_stroke(
-                Rect::from_min_size(
-                    egui::pos2(center.x - 1.5, center.y - 1.5),
-                    Vec2::new(8.5, 8.5),
-                ),
-                CornerRadius::same(2),
-                stroke,
-                egui::StrokeKind::Inside,
-            );
-        }
-        Screen::Settings => {
-            painter.circle_stroke(center, 5.0, stroke);
-            painter.circle_filled(center, 1.8, color);
-            for index in 0..6 {
-                let angle = std::f32::consts::TAU * index as f32 / 6.0;
-                let dot = center + Vec2::angled(angle) * 7.5;
-                painter.circle_filled(dot, 1.3, color);
-            }
-        }
-        Screen::About => {
-            painter.circle_stroke(center, 6.5, stroke);
-            painter.circle_filled(egui::pos2(center.x, center.y - 3.0), 1.2, color);
-            painter.line_segment(
-                [
-                    egui::pos2(center.x, center.y - 0.5),
-                    egui::pos2(center.x, center.y + 4.0),
-                ],
-                stroke,
-            );
-        }
+        Screen::Home => "fde303d9",
+        Screen::Profiles | Screen::Servers | Screen::Mihomo => "b79d9af9",
+        Screen::Statistics => "eb56aae6",
+        Screen::Routing => "f851eac4",
+        Screen::Modules => "4fdd22d8",
+        Screen::Applications => "b35d4553",
+        Screen::Notifications => "efe1c72a",
+        Screen::Sync => "45b38899",
+        Screen::Settings | Screen::About => "63ce2271",
     }
 }
 
-fn sidebar_logo(ui: &mut egui::Ui, theme: &Theme) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(40.0, 40.0), egui::Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(12), theme.palette.control);
-    paint_cloud(ui.painter(), rect.center(), theme.palette.text);
-    ui.add_space(8.0);
-    ui.vertical(|ui| {
-        ui.label(
-            RichText::new("nimbo")
-                .size(26.0)
-                .strong()
-                .color(theme.palette.text)
-                .family(theme::display_family()),
-        );
-        ui.add_space(1.0);
-        ui.label(
-            RichText::new(version_label(env!("CARGO_PKG_VERSION")))
-                .size(11.5)
-                .color(theme.palette.text_secondary),
-        );
-    });
+fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
+    // React `.signal-rail-brand`: padding 0 10 28; 30 px mark (radius 9, card
+    // fill, strong border) + "nimbo" Manrope 25/700 and the version at 10 px.
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 51.0 + 28.0), egui::Sense::hover());
+    let mark = Rect::from_min_size(
+        egui::pos2(rect.left() + 10.0, rect.top() + 11.0),
+        Vec2::splat(30.0),
+    );
+    ui.painter().rect(
+        mark,
+        CornerRadius::same(9),
+        theme.palette.surface_strong,
+        Stroke::new(1.0, theme::border_strong(theme)),
+        egui::StrokeKind::Inside,
+    );
+    // The cloud of `.connection-state-morph` (26 px, filled).
+    icons::paint(
+        ui,
+        "c7486d6a",
+        Rect::from_center_size(mark.center(), Vec2::splat(26.0)),
+        theme.palette.text,
+    );
+    let name = egui::text::LayoutJob::single_section(
+        "nimbo".to_owned(),
+        egui::TextFormat {
+            font_id: theme::display(25.0, 700),
+            color: theme.palette.text,
+            extra_letter_spacing: -1.0,
+            line_height: Some(36.25),
+            ..Default::default()
+        },
+    );
+    let galley = ui.painter().layout_job(name);
+    ui.painter().galley(
+        egui::pos2(mark.right() + 10.0, rect.top()),
+        galley,
+        theme.palette.text,
+    );
+    ui.painter().text(
+        egui::pos2(mark.right() + 10.0, rect.top() + 39.0),
+        Align2::LEFT_TOP,
+        version_label(env!("CARGO_PKG_VERSION")),
+        theme::sans(10.0, 400),
+        theme.palette.text_secondary,
+    );
+    // Collapse control (24×26) at the right of the brand row.
+    let collapse = Rect::from_min_size(
+        egui::pos2(rect.left() + 157.0, rect.top() + 13.0),
+        Vec2::new(24.0, 26.0),
+    );
+    icons::paint(
+        ui,
+        "e04a24c5",
+        Rect::from_center_size(collapse.center(), Vec2::splat(16.0)),
+        theme.palette.text_secondary,
+    );
 }
 
 fn version_label(version: &str) -> String {
@@ -2449,140 +3433,101 @@ fn version_label(version: &str) -> String {
     }
 }
 
-fn bell_button(ui: &mut egui::Ui, theme: &Theme, alert: bool) -> egui::Response {
+fn bell_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
+    // React `.parity-notifications`: 36 px, radius 10, 20 px bell.
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.hovered() {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(10), theme.palette.control);
+            .rect_filled(rect, CornerRadius::same(10), theme.palette.surface_strong);
     }
-    paint_bell(ui.painter(), rect.center(), theme.palette.text, 8.0);
-    if alert {
-        ui.painter()
-            .circle_filled(rect.center() + Vec2::new(6.0, -6.0), 2.4, theme.palette.red);
-    }
+    icons::paint(
+        ui,
+        "d7dc632f",
+        Rect::from_center_size(rect.center(), Vec2::splat(20.0)),
+        theme.palette.text_secondary,
+    );
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Уведомления")
     });
     response
 }
 
-fn avatar_button(ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(38.0), egui::Sense::click());
-    let response = response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("О программе");
-    let fill = theme.palette.accent.gamma_multiply(0.14);
-    ui.painter().circle_filled(rect.center(), 19.0, fill);
-    ui.painter().circle_stroke(
-        rect.center(),
-        18.5,
+fn theme_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
+    // React `.signal-icon-btn` theme toggle: 44 px, radius 12, 1 px border,
+    // background at 70 %; moon in the dark theme, sun in the light one.
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(44.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let fill = if response.hovered() {
+        theme.palette.surface_strong
+    } else {
+        theme.palette.background.gamma_multiply(0.7)
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(12),
+        fill,
         Stroke::new(1.0, theme.palette.border),
+        egui::StrokeKind::Inside,
     );
-    let color = theme.palette.text;
-    let center = rect.center();
-    let radius = 6.5;
-    let start = -std::f32::consts::FRAC_PI_2 - 0.5;
-    let end = start + std::f32::consts::TAU * 0.82;
-    let steps = 24;
-    let mut points = Vec::with_capacity(steps + 1);
-    for step in 0..=steps {
-        let angle = start + (end - start) * step as f32 / steps as f32;
-        points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
-    }
-    ui.painter()
-        .add(egui::Shape::line(points, Stroke::new(1.4, color)));
-    let tip = center + Vec2::new(start.cos(), start.sin()) * radius;
-    ui.painter().add(egui::Shape::convex_polygon(
-        vec![
-            tip + Vec2::new(-3.4, -0.6),
-            tip + Vec2::new(-0.2, -2.2),
-            tip + Vec2::new(-0.6, 2.6),
-        ],
-        color,
-        Stroke::NONE,
-    ));
-    if response.clicked() {
-        actions.push(Action::Navigate(Screen::About));
-    }
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "О программе")
-    });
-}
-
-fn paint_cloud(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-    painter.circle_filled(center + Vec2::new(-4.0, 1.5), 5.0, color);
-    painter.circle_filled(center + Vec2::new(2.5, -1.0), 6.0, color);
-    painter.circle_filled(center + Vec2::new(7.0, 2.0), 4.2, color);
-    painter.rect_filled(
-        Rect::from_center_size(center + Vec2::new(1.0, 4.0), Vec2::new(17.0, 4.0)),
-        CornerRadius::same(2),
-        color,
+    let icon = if theme.dark {
+        THEME_ICON_DARK
+    } else {
+        THEME_ICON_LIGHT
+    };
+    icons::paint(
+        ui,
+        icon,
+        Rect::from_center_size(rect.center(), Vec2::splat(20.0)),
+        theme.palette.text_secondary,
     );
-}
-
-fn paint_bell(painter: &egui::Painter, center: egui::Pos2, color: Color32, size: f32) {
-    let stroke = Stroke::new(1.5, color);
-    let top = center.y - size;
-    let bottom = center.y + size * 0.55;
-    let mut points = Vec::new();
-    let steps = 18;
-    for step in 0..=steps {
-        let t = step as f32 / steps as f32;
-        let angle = std::f32::consts::PI * t;
-        points.push(egui::pos2(
-            center.x - size * angle.cos(),
-            top + size * 0.9 * (1.0 - angle.sin()),
-        ));
-    }
-    points.push(egui::pos2(center.x + size, bottom));
-    points.push(egui::pos2(center.x - size, bottom));
-    points.push(points[0]);
-    painter.add(egui::Shape::line(points, stroke));
-    painter.circle_filled(egui::pos2(center.x, bottom + 2.4), 1.5, color);
-}
-
-fn paint_chevron_left(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-    painter.add(egui::Shape::line(
-        vec![
-            egui::pos2(center.x + 2.5, center.y - 4.5),
-            egui::pos2(center.x - 2.0, center.y),
-            egui::pos2(center.x + 2.5, center.y + 4.5),
-        ],
-        Stroke::new(1.4, color),
-    ));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Тема"));
+    response
 }
 
 fn nav_status(ui: &mut egui::Ui, theme: &Theme, view: &AppView) {
-    let color = match view.status.state {
-        ConnState::Connected => theme.palette.green,
-        ConnState::Connecting => theme.palette.amber,
-        ConnState::Error => theme.palette.red,
-        ConnState::Disconnected => theme.palette.text_secondary,
+    // React `.signal-rail-foot` > `.signal-core-chip`: mono 10 px, letter
+    // spacing 0.8, "Соединение" left and the state (500, caps) right.
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 47.0), egui::Sense::hover());
+    let chip = rect.shrink(8.0);
+    let mono = |text: &str, color: Color32| {
+        egui::text::LayoutJob::single_section(
+            text.to_owned(),
+            egui::TextFormat {
+                font_id: FontId::new(10.0, egui::FontFamily::Monospace),
+                color,
+                extra_letter_spacing: 0.8,
+                ..Default::default()
+            },
+        )
     };
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(view.lang.tr("Соединение", "Connection").to_uppercase())
-                .size(10.0)
-                .color(theme.palette.text_secondary)
-                .family(theme::display_family()),
-        );
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let label = match view.status.state {
-                ConnState::Connected => view.lang.tr("ПОДКЛЮЧЕНО", "CONNECTED"),
-                ConnState::Connecting => view.lang.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"),
-                ConnState::Error => view.lang.tr("ОШИБКА", "ERROR"),
-                ConnState::Disconnected => view.lang.tr("ОЖИДАНИЕ", "IDLE"),
-            };
-            ui.label(
-                RichText::new(label)
-                    .size(10.0)
-                    .color(color)
-                    .family(theme::display_family()),
-            );
-            widgets::dot(ui, color);
-        });
-    });
+    let label = match view.status.state {
+        ConnState::Connected => view.lang.tr("ПОДКЛЮЧЕНО", "CONNECTED"),
+        ConnState::Connecting => view.lang.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"),
+        ConnState::Error => view.lang.tr("ОШИБКА", "ERROR"),
+        ConnState::Disconnected => view.lang.tr("ОЖИДАНИЕ", "IDLE"),
+    };
+    let left = ui.painter().layout_job(mono(
+        view.lang.tr("Соединение", "Connection"),
+        theme.palette.text_secondary,
+    ));
+    ui.painter().galley(
+        egui::pos2(chip.left() + 4.0, chip.center().y - left.size().y / 2.0),
+        left,
+        theme.palette.text_secondary,
+    );
+    let right = ui
+        .painter()
+        .layout_job(mono(label, theme.palette.text_secondary));
+    ui.painter().galley(
+        egui::pos2(
+            chip.right() - 4.0 - right.size().x,
+            chip.center().y - right.size().y / 2.0,
+        ),
+        right,
+        theme.palette.text_secondary,
+    );
 }
 
 impl NimboApp {
@@ -2613,6 +3558,106 @@ impl NimboApp {
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// Theme toggle icons (`assets/icons`): moon in the dark theme, sun in the light one.
+const THEME_ICON_DARK: &str = "60c40d6e";
+const THEME_ICON_LIGHT: &str = "60c40d6e";
+
+/// Shell layout by window width, as in React `desktop-shell.css`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ShellMode {
+    Wide,
+    Rail,
+    Narrow,
+}
+
+impl ShellMode {
+    pub(crate) fn for_width(width: f32) -> Self {
+        if width >= 1200.0 {
+            Self::Wide
+        } else if width >= 960.0 {
+            Self::Rail
+        } else {
+            Self::Narrow
+        }
+    }
+}
+
+/// React `.app-bottom-nav` (< 960 px): four primary destinations, 68 px bar,
+/// surface fill with a top border; items 56 px, 22 px icon, 11 px label,
+/// active = card fill. Detail and utility pages light up their owner.
+fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar: Rect) {
+    let theme = &view.theme;
+    let painter = ui.painter().clone();
+    painter.rect_filled(bar, CornerRadius::ZERO, theme.palette.surface);
+    painter.rect_filled(
+        Rect::from_min_max(bar.min, egui::pos2(bar.right(), bar.top() + 1.0)),
+        CornerRadius::ZERO,
+        theme.palette.border,
+    );
+    let owner = match view.screen {
+        Screen::Home => Screen::Home,
+        Screen::Profiles | Screen::Servers | Screen::Mihomo => Screen::Profiles,
+        Screen::Statistics => Screen::Statistics,
+        _ => Screen::Settings,
+    };
+    let items = [
+        Screen::Home,
+        Screen::Profiles,
+        Screen::Statistics,
+        Screen::Settings,
+    ];
+    let inner = Rect::from_min_max(
+        egui::pos2(bar.left() + 8.0, bar.top() + 6.0),
+        egui::pos2(bar.right() - 8.0, bar.bottom() - 6.0),
+    );
+    let width = inner.width() / items.len() as f32;
+    for (index, screen) in items.into_iter().enumerate() {
+        let item = Rect::from_min_size(
+            egui::pos2(inner.left() + width * index as f32, inner.top()),
+            Vec2::new(width, inner.height()),
+        );
+        let response = ui
+            .interact(
+                item,
+                egui::Id::NULL.with(("bottom-nav", screen as u8)),
+                egui::Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let selected = owner == screen;
+        if selected {
+            painter.rect_filled(item, CornerRadius::same(12), theme.palette.surface_strong);
+        }
+        let color = if selected {
+            theme.palette.text
+        } else {
+            theme.palette.text_secondary
+        };
+        let icon = Rect::from_center_size(
+            egui::pos2(item.center().x, item.top() + 4.0 + 11.0),
+            Vec2::splat(22.0),
+        );
+        icons::paint(ui, nav_icon(screen), icon, color);
+        painter.text(
+            egui::pos2(item.center().x, icon.bottom() + 4.0),
+            Align2::CENTER_TOP,
+            screen.label(view.lang),
+            theme::sans(11.0, 400),
+            color,
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(
+                egui::accesskit::Role::Button,
+                true,
+                selected,
+                screen.label(view.lang),
+            )
+        });
+        if response.clicked() {
+            actions.push(Action::Navigate(screen));
         }
     }
 }

@@ -1,50 +1,5 @@
 //! Display formatting helpers. Pure functions so snapshots stay deterministic.
 
-pub fn bytes(value: u64) -> String {
-    const UNITS: [&str; 5] = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
-    if value < 1024 {
-        return format!("{value} {}", UNITS[0]);
-    }
-    let mut size = value as f64;
-    let mut unit = 0usize;
-    while size >= 1024.0 && unit + 1 < UNITS.len() {
-        size /= 1024.0;
-        unit += 1;
-    }
-    if size >= 100.0 {
-        format!("{size:.0} {}", UNITS[unit])
-    } else {
-        format!("{size:.1} {}", UNITS[unit])
-    }
-}
-
-/// Bits/s scaled the way network UIs show throughput (Кбит/с, Мбит/с).
-pub fn speed(bits_per_second: f64) -> String {
-    let value = bits_per_second.max(0.0);
-    if value < 1_000.0 {
-        format!("{value:.0} бит/с")
-    } else if value < 1_000_000.0 {
-        format!("{:.0} Кбит/с", value / 1_000.0)
-    } else if value < 1_000_000_000.0 {
-        format!("{:.1} Мбит/с", value / 1_000_000.0)
-    } else {
-        format!("{:.2} Гбит/с", value / 1_000_000_000.0)
-    }
-}
-
-pub fn uptime(seconds: u64) -> String {
-    let hours = seconds / 3600;
-    let minutes = (seconds % 3600) / 60;
-    let secs = seconds % 60;
-    if hours > 0 {
-        format!("{hours} ч {minutes:02} мин")
-    } else if minutes > 0 {
-        format!("{minutes} мин {secs:02} с")
-    } else {
-        format!("{secs} с")
-    }
-}
-
 /// `2026-11-10T16:25:00Z` -> `10.11.2026`.
 pub fn iso_date(value: &str) -> String {
     let date = value.get(..10).unwrap_or(value);
@@ -58,6 +13,7 @@ pub fn iso_date(value: &str) -> String {
     format!("{day}.{month}.{year}")
 }
 
+#[allow(dead_code)]
 pub fn ping(latency_ms: Option<u64>) -> String {
     match latency_ms {
         Some(value) => format!("{value} мс"),
@@ -75,12 +31,18 @@ pub fn shorten(value: &str, limit: usize) -> String {
     out
 }
 
-/// `1_796_006_400_000` -> `30.11.2026`.
+/// Epoch milliseconds shifted into the device time zone (React formats with the
+/// browser's local zone).
+pub fn local_ms(epoch_millis: i64) -> i64 {
+    epoch_millis + crate::screens::home::local_offset_minutes() * 60_000
+}
+
+/// `1_796_006_400_000` -> `30.11.2026` (local date).
 pub fn epoch_date(epoch_millis: i64) -> String {
     if epoch_millis <= 0 {
         return "—".into();
     }
-    let days = epoch_millis.div_euclid(86_400_000);
+    let days = local_ms(epoch_millis).div_euclid(86_400_000);
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -104,29 +66,6 @@ pub fn compact_url(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bytes_scale_and_round() {
-        assert_eq!(bytes(0), "0 Б");
-        assert_eq!(bytes(900), "900 Б");
-        assert_eq!(bytes(1536), "1.5 КБ");
-        assert_eq!(bytes(5 * 1024 * 1024), "5.0 МБ");
-        assert_eq!(bytes(120 * 1024 * 1024), "120 МБ");
-    }
-
-    #[test]
-    fn speeds_use_decimal_units() {
-        assert_eq!(speed(0.0), "0 бит/с");
-        assert_eq!(speed(1200.0), "1 Кбит/с");
-        assert_eq!(speed(2_500_000.0), "2.5 Мбит/с");
-    }
-
-    #[test]
-    fn uptime_prefers_the_largest_unit() {
-        assert_eq!(uptime(9), "9 с");
-        assert_eq!(uptime(65), "1 мин 05 с");
-        assert_eq!(uptime(3725), "1 ч 02 мин");
-    }
 
     #[test]
     fn iso_dates_are_reformatted_but_garbage_is_kept() {

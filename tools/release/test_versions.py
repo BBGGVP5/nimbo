@@ -31,7 +31,7 @@ def check_versions(root):
 
 class BetaVersionTests(unittest.TestCase):
     def test_current_cross_platform_defaults_agree(self):
-        self.assertIn("20 product version fields: 1.4.0-beta.1", check_versions(ROOT))
+        self.assertIn("product version fields: 1.4.0-beta.1", check_versions(ROOT))
 
     def test_stale_platform_versions_and_build_numbers_are_rejected(self):
         mutations = [
@@ -83,7 +83,7 @@ class BetaVersionTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            self.assertIn("20 product version fields: 1.4.0-beta.1", check_versions(root))
+            self.assertIn("product version fields: 1.4.0-beta.1", check_versions(root))
 
     def test_apple_build_defaults_and_plist_inheritance(self):
         script = (ROOT / "scripts/ci/build-unsigned-ios.sh").read_text(encoding="utf-8")

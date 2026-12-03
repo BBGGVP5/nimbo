@@ -58,7 +58,12 @@ impl Lang {
 }
 
 /// Russian plural form for a whole number (not for fractions).
-pub fn ru_plural(count: u64, one: &'static str, few: &'static str, many: &'static str) -> &'static str {
+pub fn ru_plural(
+    count: u64,
+    one: &'static str,
+    few: &'static str,
+    many: &'static str,
+) -> &'static str {
     let mod100 = count % 100;
     let mod10 = count % 10;
     if (11..=14).contains(&mod100) {

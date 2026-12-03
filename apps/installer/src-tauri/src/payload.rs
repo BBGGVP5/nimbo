@@ -256,8 +256,8 @@ pub struct InstallOptions {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InstallResult {
-    install_dir: String,
-    app_exe: String,
+    pub install_dir: String,
+    pub app_exe: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -458,7 +458,7 @@ pub async fn install_nimbo(
     app: AppHandle,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
-    tauri::async_runtime::spawn_blocking(move || install_blocking(app, options))
+    tauri::async_runtime::spawn_blocking(move || install_blocking(Some(app), options))
         .await
         .map_err(|e| format!("installer task failed: {e}"))?
 }
@@ -495,7 +495,10 @@ pub fn open_nimbo(install_dir: String) -> Result<(), String> {
         .map_err(|e| format!("Не удалось открыть Nimbo: {e}"))
 }
 
-fn install_blocking(app: AppHandle, options: InstallOptions) -> Result<InstallResult, String> {
+fn install_blocking(
+    app: Option<AppHandle>,
+    options: InstallOptions,
+) -> Result<InstallResult, String> {
     #[cfg(windows)]
     {
         install_blocking_windows(app, options)
@@ -515,14 +518,14 @@ fn install_blocking(app: AppHandle, options: InstallOptions) -> Result<InstallRe
 
 #[cfg(windows)]
 fn install_blocking_windows(
-    app: AppHandle,
+    app: Option<AppHandle>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
     verify_embedded_awg()?;
     let install_dir = resolve_install_target(&options.install_dir)?;
 
     emit(
-        &app,
+        app.as_ref(),
         "prepare",
         "running",
         6,
@@ -533,16 +536,16 @@ fn install_blocking_windows(
     preflight_embedded_helper()?;
     prepare_windows_upgrade(&install_dir)?;
     ensure_install_dir_writable(&install_dir)?;
-    emit(&app, "prepare", "done", 12, "Окружение готово");
+    emit(app.as_ref(), "prepare", "done", 12, "Окружение готово");
 
-    emit(&app, "files", "running", 18, "Обновляем исполняемые файлы");
+    emit(app.as_ref(), "files", "running", 18, "Обновляем исполняемые файлы");
     let (app_installation, awg_installation) = install_runtime_payloads(&install_dir)?;
     write_payload(&install_dir.join("icon.ico"), ICON_BYTES)?;
     copy_self_uninstaller(&install_dir)?;
-    emit(&app, "files", "done", 36, "Файлы Nimbo установлены");
+    emit(app.as_ref(), "files", "done", 36, "Файлы Nimbo установлены");
 
     emit(
-        &app,
+        app.as_ref(),
         "tun",
         "running",
         44,
@@ -567,9 +570,9 @@ fn install_blocking_windows(
     verify_staged_dependency(&tun_dir.join("tun2socks.exe"), TUN2SOCKS_BYTES)?;
     verify_staged_dependency(&tun_dir.join("wintun.dll"), WINTUN_BYTES)?;
     cleanup_old_tun_binaries(&tun_dir);
-    emit(&app, "tun", "done", 56, "TUN готов");
+    emit(app.as_ref(), "tun", "done", 56, "TUN готов");
 
-    emit(&app, "service", "running", 64, "Регистрируем helper-сервис");
+    emit(app.as_ref(), "service", "running", 64, "Регистрируем helper-сервис");
     if let Err(error) = run_status(&install_dir.join(HELPER_EXE), &["--install"]) {
         drop(app_installation);
         drop(awg_installation);
@@ -590,26 +593,26 @@ fn install_blocking_windows(
     app_installation.commit();
     awg_installation.commit();
     cleanup_old_binaries(&install_dir);
-    emit(&app, "service", "done", 74, "Хелпер готов");
+    emit(app.as_ref(), "service", "done", 74, "Хелпер готов");
 
-    emit(&app, "shortcuts", "running", 80, "Создаем ярлыки");
+    emit(app.as_ref(), "shortcuts", "running", 80, "Создаем ярлыки");
     if options.start_menu_shortcut {
         create_start_menu_shortcut(&install_dir)?;
     }
     if options.desktop_shortcut {
         create_desktop_shortcut(&install_dir)?;
     }
-    emit(&app, "shortcuts", "done", 88, "Ярлыки настроены");
+    emit(app.as_ref(), "shortcuts", "done", 88, "Ярлыки настроены");
 
     emit(
-        &app,
+        app.as_ref(),
         "registry",
         "running",
         93,
         "Записываем системные записи",
     );
     write_registry(&install_dir)?;
-    emit(&app, "registry", "done", 100, "Nimbo установлен");
+    emit(app.as_ref(), "registry", "done", 100, "Nimbo установлен");
 
     if options.launch_after_install {
         let _ = Command::new(install_dir.join(APP_EXE))
@@ -627,17 +630,17 @@ fn install_blocking_windows(
 
 #[cfg(target_os = "linux")]
 fn install_blocking_linux(
-    app: AppHandle,
+    app: Option<AppHandle>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
     verify_embedded_awg()?;
     let install_dir = resolve_install_target(&options.install_dir)?;
 
-    emit(&app, "prepare", "running", 8, "Готовим папку установки");
+    emit(app.as_ref(), "prepare", "running", 8, "Готовим папку установки");
     ensure_install_dir_writable(&install_dir)?;
-    emit(&app, "prepare", "done", 16, "Окружение готово");
+    emit(app.as_ref(), "prepare", "done", 16, "Окружение готово");
 
-    emit(&app, "files", "running", 28, "Обновляем исполняемый файл");
+    emit(app.as_ref(), "files", "running", 28, "Обновляем исполняемый файл");
     let app_path = install_dir.join(APP_EXE);
     let (app_installation, awg_installation) = install_runtime_payloads(&install_dir)?;
     write_payload(&install_dir.join("icon.png"), ICON_BYTES)?;
@@ -660,17 +663,17 @@ fn install_blocking_linux(
     let helper_path = install_dir.join(LINUX_HELPER_EXE);
     app_installation.commit();
     awg_installation.commit();
-    emit(&app, "files", "done", 48, "Файлы Nimbo установлены");
+    emit(app.as_ref(), "files", "done", 48, "Файлы Nimbo установлены");
 
     // Юнит systemd ставится отдельным шагом под root. Отказ в повышении прав
     // не должен ломать установку: приложение будет работать в режиме прокси,
     // а TUN включится, когда службу поставят вручную.
-    emit(&app, "helper", "running", 56, "Настраиваем службу TUN");
+    emit(app.as_ref(), "helper", "running", 56, "Настраиваем службу TUN");
     match install_linux_helper(&helper_path) {
-        Ok(()) => emit(&app, "helper", "done", 60, "Служба TUN готова"),
+        Ok(()) => emit(app.as_ref(), "helper", "done", 60, "Служба TUN готова"),
         Err(error) => {
             emit(
-                &app,
+                app.as_ref(),
                 "helper",
                 "warning",
                 60,
@@ -680,7 +683,7 @@ fn install_blocking_linux(
     }
 
     emit(
-        &app,
+        app.as_ref(),
         "integrate",
         "running",
         62,
@@ -690,16 +693,16 @@ fn install_blocking_linux(
         create_start_menu_shortcut(&install_dir)?;
     }
     write_registry(&install_dir)?;
-    emit(&app, "integrate", "done", 74, "Интеграция готова");
+    emit(app.as_ref(), "integrate", "done", 74, "Интеграция готова");
 
-    emit(&app, "shortcuts", "running", 84, "Настраиваем ярлыки");
+    emit(app.as_ref(), "shortcuts", "running", 84, "Настраиваем ярлыки");
     if options.desktop_shortcut {
         create_desktop_shortcut(&install_dir)?;
     }
-    emit(&app, "shortcuts", "done", 92, "Ярлыки настроены");
+    emit(app.as_ref(), "shortcuts", "done", 92, "Ярлыки настроены");
 
-    emit(&app, "registry", "running", 97, "Проверяем установку");
-    emit(&app, "registry", "done", 100, "Nimbo установлен");
+    emit(app.as_ref(), "registry", "running", 97, "Проверяем установку");
+    emit(app.as_ref(), "registry", "done", 100, "Nimbo установлен");
 
     if options.launch_after_install {
         let _ = Command::new(&app_path)
@@ -713,6 +716,32 @@ fn install_blocking_linux(
         app_exe: app_path.to_string_lossy().to_string(),
         install_dir: install_dir.to_string_lossy().to_string(),
     })
+}
+
+/// Headless install used by `NimboSetup --install --silent` and by packaging
+/// smoke tests. It performs exactly the wizard's install, minus the UI events,
+/// against the existing installation directory when one is present.
+pub fn install_from_cli(install_dir: Option<String>) -> Result<InstallResult, String> {
+    let install_dir = install_dir
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            existing_install_dir().map(|path| path.to_string_lossy().into_owned())
+        })
+        .or_else(|| {
+            default_install_dir()
+                .ok()
+                .map(|path| path.to_string_lossy().into_owned())
+        })
+        .ok_or_else(|| "cannot determine the Nimbo install directory".to_owned())?;
+    install_blocking(
+        None,
+        InstallOptions {
+            install_dir,
+            start_menu_shortcut: true,
+            desktop_shortcut: true,
+            launch_after_install: false,
+        },
+    )
 }
 
 pub fn uninstall_from_cli() -> Result<(), String> {
@@ -1042,7 +1071,10 @@ fn choose_install_dir_linux(start_dir: &Path) -> Result<Option<String>, String> 
     Ok(None)
 }
 
-fn emit(app: &AppHandle, step: &'static str, state: &'static str, progress: u8, detail: &str) {
+fn emit(app: Option<&AppHandle>, step: &'static str, state: &'static str, progress: u8, detail: &str) {
+    let Some(app) = app else {
+        return;
+    };
     let _ = app.emit(
         "installer_progress",
         ProgressEvent {

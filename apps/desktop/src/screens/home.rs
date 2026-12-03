@@ -1,29 +1,54 @@
-//! Home: world map, selected server, connection state and subscriptions.
+//! Home in the Signal style of the React shell (`pages/home/SignalHome.tsx`):
+//! page heading, then either the round connect button or the dotted world map
+//! (`preferences.home_view`), then the «Соединение» card next to «Мои подписки».
+//!
+//! Everything is painted at absolute offsets measured from the React
+//! computed-style dumps (`tools/design-parity/react-styles/*-home*.json`), so
+//! the layout does not drift with egui's item spacing.
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, Layout, RichText, Sense, Stroke, Ui, Vec2,
+    self, text::LayoutJob, Color32, CornerRadius, FontFamily, FontId, Galley, Pos2, Rect, Sense,
+    Shape, Stroke, StrokeKind, TextFormat, Ui, Vec2,
 };
 
 use crate::flags;
-use crate::format;
-use crate::model::{Action, AppView, ConnState, PrefsPatch, Screen, ServerRow, SubscriptionRow};
+use crate::icons;
+use crate::model::{
+    Action, AppView, Busy, ConnState, PrefsPatch, Screen, ServerRow, SubscriptionRow,
+};
 use crate::screens::{page_header, scroll_page};
-use crate::theme::display_family;
-use crate::widgets::{self, Glyph};
+use crate::theme::{self, display, sans, Theme};
+use crate::widgets;
 
-const MAP_JSON: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/ui/src/assets/geo/nimbo-world-map.json"));
+const MAP_JSON: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../apps/ui/src/assets/geo/nimbo-world-map.json"
+));
 
-pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, _now_millis: u64) {
+// Icons of the React Home (ids from `assets/icons/index.json`).
+const ICON_POWER: &str = "11934bc7";
+const ICON_CLOUD: &str = "c7486d6a";
+const ICON_CHEVRON_RIGHT: &str = "82257366";
+const ICON_CHEVRON_DOWN: &str = "afc507b6";
+const ICON_CLOCK: &str = "f3a510cf";
+const ICON_PULSE: &str = "fb43d9ec";
+const ICON_ROUTE: &str = "86c7504b";
+const ICON_INFO: &str = "1c431442";
+const ICON_TRAFFIC: &str = "7e3d206a";
+const ICON_CALENDAR: &str = "8a419622";
+const ICON_PING: &str = "d62e2263";
+const ICON_REFRESH: &str = "85cd5bc3";
+
+pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
     let lang = app.lang;
     scroll_page(ui, "home", |ui| {
-        let servers: usize = app.servers.len();
         let subtitle = format!(
             "{} · {}",
             lang.count(
-                servers,
+                app.servers.len(),
                 ["сервер", "сервера", "серверов"],
                 "server",
                 "servers"
@@ -36,96 +61,2658 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, _now_mill
             )
         );
         page_header(ui, app, lang.tr("Главная", "Home"), &subtitle);
-        ui.add_space(24.0);
+        // `.universal-page-heading` margin: the next block starts 24 px below
+        // the subtitle line box (egui already added its 8 px item spacing).
+        ui.add_space(19.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
 
         if app.new_year_hint {
             hint_banner(app, actions, ui);
             ui.add_space(12.0);
         }
 
-        map_card(ui, app, actions);
-        ui.add_space(18.0);
-
-        let width = ui.available_width();
-        let gap = 16.0;
-        let left = (width * 0.54).max(300.0).min(width - 280.0);
-        let right = (width - left - gap).max(240.0);
-        ui.horizontal_top(|ui| {
-            ui.allocate_ui_with_layout(
-                Vec2::new(left, 0.0),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    section_label(ui, app, lang.tr("Соединение", "Connection"), None);
-                    ui.add_space(8.0);
-                    connection_card(ui, app, actions);
-                },
-            );
-            ui.add_space(gap);
-            ui.allocate_ui_with_layout(
-                Vec2::new(right, 0.0),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    section_label(
-                        ui,
-                        app,
-                        lang.tr("Мои подписки", "My subscriptions"),
-                        Some((lang.tr("Профили", "Profiles"), Screen::Profiles)),
-                    );
-                    ui.add_space(8.0);
-                    subscriptions_card(ui, app, actions);
-                },
-            );
-        });
-        ui.add_space(12.0);
+        let ctx = Ctx::new(app, now_millis);
+        if app.settings.home_view_map {
+            map_view(ui, &ctx, actions);
+            ui.add_space(20.0);
+        } else {
+            connect_control(ui, &ctx, actions);
+        }
+        home_grid(ui, &ctx, actions);
+        if app.status.state == ConnState::Connected && app.settings.prefs.show_speed_chart {
+            ui.add_space(20.0);
+            speed_card(ui, &ctx);
+        }
+        ui.add_space(24.0);
     });
 }
 
-fn section_label(ui: &mut Ui, app: &AppView, text: &str, link: Option<(&str, Screen)>) {
-    let theme = &app.theme;
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(text)
-                .size(15.0)
-                .color(theme.palette.text)
-                .family(display_family()),
-        );
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if let Some((label, _)) = link {
-                ui.label(
-                    RichText::new(format!("{label} ↗"))
-                        .size(12.0)
-                        .color(theme.palette.text_secondary),
-                );
+// ── Shared data ─────────────────────────────────────────────────────────────
+
+/// Everything the Home blocks read, resolved once per frame.
+struct Ctx<'a> {
+    app: &'a AppView,
+    theme: &'a Theme,
+    ru: bool,
+    now_millis: u64,
+    state: HomeState,
+    /// Connected / selected server, or the first one (React `fallbackEntry`).
+    server: Option<&'a ServerRow>,
+    /// Subscription the selected server belongs to (React `currentSub`).
+    profile_title: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HomeState {
+    Idle,
+    Connecting,
+    Connected,
+}
+
+impl<'a> Ctx<'a> {
+    fn new(app: &'a AppView, now_millis: u64) -> Self {
+        let state = match app.status.state {
+            ConnState::Connected => HomeState::Connected,
+            ConnState::Connecting => HomeState::Connecting,
+            ConnState::Disconnected | ConnState::Error => HomeState::Idle,
+        };
+        let server = app
+            .status
+            .server_id
+            .as_ref()
+            .and_then(|id| app.servers.iter().find(|row| &row.id == id))
+            .or_else(|| app.active_server())
+            .or_else(|| app.servers.iter().find(|row| row.active))
+            .or_else(|| app.servers.first());
+        let profile_title = app
+            .status
+            .subscription_name
+            .clone()
+            .or_else(|| server.map(|row| row.subscription.clone()))
+            .or_else(|| app.subscriptions.first().map(|row| row.name.clone()))
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| app.lang.tr("Подписка", "Subscription").to_owned());
+        Self {
+            app,
+            theme: &app.theme,
+            ru: app.lang.is_ru(),
+            now_millis,
+            state,
+            server,
+            profile_title,
+        }
+    }
+
+    fn tr(&self, ru: &'static str, en: &'static str) -> &'static str {
+        if self.ru {
+            ru
+        } else {
+            en
+        }
+    }
+
+    fn busy(&self) -> bool {
+        self.state == HomeState::Connecting || self.app.busy == Some(Busy::Connect)
+    }
+
+    /// `connectionActionLabel` of Home.tsx.
+    fn action_label(&self) -> &'static str {
+        match self.state {
+            HomeState::Connecting => self.tr("Подключение...", "Connecting..."),
+            HomeState::Connected => self.tr("Отключиться", "Disconnect"),
+            HomeState::Idle => self.tr("Подключиться", "Connect"),
+        }
+    }
+
+    /// `stateWord` of Home.tsx.
+    fn state_word(&self) -> &'static str {
+        match self.state {
+            HomeState::Connecting => self.tr("Подключение...", "Connecting..."),
+            HomeState::Connected => self.tr("Подключено", "Connected"),
+            // React shows «Отключено» for a failed attempt too (the error goes to the meta line).
+            HomeState::Idle if self.app.status.state == ConnState::Disconnected => {
+                self.app.status.state_label(self.app.lang)
+            }
+            HomeState::Idle => self.tr("Отключено", "Disconnected"),
+        }
+    }
+
+    /// `modeLabel` of Home.tsx.
+    fn mode_label(&self) -> &'static str {
+        use nimbo_desktop_core::state::ConnectionMode;
+        match self.app.status.mode {
+            ConnectionMode::SystemProxy => "PROXY",
+            ConnectionMode::Both => "TUN + PROXY",
+            ConnectionMode::Tun => "TUN",
+        }
+    }
+
+    fn server_name(&self) -> String {
+        self.server
+            .map(|row| row.name.clone())
+            .or_else(|| self.app.status.server_name.clone())
+            .unwrap_or_else(|| self.tr("Сервер не выбран", "No server").to_owned())
+    }
+
+    fn server_protocol(&self) -> String {
+        // React `transportLabel`: "VLESS · TCP · REALITY" when the transport is known.
+        let protocol = self
+            .server
+            .map(|row| row.protocol.clone())
+            .or_else(|| self.app.status.protocol.clone())
+            .unwrap_or_default();
+        match self
+            .server
+            .and_then(|row| self.app.server_transports.get(&row.id))
+            .filter(|transport| !transport.is_empty())
+        {
+            Some(transport) if !protocol.is_empty() => format!("{protocol} · {transport}"),
+            _ => protocol,
+        }
+    }
+
+    fn session_label(&self) -> String {
+        if self.state == HomeState::Connected {
+            let total = self.app.status.uptime_secs.unwrap_or(0);
+            format!(
+                "{:02}:{:02}:{:02}",
+                total / 3600,
+                (total % 3600) / 60,
+                total % 60
+            )
+        } else {
+            self.tr("нет сессии", "no session").to_owned()
+        }
+    }
+
+    /// `LatencyDisplay` in the default "ms" format; Nimbo Ping shows an estimate.
+    fn ping_label(&self) -> Option<String> {
+        let raw = self.server.and_then(|row| row.ping_ms)?;
+        if self.app.settings.latency_protocol.trim() == "nimbo" {
+            Some(format!("≈{} ms", (raw as f64 / 3.3).round() as u64))
+        } else {
+            Some(format!("{raw} ms"))
+        }
+    }
+
+    fn toggle(&self, actions: &mut Vec<Action>) {
+        if self.busy() {
+            return;
+        }
+        if self.state == HomeState::Connected {
+            actions.push(Action::ToggleConnection);
+        } else if let Some(server) = self.server {
+            if self.app.status.server_name.is_some() || self.app.active_server().is_some() {
+                actions.push(Action::ToggleConnection);
             } else {
-                let host = if app.about.hostname.is_empty() {
-                    "NIMBO"
-                } else {
-                    &app.about.hostname
-                };
-                ui.label(
-                    RichText::new(host.to_uppercase())
-                        .size(10.5)
-                        .color(theme.palette.text_secondary)
-                        .family(display_family()),
+                actions.push(Action::ConnectServer(server.id.clone()));
+            }
+        }
+    }
+
+    fn can_toggle(&self) -> bool {
+        !self.busy() && (self.state == HomeState::Connected || self.server.is_some())
+    }
+}
+
+// ── Text helpers ────────────────────────────────────────────────────────────
+
+/// One-line galley; `max_width` truncates with an ellipsis like CSS `text-overflow`.
+fn layout(
+    ui: &Ui,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    spacing: f32,
+    max_width: f32,
+) -> Arc<Galley> {
+    let mut job = LayoutJob::single_section(
+        text.to_owned(),
+        TextFormat {
+            font_id: font,
+            color,
+            extra_letter_spacing: spacing,
+            ..Default::default()
+        },
+    );
+    job.wrap = egui::text::TextWrapping {
+        max_width,
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    ui.painter().layout_job(job)
+}
+
+/// Paints `galley` at `x`, vertically centred in a CSS line box `[top, top + line]`.
+fn put(ui: &Ui, galley: Arc<Galley>, x: f32, top: f32, line: f32) -> Rect {
+    let pos = Pos2::new(x, top + (line - galley.size().y) * 0.5);
+    let rect = Rect::from_min_size(pos, galley.size());
+    ui.painter().galley(pos, galley, Color32::PLACEHOLDER);
+    rect
+}
+
+fn icon(ui: &Ui, id: &str, x: f32, y: f32, size: f32, color: Color32) {
+    icons::paint(
+        ui,
+        id,
+        Rect::from_min_size(Pos2::new(x, y), Vec2::splat(size)),
+        color,
+    );
+}
+
+fn mono(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Monospace)
+}
+
+fn fade(color: Color32, alpha: f32) -> Color32 {
+    color.gamma_multiply(alpha.clamp(0.0, 1.0))
+}
+
+// ── Round connect button (`.universal-connect-control`) ─────────────────────
+
+fn connect_control(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let palette = &ctx.theme.palette;
+    // 8 px padding + 176 px button + 12 px gap + caption + 8 px padding, then 20 px margin.
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 243.0), Sense::hover());
+    let center = Pos2::new(rect.center().x, rect.top() + 8.0 + 88.0);
+    let button = Rect::from_center_size(center, Vec2::splat(176.0));
+    let enabled = ctx.can_toggle() || ctx.busy();
+    let response = ui
+        .interact(button, ui.scope_id().with("home-connect"), Sense::click())
+        .on_hover_cursor(if ctx.can_toggle() {
+            egui::CursorIcon::PointingHand
+        } else {
+            egui::CursorIcon::Default
+        });
+    if response.clicked() && ctx.can_toggle() {
+        ctx.toggle(actions);
+    }
+    let painter = ui.painter();
+    // box-shadow: 0 0 0 7px var(--color-bg), 0 0 0 8px var(--color-border).
+    painter.circle_filled(center, 96.0, palette.border);
+    painter.circle_filled(center, 95.0, palette.background);
+    let alpha = if enabled { 1.0 } else { 0.55 };
+    let mut fill = palette.accent;
+    if response.hovered() && ctx.can_toggle() {
+        fill = widgets::lerp_color(fill, palette.background, 0.06);
+    }
+    painter.circle_filled(center, 88.0, fade(fill, alpha));
+    let ink = fade(palette.on_accent(), alpha);
+    state_icon(
+        ui,
+        ctx,
+        Rect::from_center_size(center, Vec2::splat(56.0)),
+        ink,
+    );
+
+    let caption = layout(
+        ui,
+        ctx.action_label(),
+        sans(13.0, 550),
+        palette.text,
+        0.0,
+        f32::INFINITY,
+    );
+    let x = center.x - caption.size().x * 0.5;
+    put(ui, caption, x, button.bottom() + 12.0, 18.85);
+}
+
+/// `ConnectionStateIcon`: power when idle, cloud when connected, a spinner while busy.
+fn state_icon(ui: &Ui, ctx: &Ctx, rect: Rect, color: Color32) {
+    if ctx.busy() {
+        let time = ui.input(|input| input.time) as f32;
+        ui.ctx().request_repaint();
+        let radius = rect.width() * 0.4 - 1.0;
+        let start = time * std::f32::consts::TAU / 0.9;
+        let points: Vec<Pos2> = (0..=24)
+            .map(|step| {
+                let angle = start + step as f32 / 24.0 * std::f32::consts::PI * 1.5;
+                rect.center() + Vec2::angled(angle) * radius
+            })
+            .collect();
+        ui.painter()
+            .add(Shape::line(points, Stroke::new(2.0, color)));
+    } else if ctx.state == HomeState::Connected {
+        icons::paint(ui, ICON_CLOUD, rect, color);
+    } else {
+        icons::paint(ui, ICON_POWER, rect, color);
+    }
+}
+
+// ── Grid: «Соединение» + «Мои подписки» ─────────────────────────────────────
+
+const CONNECTION_HEIGHT: f32 = 300.0;
+const HEADING: f32 = 44.0; // 32 px heading + 12 px margin
+
+fn home_grid(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let width = ui.available_width();
+    let two = ui.ctx().content_rect().width() >= 1000.0;
+    let column = if two { (width - 20.0) / 2.0 } else { width };
+    let subs = &ctx.app.subscriptions;
+    let heights: Vec<f32> = subs.iter().map(subscription_height).collect();
+    let mut subs_height = if subs.is_empty() {
+        EMPTY_HEIGHT
+    } else {
+        heights.iter().sum::<f32>() + 16.0 * (heights.len() as f32 - 1.0)
+    };
+    // One collapsed subscription: both cards stretch to the same bottom line.
+    let stretch = two && subs.len() == 1;
+    let mut connection_height = CONNECTION_HEIGHT;
+    if stretch {
+        let tallest = connection_height.max(subs_height);
+        connection_height = tallest;
+        subs_height = tallest;
+    }
+    let total = if two {
+        HEADING + connection_height.max(subs_height)
+    } else {
+        HEADING * 2.0 + connection_height + 20.0 + subs_height
+    };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, total), Sense::hover());
+    let left = Rect::from_min_size(rect.min, Vec2::new(column, HEADING + connection_height));
+    let right_top = if two {
+        Pos2::new(rect.left() + column + 20.0, rect.top())
+    } else {
+        Pos2::new(rect.left(), left.bottom() + 20.0)
+    };
+
+    section_heading(
+        ui,
+        ctx,
+        left.left_top(),
+        column,
+        ctx.tr("Соединение", "Connection"),
+        &ctx.profile_title,
+        None,
+    );
+    connection_card(
+        ui,
+        ctx,
+        actions,
+        Rect::from_min_size(
+            left.left_top() + Vec2::new(0.0, HEADING),
+            Vec2::new(column, connection_height),
+        ),
+    );
+
+    let link = format!("{} ↗", ctx.tr("Профили", "Profiles"));
+    if section_heading(
+        ui,
+        ctx,
+        right_top,
+        column,
+        ctx.tr("Мои подписки", "My subscriptions"),
+        &link,
+        Some("home-profiles-link"),
+    ) {
+        actions.push(Action::Navigate(Screen::Profiles));
+    }
+    let mut y = right_top.y + HEADING;
+    if subs.is_empty() {
+        empty_subscriptions(
+            ui,
+            ctx,
+            actions,
+            Rect::from_min_size(Pos2::new(right_top.x, y), Vec2::new(column, EMPTY_HEIGHT)),
+        );
+        return;
+    }
+    for (index, (row, height)) in subs.iter().zip(heights).enumerate() {
+        let height = if stretch { subs_height } else { height };
+        let card = Rect::from_min_size(Pos2::new(right_top.x, y), Vec2::new(column, height));
+        subscription_card(ui, ctx, actions, card, row, index);
+        y += height + 16.0;
+    }
+}
+
+/// `.universal-section-heading`: Manrope 13/550 title, 11 px dim note on the right.
+/// Returns true when the right-hand note is a link and was clicked.
+fn section_heading(
+    ui: &Ui,
+    ctx: &Ctx,
+    at: Pos2,
+    width: f32,
+    title: &str,
+    note: &str,
+    link: Option<&str>,
+) -> bool {
+    let palette = &ctx.theme.palette;
+    let title = layout(
+        ui,
+        title,
+        display(13.0, 550),
+        palette.text,
+        -0.286,
+        f32::INFINITY,
+    );
+    let title_width = title.size().x;
+    put(ui, title, at.x, at.y + 6.5, 18.85);
+    let note = layout(
+        ui,
+        note,
+        sans(11.0, 400),
+        palette.text_secondary,
+        0.0,
+        (width - title_width - 12.0).max(0.0),
+    );
+    let x = at.x + width - note.size().x;
+    let rect = put(ui, note, x, at.y + 8.0, 15.95);
+    match link {
+        Some(id) => ui
+            .interact(rect.expand(2.0), ui.scope_id().with(id), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked(),
+        None => false,
+    }
+}
+
+fn surface(ui: &Ui, theme: &Theme, rect: Rect, radius: u8) {
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(radius), theme.palette.surface);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(radius),
+        Stroke::new(1.0, theme.palette.border),
+        StrokeKind::Inside,
+    );
+}
+
+fn hline(ui: &Ui, theme: &Theme, x0: f32, x1: f32, y: f32) {
+    ui.painter().rect_filled(
+        Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + 1.0)),
+        CornerRadius::ZERO,
+        theme.palette.border,
+    );
+}
+
+/// `.universal-connection` (SignalHome.tsx): state, selected server, session, routing summary.
+fn connection_card(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect) {
+    let theme = ctx.theme;
+    let palette = &theme.palette;
+    surface(ui, theme, rect, 18);
+    let x = rect.left() + 17.0; // 1 px border + 16 px padding
+    let inner_right = rect.right() - 17.0;
+    let connected = ctx.state == HomeState::Connected;
+
+    // Top: eyebrow · h2 · meta line.
+    let top = rect.top() + 13.0;
+    let eyebrow = if connected {
+        format!(
+            "{} · {}",
+            ctx.tr("VPN АКТИВЕН", "VPN ACTIVE"),
+            ctx.mode_label()
+        )
+    } else {
+        ctx.mode_label().to_owned()
+    };
+    let dot = if connected {
+        palette.text
+    } else {
+        palette.text_secondary
+    };
+    ui.painter()
+        .circle_filled(Pos2::new(x + 2.5, top + 7.5), 2.5, dot);
+    put(
+        ui,
+        layout(
+            ui,
+            &eyebrow,
+            sans(10.0, 400),
+            palette.text_secondary,
+            0.8,
+            f32::INFINITY,
+        ),
+        x + 12.0,
+        top,
+        15.0,
+    );
+    let heading = if connected {
+        ctx.tr("Вы подключены", "You are connected")
+    } else {
+        ctx.state_word()
+    };
+    put(
+        ui,
+        layout(
+            ui,
+            heading,
+            display(22.0, 600),
+            palette.text,
+            -0.8,
+            inner_right - x,
+        ),
+        x,
+        top + 21.0,
+        27.5,
+    );
+    let (meta, meta_color) =
+        if let Some(error) = ctx.app.status.error.as_deref().filter(|_| !connected) {
+            (error.to_owned(), palette.red)
+        } else if connected {
+            (
+                ctx.tr("Через выбранный сервер", "Using the selected server")
+                    .to_owned(),
+                palette.text_secondary,
+            )
+        } else if ctx.state == HomeState::Connecting {
+            (ctx.state_word().to_owned(), palette.text_secondary)
+        } else if ctx.server.is_some() {
+            (
+                ctx.tr("Нажмите для подключения", "Press to connect")
+                    .to_owned(),
+                palette.text_secondary,
+            )
+        } else {
+            (
+                ctx.tr(
+                    "Сначала добавьте профиль и выберите сервер.",
+                    "Add a profile and select a server first.",
+                )
+                .to_owned(),
+                palette.text_secondary,
+            )
+        };
+    put(
+        ui,
+        layout(ui, &meta, sans(11.0, 400), meta_color, 0.0, inner_right - x),
+        x,
+        top + 51.5,
+        17.6,
+    );
+
+    // Selected server: 77 px row between two hairlines.
+    let row = Rect::from_min_max(
+        Pos2::new(x, rect.top() + 94.0),
+        Pos2::new(inner_right, rect.top() + 171.0),
+    );
+    let response = ui
+        .interact(
+            row,
+            ui.scope_id().with("home-selected-server"),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(ctx.tr("Серверы", "Servers"));
+    if response.clicked() {
+        actions.push(Action::Navigate(Screen::Servers));
+    }
+    hline(ui, theme, row.left(), row.right(), row.top());
+    hline(ui, theme, row.left(), row.right(), row.bottom() - 1.0);
+    let flag_box = Rect::from_min_size(Pos2::new(x, row.center().y - 18.0), Vec2::splat(36.0));
+    ui.painter()
+        .rect_filled(flag_box, CornerRadius::same(12), palette.surface_strong);
+    match ctx.server.and_then(|row| flags::country_code(&row.name)) {
+        Some(_) => {
+            let flag = Rect::from_center_size(flag_box.center(), Vec2::new(25.0, 18.0));
+            ui.painter().rect_filled(
+                flag.translate(Vec2::new(0.0, 2.0)).expand(1.0),
+                CornerRadius::same(5),
+                Color32::from_black_alpha(if theme.dark { 40 } else { 24 }),
+            );
+            flags::paint(ui, flag, &ctx.server_name());
+            ui.painter().rect_stroke(
+                flag,
+                CornerRadius::same(4),
+                Stroke::new(1.0, Color32::from_white_alpha(41)),
+                StrokeKind::Outside,
+            );
+        }
+        None => paint_globe(ui.painter(), flag_box.center(), palette.text_secondary),
+    }
+    let copy_x = x + 50.0;
+    let copy_width = row.right() - 28.0 - copy_x;
+    let key = if connected && ctx.app.status.server_name.is_none() {
+        ctx.tr("Авто · текущий сервер", "Auto · current server")
+    } else {
+        ctx.tr("Выбранный сервер", "Selected server")
+    };
+    let copy_top = row.top() + 11.0;
+    put(
+        ui,
+        layout(
+            ui,
+            key,
+            sans(10.0, 400),
+            palette.text_secondary,
+            0.0,
+            copy_width,
+        ),
+        copy_x,
+        copy_top,
+        12.5,
+    );
+    put(
+        ui,
+        layout(
+            ui,
+            &ctx.server_name(),
+            sans(13.0, 500),
+            palette.text,
+            0.0,
+            copy_width,
+        ),
+        copy_x,
+        copy_top + 15.5,
+        19.5,
+    );
+    let protocol = ctx.server_protocol();
+    let small = if protocol.is_empty() {
+        ctx.profile_title.clone()
+    } else {
+        format!("{} · {}", ctx.profile_title, protocol)
+    };
+    put(
+        ui,
+        layout(
+            ui,
+            &small,
+            sans(11.0, 400),
+            palette.text_secondary,
+            0.0,
+            copy_width,
+        ),
+        copy_x,
+        copy_top + 38.0,
+        16.5,
+    );
+    icon(
+        ui,
+        ICON_CHEVRON_RIGHT,
+        row.right() - 16.0,
+        row.center().y - 8.0,
+        16.0,
+        palette.text,
+    );
+
+    // Session: two equal columns, 20 px apart.
+    let session_top = rect.top() + 171.0 + 12.0;
+    let half = (inner_right - x - 20.0) / 2.0;
+    let cells = [
+        (
+            ICON_CLOCK,
+            ctx.tr("Время сессии", "Session time"),
+            Some(ctx.session_label()),
+        ),
+        (
+            ICON_PULSE,
+            ctx.tr("Пинг сервера", "Server latency"),
+            ctx.ping_label(),
+        ),
+    ];
+    for (index, (glyph, label, value)) in cells.into_iter().enumerate() {
+        let cx = x + index as f32 * (half + 20.0);
+        icon(
+            ui,
+            glyph,
+            cx,
+            session_top + 1.5,
+            13.0,
+            palette.text_secondary,
+        );
+        put(
+            ui,
+            layout(
+                ui,
+                label,
+                sans(11.0, 400),
+                palette.text_secondary,
+                0.0,
+                half - 18.0,
+            ),
+            cx + 18.0,
+            session_top,
+            15.95,
+        );
+        let value_top = session_top + 15.95 + 6.0;
+        match value {
+            // The ping is a `LatencyDisplay`: 11 px dim inside the 16 px value line.
+            Some(text) if index == 0 => {
+                put(
+                    ui,
+                    layout(ui, &text, sans(16.0, 500), palette.text, 0.0, half),
+                    cx,
+                    value_top,
+                    22.4,
                 );
             }
-        });
-    });
+            Some(text) => {
+                put(
+                    ui,
+                    layout(
+                        ui,
+                        &text,
+                        sans(11.0, 400),
+                        palette.text_secondary,
+                        0.0,
+                        half,
+                    ),
+                    cx,
+                    value_top + 3.0,
+                    15.4,
+                );
+            }
+            None => {
+                put(
+                    ui,
+                    layout(ui, "—", sans(11.0, 400), palette.text_secondary, 0.0, half),
+                    cx,
+                    value_top + 3.0,
+                    15.4,
+                );
+            }
+        }
+    }
+
+    // Routing summary: link to /routing pinned to the card bottom.
+    let route = Rect::from_min_max(
+        Pos2::new(rect.left() + 1.0, rect.bottom() - 61.0),
+        Pos2::new(rect.right() - 1.0, rect.bottom() - 1.0),
+    );
+    hline(ui, theme, route.left(), route.right(), route.top());
+    let response = ui
+        .interact(
+            route,
+            ui.scope_id().with("home-route-summary"),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.clicked() {
+        actions.push(Action::Navigate(Screen::Routing));
+    }
+    let mid = route.top() + 1.0 + 29.5;
+    icon(ui, ICON_ROUTE, x, mid - 8.0, 16.0, palette.text);
+    let text_x = x + 28.0;
+    let text_width = inner_right - 28.0 - text_x;
+    put(
+        ui,
+        layout(
+            ui,
+            ctx.tr("Маршрутизация", "Routing"),
+            sans(11.0, 500),
+            palette.text,
+            0.0,
+            text_width,
+        ),
+        text_x,
+        mid - 17.0,
+        15.95,
+    );
+    put(
+        ui,
+        layout(
+            ui,
+            &route_tiles(ctx),
+            sans(10.0, 400),
+            palette.text_secondary,
+            0.0,
+            text_width,
+        ),
+        text_x,
+        mid + 2.0,
+        16.0,
+    );
+    icon(
+        ui,
+        ICON_CHEVRON_RIGHT,
+        inner_right - 16.0,
+        mid - 8.0,
+        16.0,
+        palette.text,
+    );
 }
+
+/// `signalTiles` values joined: mode · protection · app exceptions.
+fn route_tiles(ctx: &Ctx) -> String {
+    let protection = if ctx.app.settings.kill_switch {
+        "Kill Switch".to_owned()
+    } else {
+        ctx.tr("Выключена", "Off").to_owned()
+    };
+    let rules = ctx.app.app_rules.iter().filter(|rule| rule.enabled).count();
+    let exceptions = if rules > 0 {
+        format!("{rules} {}", ctx.tr("правил", "rules"))
+    } else {
+        ctx.tr("не заданы", "none").to_owned()
+    };
+    format!("{} · {} · {}", ctx.mode_label(), protection, exceptions)
+}
+
+// ── Subscription cards (`SignalProfileCard`, collapsed) ──────────────────────
+
+const EMPTY_HEIGHT: f32 = 128.0;
+
+fn has_info(row: &SubscriptionRow) -> bool {
+    row.used_bytes.is_some() || row.total_bytes.is_some() || row.expire.is_some()
+}
+
+fn has_quota(row: &SubscriptionRow) -> bool {
+    row.total_bytes.is_some_and(|total| total > 0)
+}
+
+/// 1 + 16 + head 48 + 14 + summary 16 + (24 + quota 2 + 10 | 14) + footer 40 + 16 + 1.
+fn subscription_height(row: &SubscriptionRow) -> f32 {
+    let middle = if has_quota(row) { 36.0 } else { 14.0 };
+    1.0 + 16.0 + 48.0 + 14.0 + 16.0 + middle + 40.0 + 16.0 + 1.0
+}
+
+fn subscription_card(
+    ui: &Ui,
+    ctx: &Ctx,
+    actions: &mut Vec<Action>,
+    rect: Rect,
+    row: &SubscriptionRow,
+    index: usize,
+) {
+    let theme = ctx.theme;
+    let palette = &theme.palette;
+    surface(ui, theme, rect, 18);
+    let x = rect.left() + 17.0;
+    let right = rect.right() - 17.0;
+    let top = rect.top() + 17.0;
+    let id = ui.scope_id().with(("home-sub", &row.url));
+
+    // Head: logo, name + server count, disclosure and info buttons.
+    let logo = Rect::from_min_size(Pos2::new(x, top + 5.0), Vec2::splat(38.0));
+    let (logo_fill, logo_ink) = if index.is_multiple_of(2) {
+        (palette.accent, palette.on_accent())
+    } else {
+        (palette.surface_strong, palette.text)
+    };
+    ui.painter()
+        .rect_filled(logo, CornerRadius::same(12), logo_fill);
+    ui.painter().rect_stroke(
+        logo,
+        CornerRadius::same(12),
+        Stroke::new(1.0, palette.border),
+        StrokeKind::Inside,
+    );
+    let name = if row.name.trim().is_empty() {
+        ctx.tr("Подписка", "Subscription").to_owned()
+    } else {
+        row.name.trim().to_owned()
+    };
+    let initials: String = name.chars().take(2).collect::<String>().to_uppercase();
+    let initials = layout(ui, &initials, sans(14.0, 650), logo_ink, 0.0, f32::INFINITY);
+    let at = logo.center() - initials.size() * 0.5;
+    ui.painter().galley(at, initials, logo_ink);
+
+    let buttons_left = right - 44.0 - 6.0 - 44.0;
+    let copy_x = x + 50.0;
+    let copy_width = buttons_left - 6.0 - copy_x;
+    put(
+        ui,
+        layout(ui, &name, sans(14.0, 600), palette.text, -0.14, copy_width),
+        copy_x,
+        top + 4.0,
+        19.6,
+    );
+    let count = ctx.app.lang.count(
+        row.servers,
+        ["сервер", "сервера", "серверов"],
+        "server",
+        "servers",
+    );
+    put(
+        ui,
+        layout(
+            ui,
+            &count,
+            mono(11.0),
+            palette.text_secondary,
+            0.0,
+            copy_width,
+        ),
+        copy_x,
+        top + 27.0,
+        15.95,
+    );
+    let toggle = Rect::from_min_max(Pos2::new(x, top), Pos2::new(buttons_left - 6.0, top + 48.0));
+    if ui
+        .interact(toggle, id.with("open"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+    {
+        actions.push(Action::Navigate(Screen::Servers));
+    }
+    let buttons = [
+        (
+            ICON_CHEVRON_DOWN,
+            ctx.tr("Показать серверы", "Show servers"),
+            Screen::Servers,
+        ),
+        (
+            ICON_INFO,
+            ctx.tr("Описание", "Description"),
+            Screen::Profiles,
+        ),
+    ];
+    for (slot, (glyph, tip, screen)) in buttons.into_iter().enumerate() {
+        let button = Rect::from_min_size(
+            Pos2::new(buttons_left + slot as f32 * 50.0, top + 2.0),
+            Vec2::splat(44.0),
+        );
+        let response = ui
+            .interact(button, id.with(("icon", slot)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tip);
+        if response.hovered() {
+            ui.painter()
+                .rect_filled(button, CornerRadius::same(12), palette.surface_strong);
+        }
+        // React draws these without a visible frame (transparent border) until hovered.
+        icon(
+            ui,
+            glyph,
+            button.center().x - 9.0,
+            button.center().y - 9.0,
+            18.0,
+            palette.text_secondary,
+        );
+        if response.clicked() {
+            actions.push(Action::Navigate(screen));
+        }
+    }
+
+    // Summary: remaining / total traffic and the term.
+    let summary_top = top + 48.0 + 14.0;
+    let traffic = traffic_label(row);
+    let term = term_label(ctx, row);
+    let mut item_x = x;
+    for (glyph, text) in [(ICON_TRAFFIC, traffic), (ICON_CALENDAR, term)] {
+        icon(
+            ui,
+            glyph,
+            item_x,
+            summary_top + 1.5,
+            13.0,
+            palette.text_secondary,
+        );
+        let galley = layout(
+            ui,
+            &text,
+            sans(11.0, 400),
+            palette.text_secondary,
+            0.0,
+            (right - item_x - 18.0).max(0.0),
+        );
+        let width = galley.size().x;
+        put(ui, galley, item_x + 18.0, summary_top, 15.95);
+        item_x += 18.0 + width + 18.0;
+    }
+
+    // Quota bar: hairline track, dim fill.
+    if let (Some(total), true) = (row.total_bytes, has_quota(row)) {
+        let bar = Rect::from_min_size(
+            Pos2::new(x, summary_top + 16.0 + 24.0),
+            Vec2::new(right - x, 2.0),
+        );
+        ui.painter()
+            .rect_filled(bar, CornerRadius::same(1), palette.border);
+        let used = row.used_bytes.unwrap_or(0) as f32 / total as f32;
+        let mut fill = bar;
+        fill.set_width(bar.width() * used.clamp(0.0, 1.0));
+        ui.painter()
+            .rect_filled(fill, CornerRadius::same(1), palette.text_secondary);
+    }
+
+    // Footer pinned to the card bottom: Ping, Refresh, last update time.
+    let footer_top = rect.bottom() - 17.0 - 36.0;
+    let ping_busy = ctx.app.busy == Some(Busy::Ping);
+    let refresh_busy = ctx.app.busy == Some(Busy::Subscription);
+    let ping_label = if ping_busy {
+        ctx.tr("Отмена", "Cancel")
+    } else {
+        ctx.tr("Пинг", "Ping")
+    };
+    let mut bx = x;
+    let footer = [
+        (ICON_PING, ping_label, Action::PingAll, !ping_busy),
+        (
+            ICON_REFRESH,
+            ctx.tr("Обновить", "Refresh"),
+            Action::RefreshSub(row.url.clone()),
+            !refresh_busy,
+        ),
+    ];
+    for (slot, (glyph, label, action, enabled)) in footer.into_iter().enumerate() {
+        let text = layout(ui, label, sans(11.0, 500), palette.text, 0.0, f32::INFINITY);
+        let width = 11.0 + 16.0 + 6.0 + text.size().x + 11.0;
+        let button = Rect::from_min_size(Pos2::new(bx, footer_top), Vec2::new(width, 36.0));
+        let response = ui
+            .interact(button, id.with(("footer", slot)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let alpha = if enabled { 1.0 } else { 0.55 };
+        let fill = if response.hovered() && enabled {
+            palette.soft
+        } else {
+            palette.surface_strong
+        };
+        ui.painter()
+            .rect_filled(button, CornerRadius::same(8), fade(fill, alpha));
+        ui.painter().rect_stroke(
+            button,
+            CornerRadius::same(8),
+            Stroke::new(1.0, fade(palette.border, alpha)),
+            StrokeKind::Inside,
+        );
+        icon(
+            ui,
+            glyph,
+            bx + 11.0,
+            button.center().y - 8.0,
+            16.0,
+            fade(palette.text, alpha),
+        );
+        put(ui, text, bx + 11.0 + 16.0 + 6.0, button.top() + 10.0, 15.95);
+        if response.clicked() && enabled {
+            actions.push(action);
+        }
+        bx += width + 8.0;
+    }
+    let updated = layout(
+        ui,
+        &updated_label(ctx, row),
+        sans(10.0, 400),
+        palette.text_secondary,
+        0.0,
+        f32::INFINITY,
+    );
+    let ux = right - updated.size().x;
+    put(ui, updated, ux, footer_top + 10.5, 14.5);
+}
+
+fn empty_subscriptions(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect) {
+    let palette = &ctx.theme.palette;
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 29.0;
+    put(
+        ui,
+        layout(
+            ui,
+            ctx.tr("Серверов пока нет", "No servers yet"),
+            sans(13.0, 400),
+            palette.text_secondary,
+            0.0,
+            rect.width() - 58.0,
+        ),
+        x,
+        rect.top() + 29.0,
+        18.85,
+    );
+    let label = layout(
+        ui,
+        ctx.tr(
+            "Сначала добавьте профиль и выберите сервер.",
+            "Add a profile and select a server first.",
+        ),
+        sans(13.0, 700),
+        palette.text,
+        0.0,
+        rect.width() - 58.0 - 32.0,
+    );
+    let button = Rect::from_min_size(
+        Pos2::new(x, rect.top() + 29.0 + 18.85 + 16.0),
+        Vec2::new(label.size().x + 32.0, 44.0),
+    );
+    let response = ui
+        .interact(button, ui.scope_id().with("home-empty-add"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    ui.painter()
+        .rect_filled(button, CornerRadius::same(12), palette.surface_strong);
+    ui.painter().rect_stroke(
+        button,
+        CornerRadius::same(12),
+        Stroke::new(1.0, palette.border),
+        StrokeKind::Inside,
+    );
+    put(ui, label, button.left() + 16.0, button.top() + 12.5, 18.85);
+    if response.clicked() {
+        actions.push(Action::Navigate(Screen::Profiles));
+    }
+}
+
+/// `{left} / {total}` in React `formatBytes`, `∞` without a quota, `—` without info.
+fn traffic_label(row: &SubscriptionRow) -> String {
+    if !has_info(row) {
+        return "—".into();
+    }
+    match row.total_bytes.filter(|total| *total > 0) {
+        Some(total) => {
+            let used = row.used_bytes.unwrap_or(0);
+            format!(
+                "{} / {}",
+                format_bytes(total.saturating_sub(used) as f64),
+                format_bytes(total as f64)
+            )
+        }
+        None => "∞".into(),
+    }
+}
+
+/// `formatSubscriptionTerm` → `formatExpire`: «30 нояб. 2026 г. (истекла)».
+fn term_label(ctx: &Ctx, row: &SubscriptionRow) -> String {
+    if !has_info(row) {
+        return "—".into();
+    }
+    let Some(expire) = row.expire.filter(|value| *value > 0) else {
+        return "∞".into();
+    };
+    let ms = expire * 1000;
+    let days = (ms - ctx.now_millis as i64).div_euclid(86_400_000);
+    let (year, month, day) = civil_date(ms + local_offset_minutes() * 60_000);
+    let date = if ctx.ru {
+        const MONTHS: [&str; 12] = [
+            "янв.",
+            "февр.",
+            "мар.",
+            "апр.",
+            "мая",
+            "июн.",
+            "июл.",
+            "авг.",
+            "сент.",
+            "окт.",
+            "нояб.",
+            "дек.",
+        ];
+        format!("{day:02} {} {year} г.", MONTHS[(month - 1) as usize])
+    } else {
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        format!("{} {day:02}, {year}", MONTHS[(month - 1) as usize])
+    };
+    let suffix = if days > 0 {
+        if ctx.ru {
+            format!("через {days} дн.")
+        } else {
+            format!("in {days} d.")
+        }
+    } else if days == 0 {
+        ctx.tr("сегодня", "today").to_owned()
+    } else {
+        ctx.tr("истекла", "expired").to_owned()
+    };
+    format!("{date} ({suffix})")
+}
+
+/// Local `HH:MM` of the last refresh (`toLocaleTimeString` with 2-digit parts).
+fn updated_label(ctx: &Ctx, row: &SubscriptionRow) -> String {
+    if row.fetched_at_ms <= 0 {
+        return "—".into();
+    }
+    // The core stores seconds; fixtures and older rows carry milliseconds.
+    let ms = if row.fetched_at_ms < 100_000_000_000 {
+        row.fetched_at_ms * 1000
+    } else {
+        row.fetched_at_ms
+    };
+    let local = ms + local_offset_minutes() * 60_000;
+    let minutes = local.div_euclid(60_000).rem_euclid(24 * 60);
+    let (hour, minute) = (minutes / 60, minutes % 60);
+    if ctx.ru {
+        format!("{hour:02}:{minute:02}")
+    } else {
+        let suffix = if hour < 12 { "AM" } else { "PM" };
+        let hour12 = if hour % 12 == 0 { 12 } else { hour % 12 };
+        format!("{hour12:02}:{minute:02} {suffix}")
+    }
+}
+
+/// React `formatBytes`: binary steps, English units, 2/1/0 decimals.
+fn format_bytes(bytes: f64) -> String {
+    if bytes < 1024.0 {
+        let rounded = (bytes * 100.0).round() / 100.0;
+        return format!("{rounded} B");
+    }
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    let mut value = bytes / 1024.0;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = if value >= 100.0 {
+        0
+    } else if value >= 10.0 {
+        1
+    } else {
+        2
+    };
+    format!("{value:.digits$} {}", UNITS[unit])
+}
+
+/// Civil (year, month, day) of a UNIX millisecond timestamp.
+fn civil_date(epoch_millis: i64) -> (i64, i64, i64) {
+    let days = epoch_millis.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
+// ── Local time zone (dates, «Вы здесь») ─────────────────────────────────────
+
+struct LocalZone {
+    offset_minutes: i64,
+    iana: Option<String>,
+}
+
+fn local_zone() -> &'static LocalZone {
+    static ZONE: OnceLock<LocalZone> = OnceLock::new();
+    ZONE.get_or_init(read_local_zone)
+}
+
+pub(crate) fn local_offset_minutes() -> i64 {
+    local_zone().offset_minutes
+}
+
+#[cfg(windows)]
+fn read_local_zone() -> LocalZone {
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let key = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey("SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation")
+        .ok();
+    // ActiveTimeBias: minutes to add to local time to get UTC (DST included).
+    let bias = key
+        .as_ref()
+        .and_then(|key| key.get_value::<u32, _>("ActiveTimeBias").ok())
+        .map(|value| value as i32 as i64)
+        .unwrap_or(0);
+    let name: Option<String> = key
+        .as_ref()
+        .and_then(|key| key.get_value("TimeZoneKeyName").ok());
+    LocalZone {
+        offset_minutes: -bias,
+        iana: name
+            .and_then(|name| windows_zone_to_iana(name.trim_end_matches('\0')).map(str::to_owned)),
+    }
+}
+
+#[cfg(not(windows))]
+fn read_local_zone() -> LocalZone {
+    let offset_minutes = std::process::Command::new("date")
+        .arg("+%z")
+        .output()
+        .ok()
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|text| {
+            let text = text.trim();
+            let sign = if text.starts_with('-') { -1 } else { 1 };
+            let digits = text.trim_start_matches(['+', '-']);
+            let hours: i64 = digits.get(..2)?.parse().ok()?;
+            let minutes: i64 = digits.get(2..4)?.parse().ok()?;
+            Some(sign * (hours * 60 + minutes))
+        })
+        .unwrap_or(0);
+    let iana = std::env::var("TZ")
+        .ok()
+        .map(|value| value.trim_start_matches(':').to_owned())
+        .filter(|value| value.contains('/'))
+        .or_else(|| {
+            let target = std::fs::read_link("/etc/localtime").ok()?;
+            let text = target.to_string_lossy().into_owned();
+            text.split("zoneinfo/").nth(1).map(str::to_owned)
+        });
+    LocalZone {
+        offset_minutes,
+        iana,
+    }
+}
+
+#[cfg(windows)]
+fn windows_zone_to_iana(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "Russian Standard Time" => "Europe/Moscow",
+        "Russia Time Zone 3" => "Europe/Samara",
+        "Kaliningrad Standard Time" => "Europe/Kaliningrad",
+        "Astrakhan Standard Time" => "Europe/Astrakhan",
+        "Saratov Standard Time" => "Europe/Saratov",
+        "Volgograd Standard Time" => "Europe/Volgograd",
+        "Ekaterinburg Standard Time" => "Asia/Yekaterinburg",
+        "Omsk Standard Time" => "Asia/Omsk",
+        "N. Central Asia Standard Time" => "Asia/Novosibirsk",
+        "Altai Standard Time" => "Asia/Barnaul",
+        "Tomsk Standard Time" => "Asia/Tomsk",
+        "North Asia Standard Time" => "Asia/Krasnoyarsk",
+        "North Asia East Standard Time" => "Asia/Irkutsk",
+        "Transbaikal Standard Time" => "Asia/Chita",
+        "Yakutsk Standard Time" => "Asia/Yakutsk",
+        "Vladivostok Standard Time" => "Asia/Vladivostok",
+        "Sakhalin Standard Time" => "Asia/Sakhalin",
+        "Magadan Standard Time" => "Asia/Magadan",
+        "Russia Time Zone 11" => "Asia/Kamchatka",
+        "Belarus Standard Time" => "Europe/Minsk",
+        "FLE Standard Time" => "Europe/Kyiv",
+        "E. Europe Standard Time" => "Europe/Chisinau",
+        "GTB Standard Time" => "Europe/Bucharest",
+        "W. Europe Standard Time" => "Europe/Berlin",
+        "Central Europe Standard Time" => "Europe/Budapest",
+        "Central European Standard Time" => "Europe/Warsaw",
+        "Romance Standard Time" => "Europe/Paris",
+        "GMT Standard Time" => "Europe/London",
+        "Turkey Standard Time" => "Europe/Istanbul",
+        "Israel Standard Time" => "Asia/Jerusalem",
+        "Arabian Standard Time" => "Asia/Dubai",
+        "Caucasus Standard Time" => "Asia/Yerevan",
+        "Georgian Standard Time" => "Asia/Tbilisi",
+        "Azerbaijan Standard Time" => "Asia/Baku",
+        "Iran Standard Time" => "Asia/Tehran",
+        "West Asia Standard Time" => "Asia/Tashkent",
+        "Central Asia Standard Time" => "Asia/Almaty",
+        "Qyzylorda Standard Time" => "Asia/Qyzylorda",
+        "India Standard Time" => "Asia/Kolkata",
+        "SE Asia Standard Time" => "Asia/Bangkok",
+        "China Standard Time" => "Asia/Shanghai",
+        "Singapore Standard Time" => "Asia/Singapore",
+        "Tokyo Standard Time" => "Asia/Tokyo",
+        "Korea Standard Time" => "Asia/Seoul",
+        "AUS Eastern Standard Time" => "Australia/Sydney",
+        "Eastern Standard Time" => "America/New_York",
+        "Central Standard Time" => "America/Chicago",
+        "Mountain Standard Time" => "America/Denver",
+        "Pacific Standard Time" => "America/Los_Angeles",
+        "E. South America Standard Time" => "America/Sao_Paulo",
+        _ => return None,
+    })
+}
+
+// ── Speed card (connected only) ─────────────────────────────────────────────
+
+fn speed_card(ui: &mut Ui, ctx: &Ctx) {
+    let palette = &ctx.theme.palette;
+    let stats = &ctx.app.stats;
+    let width = ui.available_width();
+    let two = ui.ctx().content_rect().width() >= 1000.0;
+    let column = if two { (width - 20.0) / 2.0 } else { width };
+    let telemetry = stats.connected;
+    let height = if telemetry {
+        20.0 + 18.85 + 20.0 + 16.0 + 4.0 + 34.0 + 4.0 + 16.0 + 20.0 + 2.0
+    } else {
+        20.0 + 18.85 + 8.0 + 18.85 + 20.0 + 2.0
+    };
+    let (row, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let rect = Rect::from_min_size(row.min, Vec2::new(column, height));
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 21.0;
+    let top = rect.top() + 21.0;
+    put(
+        ui,
+        layout(
+            ui,
+            ctx.tr("Скорость соединения", "Connection speed"),
+            sans(13.0, 600),
+            palette.text,
+            0.0,
+            f32::INFINITY,
+        ),
+        x,
+        top,
+        18.85,
+    );
+    if !telemetry {
+        put(
+            ui,
+            layout(
+                ui,
+                ctx.tr("Ожидаем данные от ядра", "Waiting for core measurements"),
+                sans(12.0, 400),
+                palette.text_secondary,
+                0.0,
+                column - 42.0,
+            ),
+            x,
+            top + 18.85 + 8.0,
+            18.85,
+        );
+        return;
+    }
+    let half = (column - 42.0 - 30.0) / 2.0;
+    let cells = [
+        (
+            format!("↓ {}", ctx.tr("Приём", "Download")),
+            stats.down_bps,
+            stats.session_down,
+        ),
+        (
+            format!("↑ {}", ctx.tr("Отдача", "Upload")),
+            stats.up_bps,
+            stats.session_up,
+        ),
+    ];
+    for (index, (label, rate, total)) in cells.into_iter().enumerate() {
+        let cx = x + index as f32 * (half + 30.0);
+        let mut y = top + 18.85 + 20.0;
+        put(
+            ui,
+            layout(
+                ui,
+                &label,
+                sans(11.0, 400),
+                palette.text_secondary,
+                0.0,
+                half,
+            ),
+            cx,
+            y,
+            16.0,
+        );
+        y += 20.0;
+        let text = format_bytes(rate.max(0.0));
+        let (value, unit) = text.split_once(' ').unwrap_or((text.as_str(), "B"));
+        let value = layout(ui, value, sans(28.0, 600), palette.text, -0.84, half);
+        let vw = value.size().x;
+        put(ui, value, cx, y, 34.0);
+        put(
+            ui,
+            layout(
+                ui,
+                &format!("{unit}/s"),
+                mono(12.0),
+                palette.text_secondary,
+                0.0,
+                half,
+            ),
+            cx + vw + 4.0,
+            y + 9.0,
+            18.0,
+        );
+        y += 38.0;
+        let session = if ctx.ru {
+            format!("за сессию {}", format_bytes(total as f64))
+        } else {
+            format!("{} this session", format_bytes(total as f64))
+        };
+        put(
+            ui,
+            layout(
+                ui,
+                &session,
+                sans(10.0, 400),
+                palette.text_secondary,
+                0.0,
+                half,
+            ),
+            cx,
+            y,
+            16.0,
+        );
+    }
+}
+
+// ── Map view (`HomeMap.tsx`) ────────────────────────────────────────────────
+
+const MARKER_RADIUS: f32 = 21.0;
+const TARGET_RADIUS: f32 = 26.0;
+const EDGE_INSET: f32 = 24.0;
+const ROUTE_MIN_SPAN: f32 = 25.0;
+const LAT_MIN: f32 = -56.0;
+const LAT_MAX: f32 = 80.0;
+
+struct World {
+    step: f32,
+    /// Land cell centres: (lon, lat).
+    land: Vec<(f32, f32)>,
+    /// ISO2 → (lat, lon).
+    countries: HashMap<String, (f32, f32)>,
+    timezones: HashMap<String, (f32, f32)>,
+}
+
+fn world() -> &'static World {
+    static WORLD: OnceLock<World> = OnceLock::new();
+    WORLD.get_or_init(|| {
+        let json: serde_json::Value = serde_json::from_str(MAP_JSON).unwrap_or_default();
+        let grid = &json["grid"];
+        let step = grid["step"].as_f64().unwrap_or(1.0) as f32;
+        let lon_west = grid["lonWest"].as_f64().unwrap_or(-180.0) as f32;
+        let lat_north = grid["latNorth"].as_f64().unwrap_or(80.0) as f32;
+        let cols = grid["cols"].as_u64().unwrap_or(360) as usize;
+        let mut land = Vec::new();
+        for (r, row) in json["land"].as_array().into_iter().flatten().enumerate() {
+            let Some(row) = row.as_str() else { continue };
+            let lat = lat_north - (r as f32 + 0.5) * step;
+            for (nibble, ch) in row.chars().enumerate() {
+                let value = ch.to_digit(16).unwrap_or(0);
+                for bit in 0..4 {
+                    if value & (8 >> bit) == 0 {
+                        continue;
+                    }
+                    let c = nibble * 4 + bit;
+                    if c < cols {
+                        land.push((lon_west + (c as f32 + 0.5) * step, lat));
+                    }
+                }
+            }
+        }
+        let points = |key: &str| -> HashMap<String, (f32, f32)> {
+            json[key]
+                .as_object()
+                .map(|map| {
+                    map.iter()
+                        .filter_map(|(name, value)| {
+                            let lat = value.get(0)?.as_f64()? as f32;
+                            let lon = value.get(1)?.as_f64()? as f32;
+                            Some((name.clone(), (lat, lon)))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        World {
+            step,
+            land,
+            countries: points("countries"),
+            timezones: points("timezones"),
+        }
+    })
+}
+
+/// «Вы здесь»: device time zone → its city, else Moscow (React `resolveHomeLocation`).
+fn home_point(world: &World) -> (f32, f32) {
+    local_zone()
+        .iana
+        .as_deref()
+        .and_then(|zone| world.timezones.get(zone).copied())
+        .unwrap_or((55.76, 37.62))
+}
+
+/// Centre (degrees), pixels per degree of latitude and the longitude factor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct MapView {
+    cx: f32,
+    cy: f32,
+    ppd: f32,
+    kx: f32,
+}
+
+struct Viewport {
+    lon_west: f32,
+    lat_north: f32,
+    px_lon: f32,
+    px_lat: f32,
+}
+
+impl MapView {
+    fn viewport(&self, width: f32, height: f32) -> Viewport {
+        let px_lon = self.ppd * self.kx;
+        Viewport {
+            lon_west: self.cx - width / 2.0 / px_lon,
+            lat_north: self.cy + height / 2.0 / self.ppd,
+            px_lon,
+            px_lat: self.ppd,
+        }
+    }
+}
+
+impl Viewport {
+    fn project(&self, lat: f32, lon: f32) -> Vec2 {
+        Vec2::new(
+            (lon - self.lon_west) * self.px_lon,
+            (self.lat_north - lat) * self.px_lat,
+        )
+    }
+}
+
+/// `fitView` of worldMap.ts: bbox of the points with padding, at least
+/// `min_span` degrees of longitude, inside the given insets.
+fn fit_view(points: &[(f32, f32)], width: f32, height: f32, min_span: f32) -> MapView {
+    let (top, right, bottom, left) = (34.0, 30.0, 30.0, 30.0);
+    let padding = 0.2;
+    let inner_w = (width - left - right).max(80.0);
+    let inner_h = (height - top - bottom).max(80.0);
+    let lats = points.iter().map(|p| p.0);
+    let lons = points.iter().map(|p| p.1);
+    let south = lats.clone().fold(f32::INFINITY, f32::min);
+    let north = lats.fold(f32::NEG_INFINITY, f32::max);
+    let west = lons.clone().fold(f32::INFINITY, f32::min);
+    let east = lons.fold(f32::NEG_INFINITY, f32::max);
+    let (south, north, west, east) = if points.is_empty() {
+        (30.0, 60.0, 0.0, 60.0)
+    } else {
+        (south, north, west, east)
+    };
+    let center_lat = (south + north) / 2.0;
+    let kx = (center_lat.to_radians().cos()).max(0.35);
+    let aspect = inner_w / inner_h.max(1.0);
+    let mut span_x = ((east - west) * kx).max(min_span * kx);
+    let mut span_y = (north - south).max(min_span * kx / aspect);
+    span_x *= 1.0 + padding * 2.0;
+    span_y *= 1.0 + padding * 2.0;
+    if span_x / span_y > aspect {
+        span_y = span_x / aspect;
+    } else {
+        span_x = span_y * aspect;
+    }
+    let center_lon = (west + east) / 2.0;
+    let lon_west = center_lon - span_x / kx / 2.0;
+    let mut lat_north = center_lat + span_y / 2.0;
+    if lat_north > LAT_MAX + 6.0 {
+        lat_north = LAT_MAX + 6.0;
+    }
+    if lat_north - span_y < LAT_MIN - 6.0 {
+        lat_north = (LAT_MAX + 6.0).min(LAT_MIN - 6.0 + span_y);
+    }
+    let px_lat = inner_h / span_y;
+    let px_lon = px_lat * kx;
+    // Insets: the points fit the inner box, land covers the whole canvas.
+    let lon_west = lon_west - left / px_lon;
+    let lat_north = lat_north + top / px_lat;
+    MapView {
+        cx: lon_west + width / 2.0 / px_lon,
+        cy: lat_north - height / 2.0 / px_lat,
+        ppd: px_lat,
+        kx,
+    }
+}
+
+/// `clampView`: whole world at most, ~6° across at least; keep inside the data.
+fn clamp_view(view: MapView, width: f32, height: f32) -> MapView {
+    let min_ppd = (width / (360.0 * view.kx)).max(height / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+    let max_ppd = min_ppd.max(width.min(height) / 6.0);
+    let ppd = view.ppd.clamp(min_ppd, max_ppd);
+    let half_lon = width / 2.0 / (ppd * view.kx);
+    let half_lat = height / 2.0 / ppd;
+    let cx = if half_lon >= 180.0 {
+        0.0
+    } else {
+        view.cx.clamp(-180.0 + half_lon, 180.0 - half_lon)
+    };
+    let (top, bottom) = (LAT_MAX + 8.0, LAT_MIN - 8.0);
+    let cy = if half_lat * 2.0 >= top - bottom {
+        (top + bottom) / 2.0
+    } else {
+        view.cy.clamp(bottom + half_lat, top - half_lat)
+    };
+    MapView {
+        cx,
+        cy,
+        ppd,
+        ..view
+    }
+}
+
+fn arc_control(a: Vec2, b: Vec2) -> Vec2 {
+    let mid = (a + b) * 0.5;
+    let d = b - a;
+    let length = d.length().max(1.0);
+    let mut normal = Vec2::new(-d.y / length, d.x / length);
+    if normal.y > 0.0 {
+        normal = -normal;
+    }
+    mid + normal * (length * 0.28).min(160.0)
+}
+
+fn quad(a: Vec2, c: Vec2, b: Vec2, t: f32) -> Vec2 {
+    let u = 1.0 - t;
+    a * (u * u) + c * (2.0 * u * t) + b * (t * t)
+}
+
+fn distance_to_polyline(p: Vec2, path: &[Vec2]) -> f32 {
+    path.windows(2)
+        .map(|pair| {
+            let (a, b) = (pair[0], pair[1]);
+            let d = b - a;
+            let len = d.length_sq();
+            let t = if len > 0.0 {
+                ((p - a).dot(d) / len).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (p - (a + d * t)).length()
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+
+/// Point on the border of `rect` towards an off-screen marker, with the angle.
+fn edge_anchor(p: Vec2, rect: Rect) -> Option<(Vec2, f32)> {
+    if rect.contains(p.to_pos2()) {
+        return None;
+    }
+    let center = rect.center().to_vec2();
+    let d = p - center;
+    let sx = if d.x == 0.0 {
+        f32::INFINITY
+    } else {
+        ((if d.x > 0.0 { rect.right() } else { rect.left() }) - center.x) / d.x
+    };
+    let sy = if d.y == 0.0 {
+        f32::INFINITY
+    } else {
+        ((if d.y > 0.0 { rect.bottom() } else { rect.top() }) - center.y) / d.y
+    };
+    let s = sx.min(sy);
+    Some((center + d * s, d.y.atan2(d.x)))
+}
+
+struct Marker {
+    at: Vec2,
+    iso: String,
+    weight: usize,
+    /// Members (ISO codes) merged into this marker.
+    members: Vec<String>,
+    angle: f32,
+}
+
+/// Greedy screen-space clustering (`clusterMarkers`).
+fn cluster(mut markers: Vec<Marker>, radius: f32) -> Vec<Marker> {
+    markers.sort_by_key(|marker| std::cmp::Reverse(marker.weight));
+    let mut clusters: Vec<Marker> = Vec::new();
+    for marker in markers {
+        if let Some(hit) = clusters
+            .iter_mut()
+            .find(|c| (c.at - marker.at).length() < radius * 2.0)
+        {
+            hit.members.extend(marker.members);
+        } else {
+            clusters.push(marker);
+        }
+    }
+    let mut i = 0;
+    while i < clusters.len() {
+        let mut j = clusters.len() - 1;
+        while j > i {
+            if (clusters[i].at - clusters[j].at).length() < radius * 2.0 {
+                let merged = clusters.remove(j);
+                clusters[i].members.extend(merged.members);
+            }
+            j -= 1;
+        }
+        i += 1;
+    }
+    clusters
+}
+
+fn country_name(iso: &str, ru: bool) -> String {
+    let (ru_name, en_name) = match iso {
+        "RU" => ("Россия", "Russia"),
+        "NL" => ("Нидерланды", "Netherlands"),
+        "DE" => ("Германия", "Germany"),
+        "FI" => ("Финляндия", "Finland"),
+        "JP" => ("Япония", "Japan"),
+        "US" => ("Соединенные Штаты", "United States"),
+        "GB" => ("Великобритания", "United Kingdom"),
+        "FR" => ("Франция", "France"),
+        "SE" => ("Швеция", "Sweden"),
+        "PL" => ("Польша", "Poland"),
+        "TR" => ("Турция", "Türkiye"),
+        "SG" => ("Сингапур", "Singapore"),
+        "HK" => ("Гонконг (САР)", "Hong Kong SAR China"),
+        "KR" => ("Республика Корея", "South Korea"),
+        "CA" => ("Канада", "Canada"),
+        "CH" => ("Швейцария", "Switzerland"),
+        "AT" => ("Австрия", "Austria"),
+        "CZ" => ("Чехия", "Czechia"),
+        "IT" => ("Италия", "Italy"),
+        "ES" => ("Испания", "Spain"),
+        "NO" => ("Норвегия", "Norway"),
+        "DK" => ("Дания", "Denmark"),
+        "RO" => ("Румыния", "Romania"),
+        "UA" => ("Украина", "Ukraine"),
+        "KZ" => ("Казахстан", "Kazakhstan"),
+        "AE" => ("ОАЭ", "United Arab Emirates"),
+        _ => return iso.to_owned(),
+    };
+    if ru { ru_name } else { en_name }.to_owned()
+}
+
+/// A round flag: the 1×1 flag square with the corners masked by `ring` colour.
+fn round_flag(ui: &Ui, center: Pos2, radius: f32, name: &str, ring: Color32) {
+    let square = Rect::from_center_size(center, Vec2::splat(radius * 2.0));
+    flags::paint(ui, square, name);
+    let outer = radius * std::f32::consts::SQRT_2 + 0.5;
+    ui.painter().circle_stroke(
+        center,
+        (radius + outer) * 0.5,
+        Stroke::new(outer - radius + 0.5, ring),
+    );
+}
+
+#[derive(Clone, Copy, Default)]
+struct MapMemory {
+    manual: Option<MapView>,
+}
+
+fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let theme = ctx.theme;
+    let palette = &theme.palette;
+    let world = world();
+    let width = ui.available_width();
+    let window_h = ui.ctx().content_rect().height();
+    let frame_h = (window_h - 318.0).clamp(360.0, 860.0);
+    let dock_h = 69.0;
+    let (section, _) =
+        ui.allocate_exact_size(Vec2::new(width, frame_h + dock_h + 2.0), Sense::hover());
+    let panel = palette.surface;
+    ui.painter()
+        .rect_filled(section, CornerRadius::same(22), panel);
+    let frame = Rect::from_min_size(
+        section.min + Vec2::splat(1.0),
+        Vec2::new(width - 2.0, frame_h),
+    );
+    let (fw, fh) = (frame.width(), frame.height());
+
+    // Data: servers of the current subscription (+ the target), grouped by country.
+    let target = ctx.server;
+    let target_iso = target
+        .and_then(|row| flags::country_code(&row.name))
+        .filter(|iso| world.countries.contains_key(*iso));
+    let mut groups: Vec<(String, Vec<&ServerRow>)> = Vec::new();
+    let pool = ctx.app.servers.iter().filter(|row| {
+        row.subscription == ctx.profile_title || target.is_some_and(|t| t.id == row.id)
+    });
+    for row in pool {
+        let Some(iso) =
+            flags::country_code(&row.name).filter(|iso| world.countries.contains_key(*iso))
+        else {
+            continue;
+        };
+        match groups.iter_mut().find(|(code, _)| code == iso) {
+            Some((_, list)) => list.push(row),
+            None => groups.push((iso.to_owned(), vec![row])),
+        }
+    }
+    let home = home_point(world);
+    let route_end = target_iso.and_then(|iso| world.countries.get(iso).copied());
+
+    // View: auto fit «you are here» + route, unless the user zoomed or dragged.
+    let memory_id = ui.scope_id().with("home-map-view");
+    let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
+    let auto = {
+        let points: Vec<(f32, f32)> = match route_end {
+            Some(end) => vec![home, end],
+            None => std::iter::once(home)
+                .chain(
+                    groups
+                        .iter()
+                        .filter_map(|(iso, _)| world.countries.get(iso).copied()),
+                )
+                .collect(),
+        };
+        clamp_view(
+            fit_view(&points, fw, fh, ROUTE_MIN_SPAN.max(fw / 26.0)),
+            fw,
+            fh,
+        )
+    };
+    let response = ui.interact(
+        frame,
+        ui.scope_id().with("home-map-frame"),
+        Sense::click_and_drag(),
+    );
+    let current = memory.manual.unwrap_or(auto);
+    let mut next = memory.manual;
+    if response.dragged() {
+        let delta = response.drag_delta();
+        next = Some(clamp_view(
+            MapView {
+                cx: current.cx - delta.x / (current.ppd * current.kx),
+                cy: current.cy + delta.y / current.ppd,
+                ..current
+            },
+            fw,
+            fh,
+        ));
+    }
+    if response.double_clicked() {
+        next = None;
+    }
+    let zoom_at = |view: MapView, factor: f32, at: Vec2| -> MapView {
+        let vp = view.viewport(fw, fh);
+        let lat = vp.lat_north - at.y / vp.px_lat;
+        let lon = vp.lon_west + at.x / vp.px_lon;
+        let ppd = view.ppd * factor;
+        clamp_view(
+            MapView {
+                ppd,
+                cx: lon - (at.x - fw / 2.0) / (ppd * view.kx),
+                cy: lat + (at.y - fh / 2.0) / ppd,
+                kx: view.kx,
+            },
+            fw,
+            fh,
+        )
+    };
+    if response.hovered() {
+        let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+        if scroll != 0.0 {
+            if let Some(pointer) = response.hover_pos() {
+                next = Some(zoom_at(
+                    next.unwrap_or(auto),
+                    (scroll * 0.0016).exp(),
+                    pointer - frame.min,
+                ));
+            }
+            ui.input_mut(|input| input.smooth_scroll_delta.y = 0.0);
+        }
+    }
+    let view = next.unwrap_or(auto);
+    let vp = view.viewport(fw, fh);
+    let origin = frame.min.to_vec2();
+    let to_screen = |v: Vec2| (v + origin).to_pos2();
+
+    let painter = ui.painter().with_clip_rect(frame.intersect(ui.clip_rect()));
+    // Soft highlight: radial-gradient(120% 90% at 40% 30%, primary 6%, transparent 62%).
+    {
+        let center = frame.min + Vec2::new(fw * 0.4, fh * 0.3);
+        let (rx, ry) = (fw * 1.2 * 0.62, fh * 0.9 * 0.62);
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(center, fade(palette.accent, 0.06));
+        let segments = 64;
+        for step in 0..=segments {
+            let angle = step as f32 / segments as f32 * std::f32::consts::TAU;
+            mesh.colored_vertex(
+                center + Vec2::new(angle.cos() * rx, angle.sin() * ry),
+                Color32::TRANSPARENT,
+            );
+        }
+        for step in 0..segments {
+            mesh.add_triangle(0, step + 1, step + 2);
+        }
+        painter.add(Shape::mesh(mesh));
+    }
+
+    // Route geometry.
+    let from = vp.project(home.0, home.1);
+    let to = route_end.map(|end| vp.project(end.0, end.1));
+    let control = to.map(|to| arc_control(from, to));
+    let path: Option<Vec<Vec2>> = to.zip(control).map(|(to, c)| {
+        (0..=16)
+            .map(|i| quad(from, c, to, i as f32 / 16.0))
+            .collect()
+    });
+    let solid = if matches!(ctx.state, HomeState::Connected | HomeState::Connecting) {
+        1.0
+    } else {
+        0.0
+    };
+    let corridor = if path.is_some() {
+        0.45 + 0.55 * solid
+    } else {
+        0.0
+    };
+
+    // Land dots in three brightness buckets.
+    let cell = vp.px_lat * world.step;
+    let radius = (cell * 0.22).clamp(0.6, 3.8);
+    let base = if theme.dark { 0.19 } else { 0.24 };
+    let fills = [
+        fade(palette.text, base),
+        fade(
+            palette.accent,
+            base + if theme.dark { 0.14 } else { 0.12 } * corridor,
+        ),
+        fade(
+            palette.accent,
+            base + if theme.dark { 0.32 } else { 0.26 } * corridor,
+        ),
+    ];
+    for &(lon, lat) in &world.land {
+        let p = vp.project(lat, lon);
+        if p.x < -6.0 || p.y < -6.0 || p.x > fw + 6.0 || p.y > fh + 6.0 {
+            continue;
+        }
+        let mut bucket = 0;
+        if let Some(path) = path.as_deref().filter(|_| corridor > 0.0) {
+            let d = distance_to_polyline(p, path);
+            if d < 34.0 * 0.45 {
+                bucket = 2;
+            } else if d < 34.0 {
+                bucket = 1;
+            }
+        }
+        painter.circle_filled(to_screen(p), radius, fills[bucket]);
+    }
+
+    // Arc: dashed hint while idle, solid with a glow when the tunnel is up.
+    let time = ui.input(|input| input.time) as f32;
+    if let (Some(to), Some(control)) = (to, control) {
+        let points: Vec<Pos2> = (0..=48)
+            .map(|i| to_screen(quad(from, control, to, i as f32 / 48.0)))
+            .collect();
+        if solid > 0.0 {
+            painter.add(Shape::line(
+                points.clone(),
+                Stroke::new(5.0, fade(palette.accent, 0.42 * 0.5)),
+            ));
+            painter.add(Shape::line(
+                points,
+                Stroke::new(2.2, fade(palette.accent, 0.95)),
+            ));
+            if ctx.state == HomeState::Connected {
+                ui.ctx().request_repaint();
+                let count = 12;
+                for k in 0..count {
+                    let p = (k as f32 / count as f32 + time * 0.32).fract();
+                    let at = to_screen(quad(from, control, to, p));
+                    let alpha = 0.85 * (std::f32::consts::PI * p).sin();
+                    painter.circle_filled(at, 2.6, fade(palette.accent, alpha));
+                    painter.circle_filled(at, 4.5, fade(palette.accent, alpha * 0.25));
+                }
+            }
+        } else {
+            let alpha = if theme.dark { 0.78 } else { 0.7 };
+            painter.extend(Shape::dashed_line(
+                &points,
+                Stroke::new(2.0, fade(palette.accent, alpha)),
+                6.0,
+                7.0,
+            ));
+        }
+        if ctx.state == HomeState::Connected {
+            let end = to_screen(to);
+            for k in 0..2 {
+                let phase = ((time / 2.4) + k as f32 / 2.0).fract();
+                painter.circle_stroke(
+                    end,
+                    TARGET_RADIUS * 0.6 + phase * 30.0,
+                    Stroke::new(1.6, fade(palette.accent, 0.55 * (1.0 - phase))),
+                );
+            }
+        }
+    }
+
+    // «Вы здесь» dot.
+    let you = to_screen(from);
+    painter.circle_filled(you, 11.0, fade(palette.accent, 0.25));
+    painter.circle_filled(you, 6.5, panel);
+    painter.circle_filled(you, 4.2, palette.accent);
+
+    // Markers: target, on-screen clusters, edge arrows.
+    let inner = Rect::from_min_max(
+        Pos2::new(EDGE_INSET, EDGE_INSET),
+        Pos2::new(fw - EDGE_INSET, fh - EDGE_INSET),
+    );
+    let projected: Vec<(String, Vec2, usize)> = groups
+        .iter()
+        .filter_map(|(iso, list)| {
+            world
+                .countries
+                .get(iso)
+                .map(|p| (iso.clone(), vp.project(p.0, p.1), list.len()))
+        })
+        .collect();
+    let target_marker = projected
+        .iter()
+        .find(|(iso, _, _)| Some(iso.as_str()) == target_iso)
+        .cloned();
+    let target_on_screen = target_marker
+        .as_ref()
+        .filter(|(_, at, _)| edge_anchor(*at, inner).is_none())
+        .cloned();
+    let mut under_target: Vec<String> = Vec::new();
+    let mut free = Vec::new();
+    let mut off = Vec::new();
+    for (iso, at, count) in projected
+        .iter()
+        .filter(|(iso, _, _)| Some(iso.as_str()) != target_iso)
+    {
+        match edge_anchor(*at, inner) {
+            Some((anchor, angle)) => off.push(Marker {
+                at: anchor,
+                iso: iso.clone(),
+                weight: *count,
+                members: vec![iso.clone()],
+                angle,
+            }),
+            None => {
+                if target_on_screen
+                    .as_ref()
+                    .is_some_and(|(_, t, _)| (*t - *at).length() < MARKER_RADIUS + TARGET_RADIUS)
+                {
+                    under_target.push(iso.clone());
+                } else {
+                    free.push(Marker {
+                        at: *at,
+                        iso: iso.clone(),
+                        weight: *count,
+                        members: vec![iso.clone()],
+                        angle: 0.0,
+                    });
+                }
+            }
+        }
+    }
+    let mut clusters = cluster(free, MARKER_RADIUS);
+    let mut arrows = Vec::new();
+    for arrow in cluster(off, 16.0) {
+        if target_on_screen
+            .as_ref()
+            .is_some_and(|(_, t, _)| (*t - arrow.at).length() < TARGET_RADIUS + 18.0)
+        {
+            under_target.extend(arrow.members);
+        } else if let Some(hit) = clusters
+            .iter_mut()
+            .find(|c| (c.at - arrow.at).length() < MARKER_RADIUS + 18.0)
+        {
+            hit.members.extend(arrow.members);
+        } else {
+            arrows.push(arrow);
+        }
+    }
+
+    // Label «Вы здесь»: below, above, right or left — wherever no flag is.
+    let mut obstacles: Vec<(Vec2, f32)> = clusters.iter().map(|c| (c.at, MARKER_RADIUS)).collect();
+    if let Some((_, at, _)) = &target_marker {
+        obstacles.push((*at, TARGET_RADIUS));
+    }
+    obstacles.extend(arrows.iter().map(|a| (a.at, 16.0)));
+    let label_w = 84.0;
+    let candidates = [
+        Vec2::new(0.0, 26.0),
+        Vec2::new(0.0, -26.0),
+        Vec2::new(16.0 + label_w / 2.0, 0.0),
+        Vec2::new(-16.0 - label_w / 2.0, 0.0),
+    ];
+    let fits = |offset: &Vec2| {
+        let l = from + *offset;
+        if l.x - label_w / 2.0 < 4.0
+            || l.x + label_w / 2.0 > fw - 4.0
+            || l.y < 10.0
+            || l.y > fh - 10.0
+        {
+            return false;
+        }
+        obstacles.iter().all(|(o, r)| {
+            let nx = o.x.clamp(l.x - label_w / 2.0, l.x + label_w / 2.0);
+            let ny = o.y.clamp(l.y - 10.0, l.y + 10.0);
+            (*o - Vec2::new(nx, ny)).length() > r + 2.0
+        })
+    };
+    let label_at = from
+        + *candidates
+            .iter()
+            .find(|c| fits(c))
+            .unwrap_or(&candidates[0]);
+    if Rect::from_min_size(Pos2::ZERO, Vec2::new(fw, fh)).contains(from.to_pos2()) {
+        let text = layout(
+            ui,
+            &ctx.tr("Вы здесь", "You are here").to_uppercase(),
+            sans(10.0, 650),
+            palette.text_secondary,
+            0.6,
+            f32::INFINITY,
+        );
+        let pill =
+            Rect::from_center_size(to_screen(label_at), Vec2::new(text.size().x + 20.0, 23.0));
+        painter.rect_filled(pill, CornerRadius::same(12), fade(panel, 0.86));
+        painter.rect_stroke(
+            pill,
+            CornerRadius::same(12),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        let at = pill.center() - text.size() * 0.5;
+        painter.galley(at, text, palette.text_secondary);
+    }
+
+    let mut picked: Option<String> = None;
+    let flag_name = |iso: &str| -> String {
+        groups
+            .iter()
+            .find(|(code, _)| code == iso)
+            .and_then(|(_, list)| list.first())
+            .map(|row| row.name.clone())
+            .unwrap_or_else(|| iso.to_owned())
+    };
+    let shadow = Color32::from_black_alpha(if theme.dark { 70 } else { 36 });
+    let badge = |painter: &egui::Painter,
+                 center: Pos2,
+                 r: f32,
+                 text: String,
+                 fill: Color32,
+                 ink: Color32| {
+        let galley = painter.layout_no_wrap(text, sans(9.5, 700), ink);
+        let size = Vec2::new((galley.size().x + 8.0).max(18.0), 16.0);
+        let rect = Rect::from_min_size(
+            Pos2::new(center.x + r + 9.0 - size.x, center.y - r - 5.0),
+            size,
+        );
+        painter.rect_filled(rect.expand(1.5), CornerRadius::same(10), panel);
+        painter.rect_filled(rect, CornerRadius::same(8), fill);
+        painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
+    };
+    for marker in &clusters {
+        let center = to_screen(marker.at);
+        painter.circle_filled(center + Vec2::new(0.0, 4.0), 14.0, shadow);
+        painter.circle_filled(center, 15.0, panel);
+        round_flag(ui, center, 13.0, &flag_name(&marker.iso), panel);
+        let servers = groups
+            .iter()
+            .find(|(code, _)| *code == marker.iso)
+            .map_or(0, |(_, list)| list.len());
+        if marker.members.len() > 1 {
+            painter.circle_stroke(center, 20.0, Stroke::new(1.5, fade(palette.text, 0.38)));
+            badge(
+                &painter,
+                center,
+                15.0,
+                format!("+{}", marker.members.len() - 1),
+                palette.surface_strong,
+                palette.text,
+            );
+        } else if servers > 1 {
+            badge(
+                &painter,
+                center,
+                15.0,
+                servers.to_string(),
+                palette.surface_strong,
+                palette.text,
+            );
+        }
+        let hit = ui
+            .interact(
+                Rect::from_center_size(center, Vec2::splat(30.0)),
+                ui.scope_id().with(("home-map-flag", &marker.iso)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(country_name(&marker.iso, ctx.ru));
+        if hit.clicked() {
+            picked = Some(marker.iso.clone());
+        }
+    }
+    for arrow in &arrows {
+        let center = to_screen(arrow.at);
+        let dir = Vec2::angled(arrow.angle);
+        let tip = center + dir * 23.0;
+        let side = Vec2::new(-dir.y, dir.x);
+        painter.add(Shape::convex_polygon(
+            vec![
+                tip + dir * 4.0,
+                tip - dir * 3.0 + side * 4.0,
+                tip - dir * 3.0 - side * 4.0,
+            ],
+            palette.text_secondary,
+            Stroke::NONE,
+        ));
+        painter.circle_filled(center, 13.0, panel);
+        round_flag(ui, center, 11.0, &flag_name(&arrow.iso), panel);
+        if arrow.members.len() > 1 {
+            badge(
+                &painter,
+                center,
+                13.0,
+                format!("+{}", arrow.members.len() - 1),
+                palette.surface_strong,
+                palette.text,
+            );
+        }
+        let hit = ui
+            .interact(
+                Rect::from_center_size(center, Vec2::splat(26.0)),
+                ui.scope_id().with(("home-map-edge", &arrow.iso)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if hit.clicked() {
+            let mut points = vec![home];
+            points.extend(
+                arrow
+                    .members
+                    .iter()
+                    .filter_map(|iso| world.countries.get(iso).copied()),
+            );
+            next = Some(clamp_view(
+                fit_view(&points, fw, fh, ROUTE_MIN_SPAN),
+                fw,
+                fh,
+            ));
+        }
+    }
+    if let Some((iso, at, _)) = &target_marker {
+        let (center, _) = match edge_anchor(*at, inner) {
+            Some((anchor, angle)) => (to_screen(anchor), angle),
+            None => (to_screen(*at), 0.0),
+        };
+        for k in 0..4 {
+            painter.circle_filled(
+                center,
+                20.0 + 3.0 + k as f32 * 3.0,
+                fade(palette.accent, 0.05),
+            );
+        }
+        painter.circle_filled(center + Vec2::new(0.0, 4.0), 19.0, shadow);
+        painter.circle_filled(center, 22.5, palette.accent);
+        painter.circle_filled(center, 20.0, panel);
+        round_flag(ui, center, 18.0, &flag_name(iso), panel);
+        painter.circle_stroke(center, 21.25, Stroke::new(2.5, palette.accent));
+        if !under_target.is_empty() {
+            badge(
+                &painter,
+                center,
+                20.0,
+                format!("+{}", under_target.len()),
+                palette.accent,
+                palette.on_accent(),
+            );
+        }
+    }
+    if let Some(iso) = picked {
+        if let Some((_, list)) = groups.iter().find(|(code, _)| *code == iso) {
+            let already = list
+                .iter()
+                .any(|row| Some(row.id.as_str()) == target.map(|t| t.id.as_str()));
+            if !already && !ctx.busy() {
+                if let Some(best) = list
+                    .iter()
+                    .min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX))
+                {
+                    actions.push(Action::ConnectServer(best.id.clone()));
+                }
+            }
+        }
+    }
+
+    // Zoom tools.
+    let tools = [("+", 1.5_f32), ("−", 1.0 / 1.5)];
+    for (slot, (label, factor)) in tools.into_iter().enumerate() {
+        let rect = Rect::from_min_size(
+            Pos2::new(
+                frame.right() - 12.0 - 32.0,
+                frame.top() + 12.0 + slot as f32 * 38.0,
+            ),
+            Vec2::splat(32.0),
+        );
+        let hit = ui
+            .interact(
+                rect,
+                ui.scope_id().with(("home-map-zoom", slot)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(if slot == 0 {
+                ctx.tr("Приблизить", "Zoom in")
+            } else {
+                ctx.tr("Отдалить", "Zoom out")
+            });
+        let fill = if hit.hovered() {
+            palette.surface_strong
+        } else {
+            fade(panel, 0.88)
+        };
+        painter.rect_filled(rect, CornerRadius::same(10), fill);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        let text = layout(ui, label, sans(18.0, 400), palette.text, 0.0, f32::INFINITY);
+        painter.galley(rect.center() - text.size() * 0.5, text, palette.text);
+        if hit.clicked() {
+            next = Some(zoom_at(
+                next.unwrap_or(auto),
+                factor,
+                Vec2::new(fw / 2.0, fh / 2.0),
+            ));
+        }
+    }
+    if memory.manual.is_some() {
+        let rect = Rect::from_min_size(
+            Pos2::new(frame.right() - 44.0, frame.top() + 12.0 + 76.0),
+            Vec2::splat(32.0),
+        );
+        let hit = ui
+            .interact(rect, ui.scope_id().with("home-map-reset"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(ctx.tr("Показать маршрут", "Reset view"));
+        painter.rect_filled(rect, CornerRadius::same(10), fade(panel, 0.88));
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        icons::paint(
+            ui,
+            ICON_REFRESH,
+            Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
+            palette.text,
+        );
+        if hit.clicked() {
+            next = None;
+        }
+    }
+    memory.manual = next;
+    ui.data_mut(|data| data.insert_temp(memory_id, memory));
+
+    // Section border on top of the map (covers the clipped corners).
+    let outside = theme.palette.background;
+    for (corner, sign) in [
+        (section.left_top(), Vec2::new(1.0, 1.0)),
+        (section.right_top(), Vec2::new(-1.0, 1.0)),
+    ] {
+        // Re-paint the page background outside the 22 px rounded corners:
+        // a fan from the square corner to the arc (the region is concave).
+        let r = 22.0;
+        let c = corner + sign * r;
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(corner, outside);
+        for step in 0..=12 {
+            let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+            mesh.colored_vertex(
+                c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
+                outside,
+            );
+        }
+        for step in 0..12 {
+            mesh.add_triangle(0, step + 1, step + 2);
+        }
+        ui.painter().add(Shape::mesh(mesh));
+    }
+    ui.painter().rect_stroke(
+        section,
+        CornerRadius::same(22),
+        Stroke::new(1.0, palette.border),
+        StrokeKind::Inside,
+    );
+
+    map_dock(
+        ui,
+        ctx,
+        actions,
+        Rect::from_min_max(
+            Pos2::new(section.left() + 1.0, frame.bottom()),
+            section.max - Vec2::splat(1.0),
+        ),
+        target_iso,
+    );
+}
+
+/// `.home-map-dock`: flag, server name + details, status, connect action.
+fn map_dock(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect, target_iso: Option<&str>) {
+    let palette = &ctx.theme.palette;
+    hline(ui, ctx.theme, rect.left(), rect.right(), rect.top());
+    let mid = rect.top() + 1.0 + 12.0 + 22.0;
+    let flag_center = Pos2::new(rect.left() + 16.0 + 20.0, mid);
+    ui.painter()
+        .circle_filled(flag_center, 20.0, palette.surface_strong);
+    match target_iso {
+        Some(_) => round_flag(ui, flag_center, 20.0, &ctx.server_name(), palette.surface),
+        None => paint_globe(ui.painter(), flag_center, palette.text_secondary),
+    }
+    ui.painter()
+        .circle_stroke(flag_center, 19.5, Stroke::new(1.0, palette.border));
+
+    // Right side first: action button, status, optional ping.
+    let label = ctx.action_label();
+    let button = Rect::from_min_size(
+        Pos2::new(rect.right() - 14.0 - 170.0, mid - 22.0),
+        Vec2::new(170.0, 44.0),
+    );
+    let enabled = ctx.can_toggle();
+    let hit = ui
+        .interact(
+            button,
+            ui.scope_id().with("home-map-action"),
+            Sense::click(),
+        )
+        .on_hover_cursor(if enabled {
+            egui::CursorIcon::PointingHand
+        } else {
+            egui::CursorIcon::Default
+        });
+    let connected = ctx.state == HomeState::Connected;
+    let alpha = if enabled || ctx.busy() { 1.0 } else { 0.55 };
+    let (fill, ink, stroke) = if connected {
+        (palette.surface_strong, palette.text, palette.border)
+    } else {
+        (palette.accent, palette.on_accent(), palette.accent)
+    };
+    let fill = if hit.hovered() && enabled {
+        widgets::lerp_color(fill, palette.background, 0.06)
+    } else {
+        fill
+    };
+    ui.painter()
+        .rect_filled(button, CornerRadius::same(12), fade(fill, alpha));
+    ui.painter().rect_stroke(
+        button,
+        CornerRadius::same(12),
+        Stroke::new(1.0, fade(stroke, alpha)),
+        StrokeKind::Inside,
+    );
+    let text = layout(
+        ui,
+        label,
+        sans(13.0, 700),
+        fade(ink, alpha),
+        0.0,
+        f32::INFINITY,
+    );
+    let content = 20.0 + 7.0 + text.size().x;
+    let start = button.center().x - content * 0.5;
+    state_icon(
+        ui,
+        ctx,
+        Rect::from_min_size(Pos2::new(start, mid - 10.0), Vec2::splat(20.0)),
+        fade(ink, alpha),
+    );
+    put(ui, text, start + 27.0, mid - 9.425, 18.85);
+    if hit.clicked() && enabled {
+        ctx.toggle(actions);
+    }
+
+    let status = if connected {
+        format!("{} · {}", ctx.state_word(), ctx.session_label())
+    } else {
+        ctx.state_word().to_owned()
+    };
+    let status = layout(
+        ui,
+        &status,
+        sans(12.0, 400),
+        palette.text_secondary,
+        0.0,
+        f32::INFINITY,
+    );
+    let status_x = button.left() - 14.0 - status.size().x;
+    let dot = Pos2::new(status_x - 7.0 - 3.5, mid);
+    match ctx.state {
+        HomeState::Connected => {
+            ui.painter()
+                .circle_filled(dot, 6.5, fade(palette.accent, 0.22));
+            ui.painter().circle_filled(dot, 3.5, palette.accent);
+        }
+        HomeState::Connecting => {
+            let time = ui.input(|input| input.time) as f32;
+            ui.ctx().request_repaint();
+            let blink = 0.65 + 0.35 * (time * std::f32::consts::TAU).cos();
+            ui.painter()
+                .circle_filled(dot, 3.5, fade(palette.accent, blink));
+        }
+        HomeState::Idle => {
+            ui.painter()
+                .circle_filled(dot, 3.5, theme::border_strong(ctx.theme));
+        }
+    }
+    put(ui, status, status_x, mid - 8.7, 17.4);
+    let mut copy_right = dot.x - 3.5 - 14.0;
+    if let Some(ping) = ctx.ping_label() {
+        let text = layout(
+            ui,
+            &ping,
+            sans(12.0, 400),
+            palette.text_secondary,
+            0.0,
+            f32::INFINITY,
+        );
+        let x = copy_right - text.size().x;
+        put(ui, text, x, mid - 8.7, 17.4);
+        icon(
+            ui,
+            ICON_PULSE,
+            x - 5.0 - 13.0,
+            mid - 6.5,
+            13.0,
+            palette.text_secondary,
+        );
+        copy_right = x - 5.0 - 13.0 - 14.0;
+    }
+
+    let copy_x = flag_center.x + 20.0 + 14.0;
+    let copy_width = (copy_right - copy_x).max(40.0);
+    let name = ctx.server_name();
+    put(
+        ui,
+        layout(ui, &name, sans(15.0, 650), palette.text, 0.0, copy_width),
+        copy_x,
+        mid - 20.0,
+        21.75,
+    );
+    let country = target_iso
+        .map(|iso| country_name(iso, ctx.ru))
+        .filter(|country| !name.to_lowercase().contains(&country.to_lowercase()));
+    let protocol = ctx.server_protocol();
+    let details: Vec<String> = country
+        .into_iter()
+        .chain((!protocol.is_empty()).then_some(protocol))
+        .collect();
+    let details = if details.is_empty() {
+        ctx.tr("Выбранный сервер", "Selected server").to_owned()
+    } else {
+        details.join(" · ")
+    };
+    put(
+        ui,
+        layout(
+            ui,
+            &details,
+            sans(11.5, 400),
+            palette.text_secondary,
+            0.0,
+            copy_width,
+        ),
+        copy_x,
+        mid + 3.75,
+        16.675,
+    );
+}
+
+// ── Seasonal hint (unchanged from the previous Home) ─────────────────────────
 
 fn hint_banner(app: &mut AppView, actions: &mut Vec<Action>, ui: &mut Ui) {
     let theme = app.theme.clone();
+    ui.spacing_mut().item_spacing.y = 8.0;
     widgets::card_tinted(ui, &theme, theme.palette.accent, |ui| {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(
-                    RichText::new(app.lang.tr("Новогоднее оформление", "New Year theme"))
+                    egui::RichText::new(app.lang.tr("Новогоднее оформление", "New Year theme"))
                         .size(14.5)
                         .strong()
                         .color(theme.palette.text),
                 );
                 ui.label(
-                    RichText::new(app.lang.tr(
+                    egui::RichText::new(app.lang.tr(
                         "До 15 января можно включить снег, гирлянды и зимнюю палитру.",
                         "Until January 15 you can turn on snow, garlands and a winter palette.",
                     ))
@@ -133,587 +2720,65 @@ fn hint_banner(app: &mut AppView, actions: &mut Vec<Action>, ui: &mut Ui) {
                     .color(theme.palette.text_secondary),
                 );
             });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::primary_button(ui, &theme, app.lang.tr("Включить", "Enable"), true)
                     .clicked()
                 {
                     actions.push(Action::PatchPreferences(PrefsPatch::Seasonal(true)));
                 }
-                if widgets::secondary_button(ui, &theme, app.lang.tr("Позже", "Later")).clicked() {
+                if widgets::secondary_button(ui, &theme, app.lang.tr("Позже", "Later")).clicked()
+                {
                     actions.push(Action::DismissHint);
                 }
             });
         });
     });
+    ui.spacing_mut().item_spacing.y = 0.0;
 }
 
-fn map_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
-    let theme = app.theme.clone();
-    let height = 380.0;
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same(20), theme.palette.surface_strong);
-    painter.rect_stroke(
-        rect,
-        CornerRadius::same(20),
-        Stroke::new(1.0, theme.palette.border),
-        egui::StrokeKind::Inside,
-    );
-    let map = rect.shrink2(Vec2::new(6.0, 6.0));
-    painter.rect_filled(
-        map,
-        CornerRadius::same(16),
-        theme.palette.control.gamma_multiply(if theme.dark { 0.35 } else { 0.55 }),
-    );
-
-    let dot = theme.palette.text.gamma_multiply(if theme.dark { 0.20 } else { 0.16 });
-    for (x, y) in map_points() {
-        let position = egui::pos2(
-            map.left() + map.width() * x,
-            map.top() + map.height() * y,
-        );
-        painter.circle_filled(position, 0.95, dot);
-    }
-
-    markers(ui, app, map);
-
-    let panel_width = (map.width() * 0.38).clamp(300.0, 340.0);
-    let panel = egui::Rect::from_min_size(
-        egui::pos2(map.left() + 18.0, map.bottom() - 16.0 - 150.0),
-        Vec2::new(panel_width, 150.0),
-    );
-    ui.painter()
-        .rect_filled(panel, CornerRadius::same(18), theme.palette.surface_strong);
-    ui.painter().rect_stroke(
-        panel,
-        CornerRadius::same(18),
-        Stroke::new(1.0, theme.palette.border),
-        egui::StrokeKind::Inside,
-    );
-    // `new_child` keeps the page cursor below the card; `scope_builder` would
-    // rewind it to the panel bottom and overlap the next section.
-    let mut panel_ui = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(panel.shrink(16.0))
-            .layout(Layout::top_down(Align::Min)),
-    );
-    {
-        let ui = &mut panel_ui;
-        {
-            ui.horizontal(|ui| {
-                let (icon, _) = ui.allocate_exact_size(Vec2::splat(38.0), egui::Sense::hover());
-                ui.painter()
-                    .circle_filled(icon.center(), 19.0, theme.palette.control);
-                paint_globe(ui.painter(), icon.center(), theme.palette.text_secondary);
-                ui.add_space(10.0);
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new(app.lang.tr("Выбранный сервер", "Selected server"))
-                            .size(10.5)
-                            .color(theme.palette.text_secondary),
-                    );
-                    let name = app
-                        .status
-                        .server_name
-                        .clone()
-                        .or_else(|| app.active_server().map(|row| row.name.clone()))
-                        .unwrap_or_else(|| {
-                            app.lang
-                                .tr("Сервер не выбран", "No server selected")
-                                .to_owned()
-                        });
-                    ui.label(
-                        RichText::new(&name)
-                            .size(16.0)
-                            .color(theme.palette.text)
-                            .family(display_family()),
-                    );
-                });
-            });
-            ui.add_space(8.0);
-            let color = state_color(&theme, app.status.state);
-            ui.horizontal(|ui| {
-                widgets::dot(ui, color);
-                ui.label(
-                    RichText::new(app.status.state_label(app.lang))
-                        .size(12.0)
-                        .color(theme.palette.text_secondary),
-                );
-            });
-            ui.add_space(10.0);
-            connect_button(ui, app, actions, 42.0);
-        }
-    }
-}
-
-fn markers(ui: &mut Ui, app: &AppView, map: egui::Rect) {
-    let theme = &app.theme;
-    let center = egui::pos2(
-        map.left() + map.width() * 0.535,
-        map.top() + map.height() * 0.34,
-    );
-    let offsets: [(f32, f32); 6] = [
-        (-24.0, -16.0),
-        (-4.0, -34.0),
-        (18.0, -20.0),
-        (-32.0, 10.0),
-        (4.0, 8.0),
-        (26.0, 4.0),
-    ];
-    let rows: Vec<&ServerRow> = app.servers.iter().take(6).collect();
-    for (index, (dx, dy)) in offsets.iter().enumerate() {
-        let at = center + Vec2::new(*dx, *dy);
-        ui.painter()
-            .circle_filled(at, 13.0, Color32::from_rgb(238, 240, 246));
-        ui.painter().circle_stroke(
-            at,
-            13.0,
-            Stroke::new(1.0, Color32::from_black_alpha(40)),
-        );
-        let rect = egui::Rect::from_center_size(at, Vec2::new(17.0, 11.0));
-        let name = rows
-            .get(index)
-            .map(|row| row.name.as_str())
-            .unwrap_or("RU");
-        flags::paint(ui, rect, name);
-        if index < rows.len() {
-            if let Some(row) = rows.get(index) {
-                if app.status.server_name.as_deref() == Some(row.name.as_str()) {
-                    ui.painter()
-                        .circle_stroke(at, 15.5, Stroke::new(1.6, theme.palette.green));
-                }
-            }
-        }
-    }
-    let pill = egui::Rect::from_center_size(
-        center + Vec2::new(64.0, 44.0),
-        Vec2::new(74.0, 24.0),
-    );
-    ui.painter()
-        .rect_filled(pill, CornerRadius::same(12), theme.palette.control);
-    ui.painter().rect_stroke(
-        pill,
-        CornerRadius::same(12),
-        Stroke::new(1.0, theme.palette.border),
-        egui::StrokeKind::Inside,
-    );
-    ui.painter().text(
-        pill.center(),
-        Align2::CENTER_CENTER,
-        app.lang.tr("Вы здесь", "You are here"),
-        egui::FontId::new(10.5, egui::FontFamily::Proportional),
-        theme.palette.text_secondary,
-    );
-}
-
-fn connect_button(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, height: f32) {
-    let theme = &app.theme;
-    let connecting = app.status.state == ConnState::Connecting;
-    let connected = app.status.state == ConnState::Connected;
-    let has_server = !app.servers.is_empty();
-    let has_target = app.status.server_name.is_some() || app.active_server().is_some();
-    let label = if connecting {
-        app.lang.tr("Подключение…", "Connecting…")
-    } else if connected {
-        app.lang.tr("Отключиться", "Disconnect")
-    } else if has_server {
-        app.lang.tr("Подключиться", "Connect")
-    } else {
-        app.lang.tr("Добавить подписку", "Add subscription")
-    };
-    let fill = if connecting {
-        theme.palette.control
-    } else if connected {
-        Color32::from_rgb(236, 236, 240)
-    } else if has_server {
-        Color32::WHITE
-    } else {
-        theme.palette.control
-    };
-    let ink = if connected || has_server {
-        Color32::from_rgb(12, 14, 20)
-    } else {
-        theme.palette.text
-    };
-    let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
-    let response = response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(label);
-    let painter = ui.painter();
-    let hovered = response.hovered() && !connecting;
-    let fill = if hovered {
-        fill.gamma_multiply(0.94)
-    } else {
-        fill
-    };
-    painter.rect_filled(rect, CornerRadius::same(13), fill);
-    painter.rect_stroke(
-        rect,
-        CornerRadius::same(13),
-        Stroke::new(
-            1.0,
-            if has_server {
-                Color32::TRANSPARENT
-            } else {
-                theme.palette.border
-            },
-        ),
-        egui::StrokeKind::Inside,
-    );
-    let font = egui::FontId::new(14.5, egui::FontFamily::Proportional);
-    let galley = painter.layout_no_wrap(label.to_owned(), font, ink);
-    let show_icon = has_server;
-    let icon_gap = if show_icon { 24.0 } else { 0.0 };
-    let total = galley.size().x + icon_gap;
-    let start = rect.center().x - total * 0.5;
-    if show_icon {
-        widgets::paint_glyph(
-            painter,
-            egui::pos2(start + 7.0, rect.center().y),
-            Glyph::Power,
-            ink,
-        );
-    }
-    painter.galley(
-        egui::pos2(start + icon_gap, rect.center().y - galley.size().y * 0.5),
-        galley,
-        ink,
-    );
-    if !connecting && response.clicked() {
-        if !has_server {
-            actions.push(Action::Navigate(Screen::Profiles));
-        } else if !connected && !has_target {
-            actions.push(Action::Navigate(Screen::Servers));
-        } else {
-            actions.push(Action::ToggleConnection);
-        }
-    }
-}
-
-fn connection_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
-    let theme = &app.theme;
-    widgets::card(ui, theme, |ui| {
-        let color = state_color(theme, app.status.state);
-        ui.horizontal(|ui| {
-            widgets::dot(ui, color);
-            ui.label(
-                RichText::new(mode_label(app).to_uppercase())
-                    .size(10.0)
-                    .strong()
-                    .color(theme.palette.text_secondary)
-                    .family(display_family()),
-            );
-        });
-        ui.add_space(10.0);
-        ui.label(
-            RichText::new(app.status.state_label(app.lang))
-                .size(28.0)
-                .color(theme.palette.text)
-                .family(display_family()),
-        );
-        ui.add_space(2.0);
-        let (hint, hint_color) = if let Some(error) = &app.status.error {
-            (error.as_str(), theme.palette.red)
-        } else if app.status.state == ConnState::Connected {
-            (
-                app.lang
-                    .tr("Трафик идёт через Nimbo", "Traffic is flowing through Nimbo"),
-                theme.palette.text_secondary,
-            )
-        } else {
-            (
-                app.lang.tr("Нажмите для подключения", "Tap to connect"),
-                theme.palette.text_secondary,
-            )
-        };
-        ui.label(RichText::new(hint).size(12.5).color(hint_color));
-        ui.add_space(14.0);
-        widgets::divider(ui, theme);
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            let (icon, _) = ui.allocate_exact_size(Vec2::splat(30.0), egui::Sense::hover());
-            ui.painter()
-                .circle_filled(icon.center(), 15.0, theme.palette.control);
-            paint_globe(ui.painter(), icon.center(), theme.palette.text_secondary);
-            ui.add_space(8.0);
-            let name = app
-                .status
-                .server_name
-                .clone()
-                .or_else(|| app.active_server().map(|row| row.name.clone()))
-                .unwrap_or_else(|| app.lang.tr("Сервер не выбран", "No server selected").into());
-            ui.label(
-                RichText::new(name)
-                    .size(12.5)
-                    .color(theme.palette.text),
-            );
-            if let Some(sub) = app.active_subscription() {
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new(&sub.name)
-                        .size(11.5)
-                        .color(theme.palette.text_secondary),
-                );
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::ghost_icon_button(
-                    ui,
-                    theme,
-                    Glyph::ChevronRight,
-                    app.lang.tr("Выбрать сервер", "Choose a server"),
-                )
-                .clicked()
-                {
-                    actions.push(Action::Navigate(Screen::Servers));
-                }
-            });
-        });
-        ui.add_space(12.0);
-        connect_button(ui, app, actions, 42.0);
-    });
-}
-
-fn subscriptions_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
-    let theme = &app.theme;
-    if app.subscriptions.is_empty() {
-        widgets::card(ui, theme, |ui| {
-            widgets::empty_state(
-                ui,
-                theme,
-                app.lang.tr("Подписок пока нет", "No subscriptions yet"),
-                app.lang.tr(
-                    "Добавьте ссылку, чтобы получить список серверов.",
-                    "Add a link to get your server list.",
-                ),
-            );
-            ui.vertical_centered(|ui| {
-                if widgets::primary_button(
-                    ui,
-                    theme,
-                    app.lang.tr("Добавить подписку", "Add subscription"),
-                    true,
-                )
-                .clicked()
-                {
-                    actions.push(Action::Navigate(Screen::Profiles));
-                }
-            });
-        });
-        return;
-    }
-    let subs = app.subscriptions.clone();
-    for row in subs.iter().take(2) {
-        subscription_card(ui, app, actions, row);
-        ui.add_space(10.0);
-    }
-}
-
-fn subscription_card(
-    ui: &mut Ui,
-    app: &AppView,
-    actions: &mut Vec<Action>,
-    row: &SubscriptionRow,
-) {
-    let theme = &app.theme;
-    let lang = app.lang;
-    egui::Frame::new()
-        .fill(theme.palette.surface_strong)
-        .stroke(Stroke::new(1.0, theme.palette.border))
-        .corner_radius(CornerRadius::same(16))
-        .inner_margin(egui::Margin::same(16))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let (icon, _) = ui.allocate_exact_size(Vec2::splat(40.0), egui::Sense::hover());
-                ui.painter()
-                    .rect_filled(icon, CornerRadius::same(11), theme.palette.control);
-                paint_shield(ui.painter(), icon.center(), theme.palette.text);
-                ui.add_space(10.0);
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new(&row.name)
-                            .size(17.0)
-                            .strong()
-                            .color(theme.palette.text)
-                            .family(display_family()),
-                    );
-                    ui.label(
-                        RichText::new(lang.count(
-                            row.servers,
-                            ["сервер", "сервера", "серверов"],
-                            "server",
-                            "servers",
-                        ))
-                        .size(11.5)
-                        .color(theme.palette.text_secondary),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::ghost_icon_button(
-                        ui,
-                        theme,
-                        Glyph::ChevronRight,
-                        lang.tr("Открыть", "Open"),
-                    )
-                    .clicked()
-                    {
-                        actions.push(Action::Navigate(Screen::Profiles));
-                    }
-                    ui.add_space(2.0);
-                    if widgets::ghost_icon_button(
-                        ui,
-                        theme,
-                        Glyph::Refresh,
-                        lang.tr("Обновить", "Refresh"),
-                    )
-                    .clicked()
-                    {
-                        actions.push(Action::RefreshSub(row.url.clone()));
-                    }
-                });
-            });
-            ui.add_space(10.0);
-            widgets::divider(ui, theme);
-            ui.add_space(8.0);
-            if let Some(used) = row.used_bytes {
-                if let Some(total) = row.total_bytes.filter(|total| *total > 0) {
-                    let fraction = (used as f32 / total as f32).clamp(0.0, 1.0);
-                    ui.add(
-                        egui::ProgressBar::new(fraction)
-                            .desired_width(ui.available_width())
-                            .desired_height(5.0)
-                            .fill(theme.palette.accent)
-                            .corner_radius(3),
-                    );
-                    ui.add_space(5.0);
-                    widgets::muted(
-                        ui,
-                        theme,
-                        &format!(
-                            "{} {} {} {}",
-                            lang.tr("Использовано", "Used"),
-                            format::bytes(used),
-                            lang.tr("из", "of"),
-                            format::bytes(total)
-                        ),
-                    );
-                }
-            }
-            if let Some(expire) = row.expire {
-                if expire > 0 {
-                    ui.add_space(4.0);
-                    widgets::muted(
-                        ui,
-                        theme,
-                        &format!(
-                            "{}: {}",
-                            lang.tr("Действует до", "Valid until"),
-                            format::epoch_date(expire * 1000)
-                        ),
-                    );
-                }
-            }
-        });
-}
-
-fn state_color(theme: &crate::theme::Theme, state: ConnState) -> Color32 {
-    match state {
-        ConnState::Connected => theme.palette.green,
-        ConnState::Connecting => theme.palette.amber,
-        ConnState::Error => theme.palette.red,
-        ConnState::Disconnected => theme.palette.text_secondary,
-    }
-}
-
-fn mode_label(app: &AppView) -> &'static str {
-    match app.status.mode {
-        nimbo_desktop_core::state::ConnectionMode::SystemProxy => {
-            app.lang.tr("Прокси", "Proxy")
-        }
-        nimbo_desktop_core::state::ConnectionMode::Tun => "TUN",
-        nimbo_desktop_core::state::ConnectionMode::Both => "TUN + PROXY",
-    }
-}
-
-fn paint_globe(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
+fn paint_globe(painter: &egui::Painter, center: Pos2, color: Color32) {
     let stroke = Stroke::new(1.4, color);
     painter.circle_stroke(center, 7.5, stroke);
     painter.line_segment(
-        [
-            egui::pos2(center.x - 7.5, center.y),
-            egui::pos2(center.x + 7.5, center.y),
-        ],
+        [center - Vec2::new(7.5, 0.0), center + Vec2::new(7.5, 0.0)],
         stroke,
     );
-    painter.line_segment(
-        [
-            egui::pos2(center.x, center.y - 7.5),
-            egui::pos2(center.x, center.y + 7.5),
-        ],
-        stroke,
-    );
-    for offset in [-3.6_f32, 3.6] {
-        let half = (7.5_f32.powi(2) - offset.powi(2)).sqrt();
-        painter.line_segment(
-            [
-                egui::pos2(center.x - half, center.y + offset),
-                egui::pos2(center.x + half, center.y + offset),
-            ],
-            stroke,
-        );
+    painter.add(Shape::ellipse_stroke(center, Vec2::new(3.4, 7.5), stroke));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bytes_match_react_format_bytes() {
+        assert_eq!(format_bytes(161_600_000_000.0), "151 GB");
+        assert_eq!(format_bytes(200_000_000_000.0), "186 GB");
+        assert_eq!(format_bytes(1536.0), "1.50 KB");
+        assert_eq!(format_bytes(12.5), "12.5 B");
     }
-}
 
-fn paint_shield(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-    let stroke = Stroke::new(1.5, color);
-    painter.add(egui::Shape::closed_line(
-        vec![
-            center + Vec2::new(0.0, -7.5),
-            center + Vec2::new(6.5, -4.5),
-            center + Vec2::new(5.5, 2.0),
-            center + Vec2::new(0.0, 7.5),
-            center + Vec2::new(-5.5, 2.0),
-            center + Vec2::new(-6.5, -4.5),
-        ],
-        stroke,
-    ));
-    painter.circle_filled(center + Vec2::new(0.0, -1.0), 1.5, color);
-}
+    #[test]
+    fn civil_dates_are_gregorian() {
+        assert_eq!(civil_date(1_796_000_000_000), (2026, 11, 30));
+        assert_eq!(civil_date(0), (1970, 1, 1));
+        assert_eq!(civil_date(951_782_400_000), (2000, 2, 29));
+    }
 
-/// Land cells of the dotted world map, normalised to the 0..1 rectangle.
-fn map_points() -> &'static [(f32, f32)] {
-    static POINTS: OnceLock<Vec<(f32, f32)>> = OnceLock::new();
-    POINTS.get_or_init(|| {
-        let Ok(json) = serde_json::from_str::<serde_json::Value>(MAP_JSON) else {
-            return Vec::new();
-        };
-        let Some(rows) = json.get("land").and_then(|value| value.as_array()) else {
-            return Vec::new();
-        };
-        let mut points = Vec::new();
-        for (row, line) in rows.iter().enumerate() {
-            let Some(line) = line.as_str() else { continue };
-            if row % 2 == 1 {
-                continue;
-            }
-            for (index, ch) in line.chars().enumerate() {
-                let Some(value) = ch.to_digit(16) else { continue };
-                for bit in 0..4 {
-                    if value & (1 << (3 - bit)) == 0 {
-                        continue;
-                    }
-                    let col = index * 4 + bit;
-                    if col % 2 == 1 {
-                        continue;
-                    }
-                    points.push((
-                        (col as f32 + 0.5) / 360.0,
-                        (row as f32 + 0.5) / 136.0,
-                    ));
-                }
-            }
+    #[test]
+    fn route_view_fits_both_ends() {
+        let view = clamp_view(
+            fit_view(&[(53.2, 50.15), (52.37, 4.9)], 958.0, 470.0, 36.8),
+            958.0,
+            470.0,
+        );
+        let vp = view.viewport(958.0, 470.0);
+        for (lat, lon) in [(53.2, 50.15), (52.37, 4.9)] {
+            let p = vp.project(lat, lon);
+            assert!(
+                p.x > 0.0 && p.x < 958.0 && p.y > 0.0 && p.y < 470.0,
+                "{p:?}"
+            );
         }
-        points
-    })
+    }
 }

@@ -111,7 +111,7 @@ def main():
                     path = root / notice["path"]
                     assert hashlib.sha256(path.read_bytes()).hexdigest() == notice["sha256"]
                     mihomo_files.append(path)
-        for name in ("nimbo-ui", "nimbo-svc"):
+        for name in ("nimbo-desktop", "nimbo-svc"):
             parts.append((name, (ROOT / f"target/{target}/release/{name}{suffix}").read_bytes()))
         with installer.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as compiled:
             assert machine(compiled, windows) == expected_machine, "Wrong installer architecture"
@@ -125,6 +125,9 @@ def main():
             if windows:
                 for filename in ("geoip.dat", "geosite.dat"):
                     assert compiled.find((ROOT / "target/xray" / target / filename).read_bytes()) >= 0, f"Missing Xray data: {filename}"
+            dist_index = ROOT / "apps/ui/dist/index.html"
+            if dist_index.is_file():
+                assert compiled.find(dist_index.read_bytes()) < 0, "Installer embeds the React apps/ui/dist payload"
         print(f"{platform}: installer contains matching application, helper and AWG 3.1 payloads")
 
 

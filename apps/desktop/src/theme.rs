@@ -101,7 +101,11 @@ pub fn resolve(options: ThemeOptions) -> Theme {
         };
     }
 
-    let mut palette = if dark { dark_palette() } else { light_palette() };
+    let mut palette = if dark {
+        dark_palette()
+    } else {
+        light_palette()
+    };
     if black {
         palette.background = Color32::BLACK;
         palette.background_deep = Color32::BLACK;
@@ -136,19 +140,20 @@ pub fn resolve(options: ThemeOptions) -> Theme {
     }
 }
 
+/// Signal style tokens of the React shell (`apps/ui`, `--color-*` with ui_style=signal).
 pub fn dark_palette() -> Palette {
     Palette {
-        background: Color32::from_rgb(11, 13, 18),
-        background_deep: Color32::from_rgb(7, 8, 12),
-        surface: Color32::from_rgb(18, 21, 28),
-        surface_strong: Color32::from_rgb(24, 28, 37),
-        control: Color32::from_rgb(31, 35, 46),
-        soft: Color32::from_rgb(39, 44, 57),
-        border: Color32::from_rgb(52, 58, 74),
-        text: Color32::from_rgb(240, 243, 249),
-        text_secondary: Color32::from_rgb(160, 168, 184),
-        accent: Color32::from_rgb(117, 167, 255),
-        accent_ice: Color32::from_rgb(156, 208, 255),
+        background: Color32::from_rgb(0x12, 0x12, 0x12),
+        background_deep: Color32::from_rgb(0x12, 0x12, 0x12),
+        surface: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+        surface_strong: Color32::from_rgb(0x26, 0x26, 0x26),
+        control: Color32::from_rgb(0x26, 0x26, 0x26),
+        soft: Color32::from_rgb(0x2e, 0x2e, 0x2e),
+        border: Color32::from_rgb(0x30, 0x30, 0x30),
+        text: Color32::from_rgb(0xf1, 0xf1, 0xf1),
+        text_secondary: Color32::from_rgb(0xa0, 0xa0, 0xa0),
+        accent: SIGNAL_ACCENT_DARK,
+        accent_ice: Color32::from_rgb(0xe3, 0xe1, 0xef),
         green: Color32::from_rgb(108, 224, 166),
         amber: Color32::from_rgb(244, 206, 122),
         red: Color32::from_rgb(255, 157, 163),
@@ -157,22 +162,37 @@ pub fn dark_palette() -> Palette {
 
 pub fn light_palette() -> Palette {
     Palette {
-        background: Color32::from_rgb(243, 246, 251),
-        background_deep: Color32::from_rgb(232, 237, 246),
-        surface: Color32::from_rgb(255, 255, 255),
-        surface_strong: Color32::from_rgb(248, 250, 254),
-        control: Color32::from_rgb(237, 241, 248),
-        soft: Color32::from_rgb(226, 232, 243),
-        border: Color32::from_rgb(203, 212, 228),
-        text: Color32::from_rgb(18, 24, 38),
-        text_secondary: Color32::from_rgb(84, 96, 118),
-        accent: Color32::from_rgb(49, 106, 214),
-        accent_ice: Color32::from_rgb(11, 108, 132),
+        background: Color32::from_rgb(0xf5, 0xf4, 0xf1),
+        background_deep: Color32::from_rgb(0xf5, 0xf4, 0xf1),
+        surface: Color32::from_rgb(0xff, 0xff, 0xff),
+        surface_strong: Color32::from_rgb(0xef, 0xef, 0xec),
+        control: Color32::from_rgb(0xef, 0xef, 0xec),
+        soft: Color32::from_rgb(0xe6, 0xe6, 0xe2),
+        border: Color32::from_rgb(0xde, 0xde, 0xdb),
+        text: Color32::from_rgb(0x20, 0x20, 0x20),
+        text_secondary: Color32::from_rgb(0x67, 0x67, 0x67),
+        accent: SIGNAL_ACCENT_LIGHT,
+        accent_ice: Color32::from_rgb(0x67, 0x67, 0x67),
         green: Color32::from_rgb(23, 107, 71),
         amber: Color32::from_rgb(122, 82, 0),
         red: Color32::from_rgb(179, 38, 30),
     }
 }
+
+/// `--color-border-strong` of the Signal style.
+pub fn border_strong(theme: &Theme) -> Color32 {
+    if theme.dark {
+        Color32::from_rgb(0x45, 0x45, 0x45)
+    } else {
+        Color32::from_rgb(0xb9, 0xb9, 0xb5)
+    }
+}
+
+/// React keeps the Signal accent until the user picks a colour of their own.
+pub const SIGNAL_ACCENT_DARK: Color32 = Color32::from_rgb(0xe8, 0xe8, 0xe8);
+pub const SIGNAL_ACCENT_LIGHT: Color32 = Color32::from_rgb(0x20, 0x20, 0x20);
+/// `DEFAULT_ACCENT_COLOR` of the React shell: an untouched preset.
+pub const DEFAULT_ACCENT_HEX: &str = "#75a7ff";
 
 pub fn apply(ctx: &egui::Context, theme: &Theme) {
     let palette = &theme.palette;
@@ -224,66 +244,171 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
     style.spacing.interact_size.y = 36.0;
     style.text_styles = [
-        (egui::TextStyle::Heading, egui::FontId::new(25.0, display_family())),
-        (egui::TextStyle::Body, egui::FontId::new(14.5, egui::FontFamily::Proportional)),
-        (egui::TextStyle::Button, egui::FontId::new(14.5, egui::FontFamily::Proportional)),
-        (egui::TextStyle::Small, egui::FontId::new(12.5, egui::FontFamily::Proportional)),
-        (egui::TextStyle::Monospace, egui::FontId::new(13.0, egui::FontFamily::Monospace)),
+        (
+            egui::TextStyle::Heading,
+            egui::FontId::new(28.0, display_family()),
+        ),
+        (
+            egui::TextStyle::Body,
+            egui::FontId::new(13.0, egui::FontFamily::Proportional),
+        ),
+        (egui::TextStyle::Button, egui::FontId::new(13.0, golos(500))),
+        (
+            egui::TextStyle::Small,
+            egui::FontId::new(12.0, egui::FontFamily::Proportional),
+        ),
+        (
+            egui::TextStyle::Monospace,
+            egui::FontId::new(12.0, egui::FontFamily::Monospace),
+        ),
     ]
     .into();
     ctx.set_style_of(kind, style);
 }
 
 pub fn display_family() -> egui::FontFamily {
-    egui::FontFamily::Name("display".into())
+    manrope(700)
+}
+
+const GOLOS: [(u16, &[u8]); 4] = [
+    (400, include_bytes!("../../ui/src/assets/fonts/font-1.ttf")),
+    (500, include_bytes!("../../ui/src/assets/fonts/font-2.ttf")),
+    (600, include_bytes!("../../ui/src/assets/fonts/font-3.ttf")),
+    (700, include_bytes!("../../ui/src/assets/fonts/font-4.ttf")),
+];
+const MANROPE: [(u16, &[u8]); 5] = [
+    (400, include_bytes!("../../ui/src/assets/fonts/font-5.ttf")),
+    (500, include_bytes!("../../ui/src/assets/fonts/font-6.ttf")),
+    (600, include_bytes!("../../ui/src/assets/fonts/font-7.ttf")),
+    (700, include_bytes!("../../ui/src/assets/fonts/font-8.ttf")),
+    (800, include_bytes!("../../ui/src/assets/fonts/font-9.ttf")),
+];
+
+/// CSS font matching (as the React shell gets it from the browser): for a
+/// requested weight above 500 take the nearest heavier face, otherwise the
+/// nearest lighter one; fall back to the other direction.
+fn css_weight(available: &[u16], wanted: u16) -> u16 {
+    let heavier = available.iter().copied().filter(|w| *w >= wanted).min();
+    let lighter = available.iter().copied().filter(|w| *w <= wanted).max();
+    if wanted > 500 {
+        heavier.or(lighter).unwrap_or(400)
+    } else {
+        lighter.or(heavier).unwrap_or(400)
+    }
+}
+
+/// `"Golos Text"` at a CSS weight (`--font-sans` of the React shell).
+pub fn golos(weight: u16) -> egui::FontFamily {
+    let w = css_weight(&GOLOS.map(|(w, _)| w), weight);
+    egui::FontFamily::Name(format!("golos-{w}").into())
+}
+
+/// `Manrope` at a CSS weight (headings, brand, big numbers in the React shell).
+pub fn manrope(weight: u16) -> egui::FontFamily {
+    let w = css_weight(&MANROPE.map(|(w, _)| w), weight);
+    egui::FontFamily::Name(format!("manrope-{w}").into())
+}
+
+/// Golos Text at `size` px and CSS `weight`.
+pub fn sans(size: f32, weight: u16) -> egui::FontId {
+    egui::FontId::new(size, golos(weight))
+}
+
+/// Manrope at `size` px and CSS `weight`.
+pub fn display(size: f32, weight: u16) -> egui::FontId {
+    egui::FontId::new(size, manrope(weight))
 }
 
 pub fn install_fonts(ctx: &egui::Context) {
+    // SVG icons (crate::icons) are decoded by the egui_extras loaders.
+    egui_extras::install_image_loaders(ctx);
     let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        "golos".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../ui/src/assets/fonts/font-2.ttf"
-        ))
-        .into(),
-    );
-    fonts.font_data.insert(
-        "golos-regular".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../ui/src/assets/fonts/font-1.ttf"
-        ))
-        .into(),
-    );
-    fonts.font_data.insert(
-        "manrope".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../ui/src/assets/fonts/font-8.ttf"
-        ))
-        .into(),
-    );
-    fonts.font_data.insert(
-        "manrope-heavy".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../ui/src/assets/fonts/font-9.ttf"
-        ))
-        .into(),
-    );
+    let fallbacks = fonts
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    for (prefix, faces) in [("golos", &GOLOS[..]), ("manrope", &MANROPE[..])] {
+        for (weight, bytes) in faces {
+            let name = format!("{prefix}-{weight}");
+            fonts
+                .font_data
+                .insert(name.clone(), egui::FontData::from_static(bytes).into());
+            // Emoji/symbol fallbacks of egui stay behind the face, like the browser's.
+            let mut chain = vec![name.clone()];
+            chain.extend(fallbacks.iter().cloned());
+            fonts
+                .families
+                .insert(egui::FontFamily::Name(name.into()), chain);
+        }
+    }
     fonts
         .families
         .entry(egui::FontFamily::Proportional)
         .or_default()
-        .insert(0, "golos-regular".into());
-    fonts
-        .families
-        .entry(egui::FontFamily::Name("display".into()))
-        .or_default()
-        .insert(0, "manrope-heavy".into());
-    fonts
-        .families
-        .entry(egui::FontFamily::Name("display-medium".into()))
-        .or_default()
-        .insert(0, "manrope".into());
+        .insert(0, "golos-400".into());
+    // Older call sites: "display" = Manrope 700, "display-medium" = Manrope 500.
+    for (alias, face) in [
+        ("display", "manrope-700"),
+        ("display-medium", "manrope-500"),
+    ] {
+        let mut chain = vec![face.to_owned()];
+        chain.extend(fallbacks.iter().cloned());
+        fonts
+            .families
+            .insert(egui::FontFamily::Name(alias.into()), chain);
+    }
+    install_system_fonts(&mut fonts);
     ctx.set_fonts(fonts);
+}
+
+/// Faces the browser substitutes on Windows for fonts the React shell names but
+/// does not bundle: `Azeret Mono` → Cascadia Mono (`--font-mono`), and
+/// `Inter` / `Chivo` (`--font-display`) → Segoe UI. Without them (other OS)
+/// the families fall back to egui's monospace / Golos.
+fn install_system_fonts(fonts: &mut egui::FontDefinitions) {
+    let dir = std::env::var_os("WINDIR")
+        .map(|dir| std::path::PathBuf::from(dir).join("Fonts"))
+        .unwrap_or_default();
+    let read = |file: &str| std::fs::read(dir.join(file)).ok();
+    if let Some(bytes) = read("CascadiaMono.ttf") {
+        fonts.font_data.insert(
+            "cascadia-mono".into(),
+            egui::FontData::from_owned(bytes).into(),
+        );
+        fonts
+            .families
+            .entry(egui::FontFamily::Monospace)
+            .or_default()
+            .insert(0, "cascadia-mono".into());
+    }
+    for (weight, file, fallback) in [
+        (300, "segoeuisl.ttf", "golos-400"),
+        (400, "segoeui.ttf", "golos-400"),
+        (600, "seguisb.ttf", "golos-600"),
+        (700, "segoeuib.ttf", "golos-700"),
+    ] {
+        let name = format!("segoe-{weight}");
+        let mut chain = Vec::new();
+        if let Some(bytes) = read(file) {
+            fonts
+                .font_data
+                .insert(name.clone(), egui::FontData::from_owned(bytes).into());
+            chain.push(name.clone());
+        }
+        chain.push(fallback.to_owned());
+        fonts
+            .families
+            .insert(egui::FontFamily::Name(name.into()), chain);
+    }
+}
+
+/// `--font-display` / `Inter` of the React shell as the browser renders it on
+/// Windows (Segoe UI), at a CSS weight.
+#[allow(dead_code)]
+pub fn system(size: f32, weight: u16) -> egui::FontId {
+    let w = css_weight(&[300, 400, 600, 700], weight);
+    egui::FontId::new(size, egui::FontFamily::Name(format!("segoe-{w}").into()))
 }
 
 pub fn parse_hex(value: &str) -> Option<Color32> {
@@ -448,7 +573,11 @@ mod tests {
     fn seasonal_pack_keeps_wcag_contrast_for_body_text() {
         for dark in [true, false] {
             let theme = resolve(ThemeOptions {
-                mode: if dark { ThemeMode::Dark } else { ThemeMode::Light },
+                mode: if dark {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                },
                 seasonal: true,
                 accent: None,
                 system_dark: dark,
