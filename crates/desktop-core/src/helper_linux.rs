@@ -10,12 +10,13 @@
 //! Соединение держится открытым на всё время туннеля намеренно: если Nimbo
 //! упадёт, хелпер увидит разрыв и сам погасит туннель, вернув маршруты.
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use sha2::{Digest, Sha256};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 use nimbo_ipc::{
     decode_response, encode_command, framing, Command, Response, TunRequest, TunState,
@@ -180,7 +181,8 @@ fn expected_digest(app: &AppHandle) -> String {
     roots
         .into_iter()
         .find_map(|root| {
-            let text = std::fs::read_to_string(root.join("helper/linux/nimbo-svc.manifest.json")).ok()?;
+            let text =
+                std::fs::read_to_string(root.join("helper/linux/nimbo-svc.manifest.json")).ok()?;
             let value: serde_json::Value = serde_json::from_str(&text).ok()?;
             value
                 .get("sha256")?
@@ -206,9 +208,10 @@ pub(crate) fn helper_binary(app: &AppHandle) -> Result<PathBuf, String> {
     candidates.push(PathBuf::from(INSTALLED_HELPER));
     #[cfg(debug_assertions)]
     candidates.push(crate::resources::dir().join("helper/linux/nimbo-svc"));
+    let expected = expected_digest(app);
     if let Some(path) = candidates
         .into_iter()
-        .find(|path| verified(path, expected_digest(app)))
+        .find(|path| verified(path, &expected))
     {
         return Ok(path);
     }
@@ -219,8 +222,8 @@ pub(crate) fn helper_binary(app: &AppHandle) -> Result<PathBuf, String> {
         .app_cache_dir()
         .map_err(|e| e.to_string())?
         .join("verified-helper")
-        .join(expected_digest(app));
-    materialize_helper(&archive, &directory, expected_digest(app))
+        .join(&expected);
+    materialize_helper(&archive, &directory, &expected)
 }
 
 fn materialize_helper(archive: &Path, directory: &Path, digest: &str) -> Result<PathBuf, String> {
@@ -302,7 +305,7 @@ fn materialize_archive(
 // Reading status never elevates privileges or sends TunDown.
 pub fn helper_status(app: &AppHandle) -> serde_json::Value {
     let binary = helper_binary(app).ok();
-    let current = verified(Path::new(INSTALLED_HELPER), expected_digest(app));
+    let current = verified(Path::new(INSTALLED_HELPER), &expected_digest(app));
     serde_json::json!({
         "installed": Path::new(SERVICE_UNIT).is_file() && current,
         "running": is_available(),
@@ -327,7 +330,8 @@ pub fn ensure_service(app: &AppHandle) -> Result<(), String> {
     let _guard = SERVICE_SETUP
         .lock()
         .map_err(|_| "Не удалось подготовить службу TUN".to_string())?;
-    if verified(Path::new(INSTALLED_HELPER), expected_digest(app))
+    let expected = expected_digest(app);
+    if verified(Path::new(INSTALLED_HELPER), &expected)
         && Path::new(SERVICE_UNIT).is_file()
         && ping().is_ok()
     {
@@ -344,7 +348,7 @@ pub fn ensure_service(app: &AppHandle) -> Result<(), String> {
     if !result.success() {
         return Err("Установка службы TUN отменена или не удалась.".into());
     }
-    if !verified(Path::new(INSTALLED_HELPER), expected_digest(app)) {
+    if !verified(Path::new(INSTALLED_HELPER), &expected) {
         return Err("Установленный компонент TUN не совпадает с пакетом.".into());
     }
     let deadline = std::time::Instant::now() + Duration::from_secs(5);

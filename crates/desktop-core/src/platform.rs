@@ -134,6 +134,10 @@ impl CorePaths {
     pub fn app_cache_dir(&self) -> Result<PathBuf, String> {
         self.cache_dir.clone()
     }
+
+    pub fn app_local_data_dir(&self) -> Result<PathBuf, String> {
+        crate::commands::nimbo_data_dir()
+    }
 }
 
 /// Marker trait kept so moved Tauri code can keep `use ...::Manager`.

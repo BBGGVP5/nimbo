@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use nimbo_subscription::{AwgLocalSocks, Protocol, Server};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 pub const VERSION: &str = "v3.1.20261116";
 const START_TIMEOUT: Duration = Duration::from_secs(15);
@@ -216,10 +217,7 @@ pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
         }
     }
     #[cfg(debug_assertions)]
-    paths.push(
-        crate::resources::dir()
-            .join(&relative),
-    );
+    paths.push(crate::resources::dir().join(&relative));
     let path = paths
         .into_iter()
         .find(|p| p.is_file())
@@ -248,7 +246,7 @@ pub(crate) fn binary(app: &AppHandle) -> Result<PathBuf, String> {
             .path()
             .app_local_data_dir()
             .map_err(|_| "Нет каталога AWG runtime")?;
-        let dir = root.join("bin").join("awg").join(expected);
+        let dir = root.join("bin").join("awg").join(&expected);
         std::fs::create_dir_all(&dir).map_err(|_| "Не удалось установить AWG runtime")?;
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))

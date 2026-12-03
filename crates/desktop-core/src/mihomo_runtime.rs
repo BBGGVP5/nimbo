@@ -1,6 +1,8 @@
 //! Desktop ownership adapter for the shared native wire API.
 //! Linux TUN is delegated to a pinned root broker; no GUI elevation or Xray conversion.
 use crate::commands::{CONNECTION_INTENT, CONNECTION_OPERATION};
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use crate::state::{AppState, ConnectionMode, PersistedState};
 use nimbo_mihomo::{
     process::Session,
@@ -10,7 +12,6 @@ use nimbo_mihomo::{
 use serde::Serialize;
 use serde_json::Value;
 use std::{path::Path, sync::atomic::Ordering};
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 
 /// Resource folder for this build. The Tauri build script injects it, but the
 /// shared core is also compiled standalone; fall back to the running target.
@@ -76,7 +77,12 @@ fn expected_sha_in(extra_roots: &[std::path::PathBuf]) -> String {
     roots
         .into_iter()
         .find_map(|root| {
-            manifest_sha(&root.join("mihomo").join(platform).join("build-manifest.json"))
+            manifest_sha(
+                &root
+                    .join("mihomo")
+                    .join(platform)
+                    .join("build-manifest.json"),
+            )
         })
         .unwrap_or_default()
 }
@@ -104,10 +110,7 @@ fn binary(app: &AppHandle) -> Result<VerifiedBinary, String> {
         }
     }
     #[cfg(debug_assertions)]
-    paths.push(
-        crate::resources::dir()
-            .join(relative),
-    );
+    paths.push(crate::resources::dir().join(relative));
     if let Some(binary) = paths
         .into_iter()
         .find_map(|p| VerifiedBinary::verify(&p, &expected).ok())
@@ -122,11 +125,11 @@ fn binary(app: &AppHandle) -> Result<VerifiedBinary, String> {
             .app_cache_dir()
             .map_err(|_| "CORE_UNAVAILABLE")?
             .join("verified-mihomo")
-            .join(expected);
+            .join(&expected);
         for root in [resource.join("resources/mihomo"), resource.join("mihomo")] {
             let archive = root.join(platform).join("nimbo-mihomo.zip");
-            if let Ok(path) = crate::helper_linux::materialize_mihomo(&archive, &cache, expected) {
-                if let Ok(binary) = VerifiedBinary::verify(&path, expected) {
+            if let Ok(path) = crate::helper_linux::materialize_mihomo(&archive, &cache, &expected) {
+                if let Ok(binary) = VerifiedBinary::verify(&path, &expected) {
                     return Ok(binary);
                 }
             }
@@ -168,14 +171,10 @@ pub fn get_core_availability(app: AppHandle) -> Vec<CoreAvailability> {
     let mihomo = binary(&app).is_ok();
     let mihomo_sha = expected_sha(&app);
     #[cfg(windows)]
-    let (mihomo_tun, mihomo_both, mihomo_ks) =
-        nimbo_mihomo::helper::capabilities(&mihomo_sha);
+    let (mihomo_tun, mihomo_both, mihomo_ks) = nimbo_mihomo::helper::capabilities(&mihomo_sha);
     #[cfg(target_os = "linux")]
-    let (mihomo_tun, mihomo_both, mihomo_ks) = (
-        nimbo_mihomo::helper::available(&mihomo_sha),
-        false,
-        false,
-    );
+    let (mihomo_tun, mihomo_both, mihomo_ks) =
+        (nimbo_mihomo::helper::available(&mihomo_sha), false, false);
     #[cfg(not(any(windows, target_os = "linux")))]
     let (mihomo_tun, mihomo_both, mihomo_ks) = (false, false, false);
     vec![
@@ -274,10 +273,7 @@ pub async fn import_mihomo_profile_url(
         .map_err(String::from)?;
     import_mihomo_profile(app, state, name, source).await
 }
-pub fn export_core_profile(
-    state: &AppState,
-    profile_id: String,
-) -> Result<String, String> {
+pub fn export_core_profile(state: &AppState, profile_id: String) -> Result<String, String> {
     let s = state.snapshot();
     let p = s.core_profiles.profile(&profile_id).map_err(String::from)?;
     p.verify().map_err(String::from)?;
@@ -326,10 +322,7 @@ pub async fn inspect_core_profile(
         Ok(current.summary())
     })
 }
-pub async fn remove_core_profile(
-    state: &AppState,
-    profile_id: String,
-) -> Result<(), String> {
+pub async fn remove_core_profile(state: &AppState, profile_id: String) -> Result<(), String> {
     let _lock = CONNECTION_OPERATION.lock().await;
     state.transaction(|s| {
         if s.connected && s.core_profiles.active_profile_id.as_deref() == Some(&profile_id) {
