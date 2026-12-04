@@ -1012,7 +1012,6 @@ pub struct AppView {
     pub settings: SettingsView,
     pub settings_page: Option<SettingsPage>,
     pub settings_query: String,
-    pub settings_advanced: bool,
     pub about: AboutView,
     pub search: String,
     #[allow(dead_code)]
@@ -1073,7 +1072,6 @@ impl AppView {
             settings,
             settings_page: None,
             settings_query: String::new(),
-            settings_advanced: false,
             about: AboutView::default(),
             search: String::new(),
             filter: ProtoFilter::All,

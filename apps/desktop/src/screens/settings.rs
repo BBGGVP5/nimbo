@@ -307,37 +307,13 @@ fn hub(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         );
     };
 
-    // `.settings-discovery`: search (flex 1) + simple/advanced switch, 48 px.
-    // Below 640 px window width, React stacks them vertically.
+    // `.settings-discovery`: full-width search bar, 48 px.
     let window_w = ui.ctx().content_rect().width();
-    let stacked_bar = window_w <= 640.0;
     let bar_top = top + 89.0;
-    let labels = [
-        lang.tr("Простой", "Simple"),
-        lang.tr("Расширенный", "Advanced"),
-    ];
-    let widths = labels.map(|label| text_width(ui, label, sans(13.0, 400), 0.0) + 32.0);
-    let mode_width = (8.0 + widths[0] + 2.0 + widths[1]).min(width);
-    let (search, mode, bar_bottom) = if stacked_bar {
-        let search = Rect::from_min_size(egui::pos2(left, bar_top), Vec2::new(width, 48.0));
-        let mode = Rect::from_min_size(
-            egui::pos2(left, bar_top + 60.0),
-            Vec2::new(mode_width, 48.0),
-        );
-        (search, mode, bar_top + 108.0)
-    } else {
-        let search = Rect::from_min_size(
-            egui::pos2(left, bar_top),
-            Vec2::new((width - 12.0 - mode_width).max(120.0), 48.0),
-        );
-        let mode = Rect::from_min_size(
-            egui::pos2(search.right() + 12.0, bar_top),
-            Vec2::new(mode_width, 48.0),
-        );
-        (search, mode, bar_top + 48.0)
-    };
+    let search = Rect::from_min_size(egui::pos2(left, bar_top), Vec2::new(width, 48.0));
+    let bar_bottom = bar_top + 48.0;
 
-    let advanced = app.settings_advanced;
+    let advanced = true;
     let query = app.settings_query.clone();
     let core = match app.settings.core {
         CorePref::Auto => lang.tr("Авто", "Auto"),
@@ -587,63 +563,6 @@ fn hub(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     .color(p.text_secondary),
             ),
     );
-
-    // `.settings-mode`: 3 px padding, 2 px gap, 40 px buttons, radius 11.
-    ui.painter().rect_stroke(
-        mode,
-        CornerRadius::same(14),
-        Stroke::new(1.0, p.border),
-        egui::StrokeKind::Inside,
-    );
-    let mut x = mode.left() + 4.0;
-    for (index, label) in labels.iter().enumerate() {
-        let rect = Rect::from_min_size(
-            egui::pos2(x, mode.top() + 4.0),
-            Vec2::new(widths[index], 40.0),
-        );
-        x += widths[index] + 2.0;
-        let active = (index == 1) == advanced;
-        let response = ui
-            .interact(
-                rect,
-                ui.scope_id().with(("settings-mode", index)),
-                Sense::click(),
-            )
-            .on_hover_text(lang.tr(
-                "Меняется только список разделов, не параметры VPN. Поиск ищет по всем разделам.",
-                "Only the section list changes, not VPN settings. Search covers all sections.",
-            ));
-        if active {
-            ui.painter().rect(
-                rect,
-                CornerRadius::same(11),
-                p.surface_strong,
-                Stroke::new(1.0, crate::theme::border_strong(&theme)),
-                egui::StrokeKind::Inside,
-            );
-        }
-        let color = if active || response.hovered() {
-            p.text
-        } else {
-            p.text_secondary
-        };
-        let w = text_width(ui, label, sans(13.0, 400), 0.0);
-        text_at(
-            ui,
-            rect.center().x - w / 2.0,
-            rect.center().y,
-            label,
-            sans(13.0, 400),
-            color,
-            0.0,
-        );
-        if response.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        }
-        if response.clicked() {
-            app.settings_advanced = index == 1;
-        }
-    }
 
     if groups.is_empty() {
         text_at(

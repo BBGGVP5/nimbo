@@ -292,6 +292,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                                 },
                             );
                         });
+                        ui.add_space(8.0);
+                        widget_preview(ui, &theme, &id, lang.is_ru());
                     });
 
                 if idx + 1 < count {
@@ -356,4 +358,71 @@ fn widget_description(id: &str, ru: bool) -> &'static str {
         },
         _ => "",
     }
+}
+
+fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
+    let p = theme.palette;
+    egui::Frame::new()
+        .fill(p.background_deep)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            match id {
+                "connection" => {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(if ru { "NL-01 · Защищено · 12 ms" } else { "NL-01 · Protected · 12 ms" })
+                                .font(sans(11.5, 600))
+                                .color(p.text),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new("TUN · VLESS").font(sans(10.5, 500)).color(p.accent));
+                        });
+                    });
+                }
+                "subscriptions" => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Nimbo Premium · 151 / 186 GB").font(sans(11.5, 600)).color(p.text));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new(if ru { "осталось 26 дн." } else { "26 days left" }).font(sans(10.5, 400)).color(p.text_secondary));
+                        });
+                    });
+                }
+                "speed" => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("↓ 12.6 MB/s   ↑ 2.1 MB/s").font(sans(11.5, 600)).color(p.text));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new(if ru { "график + трафик" } else { "chart + session" }).font(sans(10.5, 400)).color(p.accent));
+                        });
+                    });
+                }
+                "timer" => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(if ru { "ВРЕМЯ СЕССИИ" } else { "SESSION TIME" }).font(sans(10.5, 600)).color(p.text_secondary));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new("00:42:17").font(display(13.0, 700)).color(p.text));
+                        });
+                    });
+                }
+                "network" => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(if ru { "СЕТЬ · Защищено" } else { "NETWORK · Protected" }).font(sans(11.5, 600)).color(p.accent));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new("HTTP 10819 · SOCKS 10818 · DNS").font(sans(10.5, 400)).color(p.text_secondary));
+                        });
+                    });
+                }
+                "mihomo_groups" => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Proxy · Auto  [NL-01] [DE-02] [FI-01]").font(sans(11.5, 500)).color(p.text));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new(if ru { "свайп ← / →" } else { "swipe ← / →" }).font(sans(10.5, 400)).color(p.text_secondary));
+                        });
+                    });
+                }
+                _ => {}
+            }
+        });
 }

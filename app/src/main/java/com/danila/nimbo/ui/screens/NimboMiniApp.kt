@@ -1625,10 +1625,10 @@ private fun NimboHomeScreen(
     val homeMapGlobe by preferencesManager.homeMapGlobeState
     val savedHomeWidgets by preferencesManager.nimboHomeWidgetsState
     val homeWidgetOrder = remember(savedHomeWidgets) { resolveHomeWidgets(savedHomeWidgets) }
-    val speedWidgetsVisible = showSpeed && vpnState == VpnState.CONNECTED
-    val memoryWidgetVisible = showMemory && vpnState == VpnState.CONNECTED
-    val speedSamples = rememberSpeedSamples(speedWidgetsVisible)
-    val memoryState = rememberMemorySamples(memoryWidgetVisible)
+    val speedWidgetsVisible = "speed" in homeWidgetOrder
+    val memoryWidgetVisible = "memory" in homeWidgetOrder
+    val speedSamples = rememberSpeedSamples(speedWidgetsVisible && (showSpeed || vpnState == VpnState.CONNECTED) && vpnState == VpnState.CONNECTED)
+    val memoryState = rememberMemorySamples(memoryWidgetVisible && (showMemory || vpnState == VpnState.CONNECTED))
     val colors = LocalNebulaColors.current
     var showServiceStatus by rememberSaveable { mutableStateOf(false) }
     if (showServiceStatus) ServiceStatusSheet(onDismiss = { showServiceStatus = false })
@@ -1783,6 +1783,7 @@ private fun NimboHomeScreen(
             homeWidgetOrder.forEachIndexed { widgetIdx, widgetId ->
                 when (widgetId) {
                     "server" -> {
+                        if (widgetIdx > 0) Spacer(Modifier.height(14.dp))
                         if (mihomoHome) {
                             MihomoHomeSelectedServerBar(profile, preferencesManager,
                                 vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
@@ -4882,7 +4883,6 @@ private fun NimboSettingsScreen(
     onShowTvQr: (String) -> Unit,
     onConnect: (Server) -> Unit
 ) {
-    var advanced by rememberSaveable { mutableStateOf(preferencesManager.settingsAdvanced) }
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf(-1) }
     var developerUnlocked by rememberSaveable { mutableStateOf(false) }
@@ -4953,11 +4953,7 @@ private fun NimboSettingsScreen(
             color = LocalNebulaColors.current.textPrimary, modifier = Modifier.semantics { heading() }.clickable {
                 if (tapGate.tap(android.os.SystemClock.elapsedRealtime())) { developerUnlocked = true; section = 11 }
             })
-        Spacer(Modifier.height(16.dp))
-        MiniSegmented(t("Простой", "Simple"), t("Расширенный", "Advanced"), !advanced,
-            { advanced = false; preferencesManager.settingsAdvanced = false },
-            { advanced = true; preferencesManager.settingsAdvanced = true })
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), label = { Text(t("Поиск настроек", "Search settings")) },
             leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(14.dp),
@@ -5010,7 +5006,7 @@ private fun NimboSettingsScreen(
                 "Nimbo v${BuildConfig.VERSION_NAME}", open = onAboutClick))
             add(MiniSettingsDestination(aboutGroup, t("Условия использования", "Terms of use"), Icons.Default.Policy, null, open = onDisclaimerClick))
             if (developerUnlocked) add(MiniSettingsDestination(aboutGroup, t("Разработчик", "Developer"), Icons.Default.Build, null, advanced = true) { section = 11 })
-        }.filter { com.danila.nimbo.shared.ui.matchesSettingsEntry(query, "${it.title} ${it.detail.orEmpty()} ${it.keywords}", it.advanced, advanced) }
+        }.filter { com.danila.nimbo.shared.ui.matchesSettingsEntry(query, "${it.title} ${it.detail.orEmpty()} ${it.keywords}", it.advanced, true) }
         if (destinations.isEmpty()) {
             Spacer(Modifier.height(16.dp))
             Text(t("Ничего не найдено. Попробуйте другое название.", "No results. Try another name."),
