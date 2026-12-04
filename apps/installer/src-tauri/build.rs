@@ -11,8 +11,12 @@ fn main() {
     prepare_awg(&target);
     mihomo_bundle::prepare(&target);
 
-    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if target_os == "windows" {
+    embed_windows_resources();
+}
+
+#[cfg(windows)]
+fn embed_windows_resources() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let icon = "../../ui/src-tauri/icons/icon.ico";
         println!("cargo:rerun-if-changed={icon}");
         let mut res = tauri_winres::WindowsResource::new();
@@ -22,6 +26,9 @@ fn main() {
             .expect("failed to compile Nimbo Setup Windows resources");
     }
 }
+
+#[cfg(not(windows))]
+fn embed_windows_resources() {}
 
 fn prepare_awg(target: &str) {
     use std::path::PathBuf;
