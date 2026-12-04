@@ -372,6 +372,20 @@ pub struct AppPreferences {
     /// Вид главного экрана: "button" (по умолчанию) или "map".
     #[serde(default = "default_home_view")]
     pub home_view: String,
+    #[serde(default)]
+    pub home_map_globe: bool,
+    #[serde(default = "default_home_widgets")]
+    pub home_widgets: Vec<String>,
+    #[serde(default)]
+    pub display_font: DisplayFont,
+    #[serde(default)]
+    pub bypass_yt_discord: bool,
+    #[serde(default = "default_bypass_strategy")]
+    pub bypass_strategy: String,
+    #[serde(default = "default_true")]
+    pub gemini_routing_enabled: bool,
+    #[serde(default)]
+    pub zapret_path: String,
     #[serde(default = "default_servers_ui_scale")]
     pub servers_ui_scale: u32,
     #[serde(default)]
@@ -460,6 +474,18 @@ fn default_home_view() -> String {
     "button".into()
 }
 
+pub fn default_home_widgets() -> Vec<String> {
+    vec![
+        "connection".into(),
+        "subscriptions".into(),
+        "speed".into(),
+    ]
+}
+
+fn default_bypass_strategy() -> String {
+    "xray_fragment_tls".into()
+}
+
 fn default_servers_ui_scale() -> u32 {
     100
 }
@@ -536,10 +562,26 @@ impl Default for AppPreferences {
             servers_sorting: default_servers_sorting(),
             servers_connect_button: default_servers_connect_button(),
             home_view: default_home_view(),
+            home_map_globe: false,
+            home_widgets: default_home_widgets(),
+            display_font: DisplayFont::default(),
+            bypass_yt_discord: false,
+            bypass_strategy: default_bypass_strategy(),
+            gemini_routing_enabled: true,
+            zapret_path: String::new(),
             servers_ui_scale: default_servers_ui_scale(),
             servers_proxy_only_button: false,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayFont {
+    #[default]
+    Unbounded,
+    Manrope,
+    Golos,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -676,6 +718,9 @@ pub struct RuntimeState {
     pub trusttunnel: Option<crate::trusttunnel_runtime::TrustTunnelRuntime>,
     pub awg_route: Option<crate::awg_routes::AwgBypass>,
     pub tun2socks: Option<Child>,
+    pub bypass_child: Option<Child>,
+    pub bypass_proxy_snapshot: Option<SystemProxySnapshot>,
+    pub bypass_active: bool,
     pub system_proxy_snapshot: Option<SystemProxySnapshot>,
     pub tun_snapshot: Option<TunRuntimeSnapshot>,
     pub traffic_samples: VecDeque<TrafficRuntimeSample>,

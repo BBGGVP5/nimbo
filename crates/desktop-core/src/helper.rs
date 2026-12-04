@@ -16,10 +16,11 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 use std::time::{Duration, Instant};
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use nimbo_ipc::{
     decode_response, encode_command, framing, Command, KillReport, Response, PIPE_NAME,
 };
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_BROKEN_PIPE, ERROR_PIPE_BUSY, GENERIC_READ, GENERIC_WRITE, HANDLE,
     INVALID_HANDLE_VALUE,

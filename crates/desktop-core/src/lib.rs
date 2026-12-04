@@ -7,13 +7,14 @@
 
 #![allow(clippy::items_after_test_module)]
 
+pub mod auto_route;
 pub mod awg_routes;
 pub mod awg_runtime;
-pub mod auto_route;
 pub mod commands;
 pub mod cross_sync;
 pub mod diagnostic_template;
 pub mod diagnostics;
+pub mod dpi_bypass;
 pub mod helper;
 pub mod helper_linux;
 pub mod latency;

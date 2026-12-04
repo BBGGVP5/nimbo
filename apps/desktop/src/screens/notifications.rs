@@ -49,21 +49,24 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
     });
     if app.extras.confirm_clear_notifications {
         let lang = app.lang;
-        let mut close = false;
         let mut clear = false;
-        egui::Window::new(lang.tr("Очистить историю?", "Clear history?"))
-            .id(egui::Id::unique("notif-clear-confirm"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(ui.ctx(), |ui| {
-                ui.set_min_width(300.0);
-                ui.label(lang.tr(
-                    "Все сохранённые уведомления будут удалены.",
-                    "All saved notifications will be deleted.",
-                ));
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
+        let closed = crate::widgets::universal_dialog(
+            ui.ctx(),
+            "notif-clear-confirm",
+            &theme,
+            lang.tr("Очистить историю?", "Clear history?"),
+            440.0,
+            |ui, close| {
+                crate::widgets::muted(
+                    ui,
+                    &theme,
+                    lang.tr(
+                        "Все сохранённые уведомления будут удалены.",
+                        "All saved notifications will be deleted.",
+                    ),
+                );
+                ui.add_space(6.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if crate::widgets::primary_button(
                         ui,
                         &theme,
@@ -73,20 +76,21 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
                     .clicked()
                     {
                         clear = true;
-                        close = true;
+                        *close = true;
                     }
                     if crate::widgets::secondary_button(ui, &theme, lang.tr("Отмена", "Cancel"))
                         .clicked()
                     {
-                        close = true;
+                        *close = true;
                     }
                 });
-            });
+            },
+        );
         if clear {
             actions.push(Action::ClearNotifications);
             app.notif_filter = NotifFilter::All;
         }
-        if close {
+        if closed {
             app.extras.confirm_clear_notifications = false;
         }
     }

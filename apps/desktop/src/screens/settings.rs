@@ -1532,7 +1532,16 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         + 9.0
         + 55.0
         + 20.0;
-    let home_selected = usize::from(app.settings.home_view_map);
+    let home_selected = if app.settings.home_view_map { 1 } else { 0 };
+    let font_options = [
+        (nimbo_desktop_core::state::DisplayFont::Unbounded, "Unbounded"),
+        (nimbo_desktop_core::state::DisplayFont::Manrope, "Manrope"),
+        (nimbo_desktop_core::state::DisplayFont::Golos, "Golos Text"),
+    ];
+    let font_selected = font_options
+        .iter()
+        .position(|(f, _)| *f == prefs.display_font)
+        .unwrap_or(0);
     let options = [
         (Language::System, lang.tr("Как в системе", "System")),
         (Language::Ru, "Русский"),
@@ -1547,15 +1556,27 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             None,
             lang.tr("Вид главного экрана", "Home screen view"),
             lang.tr(
-                "Кнопка подключения или карта мира",
-                "Connect button or world map",
+                "Кнопка подключения или карта мира (при отдалении — 3D-шар)",
+                "Connect button or world map (zoom out folds into a 3D globe)",
             ),
             Ctl::Choice(
                 vec![
                     lang.tr("Кнопка", "Button").to_owned(),
-                    lang.tr("Карта", "Map").to_owned(),
+                    lang.tr("Карта и Шар", "Map & Globe").to_owned(),
                 ],
                 home_selected,
+            ),
+        ),
+        row(
+            None,
+            lang.tr("Шрифт заголовков", "Display font"),
+            lang.tr(
+                "Геометрический Unbounded по умолчанию или классический Manrope",
+                "Geometric Unbounded by default or classic Manrope",
+            ),
+            Ctl::Choice(
+                font_options.iter().map(|(_, l)| (*l).to_owned()).collect(),
+                font_selected,
             ),
         ),
         row(
@@ -1828,46 +1849,49 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         let dark = theme.dark;
         let paint = move |ui: &Ui, r: Rect| {
             if value {
-                ui.painter().rect_filled(
+                let (grad, gold, ice) = crate::theme::new_year_preview(dark);
+                let inner_r = r.shrink(1.0);
+                widgets::paint_gradient_3(ui, inner_r, grad);
+                ui.painter().rect_stroke(
                     r,
                     CornerRadius::same(8),
-                    Color32::from_rgb(0x14, 0x1b, 0x3c),
+                    Stroke::new(1.0, p.border),
+                    egui::StrokeKind::Inside,
                 );
-                for k in 0..5 {
-                    let x = r.left() + r.width() * (0.12 + 0.19 * k as f32);
-                    let c = if k % 2 == 0 {
-                        Color32::from_rgb(0xf3, 0xc9, 0x6b)
-                    } else {
-                        Color32::from_rgb(0x9b, 0xe7, 0xf4)
-                    };
+                let garland_strip = Rect::from_min_size(
+                    egui::pos2(inner_r.left(), inner_r.top() + 2.0),
+                    Vec2::new(inner_r.width(), 16.0),
+                );
+                widgets::paint_garland(ui, garland_strip, gold, ice, 0.0);
+                for flake in 0..8 {
+                    let fx = inner_r.left() + inner_r.width() * (0.11 + 0.11 * flake as f32);
+                    let fy = inner_r.top() + 22.0 + ((flake * 19) % 26) as f32;
                     ui.painter()
-                        .circle_filled(egui::pos2(x, r.top() + 12.0), 3.5, c);
+                        .circle_filled(egui::pos2(fx, fy), 1.1, ice.gamma_multiply(0.55));
                 }
             } else {
-                let (bg, line) = if dark {
-                    (
-                        Color32::from_rgb(0x1a, 0x1a, 0x1a),
-                        Color32::from_rgb(0x39, 0x39, 0x39),
-                    )
-                } else {
-                    (
-                        Color32::from_rgb(0xf5, 0xf4, 0xf1),
-                        Color32::from_rgb(0xdd, 0xdc, 0xd8),
-                    )
-                };
-                ui.painter().rect(
+                widgets::paint_gradient(ui, r, p.surface_strong, p.background);
+                ui.painter().rect_stroke(
                     r,
                     CornerRadius::same(8),
-                    bg,
-                    Stroke::new(1.0, line),
+                    Stroke::new(1.0, p.border),
                     egui::StrokeKind::Inside,
                 );
-                ui.painter().rect_stroke(
-                    r.shrink(12.0),
-                    CornerRadius::same(6),
-                    Stroke::new(1.0, line),
-                    egui::StrokeKind::Inside,
-                );
+                let box_r = r.shrink(11.0);
+                widgets::paint_gradient(ui, box_r, p.surface_strong, p.background);
+                let outline = [
+                    box_r.left_top(),
+                    box_r.right_top(),
+                    box_r.right_bottom(),
+                    box_r.left_bottom(),
+                    box_r.left_top(),
+                ];
+                ui.painter().extend(egui::Shape::dashed_line(
+                    &outline,
+                    Stroke::new(1.0, p.border),
+                    4.0,
+                    3.0,
+                ));
             }
         };
         if theme_card(
@@ -2098,19 +2122,24 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         &rows,
         &measured,
     ) {
-        Some(RowEvent::Choice(0, i)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-            PrefField::HomeViewMap(i == 1),
+        Some(RowEvent::Choice(0, i)) => {
+            actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                PrefField::HomeViewMap(i == 1),
+            )));
+        }
+        Some(RowEvent::Choice(1, i)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::DisplayFont(font_options[i].0),
         ))),
-        Some(RowEvent::Choice(1, i)) => {
+        Some(RowEvent::Choice(2, i)) => {
             actions.push(Action::PatchPreferences(PrefsPatch::Language(options[i].0)));
         }
-        Some(RowEvent::Toggle(2, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+        Some(RowEvent::Toggle(3, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
             PrefField::NavIconMotion(on),
         ))),
-        Some(RowEvent::Toggle(3, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+        Some(RowEvent::Toggle(4, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
             PrefField::ShowSubscriptionLogo(on),
         ))),
-        Some(RowEvent::Toggle(4, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+        Some(RowEvent::Toggle(5, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
             PrefField::ProviderTheme(on),
         ))),
         _ => {}

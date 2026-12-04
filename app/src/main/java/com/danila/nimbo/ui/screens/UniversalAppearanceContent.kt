@@ -46,6 +46,7 @@ internal fun ColumnScope.UniversalAppearanceContent(
     val motion by preferences.backgroundAnimationEnabledState
     val compactConnectButton by preferences.compactConnectButtonState
     val homeMapLayout by preferences.homeMapLayoutState
+    val displayFont by preferences.displayFontState
     val colors = LocalNebulaColors.current
     val systemColorActive = dynamic && android.os.Build.VERSION.SDK_INT >= 31
     val providerAccent = subscriptionAccent(providerSpec)
@@ -130,15 +131,35 @@ internal fun ColumnScope.UniversalAppearanceContent(
             onClick = { preferences.homeMapLayout = false },
             subtitle = t("Большая кнопка подключения", "Large connect button"),
             leading = { Icon(Icons.Default.PowerSettingsNew, null, Modifier.size(22.dp), tint = colors.textSecondary) })
-        NimboChoiceRow(t("Карта", "Map"), selected = homeMapLayout,
+        NimboChoiceRow(t("Карта и Шар", "Map & Globe"), selected = homeMapLayout,
             onClick = { preferences.homeMapLayout = true },
-            subtitle = t("Карта мира с маршрутом до сервера", "World map with the route to your server"),
+            subtitle = t("Карта мира, при отдалении до конца — 3D-шар", "World map that folds into a 3D globe when zoomed out"),
             divider = !homeMapLayout,
             leading = { Icon(Icons.Default.Public, null, Modifier.size(22.dp), tint = colors.textSecondary) })
         if (!homeMapLayout) SettingsSwitch(Icons.Default.PowerSettingsNew,
             t("Компактная кнопка подключения", "Compact connect button"),
             t("Небольшая кнопка вместо большого круга", "Use a smaller button instead of the large circle"),
             compactConnectButton) { preferences.compactConnectButton = it }
+    }
+    Spacer(Modifier.height(20.dp))
+    SettingsSection(t("Шрифт заголовков", "Display font"), Icons.Default.TextFields) {
+        com.danila.nimbo.ui.theme.DisplayFontPreset.entries.forEachIndexed { idx, preset ->
+            val desc = when (preset) {
+                com.danila.nimbo.ui.theme.DisplayFontPreset.UNBOUNDED ->
+                    t("Широкий геометрический гротеск (новый, по умолчанию)", "Wide geometric display sans (new default)")
+                com.danila.nimbo.ui.theme.DisplayFontPreset.MANROPE ->
+                    t("Классический шрифт заголовков Nimbo", "Classic Nimbo display font")
+                com.danila.nimbo.ui.theme.DisplayFontPreset.GOLOS ->
+                    t("Единый строгий шрифт интерфейса", "Clean uniform interface font")
+            }
+            NimboChoiceRow(
+                title = preset.label,
+                selected = com.danila.nimbo.ui.theme.DisplayFontPreset.fromId(displayFont) == preset,
+                onClick = { preferences.displayFont = preset.id },
+                subtitle = desc,
+                divider = idx < com.danila.nimbo.ui.theme.DisplayFontPreset.entries.lastIndex
+            )
+        }
     }
     Spacer(Modifier.height(20.dp))
     SettingsSection(t("Подписка", "Subscription"), Icons.Default.Layers) {

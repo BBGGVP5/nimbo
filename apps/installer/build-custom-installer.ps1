@@ -167,16 +167,11 @@ foreach ($targetTriple in $Target) {
 $createdInstallers = @()
 
 foreach ($targetTriple in $Target) {
-  Push-Location $installerDir
+  Push-Location $repoRoot
   try {
-    if (-not (Test-Path -LiteralPath (Join-Path $installerDir "node_modules"))) {
-      & npm install
-      if ($LASTEXITCODE -ne 0) { throw "npm install failed for custom installer." }
-    }
-
-    Write-Host "Building custom installer for $targetTriple..."
-    & npx tauri build --no-bundle --target $targetTriple -- --locked
-    if ($LASTEXITCODE -ne 0) { throw "tauri build failed for custom installer $targetTriple." }
+    Write-Host "Building custom Rust installer for $targetTriple..."
+    & cargo build --locked -p nimbo-installer --release --target $targetTriple
+    if ($LASTEXITCODE -ne 0) { throw "cargo build -p nimbo-installer failed for $targetTriple." }
   } finally {
     Pop-Location
   }

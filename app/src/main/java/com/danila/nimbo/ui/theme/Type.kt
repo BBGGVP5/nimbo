@@ -148,6 +148,17 @@ fun scaledTypography(scale: Float): Typography = Typography(
 )
 
 
+enum class DisplayFontPreset(val id: String, val label: String) {
+    UNBOUNDED("unbounded", "Unbounded"),
+    MANROPE("manrope", "Manrope"),
+    GOLOS("golos", "Golos Text");
+
+    companion object {
+        fun fromId(id: String?): DisplayFontPreset =
+            entries.firstOrNull { it.id == id?.trim()?.lowercase() } ?: UNBOUNDED
+    }
+}
+
 // Bundled with OFL licenses. No runtime font download and no locale-dependent fallback for Cyrillic.
 val NimboBodyFont = FontFamily(
     Font(R.font.golostext_normal, FontWeight.Normal),
@@ -162,15 +173,31 @@ val NimboHeadingFont = FontFamily(
     Font(R.font.manrope_bold, FontWeight.Bold),
     Font(R.font.manrope_extrabold, FontWeight.ExtraBold)
 )
+val NimboUnboundedFont = FontFamily(
+    Font(R.font.unbounded_normal, FontWeight.Normal),
+    Font(R.font.unbounded_medium, FontWeight.Medium),
+    Font(R.font.unbounded_semibold, FontWeight.SemiBold),
+    Font(R.font.unbounded_bold, FontWeight.Bold),
+    Font(R.font.unbounded_extrabold, FontWeight.ExtraBold)
+)
+
+fun displayFontFamily(preset: DisplayFontPreset): FontFamily = when (preset) {
+    DisplayFontPreset.UNBOUNDED -> NimboUnboundedFont
+    DisplayFontPreset.MANROPE -> NimboHeadingFont
+    DisplayFontPreset.GOLOS -> NimboBodyFont
+}
 
 /** Preview hierarchy, scaled by the app preference and then by Android's font scale. */
-fun universalTypography(scale: Float): Typography {
+fun universalTypography(scale: Float, fontPreset: DisplayFontPreset = DisplayFontPreset.UNBOUNDED): Typography {
+    val displayFamily = displayFontFamily(fontPreset)
+    val letterAdjust = if (fontPreset == DisplayFontPreset.UNBOUNDED) (-0.4).sp else (-0.7).sp
+    val headingWeight = if (fontPreset == DisplayFontPreset.UNBOUNDED) FontWeight.Bold else FontWeight.SemiBold
     fun body(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
         fontFamily = NimboBodyFont, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp,
         letterSpacing = 0.sp).scaledBy(scale)
-    fun heading(size: Int, line: Int) = TextStyle(fontFamily = NimboHeadingFont,
-        fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = line.sp,
-        letterSpacing = (-0.7).sp).scaledBy(scale)
+    fun heading(size: Int, line: Int) = TextStyle(fontFamily = displayFamily,
+        fontWeight = headingWeight, fontSize = size.sp, lineHeight = line.sp,
+        letterSpacing = letterAdjust).scaledBy(scale)
     return Typography(
         displayLarge = heading(40, 48), displayMedium = heading(34, 42), displaySmall = heading(30, 38),
         headlineLarge = heading(28, 36), headlineMedium = heading(25, 33), headlineSmall = heading(22, 30),

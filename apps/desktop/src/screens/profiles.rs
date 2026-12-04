@@ -1434,33 +1434,33 @@ fn sub_dialogs(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let lang = app.lang;
     let theme = app.theme.clone();
     if let Some(mut draft) = app.extras.sub_settings.clone() {
-        let mut keep_open = true;
         let mut save = false;
-        egui::Window::new(lang.tr("Настройки подписки", "Subscription settings"))
-            .id(egui::Id::unique("sub-settings-dialog"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(ui.ctx(), |ui| {
-                ui.set_min_width(360.0);
+        let closed = crate::widgets::universal_dialog(
+            ui.ctx(),
+            "sub-settings-dialog",
+            &theme,
+            lang.tr("Настройки подписки", "Subscription settings"),
+            460.0,
+            |ui, close| {
                 ui.label(
                     egui::RichText::new(lang.tr("Название", "Name"))
-                        .size(12.0)
+                        .font(crate::theme::sans(12.0, 500))
                         .color(theme.palette.text_secondary),
                 );
-                ui.text_edit_singleline(&mut draft.name);
-                ui.add_space(8.0);
+                ui.add_sized(
+                    [ui.available_width(), 36.0],
+                    egui::TextEdit::singleline(&mut draft.name),
+                );
                 ui.checkbox(
                     &mut draft.show_on_home,
                     lang.tr("Показывать на главной", "Show on Home"),
                 );
-                ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.label(lang.tr("Интервал (мин):", "Interval (min):"));
                     ui.add(egui::DragValue::new(&mut draft.interval_minutes).range(5..=10080));
                 });
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
+                ui.add_space(6.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if crate::widgets::primary_button(
                         ui,
                         &theme,
@@ -1470,73 +1470,82 @@ fn sub_dialogs(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     .clicked()
                     {
                         save = true;
-                        keep_open = false;
+                        *close = true;
                     }
                     if crate::widgets::secondary_button(ui, &theme, lang.tr("Отмена", "Cancel"))
                         .clicked()
                     {
-                        keep_open = false;
+                        *close = true;
                     }
                 });
-            });
+            },
+        );
         if save {
             actions.push(Action::SaveSubSettings(draft));
             app.extras.sub_settings = None;
-        } else if keep_open {
-            app.extras.sub_settings = Some(draft);
-        } else {
+        } else if closed {
             app.extras.sub_settings = None;
+        } else {
+            app.extras.sub_settings = Some(draft);
         }
     }
 
     if let Some(url) = app.extras.sub_info.clone() {
         let sub = app.subscriptions.iter().find(|s| s.url == url);
         let meta = app.extras.sub_meta.get(&url);
-        let mut keep_open = true;
-        egui::Window::new(
-            sub.map(|s| s.name.as_str())
-                .unwrap_or_else(|| lang.tr("Информация о подписке", "Subscription info")),
-        )
-        .id(egui::Id::unique("sub-info-dialog"))
-        .collapsible(false)
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(ui.ctx(), |ui| {
-            ui.set_min_width(360.0);
-            ui.label(
-                egui::RichText::new(&url)
-                    .size(11.5)
-                    .color(theme.palette.text_secondary),
-            );
-            ui.add_space(8.0);
-            if let Some(m) = meta {
-                if !m.description.trim().is_empty() {
-                    ui.label(&m.description);
-                    ui.add_space(8.0);
-                }
-                if let Some(site) = &m.website_url {
-                    if ui.link(site).clicked() {
-                        actions.push(Action::OpenUrl(site.clone()));
+        let title = sub
+            .map(|s| s.name.as_str())
+            .unwrap_or_else(|| lang.tr("Информация о подписке", "Subscription info"));
+        let closed = crate::widgets::universal_dialog(
+            ui.ctx(),
+            "sub-info-dialog",
+            &theme,
+            title,
+            480.0,
+            |ui, close| {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&url)
+                            .font(crate::theme::sans(11.5, 400))
+                            .color(theme.palette.text_secondary),
+                    )
+                    .wrap(),
+                );
+                if let Some(m) = meta {
+                    if !m.description.trim().is_empty() {
+                        ui.add(egui::Label::new(&m.description).wrap());
                     }
-                }
-                if let Some(support) = &m.support_url {
-                    if ui.link(support).clicked() {
-                        actions.push(Action::OpenUrl(support.clone()));
+                    if let Some(site) = &m.website_url {
+                        if ui.link(site).clicked() {
+                            actions.push(Action::OpenUrl(site.clone()));
+                        }
                     }
+                    if let Some(support) = &m.support_url {
+                        if ui.link(support).clicked() {
+                            actions.push(Action::OpenUrl(support.clone()));
+                        }
+                    }
+                } else {
+                    crate::widgets::muted(
+                        ui,
+                        &theme,
+                        lang.tr(
+                            "Дополнительные сведения не переданы провайдером.",
+                            "No extra metadata provided by subscription.",
+                        ),
+                    );
                 }
-            } else {
-                ui.label(lang.tr(
-                    "Дополнительные сведения не переданы провайдером.",
-                    "No extra metadata provided by subscription.",
-                ));
-            }
-            ui.add_space(12.0);
-            if crate::widgets::secondary_button(ui, &theme, lang.tr("Закрыть", "Close")).clicked()
-            {
-                keep_open = false;
-            }
-        });
-        if !keep_open {
+                ui.add_space(6.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::widgets::secondary_button(ui, &theme, lang.tr("Закрыть", "Close"))
+                        .clicked()
+                    {
+                        *close = true;
+                    }
+                });
+            },
+        );
+        if closed {
             app.extras.sub_info = None;
         }
     }

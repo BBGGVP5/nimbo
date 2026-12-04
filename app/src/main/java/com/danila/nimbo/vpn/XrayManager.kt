@@ -47,7 +47,9 @@ object XrayManager {
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             disconnect()
-            val adBlocking = PreferencesManager(context).adBlockingEnabled
+            val prefs = PreferencesManager(context)
+            val adBlocking = prefs.adBlockingEnabled
+            val isStandaloneBypass = DpiBypassOverlay.isLocalBypassServer(server)
             NebulaGuardApplication.ensureXrayCoreLoaded()
 
             val vpnFd = establishTun(vpnService, underlyingNetwork)
@@ -63,22 +65,34 @@ object XrayManager {
                 }
             })
 
-            val rawConfig = if (!overrideConfig.isNullOrBlank()) {
-                normalizeOverrideConfig(overrideConfig, server, proxyServers)
-            } else {
-                generateXrayConfig(server)
+            val rawConfig = when {
+                isStandaloneBypass -> DpiBypassOverlay.buildStandaloneBypassConfig(
+                    prefs.bypassStrategy,
+                    mtu = if (prefs.packetFragmentationEnabled) 1280 else 1400
+                ).toString()
+                !overrideConfig.isNullOrBlank() -> normalizeOverrideConfig(overrideConfig, server, proxyServers)
+                else -> generateXrayConfig(server)
             }
 
             val datDir = context.filesDir.resolve("xray-data").apply { mkdirs() }
             ensureXrayDatAssets(context, datDir)
             val healthSession = HealthProxySession(server.pingMeasurementKey())
             val authenticatedConfig = JSONObject(rawConfig)
-            val healthRouteVerified = LocalProxyConfig.authenticateVerifiedRoute(
-                authenticatedConfig, healthSession, server.remoteOutboundTag, server.remoteBalancerTag
-            )
+            val healthRouteVerified = if (isStandaloneBypass) {
+                false
+            } else {
+                LocalProxyConfig.authenticateVerifiedRoute(
+                    authenticatedConfig, healthSession, server.remoteOutboundTag, server.remoteBalancerTag
+                )
+            }
             // Apply after health-route authentication and every provider/profile rewrite.
             // Both individual servers and full templates enter this common final path.
-            val effectiveConfig = AdBlockingRules.overlay(authenticatedConfig, adBlocking)
+            val bypassConfig = DpiBypassOverlay.applyOverlay(
+                config = authenticatedConfig,
+                prefs = prefs,
+                standaloneOnly = isStandaloneBypass
+            )
+            val effectiveConfig = AdBlockingRules.overlay(bypassConfig, adBlocking)
             // После всех перезаписей правил: зеркальный вход должен повторить итоговый маршрут tun-in.
             healthSession.mirrorReady = runCatching { LocalProxyConfig.addMirrorInbound(effectiveConfig, healthSession) }
                 .onFailure { Logger.w(TAG, "Service status mirror inbound skipped: ${it.message}") }

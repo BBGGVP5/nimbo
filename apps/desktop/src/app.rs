@@ -27,10 +27,10 @@ use crate::i18n::Lang;
 use crate::icons;
 use crate::model::{
     self, Action, AppRuleRow, AppView, Busy, ConnState, ConnectionRow, CorePref, LogRow,
-    ModuleDraft, ModuleRow, NotificationKind, NotificationRow, PrefsPatch, ProxyPatch, RoutingRow,
-    Screen, StatsView, StatusView, SyncDeviceRow, ToastKind,
+    ModuleDraft, ModuleRow, NotificationKind, NotificationRow, PrefField, PrefsPatch, ProxyPatch,
+    RoutingRow, Screen, StatsView, StatusView, SyncDeviceRow, ToastKind,
 };
-use crate::platform::DesktopPlatform;
+use crate::platform::{self, DesktopPlatform};
 use crate::screens;
 use crate::theme::{self, Theme, ThemeOptions};
 use crate::tray::{self, Tray, TrayEvent};
@@ -80,6 +80,9 @@ enum Msg {
     UpdateDownloaded(Result<std::path::PathBuf, String>),
     Mihomo(Result<Option<Toast>, String>),
     MihomoInspect(Result<nimbo_mihomo::ProfileSummary, String>),
+    MihomoSnapshot(String, Result<nimbo_mihomo::wire::Snapshot, String>),
+    BypassDone(Result<nimbo_desktop_core::dpi_bypass::BypassStatus, String>),
+    ZapretInstalled(Result<std::path::PathBuf, String>),
     Apps(Vec<nimbo_desktop_core::commands::InstalledApp>),
     PickedApp(Result<Option<String>, String>),
     ImportedAppRules(Result<Option<Vec<nimbo_desktop_core::state::AppProxyRule>>, String>),
@@ -162,6 +165,7 @@ impl NimboApp {
         view.stats.sessions = persisted.sessions.clone();
         view.stats.sessions.truncate(model::SESSION_HISTORY_LIMIT);
         view.notifications.truncate(60);
+        theme::set_display_font(prefs.display_font);
         theme::apply(&cc.egui_ctx, &theme);
         theme::install_fonts(&cc.egui_ctx);
 
@@ -288,6 +292,14 @@ impl NimboApp {
         }
         self.view.routing_active = snapshot.active_routing_profile.clone();
         self.view.about.build = option_env!("NIMBO_GIT_SHA").unwrap_or("dev").to_owned();
+        let bs = nimbo_desktop_core::dpi_bypass::current_status(state);
+        self.view.bypass = model::BypassView {
+            active: bs.active,
+            running_standalone: bs.running_standalone,
+            zapret_installed: bs.zapret_installed,
+            strategy_id: bs.strategy_id,
+            busy: self.view.bypass.busy,
+        };
         self.track_session(status.connected_at);
     }
 
@@ -302,47 +314,109 @@ impl NimboApp {
             .get("active_profile_id")
             .and_then(|value| value.as_str())
             .map(str::to_owned);
-        self.view.mihomo.profiles = value
+        let raw_profiles = value
             .get("profiles")
             .and_then(|value| value.as_array())
-            .map(|profiles| {
-                profiles
-                    .iter()
-                    .filter_map(|profile| {
-                        let id = profile.get("id")?.as_str()?.to_owned();
-                        let name = profile.get("name")?.as_str()?.to_owned();
-                        let kind = profile
-                            .get("kind")
-                            .and_then(|value| value.as_str())
-                            .unwrap_or("mihomo_yaml")
-                            .replace('_', " ");
-                        let revision = profile
-                            .get("revision")
-                            .and_then(|value| value.as_u64())
-                            .unwrap_or(0);
-                        let inspection = profile.get("inspection");
-                        let issues = inspection
-                            .and_then(|value| value.get("issues"))
-                            .and_then(|value| value.as_array())
-                            .map(|issues| issues.len())
-                            .unwrap_or(0);
-                        let validated = inspection
-                            .and_then(|value| value.get("native_validated"))
-                            .and_then(|value| value.as_bool())
-                            .unwrap_or(false);
-                        Some(model::MihomoProfileRow {
-                            active: active.as_deref() == Some(id.as_str()),
-                            id,
-                            name,
-                            kind,
-                            revision,
-                            issues,
-                            validated,
-                        })
-                    })
-                    .collect()
-            })
+            .cloned()
             .unwrap_or_default();
+        self.view.mihomo.profiles = raw_profiles
+            .iter()
+            .filter_map(|profile| {
+                let id = profile.get("id")?.as_str()?.to_owned();
+                let name = profile.get("name")?.as_str()?.to_owned();
+                let kind = profile
+                    .get("kind")
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("mihomo_yaml")
+                    .replace('_', " ");
+                let revision = profile
+                    .get("revision")
+                    .and_then(|value| value.as_u64())
+                    .unwrap_or(0);
+                let inspection = profile.get("inspection");
+                let issues = inspection
+                    .and_then(|value| value.get("issues"))
+                    .and_then(|value| value.as_array())
+                    .map(|issues| issues.len())
+                    .unwrap_or(0);
+                let validated = inspection
+                    .and_then(|value| value.get("native_validated"))
+                    .and_then(|value| value.as_bool())
+                    .unwrap_or(false);
+                Some(model::MihomoProfileRow {
+                    active: active.as_deref() == Some(id.as_str()),
+                    id,
+                    name,
+                    kind,
+                    revision,
+                    issues,
+                    validated,
+                })
+            })
+            .collect();
+
+        let target_profile = active
+            .as_deref()
+            .and_then(|aid| raw_profiles.iter().find(|p| p.get("id").and_then(|v| v.as_str()) == Some(aid)))
+            .or_else(|| raw_profiles.first());
+        let mut parsed_groups = Vec::new();
+        if let Some(p) = target_profile {
+            let pid = p.get("id").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+            let selections = p.get("selections").and_then(|v| v.as_object());
+            if let Some(groups) = p
+                .pointer("/inspection/graph/groups")
+                .and_then(|v| v.as_array())
+            {
+                for g in groups {
+                    if g.get("hidden").and_then(|v| v.as_bool()) == Some(true) {
+                        continue;
+                    }
+                    let Some(gname) = g.get("name").and_then(|v| v.as_str()) else {
+                        continue;
+                    };
+                    let gtype = g
+                        .get("type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("select")
+                        .to_owned();
+                    let mut choices: Vec<String> = g
+                        .get("proxies")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|x| x.as_str().map(str::to_owned))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let current = selections
+                        .and_then(|m| m.get(gname))
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned)
+                        .or_else(|| choices.first().cloned());
+                    if choices.is_empty() {
+                        if let Some(c) = &current {
+                            choices.push(c.clone());
+                        }
+                    }
+                    parsed_groups.push(model::MihomoGroupRow {
+                        profile_id: pid.clone(),
+                        group: gname.to_owned(),
+                        kind: gtype,
+                        current,
+                        choices,
+                    });
+                }
+            }
+        }
+        if !parsed_groups.is_empty() {
+            self.view.mihomo.groups = parsed_groups;
+            if self.view.mihomo.active_group_index >= self.view.mihomo.groups.len() {
+                self.view.mihomo.active_group_index = 0;
+            }
+        } else {
+            self.view.mihomo.groups.clear();
+            self.view.mihomo.active_group_index = 0;
+        }
         self.view.mihomo.loaded = true;
     }
 
@@ -778,6 +852,7 @@ impl NimboApp {
             self.prefs.seasonal_theme == "new_year",
             self.hint_dismissed,
         );
+        theme::set_display_font(self.prefs.display_font);
         theme::apply(ctx, &theme);
         let _ = self.handle.refresh_tray();
     }
@@ -898,6 +973,23 @@ impl NimboApp {
         if now.duration_since(self.last_status) >= Duration::from_secs(1) {
             self.last_status = now;
             self.refresh_now();
+            if self.view.screen == Screen::Home && !self.view.mihomo.busy {
+                if let Some((pid, sid)) =
+                    nimbo_desktop_core::mihomo_runtime::active_mihomo_session_info(self.handle.state())
+                {
+                    let handle = self.handle.clone();
+                    let p = pid.clone();
+                    self.spawn(ctx, async move {
+                        let res = nimbo_desktop_core::mihomo_runtime::mihomo_snapshot(
+                            handle.state(),
+                            pid,
+                            sid,
+                        )
+                        .await;
+                        Msg::MihomoSnapshot(p, res)
+                    });
+                }
+            }
         }
         self.poll_stats(now, ctx);
         if self.view.screen == Screen::Sync
@@ -1151,6 +1243,101 @@ impl NimboApp {
                         };
                         self.view.extras.mihomo_message = Some(msg);
                     }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Msg::MihomoSnapshot(profile_id, result) => {
+                self.view.mihomo.busy = false;
+                if let Ok(snap) = result {
+                    let mut live_groups = Vec::new();
+                    for (gname, val) in &snap.groups {
+                        if val.get("hidden").and_then(|v| v.as_bool()) == Some(true) {
+                            continue;
+                        }
+                        let gtype = val
+                            .get("type")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("select")
+                            .to_owned();
+                        let current = val.get("now").and_then(|v| v.as_str()).map(str::to_owned);
+                        let choices: Vec<String> = val
+                            .get("all")
+                            .and_then(|v| v.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|x| x.as_str().map(str::to_owned))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        live_groups.push(model::MihomoGroupRow {
+                            profile_id: profile_id.clone(),
+                            group: gname.clone(),
+                            kind: gtype,
+                            current,
+                            choices,
+                        });
+                    }
+                    if !live_groups.is_empty() {
+                        self.view.mihomo.groups = live_groups;
+                        if self.view.mihomo.active_group_index >= self.view.mihomo.groups.len() {
+                            self.view.mihomo.active_group_index = 0;
+                        }
+                    }
+                }
+            }
+            Msg::BypassDone(result) => {
+                self.view.bypass.busy = false;
+                self.prefs = commands::get_preferences(self.handle.state());
+                self.view.settings.prefs = self.prefs.clone();
+                match result {
+                    Ok(status) => {
+                        self.view.bypass = model::BypassView {
+                            active: status.active,
+                            running_standalone: status.running_standalone,
+                            zapret_installed: status.zapret_installed,
+                            strategy_id: status.strategy_id,
+                            busy: false,
+                        };
+                        let text = if status.active {
+                            self.view.lang.tr(
+                                "Обход Discord · YouTube включён",
+                                "Discord · YouTube bypass enabled",
+                            )
+                        } else {
+                            self.view.lang.tr(
+                                "Обход Discord · YouTube выключен",
+                                "Discord · YouTube bypass disabled",
+                            )
+                        };
+                        self.view.push_toast(text, ToastKind::Info);
+                    }
+                    Err(error) => {
+                        if error == "ZAPRET_NOT_INSTALLED" {
+                            self.view.home_bypass_open = true;
+                            self.view.push_toast(
+                                self.view.lang.tr(
+                                    "Zapret не найден: нажмите «Установить Zapret» или выберите встроенную стратегию",
+                                    "Zapret not found: click Install Zapret or pick a built-in strategy",
+                                ),
+                                ToastKind::Error,
+                            );
+                        } else {
+                            screens::backend_error(&mut self.view, error);
+                        }
+                    }
+                }
+            }
+            Msg::ZapretInstalled(result) => {
+                self.view.bypass.busy = false;
+                self.refresh_now();
+                match result {
+                    Ok(_) => self.view.push_toast(
+                        self.view.lang.tr(
+                            "Zapret установлен и готов к работе",
+                            "Zapret installed and ready",
+                        ),
+                        ToastKind::Success,
+                    ),
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
             }
@@ -2369,6 +2556,108 @@ impl NimboApp {
                     screens::backend_error(&mut self.view, error);
                 }
             }
+            Action::ToggleYtDiscordBypass => {
+                self.view.bypass.busy = true;
+                let enable = !self.view.bypass.active;
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    Msg::BypassDone(
+                        nimbo_desktop_core::dpi_bypass::apply_bypass_state(
+                            &handle,
+                            handle.state(),
+                            enable,
+                        )
+                        .await,
+                    )
+                });
+            }
+            Action::SelectBypassStrategy(strategy_id) => {
+                let was_active = self.view.bypass.active;
+                self.handle_action(
+                    Action::PatchPreferences(PrefsPatch::Pref(PrefField::BypassStrategy(
+                        strategy_id,
+                    ))),
+                    ctx,
+                );
+                if was_active {
+                    self.view.bypass.busy = true;
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        Msg::BypassDone(
+                            nimbo_desktop_core::dpi_bypass::apply_bypass_state(
+                                &handle,
+                                handle.state(),
+                                true,
+                            )
+                            .await,
+                        )
+                    });
+                } else {
+                    self.refresh_now();
+                }
+            }
+            Action::DownloadZapret => {
+                self.view.bypass.busy = true;
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    Msg::ZapretInstalled(
+                        nimbo_desktop_core::dpi_bypass::download_official_zapret(handle.state())
+                            .await,
+                    )
+                });
+            }
+            Action::OpenGemini(ai_studio) => {
+                if !self.prefs.gemini_routing_enabled {
+                    self.handle_action(
+                        Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::GeminiRoutingEnabled(true),
+                        )),
+                        ctx,
+                    );
+                }
+                let url = if ai_studio {
+                    "https://aistudio.google.com/"
+                } else {
+                    "https://gemini.google.com/"
+                };
+                if let Err(error) = platform::open_external(url) {
+                    screens::backend_error(&mut self.view, error);
+                }
+            }
+            Action::SelectMihomoGroupNode {
+                profile_id,
+                group,
+                name,
+            } => {
+                self.view.mihomo.busy = true;
+                let handle = self.handle.clone();
+                let pid = profile_id.clone();
+                let lang = self.view.lang;
+                self.spawn(ctx, async move {
+                    match nimbo_desktop_core::mihomo_runtime::select_profile_group_node(
+                        handle.state(),
+                        pid.clone(),
+                        group,
+                        name,
+                    )
+                    .await
+                    {
+                        Ok(Some(snap)) => Msg::MihomoSnapshot(pid, Ok(snap)),
+                        Ok(None) => Msg::Mihomo(Ok(Some(Toast::info(
+                            lang.tr("Узел группы сохранён", "Group node saved"),
+                        )))),
+                        Err(e) => Msg::Mihomo(Err(e)),
+                    }
+                });
+            }
+            Action::SwitchHomeMihomoGroup(delta) => {
+                let len = self.view.mihomo.groups.len();
+                if len > 0 {
+                    let cur = self.view.mihomo.active_group_index as isize;
+                    let next = (cur + delta as isize).rem_euclid(len as isize) as usize;
+                    self.view.mihomo.active_group_index = next;
+                }
+            }
         }
     }
 
@@ -2587,12 +2876,14 @@ impl NimboApp {
         let rect = ui.max_rect();
         let theme = view.theme.clone();
         if theme.seasonal {
-            widgets::paint_gradient(ui, rect, theme.gradient[0], theme.gradient[2]);
+            widgets::paint_gradient_3(ui, rect, theme.gradient);
+            widgets::paint_top_glow(ui, rect, theme.palette.accent);
         } else {
             ui.painter()
                 .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
         }
         if theme.seasonal {
+            ui.ctx().request_repaint();
             widgets::paint_snow(
                 ui,
                 rect,
@@ -2707,14 +2998,15 @@ impl NimboApp {
                 .unwrap_or_else(|| url.clone());
             let lang = self.view.lang;
             let theme = self.view.theme.clone();
-            egui::Window::new(lang.tr("Удалить подписку?", "Remove subscription?"))
-                .id(Id::unique("confirm-remove"))
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-                .show(ctx, |ui| {
-                    ui.set_min_width(330.0);
+            if widgets::universal_dialog(
+                ctx,
+                "confirm-remove",
+                &theme,
+                lang.tr("Удалить подписку?", "Remove subscription?"),
+                380.0,
+                |ui, close| {
                     ui.label(RichText::new(&name).size(14.0).color(theme.palette.text));
+                    ui.add_space(4.0);
                     widgets::muted(
                         ui,
                         &theme,
@@ -2723,58 +3015,125 @@ impl NimboApp {
                             "Servers from this subscription will disappear.",
                         ),
                     );
-                    ui.add_space(12.0);
-                    ui.horizontal(|ui| {
+                    ui.add_space(16.0);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if widgets::primary_button(ui, &theme, lang.tr("Удалить", "Remove"), true)
                             .clicked()
                         {
                             self.actions.push(Action::RemoveSub(url.clone()));
+                            *close = true;
                         }
+                        ui.add_space(8.0);
                         if widgets::secondary_button(ui, &theme, lang.tr("Отмена", "Cancel"))
                             .clicked()
                         {
                             self.actions.push(Action::CancelRemove);
+                            *close = true;
                         }
                     });
-                });
+                },
+            ) {
+                self.actions.push(Action::CancelRemove);
+            }
         }
 
         if self.view.toasts.is_empty() {
             return;
         }
         let theme = self.view.theme.clone();
+        let mut dismiss_id: Option<u64> = None;
         egui::Area::new(Id::unique("nimbo-toasts"))
-            .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-18.0, -18.0))
+            .anchor(Align2::RIGHT_TOP, Vec2::new(-16.0, 16.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 ui.set_max_width(360.0);
                 for toast in &self.view.toasts {
+                    let age = toast.created.elapsed().as_secs_f32();
+                    let opacity = if age > 3.6 {
+                        (1.0 - (age - 3.6) / 0.26).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    if opacity <= 0.01 {
+                        continue;
+                    }
                     let color = widgets::toast_color(&theme, toast.kind);
-                    egui::Frame::new()
-                        .fill(theme.palette.surface_strong)
-                        .stroke(Stroke::new(1.0, color.gamma_multiply(0.7)))
-                        .corner_radius(CornerRadius::same(12))
-                        .inner_margin(Margin::symmetric(14, 10))
+                    let frame_resp = egui::Frame::new()
+                        .fill(theme.palette.surface_strong.gamma_multiply(opacity))
+                        .stroke(Stroke::new(1.0, theme::border_strong(&theme).gamma_multiply(opacity)))
+                        .corner_radius(CornerRadius::same(14))
+                        .inner_margin(Margin {
+                            left: 14,
+                            right: 10,
+                            top: 10,
+                            bottom: 10,
+                        })
                         .shadow(egui::epaint::Shadow {
-                            offset: [0, 4],
-                            blur: 14,
+                            offset: [0, 8],
+                            blur: 24,
                             spread: 0,
-                            color: Color32::from_black_alpha(60),
+                            color: Color32::from_black_alpha((72.0 * opacity) as u8),
                         })
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                widgets::dot(ui, color);
+                                ui.spacing_mut().item_spacing.x = 10.0;
+                                let bar = ui.allocate_exact_size(
+                                    Vec2::new(3.0, 20.0),
+                                    eframe::egui::Sense::hover(),
+                                ).0;
+                                ui.painter().rect_filled(
+                                    bar,
+                                    CornerRadius::same(2),
+                                    color.gamma_multiply(opacity),
+                                );
+                                let icon_rect = ui.allocate_exact_size(
+                                    Vec2::splat(16.0),
+                                    eframe::egui::Sense::hover(),
+                                ).0;
+                                icons::paint(
+                                    ui,
+                                    widgets::toast_icon_id(toast.kind),
+                                    icon_rect,
+                                    color.gamma_multiply(opacity),
+                                );
                                 ui.label(
                                     RichText::new(&toast.text)
-                                        .size(12.5)
-                                        .color(theme.palette.text),
+                                        .font(theme::sans(13.0, 500))
+                                        .color(theme.palette.text.gamma_multiply(opacity)),
                                 );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    let (close_rect, close_resp) = ui.allocate_exact_size(
+                                        Vec2::splat(22.0),
+                                        eframe::egui::Sense::click(),
+                                    );
+                                    if close_resp.hovered() {
+                                        ui.painter().rect_filled(
+                                            close_rect,
+                                            CornerRadius::same(6),
+                                            theme.palette.soft.gamma_multiply(opacity),
+                                        );
+                                    }
+                                    ui.painter().text(
+                                        close_rect.center(),
+                                        Align2::CENTER_CENTER,
+                                        "×",
+                                        FontId::new(15.0, theme::golos(600)),
+                                        theme.palette.text_secondary.gamma_multiply(opacity),
+                                    );
+                                    if close_resp.clicked() {
+                                        dismiss_id = Some(toast.id);
+                                    }
+                                });
                             });
                         });
-                    ui.add_space(6.0);
+                    let _ = frame_resp;
+                    ui.add_space(8.0);
                 }
             });
-        ctx.request_repaint_after(Duration::from_millis(250));
+        if let Some(id) = dismiss_id {
+            self.view.dismiss_toast(id);
+        }
+        ctx.request_repaint_after(Duration::from_millis(60));
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -2890,7 +3249,8 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
     let theme = view.theme.clone();
     let rect = ui.max_rect();
     if theme.seasonal {
-        widgets::paint_gradient(ui, rect, theme.gradient[0], theme.gradient[2]);
+        widgets::paint_gradient_3(ui, rect, theme.gradient);
+        widgets::paint_top_glow(ui, rect, theme.palette.accent);
     } else {
         ui.painter()
             .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
@@ -2936,12 +3296,13 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
     NimboApp::central(view, &mut central_ui, actions, mode);
 
     if theme.seasonal {
+        ui.ctx().request_repaint();
         let strip = Rect::from_min_max(
-            egui::pos2(body.left() + 18.0, body.top()),
-            egui::pos2(body.right() - 18.0, body.top() + 26.0),
+            egui::pos2(body.left(), body.top()),
+            egui::pos2(body.right(), body.top() + 24.0),
         );
         let time = ui.ctx().input(|input| input.time) as f32;
-        widgets::paint_garland(ui, strip, theme.garland, time);
+        widgets::paint_garland(ui, strip, theme.garland, theme.garland_ice, time);
     }
 }
 
@@ -3355,6 +3716,7 @@ fn nav_item(
 fn nav_icon(screen: Screen) -> &'static str {
     match screen {
         Screen::Home => "fde303d9",
+        Screen::Widgets => "4fdd22d8",
         Screen::Profiles | Screen::Servers | Screen::Mihomo => "b79d9af9",
         Screen::Statistics => "eb56aae6",
         Screen::Routing => "f851eac4",
@@ -3600,12 +3962,14 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
     );
     let owner = match view.screen {
         Screen::Home => Screen::Home,
+        Screen::Widgets => Screen::Widgets,
         Screen::Profiles | Screen::Servers | Screen::Mihomo => Screen::Profiles,
         Screen::Statistics => Screen::Statistics,
         _ => Screen::Settings,
     };
     let items = [
         Screen::Home,
+        Screen::Widgets,
         Screen::Profiles,
         Screen::Statistics,
         Screen::Settings,

@@ -45,7 +45,7 @@ class QuickControlsActivity : ComponentActivity() {
                 seasonalTheme = prefs.seasonalThemeState.value,
                 useDynamicColor = prefs.useDynamicColor, highContrastUi = prefs.highContrastUi,
                 reducedTransparency = prefs.reducedTransparency, pureBlackMode = prefs.pureBlackMode,
-                textScale = prefs.textScale, globalCorners = prefs.globalCorners,
+                textScale = prefs.textScale, displayFont = prefs.displayFont, globalCorners = prefs.globalCorners,
                 globalBrightness = prefs.globalBrightness, globalTransparency = prefs.globalTransparency,
                 globalBlur = prefs.globalBlur, gradientEffectsEnabled = prefs.gradientEffectsEnabled,
                 customGradientColor1 = Color(prefs.customGradientColor1),

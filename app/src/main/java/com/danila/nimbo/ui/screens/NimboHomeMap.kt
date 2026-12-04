@@ -13,8 +13,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -95,6 +100,7 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -284,6 +290,8 @@ internal fun NimboHomeMap(
     exitCountry: String?,
     trafficBytesPerSecond: () -> Long,
     onSelectServer: (Server) -> Unit,
+    isGlobe: Boolean = false,
+    onGlobeModeChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -452,6 +460,32 @@ internal fun NimboHomeMap(
             val vignette = colors.panelFill
             val traffic = rememberUpdatedState(trafficBytesPerSecond)
 
+            if (isGlobe) {
+                NimboGlobeContent(
+                    map = map,
+                    home = home,
+                    dest = dest,
+                    destCode = destCode,
+                    targetServer = targetServer,
+                    flags = flags,
+                    connected = connected,
+                    connecting = connecting,
+                    statusText = statusText,
+                    reduced = reduced,
+                    visible = visible,
+                    trafficBytesPerSecond = trafficBytesPerSecond,
+                    onSelectServer = onSelectServer,
+                    onExpandToMap = { camLat, camLon ->
+                        lonC.floatValue = camLon.coerceIn(-180f, 180f)
+                        latC.floatValue = camLat.coerceIn(-60f, 82f)
+                        span.floatValue = 68f
+                        manual = true
+                        onGlobeModeChange?.invoke(false)
+                    },
+                )
+                return@BoxWithConstraints
+            }
+
             Canvas(Modifier.fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(onDoubleTap = { manual = false; flyTo(auto, animated = !reduced) })
@@ -459,6 +493,10 @@ internal fun NimboHomeMap(
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         flight[0]?.cancel()
+                        if (onGlobeModeChange != null && span.floatValue >= MAX_SPAN_LAT * 0.94f && zoom < 0.97f) {
+                            onGlobeModeChange(true)
+                            return@detectTransformGestures
+                        }
                         manual = true
                         val v = viewState.value
                         val anchor = v.unproject(centroid)
@@ -630,12 +668,78 @@ internal fun NimboHomeMap(
                 Text(statusText, style = MaterialTheme.typography.labelSmall,
                     color = if (connected) colors.textPrimary else colors.textSecondary, fontWeight = FontWeight.Medium)
             }
-            // Вернуть авто-окно (то же, что двойной тап).
-            if (manual) Surface(onClick = { manual = false; flyTo(auto, animated = !reduced) }, shape = CircleShape,
-                color = colors.panelFill.copy(alpha = 0.92f), border = BorderStroke(1.dp, colors.panelBorder),
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(36.dp)) {
+            MapZoomControls(
+                showReset = manual,
+                onZoomIn = {
+                    val targetSpan = (span.floatValue / 1.45f).coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
+                    manual = true
+                    flyTo(MapWindow(lonC.floatValue, latC.floatValue, targetSpan), animated = !reduced)
+                },
+                onZoomOut = {
+                    if (onGlobeModeChange != null && span.floatValue >= MAX_SPAN_LAT * 0.92f) {
+                        onGlobeModeChange(true)
+                    } else {
+                        val targetSpan = (span.floatValue * 1.45f).coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
+                        manual = true
+                        flyTo(MapWindow(lonC.floatValue, latC.floatValue, targetSpan), animated = !reduced)
+                    }
+                },
+                onReset = {
+                    manual = false
+                    flyTo(auto, animated = !reduced)
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapZoomControls(
+    showReset: Boolean,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNebulaColors.current
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            onClick = onZoomIn,
+            shape = CircleShape,
+            color = colors.panelFill.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, colors.panelBorder),
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Add, t("Приблизить", "Zoom in"), Modifier.size(16.dp), tint = colors.textPrimary)
+            }
+        }
+        Surface(
+            onClick = onZoomOut,
+            shape = CircleShape,
+            color = colors.panelFill.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, colors.panelBorder),
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Remove, t("Отдалить", "Zoom out"), Modifier.size(16.dp), tint = colors.textPrimary)
+            }
+        }
+        if (showReset) {
+            Surface(
+                onClick = onReset,
+                shape = CircleShape,
+                color = colors.panelFill.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, colors.panelBorder),
+                modifier = Modifier.size(34.dp)
+            ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.MyLocation, t("Показать маршрут", "Show route"), Modifier.size(18.dp), tint = colors.textPrimary)
+                    Icon(Icons.Default.MyLocation, t("Показать маршрут", "Show route"), Modifier.size(16.dp), tint = colors.textPrimary)
                 }
             }
         }
@@ -788,4 +892,257 @@ private fun rememberMapPhase(enabled: Boolean): State<Float> {
         while (true) withFrameNanos { state.floatValue = base + (it - start) / 1_000_000_000f }
     }
     return state
+}
+
+private fun globeProject(
+    latDeg: Float, lonDeg: Float, camLatDeg: Float, camLonDeg: Float, center: Offset, radius: Float
+): Pair<Offset, Float>? {
+    val dLon = (lonDeg - camLonDeg) * PI.toFloat() / 180f
+    val lat = latDeg * PI.toFloat() / 180f
+    val camLat = camLatDeg * PI.toFloat() / 180f
+    val sl = sin(lat); val cl = cos(lat)
+    val sc = sin(camLat); val cc = cos(camLat)
+    val sdl = sin(dLon); val cdl = cos(dLon)
+    val z = sc * sl + cc * cl * cdl
+    if (z < -0.04f) return null
+    val x = cl * sdl
+    val y = cc * sl - sc * cl * cdl
+    return Offset(center.x + x * radius, center.y - y * radius) to z
+}
+
+private fun llToVec(latDeg: Float, lonDeg: Float): FloatArray {
+    val lat = latDeg * PI.toFloat() / 180f
+    val lon = lonDeg * PI.toFloat() / 180f
+    val cl = cos(lat)
+    return floatArrayOf(cl * cos(lon), sin(lat), cl * sin(lon))
+}
+
+private fun vecProject(v: FloatArray, camLatDeg: Float, camLonDeg: Float, center: Offset, radius: Float): Pair<Offset, Float> {
+    val camLon = camLonDeg * PI.toFloat() / 180f
+    val camLat = camLatDeg * PI.toFloat() / 180f
+    val slon = sin(camLon); val clon = cos(camLon)
+    val sc = sin(camLat); val cc = cos(camLat)
+    val rx = v[0] * clon + v[2] * slon
+    val rz = -v[0] * slon + v[2] * clon
+    val ry = v[1]
+    val z = cc * rx + sc * ry
+    val y = cc * ry - sc * rx
+    return Offset(center.x + rz * radius, center.y - y * radius) to z
+}
+
+@Composable
+private fun BoxWithConstraintsScope.NimboGlobeContent(
+    map: NimboWorldMapData,
+    home: GeoPoint,
+    dest: GeoPoint?,
+    destCode: String?,
+    targetServer: Server?,
+    flags: List<MapFlag>,
+    connected: Boolean,
+    connecting: Boolean,
+    statusText: String,
+    reduced: Boolean,
+    visible: Boolean,
+    trafficBytesPerSecond: () -> Long,
+    onSelectServer: (Server) -> Unit,
+    onExpandToMap: (camLat: Float, camLon: Float) -> Unit
+) {
+    val colors = LocalNebulaColors.current
+    val isLight = colors.background.luminance() > 0.5f
+    val accent = colors.accent
+    val density = LocalDensity.current
+    val widthPx = with(density) { maxWidth.toPx() }
+    val heightPx = with(density) { maxHeight.toPx() }
+    val center = Offset(widthPx / 2f, heightPx / 2f)
+
+    val autoLon = remember(home, dest) {
+        if (dest != null) {
+            var d = (dest.lon - home.lon) % 360f
+            if (d > 180f) d -= 360f
+            if (d < -180f) d += 360f
+            home.lon + d * 0.45f
+        } else home.lon
+    }
+    val autoLat = remember(home, dest) {
+        ((home.lat + (dest?.lat ?: home.lat)) * 0.5f).coerceIn(-55f, 55f)
+    }
+    var yaw by remember(destCode) { mutableStateOf<Float?>(null) }
+    var pitch by remember(destCode) { mutableStateOf<Float?>(null) }
+    var globeZoom by remember { mutableFloatStateOf(1f) }
+    val radius = (min(widthPx, heightPx) * 0.42f * globeZoom).coerceIn(
+        min(widthPx, heightPx) * 0.30f,
+        min(widthPx, heightPx) * 0.50f
+    )
+    val phase = rememberMapPhase(!reduced && visible)
+    val idleSpin = if (yaw == null && !reduced && (connected || connecting)) sin(phase.value * 0.35f) * 6f else 0f
+    val camLon = (yaw ?: autoLon) + idleSpin
+    val camLat = pitch ?: autoLat
+    val dotPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND } }
+    val traffic = rememberUpdatedState(trafficBytesPerSecond)
+
+    Canvas(Modifier.fillMaxSize()
+        .pointerInput(Unit) {
+            detectTapGestures(onDoubleTap = { yaw = null; pitch = null; globeZoom = 1f })
+        }
+        .pointerInput(Unit) {
+            detectTransformGestures { _, pan, zoom, _ ->
+                yaw = (yaw ?: autoLon) - pan.x * 0.32f
+                pitch = ((pitch ?: autoLat) + pan.y * 0.28f).coerceIn(-75f, 75f)
+                if (zoom != 1f) {
+                    val nextZoom = (globeZoom * zoom).coerceIn(0.75f, 1.30f)
+                    if (nextZoom >= 1.16f) {
+                        globeZoom = 1f
+                        onExpandToMap(camLat, camLon)
+                    } else {
+                        globeZoom = nextZoom
+                    }
+                }
+            }
+        }
+    ) {
+        drawCircle(
+            Brush.radialGradient(
+                0.70f to accent.copy(alpha = if (connected) 0.14f else 0.06f),
+                1.0f to Color.Transparent,
+                center = center,
+                radius = radius * 1.24f
+            ),
+            radius * 1.24f,
+            center
+        )
+        drawCircle(
+            Brush.radialGradient(
+                listOf(
+                    colors.surface.copy(alpha = if (isLight) 0.94f else 0.85f),
+                    colors.panelFill.copy(alpha = if (isLight) 0.96f else 0.95f)
+                ),
+                center = Offset(center.x - radius * 0.28f, center.y - radius * 0.30f),
+                radius = radius * 1.1f
+            ),
+            radius,
+            center
+        )
+        drawCircle(colors.panelBorder.copy(alpha = 0.85f), radius, center, style = Stroke(1.2.dp.toPx()))
+
+        val dotSize = with(density) { 1.4.dp.toPx() }
+        dotPaint.strokeWidth = dotSize
+        val baseText = colors.textPrimary
+        drawIntoCanvas { canvas ->
+            var i = 0
+            while (i < map.land.size) {
+                val lon = map.land[i]; val lat = map.land[i + 1]
+                i += 4
+                val proj = globeProject(lat, lon, camLat, camLon, center, radius) ?: continue
+                val z = proj.second.coerceIn(0f, 1f)
+                dotPaint.color = baseText.copy(alpha = (0.10f + 0.40f * z).coerceAtMost(0.58f)).toArgb()
+                canvas.nativeCanvas.drawPoint(proj.first.x, proj.first.y, dotPaint)
+            }
+        }
+
+        if (dest != null) {
+            val v0 = llToVec(home.lat, home.lon)
+            val v1 = llToVec(dest.lat, dest.lon)
+            val dotV = (v0[0] * v1[0] + v0[1] * v1[1] + v0[2] * v1[2]).coerceIn(-1f, 1f)
+            val omega = acos(dotV)
+            val steps = 40
+            val arc = ArrayList<Offset>(steps + 1)
+            for (s in 0..steps) {
+                val f = s / steps.toFloat()
+                val pVec = if (omega > 0.001f) {
+                    val sinO = sin(omega)
+                    val a = sin((1f - f) * omega) / sinO
+                    val b = sin(f * omega) / sinO
+                    floatArrayOf(v0[0] * a + v1[0] * b, v0[1] * a + v1[1] * b, v0[2] * a + v1[2] * b)
+                } else v0
+                val elev = 1f + 0.16f * sin(PI.toFloat() * f)
+                val (pt, z) = vecProject(floatArrayOf(pVec[0] * elev, pVec[1] * elev, pVec[2] * elev), camLat, camLon, center, radius)
+                if (z > -0.12f) arc += pt
+            }
+            if (arc.size >= 2) {
+                val path = Path().apply {
+                    moveTo(arc.first().x, arc.first().y)
+                    for (k in 1 until arc.size) lineTo(arc[k].x, arc[k].y)
+                }
+                if (connected || connecting) {
+                    drawPath(path, accent.copy(alpha = 0.25f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(path, accent, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                    if (connected && !reduced) {
+                        val load = (ln(1f + traffic.value().coerceAtLeast(0L) / 2048f) / ln(1f + 4_000_000f / 2048f)).coerceIn(0f, 1f)
+                        val count = 5 + (load * 6).toInt()
+                        for (k in 0 until count) {
+                            val f = ((phase.value * 0.45f + k / count.toFloat()) % 1f)
+                            val idx = (f * (arc.size - 1)).toInt().coerceIn(0, arc.size - 1)
+                            drawCircle(accent.copy(alpha = 0.35f), 4.dp.toPx(), arc[idx])
+                            drawCircle(Color.White.copy(alpha = 0.9f), 1.8.dp.toPx(), arc[idx])
+                        }
+                    }
+                } else {
+                    drawPath(path, accent.copy(alpha = 0.72f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 6.dp.toPx()))))
+                }
+            }
+        }
+        globeProject(home.lat, home.lon, camLat, camLon, center, radius)?.let { (pt, _) ->
+            drawCircle(accent.copy(alpha = 0.28f), 7.dp.toPx(), pt)
+            drawCircle(accent, 3.8.dp.toPx(), pt)
+        }
+        if (dest != null) {
+            globeProject(dest.lat, dest.lon, camLat, camLon, center, radius)?.let { (pt, _) ->
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = if (connected) 0.4f else 0.18f), Color.Transparent), pt, 24.dp.toPx()), 24.dp.toPx(), pt)
+            }
+        }
+    }
+
+    val flagPx = with(density) { 26.dp.toPx() }
+    val activePx = with(density) { 36.dp.toPx() }
+    flags.forEach { flag ->
+        val (pt, z) = globeProject(flag.point.lat, flag.point.lon, camLat, camLon, center, radius) ?: return@forEach
+        if (z < 0.14f) return@forEach
+        val isTarget = flag.code == destCode
+        val size = if (isTarget) 36.dp else 26.dp
+        val px = if (isTarget) activePx else flagPx
+        FlagBubble(
+            emoji = flag.emoji,
+            size = size,
+            selected = isTarget,
+            badge = if (flag.servers.size > 1 && !isTarget) "${flag.servers.size}" else null,
+            contentDescription = countryDisplayName(flag.code),
+            offset = { IntOffset((pt.x - px / 2).toInt(), (pt.y - px / 2).toInt()) }
+        ) {
+            onSelectServer(pickServer(flag.servers, targetServer))
+        }
+    }
+
+    Row(Modifier.align(Alignment.TopStart).padding(12.dp)
+        .background(colors.panelFill.copy(alpha = 0.92f), RoundedCornerShape(50))
+        .border(1.dp, colors.panelBorder, RoundedCornerShape(50))
+        .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).background(
+            when { connected -> accent; connecting -> accent.copy(alpha = 0.6f); else -> colors.textSecondary.copy(alpha = 0.6f) },
+            CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(statusText, style = MaterialTheme.typography.labelSmall,
+            color = if (connected) colors.textPrimary else colors.textSecondary, fontWeight = FontWeight.Medium)
+    }
+
+    MapZoomControls(
+        showReset = yaw != null || pitch != null || abs(globeZoom - 1f) > 0.02f,
+        onZoomIn = {
+            if (globeZoom >= 1.04f) {
+                globeZoom = 1f
+                onExpandToMap(camLat, camLon)
+            } else {
+                globeZoom = (globeZoom + 0.14f).coerceAtMost(1.18f)
+            }
+        },
+        onZoomOut = {
+            globeZoom = (globeZoom - 0.12f).coerceAtLeast(0.75f)
+        },
+        onReset = {
+            yaw = null
+            pitch = null
+            globeZoom = 1f
+        },
+        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+    )
 }

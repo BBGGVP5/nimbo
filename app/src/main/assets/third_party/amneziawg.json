@@ -6,6 +6,7 @@
   "bridgeSource": "https://github.com/amnezia-vpn/amneziawg-android/tree/5c16489e2cd9ed3a0a7a27c7445bba5238132f86/tunnel/tools/libwg-go",
   "bundled": {
     "arm64-v8a": { "file": "libwg-go.so", "sha256": "e18e09213b4f7fc0bb3263c92b234e5b39d61d00aa8ebc9e7a7ca091815b3bef" },
-    "armeabi-v7a": { "file": "libwg-go.so", "sha256": "22fd14601880758b993cb8dbae8961410a6b254dd991081f7cb1ec76dd0cfcd0" }
+    "armeabi-v7a": { "file": "libwg-go.so", "sha256": "22fd14601880758b993cb8dbae8961410a6b254dd991081f7cb1ec76dd0cfcd0" },
+    "x86_64": { "file": "libwg-go.so", "sha256": "b9de59a4d90238dbb865aa0f491809cacff5e4774cf3be56897ef5a307a5cb93" }
   }
 }

@@ -16,8 +16,8 @@ Examples:
   ./build-custom-linux-installer.sh --all
 
 Note:
-  --all tries x86_64 and aarch64 Linux targets. Cross-building Tauri/WebKitGTK
-  needs the matching system toolchain and dev packages for every target.
+  --all tries x86_64 and aarch64 Linux targets. Cross-building requires the
+  matching Rust target toolchain and system linker/GL libraries.
 EOF
 }
 
@@ -106,13 +106,6 @@ arch_suffix() {
   esac
 }
 
-ensure_node_modules() {
-  local dir="$1"
-  if [[ ! -d "$dir/node_modules" ]]; then
-    (cd "$dir" && npm ci)
-  fi
-}
-
 mkdir -p "$out_dir"
 
 for target_triple in "${targets[@]}"; do
@@ -141,12 +134,10 @@ for target_triple in "${targets[@]}"; do
   fi
 done
 
-ensure_node_modules "$installer_dir"
-
 created_installers=()
 for target_triple in "${targets[@]}"; do
-  echo "Building custom Linux installer for $target_triple..."
-  (cd "$installer_dir" && npx tauri build --no-bundle --target "$target_triple" -- --locked)
+  echo "Building custom Rust Linux installer for $target_triple..."
+  (cd "$repo_root" && cargo build --locked -p nimbo-installer --release --target "$target_triple")
 
   built="$cargo_target_dir/$target_triple/release/nimbo-installer"
   if [[ ! -f "$built" ]]; then

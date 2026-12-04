@@ -85,6 +85,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_SEASONAL_THEME = "seasonal_theme"
         private const val KEY_SEASONAL_HINT_DISMISSED = "seasonal_hint_dismissed"
         private const val KEY_TEXT_SCALE = "text_scale"
+        private const val KEY_DISPLAY_FONT = "display_font"
         private const val KEY_HAPTIC_FEEDBACK_ENABLED = "haptic_feedback_enabled"
         private const val KEY_HAPTIC_FEEDBACK_STRENGTH = "haptic_feedback_strength"
         private const val KEY_HAPTIC_FEEDBACK_STYLE = "haptic_feedback_style"
@@ -212,6 +213,12 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         private const val KEY_CONNECT_BUTTON_SIZE_SCALE = "connect_button_size_scale"
         private const val KEY_COMPACT_CONNECT_BUTTON = "compact_connect_button"
         private const val KEY_HOME_MAP_LAYOUT = "home_map_layout"
+        private const val KEY_HOME_MAP_GLOBE = "home_map_globe"
+        private const val KEY_NIMBO_HOME_WIDGETS = "nimbo_home_widgets_v1"
+        private const val KEY_BYPASS_YT_DISCORD = "bypass_yt_discord"
+        private const val KEY_BYPASS_STRATEGY = "bypass_strategy"
+        private const val KEY_GEMINI_ROUTING_ENABLED = "gemini_routing_enabled"
+        const val DEFAULT_NIMBO_HOME_WIDGETS = "server,subscriptions,speed"
         private const val KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED = "show_connection_widgets_only_when_connected"
         private const val KEY_SHOW_PROTECTED_STATUS_CARD = "show_protected_status_card"
         private const val KEY_SHOW_CONNECTION_TIME_CARD = "show_connection_time_card"
@@ -260,6 +267,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     )
     val seasonalHintDismissedState = mutableStateOf(sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false))
     val textScaleState = mutableStateOf(sharedPreferences.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f))
+    val displayFontState = mutableStateOf(sharedPreferences.getString(KEY_DISPLAY_FONT, "unbounded") ?: "unbounded")
     val hapticFeedbackEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_HAPTIC_FEEDBACK_ENABLED, true))
     val hapticFeedbackStrengthState = mutableIntStateOf(sharedPreferences.getInt(KEY_HAPTIC_FEEDBACK_STRENGTH, 1).coerceIn(0, 2))
     val hapticFeedbackStyleState = mutableIntStateOf(sharedPreferences.getInt(KEY_HAPTIC_FEEDBACK_STYLE, 1).coerceIn(0, 5))
@@ -338,6 +346,16 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     val compactConnectButtonState = mutableStateOf(sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false))
     /** Вид главного экрана: false — кнопка (по умолчанию), true — карта. */
     val homeMapLayoutState = mutableStateOf(sharedPreferences.getBoolean(KEY_HOME_MAP_LAYOUT, false))
+    /** Свернуть карту в 3D-шар. */
+    val homeMapGlobeState = mutableStateOf(sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false))
+    /** Активные и упорядоченные виджеты главного экрана. */
+    val nimboHomeWidgetsState = mutableStateOf(parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS)))
+    /** Включён ли локальный обход Discord · YouTube без VPN. */
+    val bypassYtDiscordState = mutableStateOf(sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false))
+    /** Стратегия локального обхода DPI. */
+    val bypassStrategyState = mutableStateOf(sharedPreferences.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls")
+    /** Авто-маршрутизация Gemini / AI Studio. */
+    val geminiRoutingEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true))
     val showConnectionWidgetsOnlyWhenConnectedState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED, false))
     val showProtectedStatusCardState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_PROTECTED_STATUS_CARD, true))
     val showConnectionTimeCardState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_TIME_CARD, true))
@@ -601,6 +619,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             KEY_SEASONAL_HINT_DISMISSED -> seasonalHintDismissedState.value =
                 prefs.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
             KEY_TEXT_SCALE -> textScaleState.value = prefs.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f)
+            KEY_DISPLAY_FONT -> displayFontState.value = prefs.getString(KEY_DISPLAY_FONT, "unbounded") ?: "unbounded"
             KEY_SHOW_SPEED -> showSpeedState.value = prefs.getBoolean(KEY_SHOW_SPEED, true)
             KEY_SERVICE_STATUS_ON_HOME -> serviceStatusOnHomeState.value = prefs.getBoolean(KEY_SERVICE_STATUS_ON_HOME, true)
             KEY_IS_CUSTOM_ACCENT -> isCustomAccentState.value = prefs.getBoolean(KEY_IS_CUSTOM_ACCENT, false)
@@ -666,6 +685,11 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             KEY_CONNECT_BUTTON_SIZE_SCALE -> connectButtonSizeScaleState.value = prefs.getFloat(KEY_CONNECT_BUTTON_SIZE_SCALE, 1f)
             KEY_COMPACT_CONNECT_BUTTON -> compactConnectButtonState.value = prefs.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false)
             KEY_HOME_MAP_LAYOUT -> homeMapLayoutState.value = prefs.getBoolean(KEY_HOME_MAP_LAYOUT, false)
+            KEY_HOME_MAP_GLOBE -> homeMapGlobeState.value = prefs.getBoolean(KEY_HOME_MAP_GLOBE, false)
+            KEY_NIMBO_HOME_WIDGETS -> nimboHomeWidgetsState.value = parseHomeWidgetsList(prefs.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
+            KEY_BYPASS_YT_DISCORD -> bypassYtDiscordState.value = prefs.getBoolean(KEY_BYPASS_YT_DISCORD, false)
+            KEY_BYPASS_STRATEGY -> bypassStrategyState.value = prefs.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls"
+            KEY_GEMINI_ROUTING_ENABLED -> geminiRoutingEnabledState.value = prefs.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true)
             KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED -> showConnectionWidgetsOnlyWhenConnectedState.value = prefs.getBoolean(KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED, false)
             KEY_SHOW_PROTECTED_STATUS_CARD -> showProtectedStatusCardState.value = prefs.getBoolean(KEY_SHOW_PROTECTED_STATUS_CARD, true)
             KEY_SHOW_CONNECTION_TIME_CARD -> showConnectionTimeCardState.value = prefs.getBoolean(KEY_SHOW_CONNECTION_TIME_CARD, true)
@@ -686,6 +710,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
         seasonalHintDismissedState.value = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
         textScaleState.value = sharedPreferences.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.85f, 1.25f)
+        displayFontState.value = sharedPreferences.getString(KEY_DISPLAY_FONT, "unbounded") ?: "unbounded"
         showSpeedState.value = sharedPreferences.getBoolean(KEY_SHOW_SPEED, true)
         serviceStatusOnHomeState.value = sharedPreferences.getBoolean(KEY_SERVICE_STATUS_ON_HOME, true)
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
@@ -746,6 +771,11 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         connectButtonSizeScaleState.value = sharedPreferences.getFloat(KEY_CONNECT_BUTTON_SIZE_SCALE, 1f)
         compactConnectButtonState.value = sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false)
         homeMapLayoutState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_LAYOUT, false)
+        homeMapGlobeState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false)
+        nimboHomeWidgetsState.value = parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
+        bypassYtDiscordState.value = sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false)
+        bypassStrategyState.value = sharedPreferences.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls"
+        geminiRoutingEnabledState.value = sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true)
         showConnectionWidgetsOnlyWhenConnectedState.value = sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED, false)
         showProtectedStatusCardState.value = sharedPreferences.getBoolean(KEY_SHOW_PROTECTED_STATUS_CARD, true)
         showConnectionTimeCardState.value = sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_TIME_CARD, true)
@@ -1790,6 +1820,46 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             homeMapLayoutState.value = value
         }
 
+    var homeMapGlobe: Boolean
+        get() = sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false)
+        set(value) {
+            sharedPreferences.edit().putBoolean(KEY_HOME_MAP_GLOBE, value).apply()
+            homeMapGlobeState.value = value
+        }
+
+    var nimboHomeWidgets: List<String>
+        get() = parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
+        set(value) {
+            val sanitized = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            val serialized = if (sanitized.isEmpty()) "" else sanitized.joinToString(",")
+            sharedPreferences.edit().putString(KEY_NIMBO_HOME_WIDGETS, serialized).apply()
+            nimboHomeWidgetsState.value = sanitized
+        }
+
+    var bypassYtDiscord: Boolean
+        get() = sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false)
+        set(value) {
+            sharedPreferences.edit().putBoolean(KEY_BYPASS_YT_DISCORD, value).apply()
+            bypassYtDiscordState.value = value
+        }
+
+    var bypassStrategy: String
+        get() = sharedPreferences.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls"
+        set(value) {
+            sharedPreferences.edit().putString(KEY_BYPASS_STRATEGY, value).apply()
+            bypassStrategyState.value = value
+        }
+
+    var geminiRoutingEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true)
+        set(value) {
+            sharedPreferences.edit().putBoolean(KEY_GEMINI_ROUTING_ENABLED, value).apply()
+            geminiRoutingEnabledState.value = value
+        }
+
+    private fun parseHomeWidgetsList(raw: String?): List<String> =
+        raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
     var showConnectionWidgetsOnlyWhenConnected: Boolean
         get() = sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED, false)
         set(value) {
@@ -1966,6 +2036,13 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             val safe = value.coerceIn(0.85f, 1.25f)
             sharedPreferences.edit().putFloat(KEY_TEXT_SCALE, safe).apply()
             textScaleState.value = safe
+        }
+
+    var displayFont: String
+        get() = sharedPreferences.getString(KEY_DISPLAY_FONT, "unbounded") ?: "unbounded"
+        set(value) {
+            sharedPreferences.edit().putString(KEY_DISPLAY_FONT, value).apply()
+            displayFontState.value = value
         }
 
     // Прокси по приложениям:

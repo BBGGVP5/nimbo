@@ -3,6 +3,8 @@ use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use nimbo_subscription::{Subscription, SubscriptionMeta};
@@ -10,7 +12,6 @@ use ring::aead::{self, Aad, LessSafeKey, Nonce, UnboundKey};
 use ring::digest::{digest, SHA256};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{timeout, Duration};
@@ -700,10 +701,7 @@ pub async fn cross_sync_start(
         .await
 }
 
-pub fn cross_sync_status(
-    state: &AppState,
-    manager: &CrossSyncManager,
-) -> SyncSessionView {
+pub fn cross_sync_status(state: &AppState, manager: &CrossSyncManager) -> SyncSessionView {
     manager.status(state)
 }
 
@@ -820,10 +818,7 @@ pub fn cross_sync_accept_import(
     Ok(session.view())
 }
 
-pub fn cross_sync_cancel(
-    state: &AppState,
-    manager: &CrossSyncManager,
-) -> SyncSessionView {
+pub fn cross_sync_cancel(state: &AppState, manager: &CrossSyncManager) -> SyncSessionView {
     let mut guard = lock_inner(&manager.inner);
     if let Some(session) = guard.pairing.as_mut() {
         // The page unmounts when the user leaves the screen, but an approved

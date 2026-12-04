@@ -19,7 +19,8 @@ try {
     $env:CC = '"' + (Join-Path $compilerDir 'clang.exe') + '"'
     foreach ($arch in @(
         @{ abi='arm64-v8a'; go='arm64'; target='aarch64-linux-android29' },
-        @{ abi='armeabi-v7a'; go='arm'; target='armv7a-linux-androideabi29' }
+        @{ abi='armeabi-v7a'; go='arm'; target='armv7a-linux-androideabi29' },
+        @{ abi='x86_64'; go='amd64'; target='x86_64-linux-android29' }
     )) {
         $env:GOARCH = $arch.go
         $env:GOARM = '7'

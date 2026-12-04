@@ -4,7 +4,8 @@ use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 
 use crate::commands::{self, CONNECTION_INTENT, CONNECTION_OPERATION};
 use crate::state::{AppState, PersistedState};

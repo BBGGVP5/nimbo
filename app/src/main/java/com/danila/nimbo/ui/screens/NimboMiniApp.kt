@@ -448,7 +448,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal enum class MiniDestination {
-    Home, Subscription, AppAccess, Settings,
+    Home, Subscription, Widgets, AppAccess, Settings,
     Theme, AppIcon, Language, PingSettings, About, Disclaimer, ConnectionId, Notifications, Updates, Logs,
     Routing, RoutingModules, Connections, Statistics, Firewall, WhitelistCheck, WhitelistPing,
     WhitelistSpeed, WhitelistHistory, CrossPlatformSync;
@@ -479,9 +479,10 @@ internal enum class MiniDestination {
     }
 
     fun sourceTransformOrigin(): TransformOrigin = when (this) {
-        Home -> TransformOrigin(0.18f, 0.94f)
-        Subscription -> TransformOrigin(0.38f, 0.94f)
-        AppAccess -> TransformOrigin(0.62f, 0.94f)
+        Home -> TransformOrigin(0.14f, 0.94f)
+        Subscription -> TransformOrigin(0.32f, 0.94f)
+        Widgets -> TransformOrigin(0.50f, 0.94f)
+        AppAccess -> TransformOrigin(0.68f, 0.94f)
         Settings -> TransformOrigin(0.86f, 0.94f)
         else -> TransformOrigin(0.50f, settingsRowYFraction())
     }
@@ -971,6 +972,7 @@ fun NimboMiniApp(
 
     val showBottomControls = destination == MiniDestination.Home ||
             destination == MiniDestination.Subscription ||
+            destination == MiniDestination.Widgets ||
             destination == MiniDestination.AppAccess ||
             destination == MiniDestination.Connections ||
             destination == MiniDestination.Settings
@@ -1016,7 +1018,13 @@ fun NimboMiniApp(
                     onConnect = onConnectRemembered,
                     onDisconnect = onDisconnect,
                     onNeedSubscription = onNeedSubscriptionRemembered,
+                    onOpenWidgets = { navigateTo(MiniDestination.Widgets) },
                     onAddMethod = onAddMethodRemembered
+                )
+
+                MiniDestination.Widgets -> NimboWidgetsScreen(
+                    preferencesManager = preferencesManager,
+                    onOpenHome = { navigateTo(MiniDestination.Home) }
                 )
 
                 MiniDestination.Subscription -> NimboSubscriptionScreen(
@@ -1449,6 +1457,7 @@ private fun rememberNavIconBounce(
 private fun navMotionKind(destination: MiniDestination): NavIconMotionKind = when (destination) {
     MiniDestination.Home -> NavIconMotionKind.HOP
     MiniDestination.Subscription -> NavIconMotionKind.SPIN
+    MiniDestination.Widgets -> NavIconMotionKind.HOP
     MiniDestination.AppAccess -> NavIconMotionKind.WOBBLE
     MiniDestination.Settings -> NavIconMotionKind.TURN
     // Остальные пункты в нижнюю панель не попадают, но перечисление общее.
@@ -1576,6 +1585,7 @@ private fun NimboHomeScreen(
     onConnect: (Server) -> Unit,
     onDisconnect: () -> Unit,
     onNeedSubscription: () -> Unit,
+    onOpenWidgets: () -> Unit = {},
     onAddMethod: (AddProfileAction) -> Unit = {}
 ) {
     val loadedProfiles by mainViewModel.profilesState.collectAsStateWithLifecycle()
@@ -1615,6 +1625,9 @@ private fun NimboHomeScreen(
     val serviceStatusOnHome by preferencesManager.serviceStatusOnHomeState
     val compactConnectButton by preferencesManager.compactConnectButtonState
     val homeMapLayout by preferencesManager.homeMapLayoutState
+    val homeMapGlobe by preferencesManager.homeMapGlobeState
+    val savedHomeWidgets by preferencesManager.nimboHomeWidgetsState
+    val homeWidgetOrder = remember(savedHomeWidgets) { resolveHomeWidgets(savedHomeWidgets) }
     val speedWidgetsVisible = showSpeed && vpnState == VpnState.CONNECTED
     val memoryWidgetVisible = showMemory && vpnState == VpnState.CONNECTED
     val speedSamples = rememberSpeedSamples(speedWidgetsVisible)
@@ -1656,6 +1669,13 @@ private fun NimboHomeScreen(
         .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = LocalFloatingNavHeight.current + 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         com.danila.nimbo.ui.components.NimboBrandHeader(onNeedSubscription)
+        HomeTopQuickPillsRow(
+            preferencesManager = preferencesManager,
+            vpnState = vpnState,
+            onConnectBypass = onConnect,
+            onDisconnect = onDisconnect,
+            onOpenWidgets = onOpenWidgets
+        )
         val compactLabel = when {
             recoveryStatus != VpnRecoveryStatus.IDLE -> instruction
             vpnState == VpnState.CONNECTED -> t("Отключить · ${formatDuration(connectedSeconds)}", "Disconnect · ${formatDuration(connectedSeconds)}")
@@ -1680,6 +1700,12 @@ private fun NimboHomeScreen(
         }
         if (homeMapLayout) {
             Spacer(Modifier.height(14.dp))
+            val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.56f).dp.coerceIn(360.dp, 640.dp)
+            val animatedMapHeight by animateDpAsState(
+                targetValue = if (homeMapGlobe) 310.dp else flatMapHeight,
+                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                label = "home_map_globe_height"
+            )
             NimboHomeMap(
                 servers = profile?.servers.orEmpty(),
                 targetServer = targetServer,
@@ -1694,9 +1720,9 @@ private fun NimboHomeScreen(
                 exitCountry = mapExit,
                 trafficBytesPerSecond = { VpnManager.downloadSpeed.value + VpnManager.uploadSpeed.value },
                 onSelectServer = onSelectServer,
-                // Карта — главное на экране: ~55% высоты телефона.
-                modifier = Modifier.fillMaxWidth()
-                    .height((LocalConfiguration.current.screenHeightDp * 0.56f).dp.coerceIn(360.dp, 640.dp))
+                isGlobe = homeMapGlobe,
+                onGlobeModeChange = { preferencesManager.homeMapGlobe = it },
+                modifier = Modifier.fillMaxWidth().height(animatedMapHeight)
             )
             Spacer(Modifier.height(12.dp))
             if (profile == null || needsServerChoice) { mapConnectionControl(); Spacer(Modifier.height(16.dp)) }
@@ -1758,55 +1784,90 @@ private fun NimboHomeScreen(
             }
         } else {
             val mihomoHome = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
-            if (mihomoHome) {
-                MihomoHomeSelectedServerBar(profile, preferencesManager,
-                    vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
-            } else {
-                val pingDisplayMode by preferencesManager.pingDisplayModeState
-                WindowsSelectedServerBar(targetServer, preferencesManager,
-                    onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
-                    onListClick = { onOpenServers(false) }, isPinging = targetPinging,
-                    pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
-                    connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
-            }
-            if (homeMapLayout) mapConnectionControl()
-            // Строка появляется плавно: подключение не должно толчком сдвигать главную.
-            androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome,
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
-                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
-                ServiceStatusEntry(onClick = { showServiceStatus = true },
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
-                    color = colors.textPrimary, style = MaterialTheme.typography.titleSmall)
-                Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
-                    .padding(horizontal = 8.dp, vertical = 14.dp)) {
-                    Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary)
+            homeWidgetOrder.forEachIndexed { widgetIdx, widgetId ->
+                when (widgetId) {
+                    "server" -> {
+                        if (mihomoHome) {
+                            MihomoHomeSelectedServerBar(profile, preferencesManager,
+                                vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
+                        } else {
+                            val pingDisplayMode by preferencesManager.pingDisplayModeState
+                            WindowsSelectedServerBar(targetServer, preferencesManager,
+                                onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
+                                onListClick = { onOpenServers(false) }, isPinging = targetPinging,
+                                pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
+                                connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
+                        }
+                        if (homeMapLayout) mapConnectionControl()
+                        androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome,
+                            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                            ServiceStatusEntry(onClick = { showServiceStatus = true },
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                        }
+                    }
+                    "mihomo_groups" -> {
+                        if (widgetIdx > 0) Spacer(Modifier.height(14.dp))
+                        HomeMihomoGroupsCard(
+                            onOpenMihomo = onOpenMihomoProfiles,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    "timer" -> {
+                        if (widgetIdx > 0) Spacer(Modifier.height(14.dp))
+                        HomeTimerCard(
+                            vpnState = vpnState,
+                            connectedSeconds = connectedSeconds,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    "network" -> {
+                        if (widgetIdx > 0) Spacer(Modifier.height(14.dp))
+                        HomeNetworkCard(
+                            vpnState = vpnState,
+                            preferencesManager = preferencesManager,
+                            server = targetServer,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    "subscriptions" -> {
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
+                                color = colors.textPrimary, style = MaterialTheme.typography.titleSmall)
+                            Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
+                                .padding(horizontal = 8.dp, vertical = 14.dp)) {
+                                Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        homeSubscriptionProfiles(profiles, profile).forEachIndexed { index, subscription ->
+                            if (index > 0) Spacer(Modifier.height(10.dp))
+                            val native = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(subscription)
+                            val source = if (native) loadedProfiles.firstOrNull { it.url == subscription.mihomoParentUrl }
+                                ?: subscription else subscription
+                            val openSubscription = if (native) onOpenMihomoProfiles else onOpenProfiles
+                            SubscriptionOverviewPanel(onSelectServer, mainViewModel, preferencesManager, subscription, source,
+                                selectedServer, openSubscription, openSubscription, { onRefreshProfile(subscription.url) },
+                                { onOpenSupport(source) }, { onOpenSite(source) })
+                        }
+                    }
+                    "speed" -> {
+                        if (speedWidgetsVisible) {
+                            Spacer(Modifier.height(16.dp))
+                            NetworkSpeedChartCard(speedSamples, uploadSpeed, downloadSpeed,
+                                uploadedTotal, downloadedTotal, Modifier.fillMaxWidth())
+                        }
+                    }
+                    "memory" -> {
+                        if (memoryWidgetVisible) {
+                            Spacer(Modifier.height(16.dp))
+                            MemoryUsageCard(memoryState.currentMb, memoryState.samples, Modifier.fillMaxWidth())
+                        }
+                    }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            homeSubscriptionProfiles(profiles, profile).forEachIndexed { index, subscription ->
-                if (index > 0) Spacer(Modifier.height(10.dp))
-                val native = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(subscription)
-                val source = if (native) loadedProfiles.firstOrNull { it.url == subscription.mihomoParentUrl }
-                    ?: subscription else subscription
-                val openSubscription = if (native) onOpenMihomoProfiles else onOpenProfiles
-                SubscriptionOverviewPanel(onSelectServer, mainViewModel, preferencesManager, subscription, source,
-                    selectedServer, openSubscription, openSubscription, { onRefreshProfile(subscription.url) },
-                    { onOpenSupport(source) }, { onOpenSite(source) })
-            }
-            if (speedWidgetsVisible) {
-                Spacer(Modifier.height(18.dp))
-                NetworkSpeedChartCard(speedSamples, uploadSpeed, downloadSpeed,
-                    uploadedTotal, downloadedTotal, Modifier.fillMaxWidth())
-            }
-            if (memoryWidgetVisible) {
-                Spacer(Modifier.height(16.dp))
-                MemoryUsageCard(memoryState.currentMb, memoryState.samples, Modifier.fillMaxWidth())
             }
         }
     }
@@ -1923,6 +1984,37 @@ private fun SubscriptionOverviewPanel(
                 })
             SubscriptionDescription(displayProfile.announce)
             SubscriptionQuotaSummary(displayProfile)
+            if (!displayProfile.websiteUrl.isNullOrBlank() || !displayProfile.supportUrl.isNullOrBlank()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!displayProfile.websiteUrl.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = onOpenSite,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(34.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(t("Продлить", "Renew"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (!displayProfile.supportUrl.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = onOpenSupport,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(34.dp)
+                        ) {
+                            Icon(Icons.Default.SupportAgent, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(t("Поддержка", "Support"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
             SubscriptionActionsRow(preferencesManager.getLastSubscriptionUpdateTime(
                 if (native) profile.mihomoSourceUrl ?: profile.url else profile.url),
                 if (native) false else isPinging, profile.isLoading,
@@ -8837,6 +8929,7 @@ private fun NimboBottomControlsBar(
     val entries = listOf(
         Triple(MiniDestination.Home, Icons.Default.PowerSettingsNew, t("Главная", "Home")),
         Triple(MiniDestination.Subscription, Icons.Default.Layers, t("Профили", "Profiles")),
+        Triple(MiniDestination.Widgets, Icons.Default.GridView, t("Виджеты", "Widgets")),
         Triple(MiniDestination.Connections, Icons.AutoMirrored.Filled.ShowChart, t("Активность", "Activity")),
         Triple(MiniDestination.Settings, Icons.Default.Tune, t("Настройки", "Settings"))
     )
@@ -8905,6 +8998,7 @@ private fun LiquidGlassBottomNavRow(
     val items = listOf(
         Triple(MiniDestination.Home, Icons.Default.Home, t("Главная", "Home")),
         Triple(MiniDestination.Subscription, Icons.Default.Public, t("Профили", "Profiles")),
+        Triple(MiniDestination.Widgets, Icons.Default.GridView, t("Виджеты", "Widgets")),
         Triple(MiniDestination.AppAccess, Icons.Default.Smartphone, t("Приложения", "Apps")),
         Triple(MiniDestination.Settings, Icons.Default.Settings, t("Настройки", "Settings"))
     )
@@ -9303,6 +9397,12 @@ private fun MaterialYouBottomNavRow(
             Icons.Default.Public,
             Icons.Outlined.Public,
             t("Профили", "Profiles")
+        ),
+        MaterialYouNavEntry(
+            MiniDestination.Widgets,
+            Icons.Default.GridView,
+            Icons.Outlined.GridView,
+            t("Виджеты", "Widgets")
         ),
         MaterialYouNavEntry(
             MiniDestination.AppAccess,

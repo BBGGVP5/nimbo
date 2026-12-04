@@ -82,12 +82,12 @@ android {
         }
     }
 
-    // Build APKs per ABI
+    // Build APKs per ABI (including x86_64 for WSA / desktop Android environments).
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -182,11 +182,10 @@ androidComponents {
             val buildSuffix = if (variant.buildType == "debug") "_debug" else ""
             output.outputFileName.set("Nimbo_v${version}_${abi}${buildSuffix}.apk")
         }
-        // libxray.aar несёт Go-ядро под четыре ABI, по ~70 МБ каждое. Телефоны —
-        // только ARM, а x86/x86_64 нужны лишь эмулятору, поэтому из release
-        // (в том числе universal APK) их вырезаем; debug остаётся с ними.
+        // libxray.aar несёт Go-ядро под четыре ABI; 32-битный x86 нужен лишь старым
+        // эмуляторам, а x86_64 оставляем (для WSA и Android x86_64), вырезая только x86.
         if (variant.buildType == "release") {
-            variant.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**")
+            variant.packaging.jniLibs.excludes.addAll("lib/x86/**")
         }
     }
 }

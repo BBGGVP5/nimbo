@@ -384,14 +384,16 @@ class MyVpnService : VpnService() {
                 val requestedCore = preferencesManager.vpnCore
                 val requestedServer = extractServer(intent) ?: VpnManager.selectedServer
                     ?: preferencesManager.loadLastSelectedServer()
-                val compatibleAuto = if (preferencesManager.autoServerSelectionDesired)
+                val isStandaloneBypass = DpiBypassOverlay.isLocalBypassServer(requestedServer)
+                val useAutoSelection = preferencesManager.autoServerSelectionDesired && !isStandaloneBypass
+                val compatibleAuto = if (useAutoSelection)
                     VpnCorePolicy.candidates(requestedCore, preferencesManager.loadProfiles()
                         .firstOrNull { it.url == preferencesManager.autoServerSelectionProfileUrl }
                         ?.servers.orEmpty().filterNot(::isAutoBalancerServer)) else emptyList()
-                val admittedServer = if (preferencesManager.autoServerSelectionDesired)
+                val admittedServer = if (useAutoSelection)
                     compatibleAuto.firstOrNull { it.pingMeasurementKey() == requestedServer?.pingMeasurementKey() }
                         ?: compatibleAuto.firstOrNull() else requestedServer
-                val rejection = if (preferencesManager.autoServerSelectionDesired && admittedServer == null)
+                val rejection = if (useAutoSelection && admittedServer == null)
                     VpnCorePolicy.Rejection.NO_COMPATIBLE_SERVERS
                     else admittedServer?.let { VpnCorePolicy.rejection(requestedCore, it) }
                 if (rejection != null) {
@@ -405,19 +407,19 @@ class MyVpnService : VpnService() {
                 if (!intent.hasExtra(EXTRA_OPERATION)) VpnManager.connectionOperations.invalidate()
                 sessionCoreId = requestedCore
                 preferencesManager.activeVpnCore = requestedCore
-                autoCandidateKeys = if (preferencesManager.autoServerSelectionDesired) restoredAutoCandidateKeys()
+                autoCandidateKeys = if (useAutoSelection) restoredAutoCandidateKeys()
                     else emptyList()
                 autoHealthJob?.cancel()
                 autoHealthJob = null
                 VpnManager.autoSelection.value = AutoSelectionProgress(
-                    selected = preferencesManager.autoServerSelectionDesired,
+                    selected = useAutoSelection,
                     running = autoCandidateKeys.isNotEmpty(), total = autoCandidateKeys.size
                 )
                 val previousServer = currentServer
                 val wasActive = isConnected || isConnecting || switchJob?.isCompleted == false ||
                     connectionJob?.isCompleted == false
                 currentServer = admittedServer
-                if (preferencesManager.autoServerSelectionDesired) {
+                if (useAutoSelection) {
                     val candidates = preferencesManager.loadProfiles()
                         .firstOrNull { it.url == preferencesManager.autoServerSelectionProfileUrl }
                         ?.servers.orEmpty().filter { AutoSelectionPolicy.candidateKey(it) in autoCandidateKeys }
@@ -2313,7 +2315,9 @@ class MyVpnService : VpnService() {
         } else {
             emptyList()
         }
-        val useRemoteConfig = !FORCE_LOCAL_MANUAL_ROUTING_TEST && shouldUseRemoteTemplateConfig(candidate)
+        val useRemoteConfig = !FORCE_LOCAL_MANUAL_ROUTING_TEST &&
+            !DpiBypassOverlay.isLocalBypassServer(candidate) &&
+            shouldUseRemoteTemplateConfig(candidate)
 
         var remoteConfigError: Throwable? = null
         val config = if (useRemoteConfig) {
@@ -2599,6 +2603,10 @@ class MyVpnService : VpnService() {
             XrayManager.recordConnectionFailure("Underlying network disappeared after VPN start")
             XrayManager.disconnect()
             return false
+        }
+        if (DpiBypassOverlay.isLocalBypassServer(candidate)) {
+            Logger.i(TAG, "Standalone DPI bypass tunnel active (${candidate.name})")
+            return true
         }
         when (TunnelHealthPolicy.verificationMode(verifyTraffic, recoveryMode)) {
             TunnelHealthPolicy.VerificationMode.SKIP -> return true

@@ -10,9 +10,10 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
+#[allow(unused_imports)]
+use crate::platform::{AppHandle, Manager, State};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-#[allow(unused_imports)] use crate::platform::{AppHandle, Manager, State};
 use tokio::process::Command as TokioCommand;
 
 use nimbo_device::{device_info, reset_cache, DeviceInfo};
@@ -875,7 +876,8 @@ pub async fn import_app_backup(
 }
 
 pub fn refresh_tray_menu(app: AppHandle) -> Result<(), String> {
-    app.refresh_tray().map_err(|e| format!("Не удалось обновить меню трея: {e}"))
+    app.refresh_tray()
+        .map_err(|e| format!("Не удалось обновить меню трея: {e}"))
 }
 
 pub fn list_subscriptions(state: &AppState) -> Vec<Subscription> {
@@ -1097,10 +1099,7 @@ pub async fn add_subscription(
     Ok(subscription)
 }
 
-pub async fn refresh_subscription(
-    state: &AppState,
-    url: String,
-) -> Result<Subscription, String> {
+pub async fn refresh_subscription(state: &AppState, url: String) -> Result<Subscription, String> {
     refresh_subscription_inner(state, url).await
 }
 
@@ -1348,10 +1347,7 @@ pub fn update_subscription_settings(
     updated.ok_or_else(|| "Подписка не найдена".into())
 }
 
-pub fn remove_subscription(
-    state: &AppState,
-    url: String,
-) -> Result<PersistedState, String> {
+pub fn remove_subscription(state: &AppState, url: String) -> Result<PersistedState, String> {
     state
         .transaction(|s| {
             let companion_id = s
@@ -1836,8 +1832,8 @@ pub fn pick_mihomo_profile_file() -> Result<Option<(String, String)>, String> {
     let Some(path) = platform_pick_mihomo_profile()? else {
         return Ok(None);
     };
-    let source = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Не удалось прочитать профиль: {e}"))?;
+    let source =
+        std::fs::read_to_string(&path).map_err(|e| format!("Не удалось прочитать профиль: {e}"))?;
     let name = path
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_string())
@@ -2901,10 +2897,7 @@ fn simple_base64(data: &[u8]) -> String {
     out
 }
 
-pub async fn reapply_runtime_config(
-    app: AppHandle,
-    state: &AppState,
-) -> Result<bool, String> {
+pub async fn reapply_runtime_config(app: AppHandle, state: &AppState) -> Result<bool, String> {
     let snapshot = state.snapshot();
     if !snapshot.connected {
         return Ok(false);
@@ -2915,13 +2908,8 @@ pub async fn reapply_runtime_config(
     let _operation = CONNECTION_OPERATION.lock().await;
     let session = state.session_snapshot();
     preflight_server_connection(&app, &session, &server_id)?;
-    if let Err(error) = connect_server_inner(
-        app,
-        state,
-        server_id,
-        session.core_profiles.preferred_core,
-    )
-    .await
+    if let Err(error) =
+        connect_server_inner(app, state, server_id, session.core_profiles.preferred_core).await
     {
         let _ = stop_runtime(state);
         let _ = state.mutate(|s| {
@@ -3494,9 +3482,7 @@ struct ActiveConnectionDecision {
     server_protocol: Option<String>,
 }
 
-pub async fn list_active_connections(
-    state: &AppState,
-) -> Result<Vec<ActiveConnection>, String> {
+pub async fn list_active_connections(state: &AppState) -> Result<Vec<ActiveConnection>, String> {
     let snapshot = state.snapshot();
     if !snapshot.connected {
         return Ok(Vec::new());
@@ -4309,10 +4295,7 @@ pub fn set_active_routing_profile(
     Ok(build_routing_list(&snapshot_with_profiles(state)))
 }
 
-pub fn get_routing_profile(
-    state: &AppState,
-    profile_id: String,
-) -> Result<RoutingProfile, String> {
+pub fn get_routing_profile(state: &AppState, profile_id: String) -> Result<RoutingProfile, String> {
     let snapshot = snapshot_with_profiles(state);
     snapshot
         .routing_profiles
@@ -4386,19 +4369,13 @@ pub fn delete_routing_profile(
     Ok(build_routing_list(&state.snapshot()))
 }
 
-pub fn export_routing_profile(
-    state: &AppState,
-    profile_id: String,
-) -> Result<String, String> {
+pub fn export_routing_profile(state: &AppState, profile_id: String) -> Result<String, String> {
     let profile = get_routing_profile(state, profile_id)?;
     serde_json::to_string_pretty(&profile)
         .map_err(|e| format!("Не удалось сериализовать профиль: {e}"))
 }
 
-pub fn import_routing_profile(
-    state: &AppState,
-    payload: String,
-) -> Result<RoutingProfile, String> {
+pub fn import_routing_profile(state: &AppState, payload: String) -> Result<RoutingProfile, String> {
     let trimmed = payload.trim();
     if trimmed.is_empty() {
         return Err("Пустые данные импорта".into());
@@ -4448,9 +4425,7 @@ pub fn import_routing_profile(
         .ok_or_else(|| "Профиль импортирован, но не найден".into())
 }
 
-pub fn reset_builtin_routing_profiles(
-    state: &AppState,
-) -> Result<RoutingProfileList, String> {
+pub fn reset_builtin_routing_profiles(state: &AppState) -> Result<RoutingProfileList, String> {
     state
         .mutate(|s| {
             s.deleted_builtin_profiles.clear();
@@ -4595,10 +4570,7 @@ fn is_leap_year(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
-pub async fn get_traffic_stats(
-    app: AppHandle,
-    state: &AppState,
-) -> Result<TrafficStats, String> {
+pub async fn get_traffic_stats(app: AppHandle, state: &AppState) -> Result<TrafficStats, String> {
     let snapshot = state.snapshot();
     let mut totals = snapshot.traffic_totals.clone();
     let current = current_month_period();
@@ -5342,10 +5314,7 @@ pub async fn connect_server(
 
 /// App lifecycle restoration uses the durable session snapshot. This is separate
 /// from a manual connect so a pending settings edit cannot override recovery.
-pub async fn resume_saved_connection(
-    app: AppHandle,
-    state: &AppState,
-) -> Result<bool, String> {
+pub async fn resume_saved_connection(app: AppHandle, state: &AppState) -> Result<bool, String> {
     let _operation = CONNECTION_OPERATION.lock().await;
     let snapshot = state.session_snapshot();
     if snapshot.on_demand.settings.enabled {
@@ -5370,13 +5339,8 @@ pub async fn resume_saved_connection(
     };
     preflight_server_connection(&app, &snapshot, &server_id)?;
     CONNECTION_INTENT.fetch_add(1, Ordering::SeqCst);
-    let result = connect_server_inner(
-        app,
-        state,
-        server_id,
-        snapshot.core_profiles.preferred_core,
-    )
-    .await;
+    let result =
+        connect_server_inner(app, state, server_id, snapshot.core_profiles.preferred_core).await;
     if result.is_err() {
         let _ = stop_runtime(state);
         let _ = state.mutate(|s| {
@@ -5446,10 +5410,7 @@ pub(crate) async fn connect_server_inner(
     Ok(state.snapshot())
 }
 
-pub async fn disconnect_server(
-    app: AppHandle,
-    state: &AppState,
-) -> Result<PersistedState, String> {
+pub async fn disconnect_server(app: AppHandle, state: &AppState) -> Result<PersistedState, String> {
     // Invalidate recovery immediately, even if a native startup is still finishing.
     CONNECTION_INTENT.fetch_add(1, Ordering::SeqCst);
     crate::on_demand::manual_pause(state)?;
@@ -7382,6 +7343,7 @@ fn build_runtime_xray_config(
         &snapshot.preferences,
         owning_subscription.and_then(|subscription| subscription.meta.tls_fragment.as_ref()),
     );
+    crate::dpi_bypass::apply_runtime_bypass_and_gemini(&mut config, &snapshot.preferences);
     if matches!(&server.protocol, nimbo_subscription::Protocol::Awg(_)) {
         let outbound = nimbo_xray_config::outbound::server_to_outbound(server, XRAY_PROXY_TAG);
         let outbounds = config
@@ -8435,7 +8397,7 @@ fn write_xray_config(config: &serde_json::Value) -> Result<PathBuf, String> {
     Ok(config_path)
 }
 
-async fn ensure_xray_binary(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) async fn ensure_xray_binary(app: &AppHandle) -> Result<PathBuf, String> {
     let _resolution = XRAY_RESOLUTION.lock().await;
     let custom = std::env::var_os("NIMBO_XRAY_PATH").map(PathBuf::from);
     if let Some(path) = crate::xray_release::current()?
@@ -8696,7 +8658,7 @@ fn mark_xray_executable(_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn spawn_xray(xray_path: &Path, config_path: &Path) -> Result<std::process::Child, String> {
+pub(crate) fn spawn_xray(xray_path: &Path, config_path: &Path) -> Result<std::process::Child, String> {
     let log_path = nimbo_data_dir()?.join("runtime").join("xray.log");
     if let Some(parent) = log_path.parent() {
         std::fs::create_dir_all(parent)
@@ -8835,9 +8797,15 @@ pub(crate) fn stop_runtime(state: &AppState) -> Result<(), String> {
             let _ = child.kill();
             let _ = child.wait();
         }
+        if let Some(mut child) = runtime.bypass_child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        runtime.bypass_active = false;
+        let bypass_proxy = runtime.bypass_proxy_snapshot.take();
         (
             runtime.tun_snapshot.take(),
-            runtime.system_proxy_snapshot.take(),
+            runtime.system_proxy_snapshot.take().or(bypass_proxy),
             mihomo_result,
         )
     });
@@ -9163,9 +9131,11 @@ pub async fn ensure_tun_dependencies(app: &AppHandle) -> Result<TunInstallStatus
     #[cfg(target_os = "linux")]
     {
         let handle = app.clone();
-        crate::platform::async_runtime::spawn_blocking(move || crate::helper_linux::ensure_service(&handle))
-            .await
-            .map_err(|e| format!("Не удалось подготовить службу TUN: {e}"))??;
+        crate::platform::async_runtime::spawn_blocking(move || {
+            crate::helper_linux::ensure_service(&handle)
+        })
+        .await
+        .map_err(|e| format!("Не удалось подготовить службу TUN: {e}"))??;
     }
     let before = tun_status(app)?;
     if before.installed {
@@ -9772,7 +9742,7 @@ fn kill_orphan_nimbo_core_processes() -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn apply_system_proxy(ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, String> {
+pub(crate) fn apply_system_proxy(ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, String> {
     use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
     use winreg::RegKey;
 
@@ -9812,12 +9782,12 @@ fn apply_system_proxy(ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, 
 }
 
 #[cfg(not(windows))]
-fn apply_system_proxy(_ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, String> {
+pub(crate) fn apply_system_proxy(_ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, String> {
     Err("Системный proxy сейчас реализован только для Windows.".into())
 }
 
 #[cfg(windows)]
-fn restore_system_proxy(snapshot: Option<SystemProxySnapshot>) -> Result<(), String> {
+pub(crate) fn restore_system_proxy(snapshot: Option<SystemProxySnapshot>) -> Result<(), String> {
     use winreg::enums::{HKEY_CURRENT_USER, KEY_WRITE};
     use winreg::RegKey;
 
@@ -10132,7 +10102,7 @@ fn set_launch_at_login(_app: &AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn restore_system_proxy(_snapshot: Option<SystemProxySnapshot>) -> Result<(), String> {
+pub(crate) fn restore_system_proxy(_snapshot: Option<SystemProxySnapshot>) -> Result<(), String> {
     Ok(())
 }
 
@@ -10161,7 +10131,7 @@ fn hidden_output_command(program: &str) -> Command {
     command
 }
 
-fn hidden_output_path_command(program: &Path) -> Command {
+pub(crate) fn hidden_output_path_command(program: &Path) -> Command {
     let mut command = Command::new(program);
     command.stdin(Stdio::null()).stderr(Stdio::piped());
     #[cfg(windows)]

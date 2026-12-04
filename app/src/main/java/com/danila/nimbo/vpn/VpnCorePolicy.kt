@@ -19,6 +19,7 @@ object VpnCorePolicy {
 
     fun rejection(coreId: String, server: Server, mihomoAvailable: Boolean? = null): Rejection? {
         val choice = VpnCoreChoice.fromId(coreId) ?: return Rejection.UNKNOWN_CORE
+        if (DpiBypassOverlay.isLocalBypassServer(server)) return null
         // Only the persisted native-profile marker may enter the trusted Android adapter.
         if (isMihomo(server)) {
             if (choice != VpnCoreChoice.AUTO && choice != VpnCoreChoice.MIHOMO) return Rejection.INCOMPATIBLE

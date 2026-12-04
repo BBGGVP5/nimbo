@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by preferencesManager.themeModeState
             val seasonalTheme by preferencesManager.seasonalThemeState
             val textScale by preferencesManager.textScaleState
+            val displayFont by preferencesManager.displayFontState
             val isCustomAccent by preferencesManager.isCustomAccentState
             val customAccentColorInt by preferencesManager.customAccentColorState
             val gradientEffectsEnabled by preferencesManager.gradientEffectsEnabledState
@@ -195,6 +196,7 @@ class MainActivity : ComponentActivity() {
                     reducedTransparency = reducedTransparency,
                     pureBlackMode = pureBlackMode,
                     textScale = textScale,
+                    displayFont = displayFont,
                     globalBrightness = globalBrightness,
                     globalTransparency = globalTransparency,
                     globalBlur = globalBlur,
@@ -316,9 +318,11 @@ class MainActivity : ComponentActivity() {
         if (pendingConnectionOperation != null) return
         pendingConnectionOperation = VpnManager.connectionOperations.invalidate()
         pendingVpnServer = target
-        VpnManager.selectedServer = target
-        if (!preferencesManager.autoServerSelectionDesired) {
-            target.profileUrl?.let { preferencesManager.saveLastSelectedProfileUrl(it) }
+        if (!com.danila.nimbo.vpn.DpiBypassOverlay.isLocalBypassServer(target)) {
+            VpnManager.selectedServer = target
+            if (!preferencesManager.autoServerSelectionDesired) {
+                target.profileUrl?.let { preferencesManager.saveLastSelectedProfileUrl(it) }
+            }
         }
 
         val permissionIntent = VpnService.prepare(this)

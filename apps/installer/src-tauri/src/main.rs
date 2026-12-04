@@ -2,9 +2,10 @@
 
 mod awg_payload;
 mod payload;
+mod ui;
 
 #[cfg(windows)]
-struct SingleInstanceGuard(windows_sys::Win32::Foundation::HANDLE);
+pub(crate) struct SingleInstanceGuard(windows_sys::Win32::Foundation::HANDLE);
 
 #[cfg(windows)]
 unsafe impl Send for SingleInstanceGuard {}
@@ -21,7 +22,7 @@ impl Drop for SingleInstanceGuard {
 }
 
 #[cfg(not(windows))]
-struct SingleInstanceGuard;
+pub(crate) struct SingleInstanceGuard;
 
 #[cfg(windows)]
 fn acquire_single_instance() -> Option<SingleInstanceGuard> {
@@ -113,27 +114,10 @@ fn main() {
     }
 
     let uninstall_mode = invoked_as_uninstaller || uninstall_arg;
-    if uninstall_mode {
-        payload::set_uninstall_mode();
-    }
 
     let Some(single_instance_guard) = acquire_single_instance() else {
         return;
     };
 
-    tauri::Builder::default()
-        .manage(single_instance_guard)
-        .invoke_handler(tauri::generate_handler![
-            payload::probe_installation,
-            payload::probe_uninstallation,
-            payload::choose_install_dir,
-            payload::install_nimbo,
-            payload::repair_install_permissions,
-            payload::uninstall_nimbo,
-            payload::open_nimbo,
-            payload::read_app_theme,
-            payload::get_installer_mode,
-        ])
-        .run(tauri::generate_context!())
-        .expect("failed to run Nimbo Setup");
+    ui::run(uninstall_mode, single_instance_guard);
 }

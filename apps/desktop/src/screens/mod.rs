@@ -13,6 +13,7 @@ pub mod servers;
 pub mod settings;
 pub mod statistics;
 pub mod sync;
+pub mod widgets_page;
 
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 
@@ -22,6 +23,7 @@ use crate::theme::display_family;
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
     match app.screen {
         Screen::Home => home::show(ui, app, actions, now_millis),
+        Screen::Widgets => widgets_page::show(ui, app, actions),
         Screen::Profiles => profiles::show(ui, app, actions),
         Screen::Servers => servers::show(ui, app, actions),
         Screen::Statistics => statistics::show(ui, app, actions),

@@ -84,9 +84,7 @@ pub fn summarize_project_news(body: &str, limit: usize) -> String {
     let table_row = Regex::new(r"^\|.*\|?$").expect("table regex");
     let alert = Regex::new(r"^\[![A-Za-z]+\]$").expect("alert regex");
 
-    let flattened = code_fence
-        .replace_all(body, " ")
-        .into_owned();
+    let flattened = code_fence.replace_all(body, " ").into_owned();
     let flattened = html_tag.replace_all(&flattened, " ").into_owned();
 
     let mut kept = Vec::new();
@@ -125,8 +123,7 @@ fn strip_inline_markdown(line: &str) -> String {
     let block_quote = BLOCK_QUOTE.get_or_init(|| Regex::new(r"^>\s?").expect("quote regex"));
     let list_bullet =
         LIST_BULLET.get_or_init(|| Regex::new(r"^([-*+]|[0-9]+\.)\s+").expect("list regex"));
-    let image =
-        IMAGE.get_or_init(|| Regex::new(r"!\[[^\]]*\]\([^)]*\)").expect("image regex"));
+    let image = IMAGE.get_or_init(|| Regex::new(r"!\[[^\]]*\]\([^)]*\)").expect("image regex"));
     let link = LINK.get_or_init(|| Regex::new(r"\[([^\]]+)\]\([^)]*\)").expect("link regex"));
     let emphasis = EMPHASIS.get_or_init(|| Regex::new(r"_([^_]+)_").expect("emphasis regex"));
     let html_tag = HTML_TAG.get_or_init(|| Regex::new(r"<[^>]+>").expect("html tag regex"));
@@ -135,10 +132,7 @@ fn strip_inline_markdown(line: &str) -> String {
     let text = list_bullet.replace(&text, "").into_owned();
     let text = image.replace_all(&text, "").into_owned();
     let text = link.replace_all(&text, "$1").into_owned();
-    let text = text
-        .replace("**", "")
-        .replace("__", "")
-        .replace("~~", "");
+    let text = text.replace("**", "").replace("__", "").replace("~~", "");
     let text = emphasis.replace_all(&text, "$1").into_owned();
     let text = text.replace(['*', '`'], "");
     let text = html_tag.replace_all(&text, " ").into_owned();
@@ -168,8 +162,7 @@ fn truncate(text: &str, limit: usize) -> String {
         _ => hard,
     };
     let trimmed = cut.trim_end_matches(|ch: char| {
-        ch.is_whitespace()
-            || matches!(ch, ',' | ';' | ':' | '-' | '\u{2014}' | '(' | '"' | '\'')
+        ch.is_whitespace() || matches!(ch, ',' | ';' | ':' | '-' | '\u{2014}' | '(' | '"' | '\'')
     });
     format!("{}…", trimmed.trim_end())
 }
@@ -237,7 +230,10 @@ fn item_from_release(raw: &serde_json::Value) -> Option<NewsItem> {
 fn hash_string(value: &str) -> i64 {
     let mut hash: i32 = 0;
     for unit in value.encode_utf16() {
-        hash = hash.wrapping_shl(5).wrapping_sub(hash).wrapping_add(i32::from(unit));
+        hash = hash
+            .wrapping_shl(5)
+            .wrapping_sub(hash)
+            .wrapping_add(i32::from(unit));
     }
     i64::from(hash)
 }
@@ -273,10 +269,7 @@ pub fn decode_project_news_cache(raw: &str) -> Option<NewsCache> {
     let object = value.as_object()?;
     let fetched = object.get("fetchedAtEpochMillis")?.as_u64()?;
     let items = object.get("items")?.as_array()?;
-    let items = items
-        .iter()
-        .filter_map(normalize_item)
-        .collect::<Vec<_>>();
+    let items = items.iter().filter_map(normalize_item).collect::<Vec<_>>();
     Some(NewsCache {
         fetched_at_epoch_millis: fetched,
         items,
@@ -472,8 +465,16 @@ mod tests {
         let encoded = encode_project_news_cache(&cache);
         let decoded = decode_project_news_cache(&encoded).unwrap();
         assert_eq!(decoded, cache);
-        assert!(is_project_news_cache_fresh(&cache, 1_000 + 6 * 60 * 60 * 1000, PROJECT_NEWS_CACHE_TTL_MILLIS));
-        assert!(!is_project_news_cache_fresh(&cache, 1_001 + 6 * 60 * 60 * 1000, PROJECT_NEWS_CACHE_TTL_MILLIS));
+        assert!(is_project_news_cache_fresh(
+            &cache,
+            1_000 + 6 * 60 * 60 * 1000,
+            PROJECT_NEWS_CACHE_TTL_MILLIS
+        ));
+        assert!(!is_project_news_cache_fresh(
+            &cache,
+            1_001 + 6 * 60 * 60 * 1000,
+            PROJECT_NEWS_CACHE_TTL_MILLIS
+        ));
     }
 
     #[test]

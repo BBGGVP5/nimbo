@@ -13,6 +13,7 @@ use crate::theme::Theme;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Home,
+    Widgets,
     Profiles,
     Servers,
     Statistics,
@@ -27,10 +28,11 @@ pub enum Screen {
 }
 
 impl Screen {
-    /// The nine destinations of the wide sidebar, in design order.
+    /// The destinations of the sidebar and router.
     #[cfg(test)]
-    pub const ALL: [Screen; 12] = [
+    pub const ALL: [Screen; 13] = [
         Screen::Home,
+        Screen::Widgets,
         Screen::Profiles,
         Screen::Servers,
         Screen::Statistics,
@@ -44,8 +46,9 @@ impl Screen {
         Screen::Mihomo,
     ];
 
-    pub const NAV: [Screen; 9] = [
+    pub const NAV: [Screen; 10] = [
         Screen::Home,
+        Screen::Widgets,
         Screen::Profiles,
         Screen::Statistics,
         Screen::Routing,
@@ -59,6 +62,7 @@ impl Screen {
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
             Screen::Home => lang.tr("Главная", "Home"),
+            Screen::Widgets => lang.tr("Виджеты", "Widgets"),
             Screen::Profiles => lang.tr("Профили", "Profiles"),
             Screen::Servers => lang.tr("Профили", "Profiles"),
             Screen::Statistics => lang.tr("Статистика", "Statistics"),
@@ -99,6 +103,7 @@ impl Screen {
     pub fn route(self) -> &'static str {
         match self {
             Screen::Home => "home",
+            Screen::Widgets => "widgets",
             Screen::Profiles => "profiles",
             Screen::Servers => "servers",
             Screen::Statistics => "statistics",
@@ -116,6 +121,7 @@ impl Screen {
     pub fn from_route(route: &str) -> Option<Self> {
         match route {
             "home" => Some(Screen::Home),
+            "widgets" => Some(Screen::Widgets),
             "profiles" | "subscriptions" => Some(Screen::Profiles),
             "servers" => Some(Screen::Servers),
             "statistics" => Some(Screen::Statistics),
@@ -869,6 +875,7 @@ pub enum ToastKind {
 
 #[derive(Debug, Clone)]
 pub struct Toast {
+    pub id: u64,
     pub text: String,
     pub kind: ToastKind,
     pub created: Instant,
@@ -921,9 +928,29 @@ pub struct NetworkCheckItemRow {
 pub struct MihomoView {
     pub loaded: bool,
     pub profiles: Vec<MihomoProfileRow>,
+    pub groups: Vec<MihomoGroupRow>,
+    pub active_group_index: usize,
     pub preferred_core: String,
     pub url: String,
     pub error: Option<String>,
+    pub busy: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MihomoGroupRow {
+    pub profile_id: String,
+    pub group: String,
+    pub kind: String,
+    pub current: Option<String>,
+    pub choices: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BypassView {
+    pub active: bool,
+    pub running_standalone: bool,
+    pub zapret_installed: bool,
+    pub strategy_id: String,
     pub busy: bool,
 }
 
@@ -1004,6 +1031,8 @@ pub struct AppView {
     pub mihomo_name: String,
     /// State of the settings / profiles / mihomo / routing parity tools.
     pub extras: ExtrasView,
+    pub bypass: BypassView,
+    pub home_bypass_open: bool,
 }
 
 impl AppView {
@@ -1059,6 +1088,8 @@ impl AppView {
             server_transports: std::collections::HashMap::new(),
             mihomo_name: String::new(),
             extras: ExtrasView::default(),
+            bypass: BypassView::default(),
+            home_bypass_open: false,
         }
     }
 
@@ -1098,7 +1129,9 @@ impl AppView {
 
     pub fn push_toast(&mut self, text: impl Into<String>, kind: ToastKind) {
         self.toast_seq += 1;
+        let id = self.toast_seq;
         self.toasts.push(Toast {
+            id,
             text: text.into(),
             kind,
             created: Instant::now(),
@@ -1106,6 +1139,10 @@ impl AppView {
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
+    }
+
+    pub fn dismiss_toast(&mut self, id: u64) {
+        self.toasts.retain(|toast| toast.id != id);
     }
 
     pub fn prune_toasts(&mut self, max_age: std::time::Duration) {
@@ -1260,6 +1297,16 @@ pub enum Action {
     PasteRouting,
     CopyRouting(String),
     OpenRoutingFolder,
+    ToggleYtDiscordBypass,
+    SelectBypassStrategy(String),
+    DownloadZapret,
+    OpenGemini(bool),
+    SelectMihomoGroupNode {
+        profile_id: String,
+        group: String,
+        name: String,
+    },
+    SwitchHomeMihomoGroup(i32),
     Quit,
 }
 
@@ -1364,6 +1411,11 @@ pub enum PrefField {
     ShowSpeedChart(bool),
     ShowMemoryUsage(bool),
     HomeViewMap(bool),
+    HomeMapGlobe(bool),
+    HomeWidgets(Vec<String>),
+    DisplayFont(nimbo_desktop_core::state::DisplayFont),
+    BypassStrategy(String),
+    GeminiRoutingEnabled(bool),
     NavIconMotion(bool),
     ShowSubscriptionLogo(bool),
     ProviderTheme(bool),
@@ -1403,6 +1455,11 @@ impl PrefField {
             PrefField::ShowSpeedChart(v) => p.show_speed_chart = *v,
             PrefField::ShowMemoryUsage(v) => p.show_memory_usage = *v,
             PrefField::HomeViewMap(v) => p.home_view = if *v { "map" } else { "button" }.into(),
+            PrefField::HomeMapGlobe(v) => p.home_map_globe = *v,
+            PrefField::HomeWidgets(v) => p.home_widgets = v.clone(),
+            PrefField::DisplayFont(v) => p.display_font = *v,
+            PrefField::BypassStrategy(v) => p.bypass_strategy = v.clone(),
+            PrefField::GeminiRoutingEnabled(v) => p.gemini_routing_enabled = *v,
             PrefField::NavIconMotion(v) => p.nav_icon_motion = *v,
             PrefField::ShowSubscriptionLogo(v) => p.show_subscription_logo = *v,
             PrefField::ProviderTheme(v) => p.provider_theme = *v,

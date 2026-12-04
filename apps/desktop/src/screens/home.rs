@@ -17,9 +17,9 @@ use eframe::egui::{
 use crate::flags;
 use crate::icons;
 use crate::model::{
-    Action, AppView, Busy, ConnState, PrefsPatch, Screen, ServerRow, SubscriptionRow,
+    Action, AppView, Busy, ConnState, PrefField, PrefsPatch, Screen, ServerRow, SubscriptionRow,
 };
-use crate::screens::{page_header, scroll_page};
+use crate::screens::scroll_page;
 use crate::theme::{self, display, sans, Theme};
 use crate::widgets;
 
@@ -42,6 +42,15 @@ const ICON_CALENDAR: &str = "8a419622";
 const ICON_PING: &str = "d62e2263";
 const ICON_REFRESH: &str = "85cd5bc3";
 
+pub const HOME_WIDGET_IDS: [(&str, &str, &str); 6] = [
+    ("connection", "Соединение", "Connection"),
+    ("subscriptions", "Мои подписки", "My subscriptions"),
+    ("speed", "Скорость и график", "Speed & chart"),
+    ("timer", "Время сессии", "Session timer"),
+    ("network", "Сеть и статус", "Network & status"),
+    ("mihomo_groups", "Группы Mihomo (свайп)", "Mihomo groups (swipe)"),
+];
+
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
     let lang = app.lang;
     scroll_page(ui, "home", |ui| {
@@ -60,7 +69,33 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
                 "subscriptions"
             )
         );
-        page_header(ui, app, lang.tr("Главная", "Home"), &subtitle);
+        let mut bypass_toggle_open = app.home_bypass_open;
+        let mut quick_actions = Vec::new();
+        {
+            let header_ctx = HeaderPillsState {
+                theme: app.theme.clone(),
+                lang: app.lang,
+                gemini_on: app.settings.prefs.gemini_routing_enabled,
+                bypass: app.bypass.clone(),
+                connected: app.status.state == ConnState::Connected,
+            };
+            crate::screens::page_header_actions(
+                ui,
+                app,
+                header_ctx.lang.tr("Главная", "Home"),
+                &subtitle,
+                |ui| {
+                    home_header_pills(
+                        ui,
+                        &header_ctx,
+                        &mut bypass_toggle_open,
+                        &mut quick_actions,
+                    );
+                },
+            );
+        }
+        app.home_bypass_open = bypass_toggle_open;
+        actions.extend(quick_actions);
         // `.universal-page-heading` margin: the next block starts 24 px below
         // the subtitle line box (egui already added its 8 px item spacing).
         ui.add_space(19.0);
@@ -78,13 +113,768 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         } else {
             connect_control(ui, &ctx, actions);
         }
-        home_grid(ui, &ctx, actions);
-        if app.status.state == ConnState::Connected && app.settings.prefs.show_speed_chart {
-            ui.add_space(20.0);
-            speed_card(ui, &ctx);
-        }
+
+        let widget_order = resolved_home_widgets(&app.settings.prefs.home_widgets);
+        render_home_widgets(ui, &ctx, &widget_order, actions);
         ui.add_space(24.0);
     });
+
+    if app.home_bypass_open {
+        home_bypass_dialog(ui, app, actions);
+    }
+}
+
+pub fn resolved_home_widgets(saved: &[String]) -> Vec<String> {
+    if saved.is_empty() {
+        return nimbo_desktop_core::state::default_home_widgets();
+    }
+    let mut out = Vec::new();
+    for id in saved {
+        if HOME_WIDGET_IDS.iter().any(|(known, _, _)| known == id) && !out.contains(id) {
+            out.push(id.clone());
+        }
+    }
+    if out.is_empty() {
+        nimbo_desktop_core::state::default_home_widgets()
+    } else {
+        out
+    }
+}
+
+struct HeaderPillsState {
+    theme: Theme,
+    lang: crate::i18n::Lang,
+    gemini_on: bool,
+    bypass: crate::model::BypassView,
+    connected: bool,
+}
+
+fn home_header_pills(
+    ui: &mut Ui,
+    state: &HeaderPillsState,
+    bypass_open: &mut bool,
+    actions: &mut Vec<Action>,
+) {
+    let theme = &state.theme;
+    let p = &theme.palette;
+    let lang = state.lang;
+
+    let widgets_label = lang.tr("Виджеты", "Widgets");
+    if pill_button(
+        ui,
+        theme,
+        widgets_label,
+        false,
+        p.accent,
+        None,
+        Some(lang.tr(
+            "Перейти в раздел виджетов и настройки Главной",
+            "Open Widgets section to customize Home",
+        )),
+    )
+    .clicked()
+    {
+        actions.push(Action::Navigate(Screen::Widgets));
+    }
+
+    let gemini_btn = pill_button(
+        ui,
+        theme,
+        "+ Gemini",
+        state.gemini_on,
+        p.accent,
+        None,
+        Some(lang.tr(
+            "Открыть Gemini (ПКМ — AI Studio)",
+            "Open Gemini (Right-click for AI Studio)",
+        )),
+    );
+    if gemini_btn.clicked() {
+        actions.push(Action::OpenGemini(false));
+    } else if gemini_btn.secondary_clicked() {
+        actions.push(Action::OpenGemini(true));
+    }
+
+    let gear = icon_pill_button(
+        ui,
+        theme,
+        "63ce2271",
+        *bypass_open,
+        p.amber,
+        Some(lang.tr("Выбор стратегии обхода (22)", "Bypass strategies (22)")),
+    );
+    if gear.clicked() {
+        *bypass_open = !*bypass_open;
+    }
+
+    let bypass_dot = if state.bypass.active {
+        Some(if state.bypass.running_standalone || state.connected {
+            p.green
+        } else {
+            p.amber
+        })
+    } else {
+        Some(p.text_secondary)
+    };
+    let yt_btn = pill_button(
+        ui,
+        theme,
+        "Discord · YouTube",
+        state.bypass.active,
+        p.accent,
+        bypass_dot,
+        Some(if state.bypass.active {
+            lang.tr(
+                "Обход замедления включён без VPN · нажмите чтобы выключить",
+                "DPI bypass active without VPN · click to disable",
+            )
+        } else {
+            lang.tr(
+                "Включить обход Discord и YouTube без VPN",
+                "Enable Discord & YouTube bypass without VPN",
+            )
+        }),
+    );
+    if yt_btn.clicked() && !state.bypass.busy {
+        actions.push(Action::ToggleYtDiscordBypass);
+    }
+}
+
+fn pill_shell(
+    ui: &mut Ui,
+    theme: &Theme,
+    width: f32,
+    active: bool,
+    accent: Color32,
+    tip: Option<&str>,
+) -> (Rect, egui::Response) {
+    let p = &theme.palette;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let resp = match tip {
+        Some(t) => resp.on_hover_text(t),
+        None => resp,
+    };
+    let fill = if active {
+        widgets::lerp_color(p.surface_strong, accent, 0.16)
+    } else if resp.hovered() {
+        p.surface_strong
+    } else {
+        p.surface
+    };
+    let border = if active {
+        accent.gamma_multiply(0.65)
+    } else if resp.hovered() {
+        theme::border_strong(theme)
+    } else {
+        p.border
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(16),
+        fill,
+        Stroke::new(1.0, border),
+        StrokeKind::Inside,
+    );
+    (rect, resp)
+}
+
+fn icon_pill_button(
+    ui: &mut Ui,
+    theme: &Theme,
+    icon_id: &str,
+    active: bool,
+    accent: Color32,
+    tip: Option<&str>,
+) -> egui::Response {
+    let p = &theme.palette;
+    let (rect, resp) = pill_shell(ui, theme, 32.0, active, accent, tip);
+    icons::paint(
+        ui,
+        icon_id,
+        Rect::from_center_size(rect.center(), Vec2::splat(15.0)),
+        if active { p.text } else { p.text_secondary },
+    );
+    resp
+}
+
+fn pill_button(
+    ui: &mut Ui,
+    theme: &Theme,
+    label: &str,
+    active: bool,
+    accent: Color32,
+    dot: Option<Color32>,
+    tip: Option<&str>,
+) -> egui::Response {
+    let p = &theme.palette;
+    let galley = layout(
+        ui,
+        label,
+        sans(11.5, 600),
+        if active { p.text } else { p.text_secondary },
+        0.0,
+        f32::INFINITY,
+    );
+    let dot_space = if dot.is_some() { 13.0 } else { 0.0 };
+    let (rect, resp) = pill_shell(ui, theme, galley.size().x + 22.0 + dot_space, active, accent, tip);
+    let mut tx = rect.left() + 11.0;
+    if let Some(dot_color) = dot {
+        ui.painter()
+            .circle_filled(Pos2::new(tx + 3.5, rect.center().y), 3.5, dot_color);
+        tx += 13.0;
+    }
+    ui.painter().galley(
+        Pos2::new(tx, rect.center().y - galley.size().y * 0.5),
+        galley,
+        p.text,
+    );
+    resp
+}
+
+fn render_home_widgets(
+    ui: &mut Ui,
+    ctx: &Ctx,
+    order: &[String],
+    actions: &mut Vec<Action>,
+) {
+    let has_conn = order.iter().any(|w| w == "connection");
+    let has_subs = order.iter().any(|w| w == "subscriptions");
+    let has_timer = order.iter().any(|w| w == "timer");
+    let has_network = order.iter().any(|w| w == "network");
+
+    let mut conn_subs_done = false;
+    let mut timer_net_done = false;
+
+    for (idx, widget_id) in order.iter().enumerate() {
+        match widget_id.as_str() {
+            "connection" | "subscriptions" => {
+                if has_conn && has_subs {
+                    if !conn_subs_done {
+                        conn_subs_done = true;
+                        home_grid(ui, ctx, actions);
+                    }
+                } else if widget_id == "connection" {
+                    let width = ui.available_width();
+                    let (rect, _) =
+                        ui.allocate_exact_size(Vec2::new(width, HEADING + CONNECTION_HEIGHT), Sense::hover());
+                    section_heading(
+                        ui,
+                        ctx,
+                        rect.left_top(),
+                        width,
+                        ctx.tr("Соединение", "Connection"),
+                        &ctx.profile_title,
+                        None,
+                    );
+                    connection_card(
+                        ui,
+                        ctx,
+                        actions,
+                        Rect::from_min_size(
+                            rect.left_top() + Vec2::new(0.0, HEADING),
+                            Vec2::new(width, CONNECTION_HEIGHT),
+                        ),
+                    );
+                } else {
+                    subscriptions_only_block(ui, ctx, actions);
+                }
+            }
+            "timer" | "network" => {
+                if has_timer && has_network {
+                    if !timer_net_done {
+                        timer_net_done = true;
+                        timer_and_network_pair(ui, ctx, actions);
+                    }
+                } else if widget_id == "timer" {
+                    timer_card(ui, ctx, None);
+                } else {
+                    network_card(ui, ctx, actions, None);
+                }
+            }
+            "speed" => {
+                if ctx.app.status.state == ConnState::Connected && ctx.app.settings.prefs.show_speed_chart {
+                    speed_card(ui, ctx);
+                } else {
+                    continue;
+                }
+            }
+            "mihomo_groups" => {
+                mihomo_groups_card(ui, ctx, actions);
+            }
+            _ => continue,
+        }
+        if idx + 1 < order.len() {
+            ui.add_space(18.0);
+        }
+    }
+}
+
+fn subscriptions_only_block(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let width = ui.available_width();
+    let subs = &ctx.app.subscriptions;
+    let heights: Vec<f32> = subs
+        .iter()
+        .map(|s| subscription_height_with_meta(s, ctx.app.extras.sub_meta.get(&s.url)))
+        .collect();
+    let subs_height = if subs.is_empty() {
+        EMPTY_HEIGHT
+    } else {
+        heights.iter().sum::<f32>() + 16.0 * (heights.len() as f32 - 1.0)
+    };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADING + subs_height), Sense::hover());
+    let link = format!("{} ↗", ctx.tr("Профили", "Profiles"));
+    if section_heading(
+        ui,
+        ctx,
+        rect.left_top(),
+        width,
+        ctx.tr("Мои подписки", "My subscriptions"),
+        &link,
+        Some("home-profiles-only-link"),
+    ) {
+        actions.push(Action::Navigate(Screen::Profiles));
+    }
+    let mut y = rect.top() + HEADING;
+    if subs.is_empty() {
+        empty_subscriptions(
+            ui,
+            ctx,
+            actions,
+            Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(width, EMPTY_HEIGHT)),
+        );
+        return;
+    }
+    for (index, (row, height)) in subs.iter().zip(heights).enumerate() {
+        let card = Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(width, height));
+        subscription_card(ui, ctx, actions, card, row, index);
+        y += height + 16.0;
+    }
+}
+
+fn timer_and_network_pair(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let width = ui.available_width();
+    let two = ui.ctx().content_rect().width() >= 900.0;
+    if two {
+        let col = (width - 20.0) / 2.0;
+        let h = 138.0;
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, h), Sense::hover());
+        let left = Rect::from_min_size(rect.min, Vec2::new(col, h));
+        let right = Rect::from_min_size(Pos2::new(rect.left() + col + 20.0, rect.top()), Vec2::new(col, h));
+        timer_card(ui, ctx, Some(left));
+        network_card(ui, ctx, actions, Some(right));
+    } else {
+        timer_card(ui, ctx, None);
+        ui.add_space(14.0);
+        network_card(ui, ctx, actions, None);
+    }
+}
+
+fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
+    let palette = &ctx.theme.palette;
+    let rect = fixed_rect.unwrap_or_else(|| {
+        let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 138.0), Sense::hover());
+        r
+    });
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 18.0;
+    let right = rect.right() - 18.0;
+    let top = rect.top() + 16.0;
+
+    put(
+        ui,
+        layout(
+            ui,
+            ctx.tr("ВРЕМЯ СЕССИИ", "SESSION TIME"),
+            sans(10.5, 600),
+            palette.text_secondary,
+            0.9,
+            right - x,
+        ),
+        x,
+        top,
+        15.0,
+    );
+    let secs = ctx.app.status.uptime_secs.unwrap_or(0);
+    let formatted = if ctx.state == HomeState::Connected {
+        format!("{:02}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60)
+    } else {
+        "00:00:00".to_owned()
+    };
+    put(
+        ui,
+        layout(
+            ui,
+            &formatted,
+            display(30.0, 700),
+            palette.text,
+            -0.6,
+            right - x,
+        ),
+        x,
+        top + 24.0,
+        38.0,
+    );
+    let subline = if let Some(ping) = ctx.ping_label() {
+        format!("{} · {ping}", ctx.server_name())
+    } else {
+        ctx.server_name()
+    };
+    put(
+        ui,
+        layout(
+            ui,
+            &subline,
+            sans(11.5, 400),
+            palette.text_secondary,
+            0.0,
+            right - x,
+        ),
+        x,
+        rect.bottom() - 32.0,
+        16.0,
+    );
+}
+
+fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: Option<Rect>) {
+    let palette = &ctx.theme.palette;
+    let rect = fixed_rect.unwrap_or_else(|| {
+        let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 138.0), Sense::hover());
+        r
+    });
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 18.0;
+    let right = rect.right() - 18.0;
+    let top = rect.top() + 16.0;
+
+    put(
+        ui,
+        layout(ui, ctx.tr("СЕТЬ", "NETWORK"), sans(10.5, 600), palette.text_secondary, 0.9, 120.0),
+        x,
+        top,
+        15.0,
+    );
+    let status_text = if ctx.state == HomeState::Connected {
+        ctx.tr("Защищено", "Protected")
+    } else {
+        ctx.tr("Ожидание", "Standby")
+    };
+    let status_color = if ctx.state == HomeState::Connected {
+        palette.green
+    } else {
+        palette.text_secondary
+    };
+    let st_galley = layout(ui, status_text, sans(11.0, 600), status_color, 0.0, 120.0);
+    let st_w = st_galley.size().x;
+    put(ui, st_galley, right - st_w, top, 15.0);
+
+    let mode_title = match ctx.app.settings.connection_mode {
+        nimbo_desktop_core::state::ConnectionMode::SystemProxy => ctx.tr("Системный прокси", "System proxy"),
+        nimbo_desktop_core::state::ConnectionMode::Tun => ctx.tr("Системный TUN", "System TUN"),
+        nimbo_desktop_core::state::ConnectionMode::Both => "TUN + Proxy",
+    };
+    put(
+        ui,
+        layout(ui, mode_title, display(18.0, 600), palette.text, -0.3, right - x),
+        x,
+        top + 22.0,
+        24.0,
+    );
+    let ports_text = format!(
+        "HTTP {} · SOCKS {}",
+        ctx.app.extras.proxy.http_port, ctx.app.extras.proxy.socks_port
+    );
+    put(
+        ui,
+        layout(ui, &ports_text, mono(11.0), palette.text_secondary, 0.0, right - x),
+        x,
+        top + 52.0,
+        16.0,
+    );
+
+    // Quick status badges: DNS / Kill Switch / AdBlock
+    let mut bx = x;
+    let badges = [
+        (
+            ctx.tr("DNS в туннеле", "DNS in tunnel"),
+            true,
+            None,
+        ),
+        (
+            "Kill Switch",
+            ctx.app.settings.kill_switch,
+            Some(Action::PatchPreferences(PrefsPatch::KillSwitch(!ctx.app.settings.kill_switch))),
+        ),
+        (
+            ctx.tr("Без рекламы", "AdBlock"),
+            ctx.app.settings.ad_blocking,
+            Some(Action::PatchPreferences(PrefsPatch::AdBlocking(!ctx.app.settings.ad_blocking))),
+        ),
+    ];
+    for (idx, (label, on, action)) in badges.into_iter().enumerate() {
+        let g = layout(
+            ui,
+            label,
+            sans(10.5, 600),
+            if on { palette.text } else { palette.text_secondary },
+            0.0,
+            f32::INFINITY,
+        );
+        let bw = g.size().x + 16.0;
+        if bx + bw > right {
+            break;
+        }
+        let br = Rect::from_min_size(Pos2::new(bx, rect.bottom() - 36.0), Vec2::new(bw, 24.0));
+        let fill = if on {
+            widgets::lerp_color(palette.surface_strong, palette.accent, 0.16)
+        } else {
+            palette.surface_strong
+        };
+        ui.painter().rect(
+            br,
+            CornerRadius::same(12),
+            fill,
+            Stroke::new(1.0, if on { palette.accent.gamma_multiply(0.55) } else { palette.border }),
+            StrokeKind::Inside,
+        );
+        put(ui, g, br.left() + 8.0, br.top() + 4.0, 16.0);
+        if let Some(act) = action {
+            let hit = ui
+                .interact(br, ui.scope_id().with(("net-badge", idx)), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if hit.clicked() {
+                actions.push(act);
+            }
+        }
+        bx += bw + 6.0;
+    }
+}
+
+fn mihomo_groups_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+    let palette = &ctx.theme.palette;
+    let width = ui.available_width();
+    let groups = &ctx.app.mihomo.groups;
+
+    if groups.is_empty() {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 96.0), Sense::hover());
+        surface(ui, ctx.theme, rect, 18);
+        let x = rect.left() + 18.0;
+        put(
+            ui,
+            layout(ui, ctx.tr("Группы Mihomo", "Mihomo groups"), display(15.0, 600), palette.text, -0.2, width - 180.0),
+            x,
+            rect.top() + 18.0,
+            22.0,
+        );
+        put(
+            ui,
+            layout(
+                ui,
+                ctx.tr("Импортируйте или выберите профиль Mihomo, чтобы переключать группы прямо с Главной.", "Import or pick a Mihomo profile to switch groups directly from Home."),
+                sans(12.0, 400),
+                palette.text_secondary,
+                0.0,
+                width - 190.0,
+            ),
+            x,
+            rect.top() + 46.0,
+            18.0,
+        );
+        let btn = Rect::from_min_size(Pos2::new(rect.right() - 148.0, rect.center().y - 18.0), Vec2::new(130.0, 36.0));
+        let resp = ui.interact(btn, ui.scope_id().with("home-mihomo-open"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().rect(btn, CornerRadius::same(10), palette.surface_strong, Stroke::new(1.0, palette.border), StrokeKind::Inside);
+        let t = layout(ui, ctx.tr("Открыть Mihomo →", "Open Mihomo →"), sans(11.5, 600), palette.text, 0.0, 120.0);
+        ui.painter().galley(btn.center() - t.size() * 0.5, t, palette.text);
+        if resp.clicked() {
+            actions.push(Action::Navigate(Screen::Mihomo));
+        }
+        return;
+    }
+
+    let idx = ctx.app.mihomo.active_group_index.min(groups.len() - 1);
+    let grp = &groups[idx];
+    let nodes_to_show = grp.choices.len().min(12);
+    let cols = if width >= 720.0 { 4 } else { 2 };
+    let rows = nodes_to_show.max(1).div_ceil(cols);
+    let height = 74.0 + rows as f32 * 40.0 + 18.0;
+
+    let (rect, drag_resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click_and_drag());
+    // Horizontal swipe switching between Mihomo groups!
+    let drag_acc_id = ui.scope_id().with("mihomo-swipe-dx");
+    let mut acc: f32 = ui.data(|d| d.get_temp(drag_acc_id).unwrap_or(0.0));
+    if drag_resp.dragged() {
+        acc += drag_resp.drag_delta().x;
+        ui.data_mut(|d| d.insert_temp(drag_acc_id, acc));
+    }
+    if drag_resp.drag_stopped() {
+        if acc <= -40.0 {
+            actions.push(Action::SwitchHomeMihomoGroup(1));
+        } else if acc >= 40.0 {
+            actions.push(Action::SwitchHomeMihomoGroup(-1));
+        }
+        ui.data_mut(|d| d.insert_temp(drag_acc_id, 0.0_f32));
+    }
+
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 18.0;
+    let right = rect.right() - 18.0;
+    let top = rect.top() + 16.0;
+
+    let title_str = format!("{} · {}/{}", grp.group, idx + 1, groups.len());
+    put(
+        ui,
+        layout(ui, &title_str, display(16.0, 600), palette.text, -0.3, right - x - 110.0),
+        x,
+        top,
+        22.0,
+    );
+    let sub_str = format!(
+        "{} · {}",
+        grp.kind,
+        grp.current.as_deref().unwrap_or("—")
+    );
+    put(
+        ui,
+        layout(ui, &sub_str, sans(11.5, 400), palette.text_secondary, 0.0, right - x - 110.0),
+        x,
+        top + 24.0,
+        16.0,
+    );
+
+    // Arrow controls for switching group
+    for (slot, (sym, delta)) in [("◀", -1_i32), ("▶", 1_i32)].into_iter().enumerate() {
+        let ar = Rect::from_min_size(
+            Pos2::new(right - 72.0 + slot as f32 * 38.0, top + 4.0),
+            Vec2::splat(32.0),
+        );
+        let hit = ui
+            .interact(ar, ui.scope_id().with(("home-mihomo-arrow", slot)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().rect(
+            ar,
+            CornerRadius::same(10),
+            if hit.hovered() { palette.soft } else { palette.surface_strong },
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        let t = layout(ui, sym, sans(11.0, 700), palette.text, 0.0, 30.0);
+        ui.painter().galley(ar.center() - t.size() * 0.5, t, palette.text);
+        if hit.clicked() {
+            actions.push(Action::SwitchHomeMihomoGroup(delta));
+        }
+    }
+
+    let grid_top = top + 52.0;
+    let cell_w = ((right - x) - 8.0 * (cols - 1) as f32) / cols as f32;
+    for (ni, node_name) in grp.choices.iter().take(nodes_to_show).enumerate() {
+        let c = ni % cols;
+        let r = ni / cols;
+        let nr = Rect::from_min_size(
+            Pos2::new(x + c as f32 * (cell_w + 8.0), grid_top + r as f32 * 40.0),
+            Vec2::new(cell_w, 32.0),
+        );
+        let selected = grp.current.as_deref() == Some(node_name.as_str());
+        let hit = ui
+            .interact(nr, ui.scope_id().with(("home-mihomo-node", idx, ni)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let fill = if selected {
+            palette.accent
+        } else if hit.hovered() {
+            palette.soft
+        } else {
+            palette.surface_strong
+        };
+        let ink = if selected { palette.on_accent() } else { palette.text };
+        ui.painter().rect(
+            nr,
+            CornerRadius::same(10),
+            fill,
+            Stroke::new(1.0, if selected { palette.accent } else { palette.border }),
+            StrokeKind::Inside,
+        );
+        let g = layout(ui, node_name, sans(11.5, if selected { 700 } else { 500 }), ink, 0.0, cell_w - 16.0);
+        ui.painter().galley(Pos2::new(nr.left() + 8.0, nr.center().y - g.size().y * 0.5), g, ink);
+        if hit.clicked() {
+            actions.push(Action::SelectMihomoGroupNode {
+                profile_id: grp.profile_id.clone(),
+                group: grp.group.clone(),
+                name: node_name.clone(),
+            });
+        }
+    }
+}
+
+fn home_bypass_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+    let theme = app.theme.clone();
+    let lang = app.lang;
+    let p = theme.palette;
+    let strategies = nimbo_desktop_core::dpi_bypass::STRATEGIES;
+    let dismissed = widgets::universal_dialog(
+        ui.ctx(),
+        "home_bypass_dialog",
+        &theme,
+        lang.tr(
+            "Discord · YouTube без VPN (22 стратегии)",
+            "Discord · YouTube without VPN (22 strategies)",
+        ),
+        520.0,
+        |ui, close| {
+            ui.label(
+                egui::RichText::new(lang.tr(
+                    "Встроенные стратегии Xray работают сразу без сторонних файлов. Для стратегий Zapret нужен winws.exe.",
+                    "Built-in Xray strategies work immediately with zero external files. Zapret strategies use winws.exe on Windows.",
+                ))
+                .font(sans(12.0, 400))
+                .color(p.text_secondary),
+            );
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let toggle_lbl = if app.bypass.active {
+                    lang.tr("Выключить обход", "Disable bypass")
+                } else {
+                    lang.tr("Включить обход", "Enable bypass")
+                };
+                if widgets::primary_button(ui, &theme, toggle_lbl, !app.bypass.busy).clicked() {
+                    actions.push(Action::ToggleYtDiscordBypass);
+                }
+                if !app.bypass.zapret_installed && cfg!(windows) {
+                    let dl_lbl = if app.bypass.busy {
+                        lang.tr("Загрузка Zapret...", "Downloading Zapret...")
+                    } else {
+                        lang.tr("Установить Zapret (офиц.)", "Install official Zapret")
+                    };
+                    if widgets::secondary_button(ui, &theme, dl_lbl).clicked() && !app.bypass.busy {
+                        actions.push(Action::DownloadZapret);
+                    }
+                } else if app.bypass.zapret_installed {
+                    ui.label(
+                        egui::RichText::new(lang.tr("● Zapret готов", "● Zapret ready"))
+                            .font(sans(11.5, 600))
+                            .color(p.green),
+                    );
+                }
+            });
+            ui.add_space(10.0);
+            egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
+                for s in strategies {
+                    let selected = app.bypass.strategy_id == s.id;
+                    let label = if lang.is_ru() { s.label_ru } else { s.label_en };
+                    if ui.selectable_label(selected, label).clicked() {
+                        actions.push(Action::SelectBypassStrategy(s.id.to_owned()));
+                    }
+                }
+            });
+            ui.add_space(12.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::secondary_button(ui, &theme, lang.tr("Закрыть", "Close")).clicked() {
+                    *close = true;
+                }
+            });
+        },
+    );
+    if dismissed {
+        app.home_bypass_open = false;
+    }
 }
 
 // ── Shared data ─────────────────────────────────────────────────────────────
@@ -390,7 +1180,10 @@ fn home_grid(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let two = ui.ctx().content_rect().width() >= 1000.0;
     let column = if two { (width - 20.0) / 2.0 } else { width };
     let subs = &ctx.app.subscriptions;
-    let heights: Vec<f32> = subs.iter().map(subscription_height).collect();
+    let heights: Vec<f32> = subs
+        .iter()
+        .map(|s| subscription_height_with_meta(s, ctx.app.extras.sub_meta.get(&s.url)))
+        .collect();
     let mut subs_height = if subs.is_empty() {
         EMPTY_HEIGHT
     } else {
@@ -890,10 +1683,15 @@ fn has_quota(row: &SubscriptionRow) -> bool {
     row.total_bytes.is_some_and(|total| total > 0)
 }
 
-/// 1 + 16 + head 48 + 14 + summary 16 + (24 + quota 2 + 10 | 14) + footer 40 + 16 + 1.
-fn subscription_height(row: &SubscriptionRow) -> f32 {
-    let middle = if has_quota(row) { 36.0 } else { 14.0 };
-    1.0 + 16.0 + 48.0 + 14.0 + 16.0 + middle + 40.0 + 16.0 + 1.0
+/// 1 + 16 + head 48 + 14 + summary 16 + (desc? 22) + (quota? 42 | 14) + footer 40 + 16 + 1.
+fn subscription_height_with_meta(
+    row: &SubscriptionRow,
+    meta: Option<&crate::model::SubMeta>,
+) -> f32 {
+    let has_desc = meta.is_some_and(|m| !m.description.trim().is_empty());
+    let desc_h = if has_desc { 22.0 } else { 0.0 };
+    let middle = if has_quota(row) { 42.0 } else { 14.0 };
+    1.0 + 16.0 + 48.0 + 14.0 + 16.0 + desc_h + middle + 40.0 + 16.0 + 1.0
 }
 
 fn subscription_card(
@@ -1014,9 +1812,17 @@ fn subscription_card(
         }
     }
 
-    // Summary: remaining / total traffic and the term.
+    let meta = ctx.app.extras.sub_meta.get(&row.url);
+
+    // Summary: remaining / total traffic, percentage and expiry term.
     let summary_top = top + 48.0 + 14.0;
-    let traffic = traffic_label(row);
+    let traffic = if let Some(total) = row.total_bytes.filter(|t| *t > 0) {
+        let used = row.used_bytes.unwrap_or(0);
+        let pct = ((used as f64 / total as f64) * 100.0).clamp(0.0, 100.0).round() as u32;
+        format!("{} ({pct}%)", traffic_label(row))
+    } else {
+        traffic_label(row)
+    };
     let term = term_label(ctx, row);
     let mut item_x = x;
     for (glyph, text) in [(ICON_TRAFFIC, traffic), (ICON_CALENDAR, term)] {
@@ -1041,22 +1847,57 @@ fn subscription_card(
         item_x += 18.0 + width + 18.0;
     }
 
-    // Quota bar: hairline track, dim fill.
-    if let (Some(total), true) = (row.total_bytes, has_quota(row)) {
-        let bar = Rect::from_min_size(
-            Pos2::new(x, summary_top + 16.0 + 24.0),
-            Vec2::new(right - x, 2.0),
+    let mut cur_y = summary_top + 18.0;
+    if let Some(desc) = meta.map(|m| m.description.trim()).filter(|d| !d.is_empty()) {
+        let one_line = desc.lines().next().unwrap_or(desc).trim();
+        put(
+            ui,
+            layout(ui, one_line, sans(11.0, 400), palette.text_secondary, 0.0, right - x),
+            x,
+            cur_y + 4.0,
+            16.0,
         );
-        ui.painter()
-            .rect_filled(bar, CornerRadius::same(1), palette.border);
-        let used = row.used_bytes.unwrap_or(0) as f32 / total as f32;
-        let mut fill = bar;
-        fill.set_width(bar.width() * used.clamp(0.0, 1.0));
-        ui.painter()
-            .rect_filled(fill, CornerRadius::same(1), palette.text_secondary);
+        cur_y += 22.0;
     }
 
-    // Footer pinned to the card bottom: Ping, Refresh, last update time.
+    // Quota bar: rounded 4 px track with accent / warn / red fill + used/total label.
+    if let (Some(total), true) = (row.total_bytes, has_quota(row)) {
+        let used_bytes = row.used_bytes.unwrap_or(0);
+        let frac = (used_bytes as f32 / total as f32).clamp(0.0, 1.0);
+        let bar_color = if frac >= 0.90 {
+            palette.red
+        } else if frac >= 0.75 {
+            palette.amber
+        } else {
+            palette.accent
+        };
+        let used_label = format!(
+            "{}: {} · {}: {}",
+            ctx.tr("Использовано", "Used"),
+            format_bytes(used_bytes as f64),
+            ctx.tr("Осталось", "Left"),
+            format_bytes(total.saturating_sub(used_bytes) as f64),
+        );
+        put(
+            ui,
+            layout(ui, &used_label, sans(10.5, 400), palette.text_secondary, 0.0, right - x),
+            x,
+            cur_y + 4.0,
+            15.0,
+        );
+        let bar = Rect::from_min_size(
+            Pos2::new(x, cur_y + 23.0),
+            Vec2::new(right - x, 4.0),
+        );
+        ui.painter()
+            .rect_filled(bar, CornerRadius::same(2), palette.border);
+        let mut fill = bar;
+        fill.set_width((bar.width() * frac).max(if frac > 0.0 { 4.0 } else { 0.0 }));
+        ui.painter()
+            .rect_filled(fill, CornerRadius::same(2), bar_color);
+    }
+
+    // Footer pinned to the card bottom: Ping, Refresh, Renew/Site (if URL), last update time.
     let footer_top = rect.bottom() - 17.0 - 36.0;
     let ping_busy = ctx.app.busy == Some(Busy::Ping);
     let refresh_busy = ctx.app.busy == Some(Busy::Subscription);
@@ -1109,6 +1950,36 @@ fn subscription_card(
             actions.push(action);
         }
         bx += width + 8.0;
+    }
+    let renew_url = meta
+        .and_then(|m| m.website_url.as_ref().or(m.support_url.as_ref()))
+        .cloned();
+    if let Some(url) = renew_url {
+        let label = if meta.and_then(|m| m.website_url.as_ref()).is_some() {
+            ctx.tr("Продлить ↗", "Renew ↗")
+        } else {
+            ctx.tr("Поддержка ↗", "Support ↗")
+        };
+        let text = layout(ui, label, sans(11.0, 600), palette.on_accent(), 0.0, f32::INFINITY);
+        let width = text.size().x + 22.0;
+        let updated_reserve = 52.0;
+        if bx + width + updated_reserve <= right {
+            let button = Rect::from_min_size(Pos2::new(bx, footer_top), Vec2::new(width, 36.0));
+            let response = ui
+                .interact(button, id.with("footer-renew"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let fill = if response.hovered() {
+                widgets::lerp_color(palette.accent, palette.background, 0.08)
+            } else {
+                palette.accent
+            };
+            ui.painter()
+                .rect_filled(button, CornerRadius::same(8), fill);
+            put(ui, text, bx + 11.0, button.top() + 10.0, 15.95);
+            if response.clicked() {
+                actions.push(Action::OpenUrl(url));
+            }
+        }
     }
     let updated = layout(
         ui,
@@ -1874,9 +2745,516 @@ fn round_flag(ui: &Ui, center: Pos2, radius: f32, name: &str, ring: Color32) {
     );
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct MapMemory {
     manual: Option<MapView>,
+    globe_yaw: Option<f32>,
+    globe_pitch: Option<f32>,
+    globe_zoom: f32,
+    globe_morph: f32,
+    last_time: f64,
+}
+
+impl Default for MapMemory {
+    fn default() -> Self {
+        Self {
+            manual: None,
+            globe_yaw: None,
+            globe_pitch: None,
+            globe_zoom: 1.0,
+            globe_morph: 0.0,
+            last_time: 0.0,
+        }
+    }
+}
+
+fn ll_to_vec3(lat_deg: f32, lon_deg: f32) -> [f32; 3] {
+    let lat = lat_deg.to_radians();
+    let lon = lon_deg.to_radians();
+    let cl = lat.cos();
+    [cl * lon.cos(), lat.sin(), cl * lon.sin()]
+}
+
+fn project_sphere(
+    lat_deg: f32,
+    lon_deg: f32,
+    cam_lat_deg: f32,
+    cam_lon_deg: f32,
+    center: Pos2,
+    radius: f32,
+) -> Option<(Pos2, f32)> {
+    let d_lon = (lon_deg - cam_lon_deg).to_radians();
+    let lat = lat_deg.to_radians();
+    let cam_lat = cam_lat_deg.to_radians();
+    let (sl, cl) = lat.sin_cos();
+    let (sc, cc) = cam_lat.sin_cos();
+    let (sdl, cdl) = d_lon.sin_cos();
+    let z = sc * sl + cc * cl * cdl;
+    if z < -0.04 {
+        return None;
+    }
+    let x = cl * sdl;
+    let y = cc * sl - sc * cl * cdl;
+    Some((Pos2::new(center.x + x * radius, center.y - y * radius), z))
+}
+
+fn project_vec3(v: [f32; 3], cam_lat_deg: f32, cam_lon_deg: f32, center: Pos2, radius: f32) -> (Pos2, f32) {
+    let cam_lon = cam_lon_deg.to_radians();
+    let cam_lat = cam_lat_deg.to_radians();
+    let (slon, clon) = cam_lon.sin_cos();
+    let (sc, cc) = cam_lat.sin_cos();
+    // Rotate around Y by -cam_lon so cam_lon aligns with +X.
+    let rx = v[0] * clon + v[2] * slon;
+    let rz = -v[0] * slon + v[2] * clon;
+    let ry = v[1];
+    // Rotate around Z/horizon by cam_lat.
+    let z = cc * rx + sc * ry;
+    let y = cc * ry - sc * rx;
+    let x = rz;
+    (Pos2::new(center.x + x * radius, center.y - y * radius), z)
+}
+
+enum ZoomControlClick {
+    ZoomIn,
+    ZoomOut,
+    Reset,
+}
+
+fn paint_zoom_tools(
+    ui: &Ui,
+    ctx: &Ctx,
+    painter: &egui::Painter,
+    frame: Rect,
+    show_reset: bool,
+    is_globe: bool,
+    id_salt: &str,
+) -> Option<ZoomControlClick> {
+    let palette = &ctx.theme.palette;
+    let mut clicked = None;
+    let tools = [
+        (
+            "+",
+            ZoomControlClick::ZoomIn,
+            if is_globe {
+                ctx.tr("Приблизить (развернуть карту)", "Zoom in (expand to map)")
+            } else {
+                ctx.tr("Приблизить", "Zoom in")
+            },
+        ),
+        (
+            "−",
+            ZoomControlClick::ZoomOut,
+            if is_globe {
+                ctx.tr("Отдалить", "Zoom out")
+            } else {
+                ctx.tr("Отдалить (до конца → 3D-шар)", "Zoom out (to limit → 3D globe)")
+            },
+        ),
+    ];
+    for (slot, (label, action, tip)) in tools.into_iter().enumerate() {
+        let rect = Rect::from_min_size(
+            Pos2::new(
+                frame.right() - 12.0 - 32.0,
+                frame.top() + 12.0 + slot as f32 * 38.0,
+            ),
+            Vec2::splat(32.0),
+        );
+        let hit = ui
+            .interact(rect, ui.scope_id().with((id_salt, slot)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tip);
+        let fill = if hit.hovered() {
+            palette.surface_strong
+        } else {
+            fade(palette.surface, 0.88)
+        };
+        painter.rect_filled(rect, CornerRadius::same(10), fill);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        let text = layout(ui, label, sans(18.0, 400), palette.text, 0.0, f32::INFINITY);
+        painter.galley(rect.center() - text.size() * 0.5, text, palette.text);
+        if hit.clicked() {
+            clicked = Some(action);
+        }
+    }
+    if show_reset {
+        let rect = Rect::from_min_size(
+            Pos2::new(frame.right() - 44.0, frame.top() + 12.0 + 76.0),
+            Vec2::splat(32.0),
+        );
+        let hit = ui
+            .interact(rect, ui.scope_id().with((id_salt, "reset")), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(ctx.tr("Показать маршрут", "Reset view"));
+        let fill = if hit.hovered() {
+            palette.surface_strong
+        } else {
+            fade(palette.surface, 0.88)
+        };
+        painter.rect_filled(rect, CornerRadius::same(10), fill);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        icons::paint(
+            ui,
+            ICON_REFRESH,
+            Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
+            palette.text,
+        );
+        if hit.clicked() {
+            clicked = Some(ZoomControlClick::Reset);
+        }
+    }
+    clicked
+}
+
+struct GlobeTarget<'a> {
+    home: (f32, f32),
+    route_end: Option<(f32, f32)>,
+    target_iso: Option<&'a str>,
+    groups: &'a [(String, Vec<&'a ServerRow>)],
+}
+
+fn paint_globe_scene(
+    ui: &Ui,
+    ctx: &Ctx,
+    world: &World,
+    frame: Rect,
+    target: &GlobeTarget<'_>,
+    memory: &mut MapMemory,
+    actions: &mut Vec<Action>,
+) {
+    let home = target.home;
+    let route_end = target.route_end;
+    let target_iso = target.target_iso;
+    let groups = target.groups;
+    let theme = ctx.theme;
+    let palette = &theme.palette;
+    let painter = ui.painter().with_clip_rect(frame.intersect(ui.clip_rect()));
+
+    let auto_lon = match route_end {
+        Some(end) => {
+            let d = (end.1 - home.1).rem_euclid(360.0);
+            let d = if d > 180.0 { d - 360.0 } else { d };
+            home.1 + d * 0.45
+        }
+        None => home.1,
+    };
+    let auto_lat = match route_end {
+        Some(end) => ((home.0 + end.0) * 0.5).clamp(-55.0, 55.0),
+        None => home.0.clamp(-55.0, 55.0),
+    };
+
+    let response = ui.interact(
+        frame,
+        ui.scope_id().with("home-globe-frame"),
+        Sense::click_and_drag(),
+    );
+    if response.dragged() {
+        let delta = response.drag_delta();
+        let yaw = memory.globe_yaw.unwrap_or(auto_lon) - delta.x * 0.35;
+        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + delta.y * 0.30).clamp(-75.0, 75.0);
+        memory.globe_yaw = Some(yaw);
+        memory.globe_pitch = Some(pitch);
+    }
+    if response.double_clicked() {
+        memory.globe_yaw = None;
+        memory.globe_pitch = None;
+        memory.globe_zoom = 1.0;
+    }
+
+    let mut zoom_delta = 0.0_f32;
+    if response.hovered() {
+        let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+        if scroll != 0.0 {
+            zoom_delta += scroll;
+            ui.input_mut(|input| input.smooth_scroll_delta.y = 0.0);
+        }
+    }
+
+    let time = ui.input(|i| i.time) as f32;
+    let connected = ctx.state == HomeState::Connected;
+    let connecting = ctx.state == HomeState::Connecting;
+    let idle_drift = if memory.globe_yaw.is_none() && (connected || connecting) {
+        ui.ctx().request_repaint();
+        (time * 0.35).sin() * 6.0
+    } else {
+        0.0
+    };
+    let cam_lon = memory.globe_yaw.unwrap_or(auto_lon) + idle_drift;
+    let cam_lat = memory.globe_pitch.unwrap_or(auto_lat);
+
+    let center = frame.center();
+    let zoom_scale = memory.globe_zoom.clamp(0.75, 1.35);
+    let morph_scale = 0.86 + 0.14 * memory.globe_morph;
+    let radius = (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(78.0, 175.0);
+
+    // Outer sphere atmospheric glow & shaded orb.
+    for ring in 0..3 {
+        let glow_r = radius + 6.0 + ring as f32 * 8.0;
+        painter.circle_filled(
+            center,
+            glow_r,
+            fade(palette.accent, if connected { 0.045 } else { 0.02 }),
+        );
+    }
+    let orb_fill = if theme.dark {
+        widgets::lerp_color(palette.surface, palette.background_deep, 0.38)
+    } else {
+        widgets::lerp_color(palette.surface, palette.background, 0.25)
+    };
+    painter.circle_filled(center, radius, orb_fill);
+    {
+        let hl = center + Vec2::new(-radius * 0.3, -radius * 0.35);
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(hl, fade(palette.text, if theme.dark { 0.06 } else { 0.10 }));
+        let segs = 48;
+        for step in 0..=segs {
+            let a = step as f32 / segs as f32 * std::f32::consts::TAU;
+            mesh.colored_vertex(
+                center + Vec2::new(a.cos() * radius, a.sin() * radius),
+                Color32::TRANSPARENT,
+            );
+        }
+        for step in 0..segs {
+            mesh.add_triangle(0, step + 1, step + 2);
+        }
+        painter.add(Shape::mesh(mesh));
+    }
+    painter.circle_stroke(center, radius, Stroke::new(1.0, fade(palette.border, 0.9)));
+
+    // Subtle latitude & meridian grid lines on front hemisphere.
+    let grid_color = fade(palette.text, if theme.dark { 0.06 } else { 0.08 });
+    for &lat in &[-30.0_f32, 0.0, 30.0, 60.0] {
+        let mut pts = Vec::new();
+        for step in 0..=72 {
+            let lon = -180.0 + step as f32 * 5.0;
+            if let Some((p, _)) = project_sphere(lat, lon, cam_lat, cam_lon, center, radius) {
+                pts.push(p);
+            } else if pts.len() >= 2 {
+                painter.add(Shape::line(std::mem::take(&mut pts), Stroke::new(0.8, grid_color)));
+            } else {
+                pts.clear();
+            }
+        }
+        if pts.len() >= 2 {
+            painter.add(Shape::line(pts, Stroke::new(0.8, grid_color)));
+        }
+    }
+
+    // 3D dotted continents from world.land (spaced finely so individual dots read cleanly).
+    let dot_base = if theme.dark { 0.38 } else { 0.34 };
+    for (idx, &(lon, lat)) in world.land.iter().enumerate() {
+        // Skip every alternate dense grid sample so the globe shows crisp dotted texture.
+        if (idx % 2 == 1) || ((lat.round() as i32) & 1 != 0) {
+            continue;
+        }
+        let Some((p, z)) = project_sphere(lat, lon, cam_lat, cam_lon, center, radius) else {
+            continue;
+        };
+        let depth = z.clamp(0.0, 1.0);
+        let alpha = (0.10 + dot_base * depth.powf(0.8)).min(0.62);
+        let r = (0.70 + 0.65 * depth).clamp(0.65, 1.35);
+        painter.circle_filled(p, r, fade(palette.text, alpha));
+    }
+
+    // 3D great-circle route arc with elevated midpoint.
+    let home_pos = project_sphere(home.0, home.1, cam_lat, cam_lon, center, radius);
+    let end_pos = route_end.and_then(|end| project_sphere(end.0, end.1, cam_lat, cam_lon, center, radius));
+    if let Some(end_pt) = route_end {
+        let v0 = ll_to_vec3(home.0, home.1);
+        let v1 = ll_to_vec3(end_pt.0, end_pt.1);
+        let dot_v = (v0[0] * v1[0] + v0[1] * v1[1] + v0[2] * v1[2]).clamp(-1.0, 1.0);
+        let omega = dot_v.acos();
+        let steps = 40usize;
+        let mut arc_pts = Vec::with_capacity(steps + 1);
+        for i in 0..=steps {
+            let f = i as f32 / steps as f32;
+            let s = if omega > 0.001 {
+                let sin_o = omega.sin();
+                let a = ((1.0 - f) * omega).sin() / sin_o;
+                let b = (f * omega).sin() / sin_o;
+                [v0[0] * a + v1[0] * b, v0[1] * a + v1[1] * b, v0[2] * a + v1[2] * b]
+            } else {
+                v0
+            };
+            let elev = 1.0 + 0.16 * (std::f32::consts::PI * f).sin();
+            let lifted = [s[0] * elev, s[1] * elev, s[2] * elev];
+            let (pt, z) = project_vec3(lifted, cam_lat, cam_lon, center, radius);
+            if z > -0.15 {
+                arc_pts.push(pt);
+            }
+        }
+        if arc_pts.len() >= 2 {
+            if connected || connecting {
+                painter.add(Shape::line(
+                    arc_pts.clone(),
+                    Stroke::new(5.5, fade(palette.accent, 0.25)),
+                ));
+                painter.add(Shape::line(
+                    arc_pts.clone(),
+                    Stroke::new(2.2, palette.accent),
+                ));
+                if connected {
+                    ui.ctx().request_repaint();
+                    let k_count = 6;
+                    for k in 0..k_count {
+                        let idx_f = ((time * 0.45 + k as f32 / k_count as f32).fract())
+                            * (arc_pts.len() - 1) as f32;
+                        let i0 = (idx_f as usize).min(arc_pts.len() - 1);
+                        let p = arc_pts[i0];
+                        painter.circle_filled(p, 4.5, fade(palette.accent, 0.28));
+                        painter.circle_filled(p, 2.2, Color32::WHITE);
+                    }
+                }
+            } else {
+                painter.extend(Shape::dashed_line(
+                    &arc_pts,
+                    Stroke::new(1.8, fade(palette.accent, 0.72)),
+                    5.0,
+                    6.0,
+                ));
+            }
+        }
+    }
+
+    if let Some((you, _)) = home_pos {
+        painter.circle_filled(you, 6.5, fade(palette.accent, 0.28));
+        painter.circle_filled(you, 3.6, palette.accent);
+    }
+
+    // Front-hemisphere server nodes.
+    let flag_name = |iso: &str| -> String {
+        groups
+            .iter()
+            .find(|(code, _)| code == iso)
+            .and_then(|(_, list)| list.first())
+            .map(|row| row.name.clone())
+            .unwrap_or_else(|| iso.to_owned())
+    };
+    let mut picked: Option<String> = None;
+    for (iso, list) in groups {
+        if Some(iso.as_str()) == target_iso {
+            continue;
+        }
+        let Some(geo) = world.countries.get(iso) else {
+            continue;
+        };
+        let Some((at, z)) = project_sphere(geo.0, geo.1, cam_lat, cam_lon, center, radius) else {
+            continue;
+        };
+        if z < 0.12 {
+            continue;
+        }
+        let r = 10.5;
+        painter.circle_filled(at, r + 1.5, orb_fill);
+        round_flag(ui, at, r, &flag_name(iso), orb_fill);
+        let hit = ui
+            .interact(
+                Rect::from_center_size(at, Vec2::splat(24.0)),
+                ui.scope_id().with(("home-globe-flag", iso)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(country_name(iso, ctx.ru));
+        if hit.clicked() {
+            let _ = list;
+            picked = Some(iso.clone());
+        }
+    }
+    if let (Some(iso), Some((end, _))) = (target_iso, end_pos) {
+        painter.circle_filled(end, 18.0, fade(palette.accent, 0.24));
+        painter.circle_filled(end, 14.5, orb_fill);
+        round_flag(ui, end, 12.5, &flag_name(iso), orb_fill);
+        painter.circle_stroke(end, 14.5, Stroke::new(2.0, palette.accent));
+    }
+    if let Some(iso) = picked {
+        if let Some((_, list)) = groups.iter().find(|(code, _)| *code == iso) {
+            if let Some(best) = list.iter().min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX)) {
+                actions.push(Action::ConnectServer(best.id.clone()));
+            }
+        }
+    }
+
+    // Status pill top-left & zoom/rotate controls top-right.
+    {
+        let word = if connected {
+            ctx.tr("ЗАЩИЩЕНО", "PROTECTED")
+        } else if connecting {
+            ctx.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING")
+        } else {
+            ctx.tr("ОТКЛЮЧЕНО", "DISCONNECTED")
+        };
+        let label = layout(
+            ui,
+            word,
+            sans(10.0, 700),
+            if connected { palette.accent } else { palette.text_secondary },
+            0.8,
+            f32::INFINITY,
+        );
+        let r = Rect::from_min_size(
+            Pos2::new(frame.left() + 12.0, frame.top() + 12.0),
+            Vec2::new(label.size().x + 28.0, 28.0),
+        );
+        painter.rect_filled(r, CornerRadius::same(14), fade(palette.surface, 0.88));
+        painter.rect_stroke(r, CornerRadius::same(14), Stroke::new(1.0, palette.border), StrokeKind::Inside);
+        let dot = Pos2::new(r.left() + 12.0, r.center().y);
+        painter.circle_filled(dot, 3.5, if connected { palette.accent } else { palette.text_secondary });
+        painter.galley(Pos2::new(r.left() + 20.0, r.center().y - label.size().y * 0.5), label, palette.text);
+    }
+
+    let has_override = memory.globe_yaw.is_some()
+        || memory.globe_pitch.is_some()
+        || (memory.globe_zoom - 1.0).abs() > 0.02;
+    let mut new_zoom = memory.globe_zoom * (zoom_delta * 0.0018).exp();
+    match paint_zoom_tools(ui, ctx, &painter, frame, has_override, true, "home-globe-zoom") {
+        Some(ZoomControlClick::ZoomIn) => new_zoom = (memory.globe_zoom + 0.16).max(1.16),
+        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_zoom - 0.12).max(0.75),
+        Some(ZoomControlClick::Reset) => {
+            memory.globe_yaw = None;
+            memory.globe_pitch = None;
+            new_zoom = 1.0;
+        }
+        None => {}
+    }
+    if new_zoom >= 1.15 {
+        let kx = cam_lat.to_radians().cos().max(0.35);
+        let min_ppd = (frame.width() / (360.0 * kx)).max(frame.height() / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+        memory.globe_zoom = 1.0;
+        memory.manual = Some(clamp_view(
+            MapView {
+                cx: cam_lon.rem_euclid(360.0).let_wrap_lon(),
+                cy: cam_lat.clamp(-60.0, 60.0),
+                ppd: min_ppd * 1.45,
+                kx,
+            },
+            frame.width(),
+            frame.height().max(420.0),
+        ));
+        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::HomeMapGlobe(false),
+        )));
+    } else {
+        memory.globe_zoom = new_zoom.clamp(0.75, 1.15);
+    }
+}
+
+trait WrapLon {
+    fn let_wrap_lon(self) -> f32;
+}
+
+impl WrapLon for f32 {
+    fn let_wrap_lon(self) -> f32 {
+        if self > 180.0 { self - 360.0 } else { self }
+    }
 }
 
 fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
@@ -1884,8 +3262,30 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let palette = &theme.palette;
     let world = world();
     let width = ui.available_width();
+    let is_globe = ctx.app.settings.prefs.home_map_globe;
     let window_h = ui.ctx().content_rect().height();
-    let frame_h = (window_h - 318.0).clamp(360.0, 860.0);
+    let memory_id = ui.scope_id().with("home-map-view");
+    let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
+    let now_sec = ui.input(|i| i.time);
+    let target_morph = if is_globe { 1.0_f32 } else { 0.0_f32 };
+    if memory.last_time == 0.0 {
+        memory.globe_morph = target_morph;
+    } else {
+        let dt = (now_sec - memory.last_time).clamp(0.0, 0.05) as f32;
+        let diff = target_morph - memory.globe_morph;
+        if diff.abs() > 0.002 {
+            let step = (dt * 4.2).min(diff.abs());
+            memory.globe_morph += diff.signum() * step;
+            ui.ctx().request_repaint();
+        } else {
+            memory.globe_morph = target_morph;
+        }
+    }
+    memory.last_time = now_sec;
+    let ease = memory.globe_morph * memory.globe_morph * (3.0 - 2.0 * memory.globe_morph);
+    let flat_h = (window_h - 318.0).clamp(360.0, 860.0);
+    let globe_h = 330.0;
+    let frame_h = flat_h + (globe_h - flat_h) * ease;
     let dock_h = 69.0;
     let (section, _) =
         ui.allocate_exact_size(Vec2::new(width, frame_h + dock_h + 2.0), Sense::hover());
@@ -1922,8 +3322,62 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let route_end = target_iso.and_then(|iso| world.countries.get(iso).copied());
 
     // View: auto fit «you are here» + route, unless the user zoomed or dragged.
-    let memory_id = ui.scope_id().with("home-map-view");
-    let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
+    if is_globe || memory.globe_morph > 0.5 {
+        let globe_target = GlobeTarget {
+            home,
+            route_end,
+            target_iso,
+            groups: &groups,
+        };
+        paint_globe_scene(
+            ui,
+            ctx,
+            world,
+            frame,
+            &globe_target,
+            &mut memory,
+            actions,
+        );
+        ui.data_mut(|data| data.insert_temp(memory_id, memory));
+        let outside = theme.palette.background;
+        for (corner, sign) in [
+            (section.left_top(), Vec2::new(1.0, 1.0)),
+            (section.right_top(), Vec2::new(-1.0, 1.0)),
+        ] {
+            let r = 22.0;
+            let c = corner + sign * r;
+            let mut mesh = egui::Mesh::default();
+            mesh.colored_vertex(corner, outside);
+            for step in 0..=12 {
+                let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+                mesh.colored_vertex(
+                    c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
+                    outside,
+                );
+            }
+            for step in 0..12 {
+                mesh.add_triangle(0, step + 1, step + 2);
+            }
+            ui.painter().add(Shape::mesh(mesh));
+        }
+        ui.painter().rect_stroke(
+            section,
+            CornerRadius::same(22),
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        map_dock(
+            ui,
+            ctx,
+            actions,
+            Rect::from_min_max(
+                Pos2::new(section.left() + 1.0, frame.bottom()),
+                section.max - Vec2::splat(1.0),
+            ),
+            target_iso,
+        );
+        return;
+    }
     let auto = {
         let points: Vec<(f32, f32)> = match route_end {
             Some(end) => vec![home, end],
@@ -1982,12 +3436,18 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     if response.hovered() {
         let scroll = ui.input(|input| input.smooth_scroll_delta.y);
         if scroll != 0.0 {
-            if let Some(pointer) = response.hover_pos() {
-                next = Some(zoom_at(
-                    next.unwrap_or(auto),
-                    (scroll * 0.0016).exp(),
-                    pointer - frame.min,
-                ));
+            let cur = next.unwrap_or(auto);
+            let min_ppd = (fw / (360.0 * cur.kx)).max(fh / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+            let factor = (scroll * 0.0016).exp();
+            if scroll < -1.0 && cur.ppd <= min_ppd * 1.05 && cur.ppd * factor <= min_ppd * 0.98 {
+                memory.globe_yaw = Some(cur.cx);
+                memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
+                memory.globe_zoom = 1.0;
+                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                    PrefField::HomeMapGlobe(true),
+                )));
+            } else if let Some(pointer) = response.hover_pos() {
+                next = Some(zoom_at(cur, factor, pointer - frame.min));
             }
             ui.input_mut(|input| input.smooth_scroll_delta.y = 0.0);
         }
@@ -2411,75 +3871,40 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         }
     }
 
-    // Zoom tools.
-    let tools = [("+", 1.5_f32), ("−", 1.0 / 1.5)];
-    for (slot, (label, factor)) in tools.into_iter().enumerate() {
-        let rect = Rect::from_min_size(
-            Pos2::new(
-                frame.right() - 12.0 - 32.0,
-                frame.top() + 12.0 + slot as f32 * 38.0,
-            ),
-            Vec2::splat(32.0),
-        );
-        let hit = ui
-            .interact(
-                rect,
-                ui.scope_id().with(("home-map-zoom", slot)),
-                Sense::click(),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(if slot == 0 {
-                ctx.tr("Приблизить", "Zoom in")
-            } else {
-                ctx.tr("Отдалить", "Zoom out")
-            });
-        let fill = if hit.hovered() {
-            palette.surface_strong
-        } else {
-            fade(panel, 0.88)
-        };
-        painter.rect_filled(rect, CornerRadius::same(10), fill);
-        painter.rect_stroke(
-            rect,
-            CornerRadius::same(10),
-            Stroke::new(1.0, palette.border),
-            StrokeKind::Inside,
-        );
-        let text = layout(ui, label, sans(18.0, 400), palette.text, 0.0, f32::INFINITY);
-        painter.galley(rect.center() - text.size() * 0.5, text, palette.text);
-        if hit.clicked() {
+    match paint_zoom_tools(
+        ui,
+        ctx,
+        &painter,
+        frame,
+        memory.manual.is_some(),
+        false,
+        "home-map-zoom",
+    ) {
+        Some(ZoomControlClick::ZoomIn) => {
             next = Some(zoom_at(
                 next.unwrap_or(auto),
-                factor,
+                1.5,
                 Vec2::new(fw / 2.0, fh / 2.0),
             ));
         }
-    }
-    if memory.manual.is_some() {
-        let rect = Rect::from_min_size(
-            Pos2::new(frame.right() - 44.0, frame.top() + 12.0 + 76.0),
-            Vec2::splat(32.0),
-        );
-        let hit = ui
-            .interact(rect, ui.scope_id().with("home-map-reset"), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(ctx.tr("Показать маршрут", "Reset view"));
-        painter.rect_filled(rect, CornerRadius::same(10), fade(panel, 0.88));
-        painter.rect_stroke(
-            rect,
-            CornerRadius::same(10),
-            Stroke::new(1.0, palette.border),
-            StrokeKind::Inside,
-        );
-        icons::paint(
-            ui,
-            ICON_REFRESH,
-            Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
-            palette.text,
-        );
-        if hit.clicked() {
+        Some(ZoomControlClick::ZoomOut) => {
+            let cur = next.unwrap_or(auto);
+            let min_ppd = (fw / (360.0 * cur.kx)).max(fh / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+            if cur.ppd <= min_ppd * 1.08 {
+                memory.globe_yaw = Some(cur.cx);
+                memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
+                memory.globe_zoom = 1.0;
+                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                    PrefField::HomeMapGlobe(true),
+                )));
+            } else {
+                next = Some(zoom_at(cur, 1.0 / 1.5, Vec2::new(fw / 2.0, fh / 2.0)));
+            }
+        }
+        Some(ZoomControlClick::Reset) => {
             next = None;
         }
+        None => {}
     }
     memory.manual = next;
     ui.data_mut(|data| data.insert_temp(memory_id, memory));

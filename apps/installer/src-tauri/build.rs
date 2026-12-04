@@ -11,11 +11,16 @@ fn main() {
     prepare_awg(&target);
     mihomo_bundle::prepare(&target);
 
-    let windows = tauri_build::WindowsAttributes::new()
-        .app_manifest(include_str!("windows-app-manifest.xml"));
-    let attrs = tauri_build::Attributes::new().windows_attributes(windows);
-
-    tauri_build::try_build(attrs).expect("failed to run Nimbo Setup build script");
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "windows" {
+        let icon = "../../ui/src-tauri/icons/icon.ico";
+        println!("cargo:rerun-if-changed={icon}");
+        let mut res = tauri_winres::WindowsResource::new();
+        res.set_icon(icon);
+        res.set_manifest(include_str!("windows-app-manifest.xml"));
+        res.compile()
+            .expect("failed to compile Nimbo Setup Windows resources");
+    }
 }
 
 fn prepare_awg(target: &str) {

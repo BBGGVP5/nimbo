@@ -20,6 +20,8 @@ import com.danila.nimbo.ui.components.NimboToolActions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.danila.nimbo.ui.components.NebulaMorphicDialog
@@ -34,25 +36,73 @@ import java.util.Date
 @Composable
 internal fun SubscriptionQuotaSummary(profile: SubscriptionProfile) {
     val colors = LocalNebulaColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val pct = if (profile.totalTraffic > 0) {
+        ((profile.usedTraffic.toFloat() / profile.totalTraffic) * 100f).coerceIn(0f, 100f)
+    } else 0f
+    val barColor = when {
+        pct >= 90f -> colors.statusError
+        pct >= 75f -> Color(0xFFF2A93B)
+        else -> colors.accent
+    }
+    val daysLeft = if (profile.expireTime > 0) {
+        ((profile.expireTime * 1000L - System.currentTimeMillis()) / 86_400_000L).toInt()
+    } else null
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Default.SignalCellularAlt, null, Modifier.size(14.dp), tint = colors.textSecondary)
-                Text(if (profile.totalTraffic > 0)
-                    formatBytes((profile.totalTraffic - profile.usedTraffic).coerceAtLeast(0)) + t(" осталось", " remaining")
-                    else t("Без лимита", "Unlimited"), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(
+                    if (profile.totalTraffic > 0) {
+                        "${formatBytes(profile.usedTraffic)} / ${formatBytes(profile.totalTraffic)} · " +
+                            "${formatBytes((profile.totalTraffic - profile.usedTraffic).coerceAtLeast(0))} " +
+                            t("ост.", "left")
+                    } else {
+                        t("Без лимита", "Unlimited")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
             }
-            if (profile.expireTime > 0) Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(Icons.Default.CalendarMonth, null, Modifier.size(14.dp), tint = colors.textSecondary)
-                Text(t("До ", "Until ") + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(profile.expireTime * 1000)),
-                    style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            if (profile.totalTraffic > 0) {
+                Text(
+                    "${pct.toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = barColor
+                )
+            }
+            if (profile.expireTime > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(Icons.Default.CalendarMonth, null, Modifier.size(14.dp), tint = colors.textSecondary)
+                    val dateText = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(profile.expireTime * 1000))
+                    val expirySuffix = when {
+                        daysLeft == null -> ""
+                        daysLeft < 0 -> t(" (истекла)", " (expired)")
+                        daysLeft == 0 -> t(" (сегодня)", " (today)")
+                        else -> t(" ($daysLeft дн.)", " (${daysLeft}d)")
+                    }
+                    Text(
+                        t("До ", "Until ") + dateText + expirySuffix,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (daysLeft != null && daysLeft <= 3) Color(0xFFF2A93B) else colors.textSecondary
+                    )
+                }
             }
         }
-        if (profile.totalTraffic > 0) LinearProgressIndicator(
-            progress = { (profile.usedTraffic.toFloat() / profile.totalTraffic).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(2.dp), color = colors.accent, trackColor = colors.controlFill)
-        else HorizontalDivider(color = colors.divider)
+        if (profile.totalTraffic > 0) {
+            LinearProgressIndicator(
+                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                color = barColor,
+                trackColor = colors.controlFill
+            )
+        } else {
+            HorizontalDivider(color = colors.divider)
+        }
     }
 }
 

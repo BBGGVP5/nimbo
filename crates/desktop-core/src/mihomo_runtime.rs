@@ -828,6 +828,45 @@ pub async fn mihomo_select(
     })?;
     Ok(snapshot)
 }
+pub fn active_mihomo_session_info(state: &AppState) -> Option<(String, String)> {
+    state.runtime(|r| {
+        if let Some(m) = r.mihomo.as_mut() {
+            if m.is_running() {
+                return Some((m.profile_id.clone(), m.session_id.clone()));
+            }
+        }
+        None
+    })
+}
+pub async fn select_profile_group_node(
+    state: &AppState,
+    profile_id: String,
+    group: String,
+    name: String,
+) -> Result<Option<Snapshot>, String> {
+    let running = state.runtime(|r| {
+        if let Some(m) = r.mihomo.as_mut() {
+            if m.is_running() && m.profile_id == profile_id {
+                return Some(m.session_id.clone());
+            }
+        }
+        None
+    });
+    if let Some(session_id) = running {
+        return mihomo_select(state, profile_id, session_id, group, name)
+            .await
+            .map(Some);
+    }
+    state.transaction(|s| {
+        s.core_profiles
+            .profile_mut(&profile_id)
+            .map_err(String::from)?
+            .selections
+            .insert(group, name);
+        Ok(())
+    })?;
+    Ok(None)
+}
 pub async fn mihomo_refresh_provider(
     state: &AppState,
     profile_id: String,

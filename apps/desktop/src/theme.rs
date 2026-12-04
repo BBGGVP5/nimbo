@@ -3,10 +3,11 @@
 //! The New Year pack is the same `themes/new-year.json` used by Android, iOS and
 //! the React desktop shell; see `docs/themes.md` for the role mapping.
 
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke};
-use nimbo_desktop_core::state::ThemeMode;
+use nimbo_desktop_core::state::{DisplayFont, ThemeMode};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +57,7 @@ pub struct Theme {
     pub palette: Palette,
     pub gradient: [Color32; 3],
     pub garland: Color32,
+    pub garland_ice: Color32,
     pub snow: Color32,
 }
 
@@ -86,18 +88,36 @@ pub fn resolve(options: ThemeOptions) -> Theme {
             palette.background = Color32::BLACK;
             palette.background_deep = Color32::BLACK;
         }
-        let gradient = if dark {
-            pack.gradient.dark.clone()
+        let gradient = if black {
+            [Color32::BLACK; 3]
+        } else if dark {
+            pack.gradient.dark.clone().map(parse_or)
         } else {
-            pack.gradient.light.clone()
+            pack.gradient.light.clone().map(parse_or)
+        };
+        let garland = if dark {
+            parse_or(pack.decoration.garland.clone())
+        } else {
+            palette.amber
+        };
+        let garland_ice = if dark {
+            parse_or(pack.decoration.garland_ice.clone())
+        } else {
+            palette.accent_ice
+        };
+        let snow = if dark {
+            parse_or(pack.decoration.snow.clone())
+        } else {
+            palette.accent_ice
         };
         return Theme {
             dark,
             seasonal: true,
             palette,
-            gradient: gradient.map(parse_or),
-            garland: parse_or(pack.decoration.garland.clone()),
-            snow: parse_or(pack.decoration.snow.clone()),
+            gradient,
+            garland,
+            garland_ice,
+            snow,
         };
     }
 
@@ -135,6 +155,7 @@ pub fn resolve(options: ThemeOptions) -> Theme {
             ]
         },
         garland: palette.accent,
+        garland_ice: palette.accent_ice,
         snow: Color32::from_rgb(232, 242, 255),
         palette,
     }
@@ -179,12 +200,39 @@ pub fn light_palette() -> Palette {
     }
 }
 
-/// `--color-border-strong` of the Signal style.
+/// `--color-border-strong` of the Signal style (or tinted seasonal border).
 pub fn border_strong(theme: &Theme) -> Color32 {
-    if theme.dark {
+    if theme.seasonal {
+        let p = &theme.palette;
+        let mix =
+            |a: u8, b: u8| -> u8 { (f32::from(a) * 0.84 + f32::from(b) * 0.16).round() as u8 };
+        Color32::from_rgb(
+            mix(p.surface_strong.r(), p.text.r()),
+            mix(p.surface_strong.g(), p.text.g()),
+            mix(p.surface_strong.b(), p.text.b()),
+        )
+    } else if theme.dark {
         Color32::from_rgb(0x45, 0x45, 0x45)
     } else {
         Color32::from_rgb(0xb9, 0xb9, 0xb5)
+    }
+}
+
+/// Preview gradient & bulb colours for the Settings seasonal card.
+pub fn new_year_preview(dark: bool) -> ([Color32; 3], Color32, Color32) {
+    let pack = new_year_pack();
+    if dark {
+        (
+            pack.gradient.dark.clone().map(parse_or),
+            parse_or(pack.decoration.garland.clone()),
+            parse_or(pack.decoration.garland_ice.clone()),
+        )
+    } else {
+        (
+            pack.gradient.light.clone().map(parse_or),
+            parse_or(pack.light.amber.clone()),
+            parse_or(pack.light.accent_ice.clone()),
+        )
     }
 }
 
@@ -266,8 +314,31 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     ctx.set_style_of(kind, style);
 }
 
+static ACTIVE_DISPLAY_FONT: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_display_font(font: DisplayFont) {
+    let code = match font {
+        DisplayFont::Unbounded => 0,
+        DisplayFont::Manrope => 1,
+        DisplayFont::Golos => 2,
+    };
+    ACTIVE_DISPLAY_FONT.store(code, Ordering::Relaxed);
+}
+
+pub fn active_display_font() -> DisplayFont {
+    match ACTIVE_DISPLAY_FONT.load(Ordering::Relaxed) {
+        1 => DisplayFont::Manrope,
+        2 => DisplayFont::Golos,
+        _ => DisplayFont::Unbounded,
+    }
+}
+
 pub fn display_family() -> egui::FontFamily {
-    manrope(700)
+    match active_display_font() {
+        DisplayFont::Unbounded => unbounded(700),
+        DisplayFont::Manrope => manrope(700),
+        DisplayFont::Golos => golos(700),
+    }
 }
 
 const GOLOS: [(u16, &[u8]); 4] = [
@@ -282,6 +353,13 @@ const MANROPE: [(u16, &[u8]); 5] = [
     (600, include_bytes!("../../ui/src/assets/fonts/font-7.ttf")),
     (700, include_bytes!("../../ui/src/assets/fonts/font-8.ttf")),
     (800, include_bytes!("../../ui/src/assets/fonts/font-9.ttf")),
+];
+const UNBOUNDED: [(u16, &[u8]); 5] = [
+    (400, include_bytes!("../../ui/src/assets/fonts/unbounded-400.ttf")),
+    (500, include_bytes!("../../ui/src/assets/fonts/unbounded-500.ttf")),
+    (600, include_bytes!("../../ui/src/assets/fonts/unbounded-600.ttf")),
+    (700, include_bytes!("../../ui/src/assets/fonts/unbounded-700.ttf")),
+    (800, include_bytes!("../../ui/src/assets/fonts/unbounded-800.ttf")),
 ];
 
 /// CSS font matching (as the React shell gets it from the browser): for a
@@ -309,14 +387,26 @@ pub fn manrope(weight: u16) -> egui::FontFamily {
     egui::FontFamily::Name(format!("manrope-{w}").into())
 }
 
+/// `Unbounded` at a CSS weight (bold geometric display font).
+pub fn unbounded(weight: u16) -> egui::FontFamily {
+    let w = css_weight(&UNBOUNDED.map(|(w, _)| w), weight);
+    egui::FontFamily::Name(format!("unbounded-{w}").into())
+}
+
 /// Golos Text at `size` px and CSS `weight`.
 pub fn sans(size: f32, weight: u16) -> egui::FontId {
     egui::FontId::new(size, golos(weight))
 }
 
-/// Manrope at `size` px and CSS `weight`.
+/// Active display font (`Unbounded` by default, switchable to `Manrope` / `Golos`)
+/// at `size` px and CSS `weight`.
 pub fn display(size: f32, weight: u16) -> egui::FontId {
-    egui::FontId::new(size, manrope(weight))
+    let family = match active_display_font() {
+        DisplayFont::Unbounded => unbounded(weight),
+        DisplayFont::Manrope => manrope(weight),
+        DisplayFont::Golos => golos(weight),
+    };
+    egui::FontId::new(size, family)
 }
 
 pub fn install_fonts(ctx: &egui::Context) {
@@ -328,7 +418,11 @@ pub fn install_fonts(ctx: &egui::Context) {
         .get(&egui::FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    for (prefix, faces) in [("golos", &GOLOS[..]), ("manrope", &MANROPE[..])] {
+    for (prefix, faces) in [
+        ("golos", &GOLOS[..]),
+        ("manrope", &MANROPE[..]),
+        ("unbounded", &UNBOUNDED[..]),
+    ] {
         for (weight, bytes) in faces {
             let name = format!("{prefix}-{weight}");
             fonts
@@ -522,8 +616,10 @@ struct Gradients {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Decoration {
     garland: String,
+    garland_ice: String,
     snow: String,
 }
 
@@ -598,7 +694,21 @@ mod tests {
             system_dark: true,
         });
         assert_eq!(theme.palette.background, Color32::BLACK);
+        assert_eq!(theme.gradient, [Color32::BLACK; 3]);
         assert!(theme.seasonal);
+    }
+
+    #[test]
+    fn light_new_year_uses_contrasting_decoration_colors() {
+        let light = resolve(ThemeOptions {
+            mode: ThemeMode::Light,
+            seasonal: true,
+            accent: None,
+            system_dark: false,
+        });
+        assert_eq!(light.snow, light.palette.accent_ice);
+        assert_eq!(light.garland, light.palette.amber);
+        assert_eq!(light.garland_ice, light.palette.accent_ice);
     }
 
     fn contrast_ratio(a: Color32, b: Color32) -> f32 {

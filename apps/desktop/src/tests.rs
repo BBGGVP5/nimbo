@@ -417,22 +417,26 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
             move |ui, state| {
                 theme::apply(ui.ctx(), &state.theme);
                 let rect = ui.max_rect();
-                widgets::paint_gradient(
-                    ui,
-                    rect,
-                    state.theme.palette.background,
-                    state.theme.palette.background_deep,
-                );
                 if state.theme.seasonal {
+                    widgets::paint_gradient_3(ui, rect, state.theme.gradient);
+                    widgets::paint_top_glow(ui, rect, state.theme.palette.accent);
                     widgets::paint_snow(ui, rect, state.theme.snow, 12.0);
                     widgets::paint_garland(
                         ui,
                         egui::Rect::from_min_max(
-                            egui::pos2(rect.left() + 20.0, rect.top()),
-                            egui::pos2(rect.right() - 20.0, rect.top() + 24.0),
+                            rect.min,
+                            egui::pos2(rect.right(), rect.top() + 18.0),
                         ),
                         state.theme.garland,
+                        state.theme.garland_ice,
                         6.0,
+                    );
+                } else {
+                    widgets::paint_gradient(
+                        ui,
+                        rect,
+                        state.theme.palette.background,
+                        state.theme.palette.background_deep,
                     );
                 }
                 egui::Frame::new()
@@ -447,13 +451,31 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
 
 /// Snapshot helper: build the fixture, run one layout pass, save the PNG.
 fn snapshot(name: &str, fixture: Fixture) {
+    let continuous = fixture.view.theme.seasonal
+        || (fixture.view.settings.home_view_map
+            && fixture.view.settings.prefs.home_map_globe
+            && matches!(
+                fixture.view.status.state,
+                ConnState::Connected | ConnState::Connecting
+            ));
     let mut harness = harness(fixture);
-    harness.run();
+    if continuous {
+        harness.run_steps(2);
+    } else {
+        harness.run();
+    }
     harness.snapshot(name);
 }
 
 /// Full-window snapshot: title bar, sidebar, breadcrumb and page together.
 fn shell_snapshot(name: &str, fixture: Fixture) {
+    let continuous = fixture.view.theme.seasonal
+        || (fixture.view.settings.home_view_map
+            && fixture.view.settings.prefs.home_map_globe
+            && matches!(
+                fixture.view.status.state,
+                ConnState::Connected | ConnState::Connecting
+            ));
     let snaps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1244.0, 820.0))
@@ -467,7 +489,11 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
             },
             fixture,
         );
-    harness.run();
+    if continuous {
+        harness.run_steps(2);
+    } else {
+        harness.run();
+    }
     harness.snapshot(name);
 }
 
@@ -532,6 +558,8 @@ fn desktop_mihomo_profiles() {
         url: String::new(),
         error: None,
         busy: false,
+        groups: Vec::new(),
+        active_group_index: 0,
         profiles: vec![
             MihomoProfileRow {
                 id: "p1".into(),
@@ -916,6 +944,30 @@ fn desktop_shell_home_new_year() {
         "desktop_shell_home_new_year",
         shell_fixture(Screen::Home, true),
     );
+}
+
+#[test]
+fn desktop_shell_widgets() {
+    shell_snapshot(
+        "desktop_shell_widgets",
+        shell_fixture(Screen::Widgets, false),
+    );
+}
+
+#[test]
+fn desktop_home_globe() {
+    let mut f = shell_fixture(Screen::Home, false);
+    f.view.settings.home_view_map = true;
+    f.view.settings.prefs.home_map_globe = true;
+    f.view.settings.prefs.home_widgets = vec![
+        "connection".into(),
+        "timer".into(),
+        "speed".into(),
+        "network".into(),
+        "subscriptions".into(),
+    ];
+    f.view.status.state = ConnState::Connected;
+    snapshot("desktop_home_globe", f);
 }
 
 /// Unused in the default test run; kept so snapshot output can be regenerated

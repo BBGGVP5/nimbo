@@ -1,45 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
 use crate::awg_payload;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use tauri::{AppHandle, Emitter};
-
 include!(concat!(env!("OUT_DIR"), "/mihomo_files.rs"));
-
-/// Mode flag set once during process bootstrap and read by the UI to decide
-/// whether to render the install screen or the uninstall screen. We use a
-/// plain atomic instead of Tauri `State<>` so a no-Tauri code path (e.g. the
-/// legacy `--uninstall --silent` CLI) can still query it without standing up
-/// the runtime.
-static INSTALLER_MODE: AtomicU8 = AtomicU8::new(0);
-
-// Mode value used when the atomic equals `MODE_UNINSTALL`. The default
-// install mode is encoded as 0 (the atomic's initial value), so no separate
-// constant is needed for it.
-const MODE_UNINSTALL: u8 = 1;
-
-pub fn set_uninstall_mode() {
-    INSTALLER_MODE.store(MODE_UNINSTALL, Ordering::Relaxed);
-}
-
-pub fn is_uninstall_mode() -> bool {
-    INSTALLER_MODE.load(Ordering::Relaxed) == MODE_UNINSTALL
-}
-
-#[tauri::command]
-pub fn get_installer_mode() -> &'static str {
-    if is_uninstall_mode() {
-        "uninstall"
-    } else {
-        "install"
-    }
-}
 
 #[cfg(test)]
 const MAIN_APP_BYTES: &[u8] = b"test-only main_app_bytes";
@@ -237,21 +205,21 @@ const ICON_BYTES: &[u8] = include_bytes!(concat!(
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InstallerProbe {
-    default_install_dir: String,
-    product_version: String,
-    product_arch: String,
-    platform: String,
-    existing_install: bool,
-    helper_installed: bool,
-    helper_running: bool,
+    pub default_install_dir: String,
+    pub product_version: String,
+    pub product_arch: String,
+    pub platform: String,
+    pub existing_install: bool,
+    pub helper_installed: bool,
+    pub helper_running: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct InstallOptions {
-    install_dir: String,
-    start_menu_shortcut: bool,
-    desktop_shortcut: bool,
-    launch_after_install: bool,
+    pub install_dir: String,
+    pub start_menu_shortcut: bool,
+    pub desktop_shortcut: bool,
+    pub launch_after_install: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -262,46 +230,79 @@ pub struct InstallResult {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UninstallerProbe {
-    install_dir: String,
-    product_version: String,
-    product_arch: String,
-    platform: String,
-    helper_installed: bool,
-    helper_running: bool,
-    user_data_dir: String,
-    user_data_present: bool,
+    pub install_dir: String,
+    pub product_version: String,
+    pub product_arch: String,
+    pub platform: String,
+    pub helper_installed: bool,
+    pub helper_running: bool,
+    pub user_data_dir: String,
+    pub user_data_present: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct UninstallOptions {
     /// If true, also wipe `%APPDATA%\Nimbo` (subscriptions, runtime, hwid).
     /// `bin/` (tun2socks/wintun) is always removed regardless.
-    remove_user_data: bool,
+    pub remove_user_data: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UninstallResult {
-    install_dir: String,
-    removed_user_data: bool,
+    pub install_dir: String,
+    pub removed_user_data: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct ProgressEvent {
-    step: &'static str,
-    state: &'static str,
-    progress: u8,
-    detail: String,
+pub struct ProgressEvent {
+    pub is_uninstall: bool,
+    pub step: &'static str,
+    pub state: &'static str,
+    pub progress: u8,
+    pub detail: String,
+}
+
+#[derive(Clone)]
+pub struct ProgressSink {
+    tx: std::sync::mpsc::Sender<ProgressEvent>,
+    wake: Option<egui::Context>,
+}
+
+impl ProgressSink {
+    pub fn new(tx: std::sync::mpsc::Sender<ProgressEvent>, wake: Option<egui::Context>) -> Self {
+        Self { tx, wake }
+    }
+
+    pub fn send(
+        &self,
+        is_uninstall: bool,
+        step: &'static str,
+        state: &'static str,
+        progress: u8,
+        detail: &str,
+    ) {
+        let _ = self.tx.send(ProgressEvent {
+            is_uninstall,
+            step,
+            state,
+            progress,
+            detail: detail.to_string(),
+        });
+        if let Some(ctx) = &self.wake {
+            ctx.request_repaint();
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct AppTheme {
-    ui_style: Option<String>,
-    theme_mode: Option<String>,
-    accent_mode: Option<String>,
-    accent_color: Option<String>,
+    pub ui_style: Option<String>,
+    pub theme_mode: Option<String>,
+    pub accent_mode: Option<String>,
+    pub accent_color: Option<String>,
+    pub seasonal_theme: Option<String>,
 }
 
-#[tauri::command]
 pub fn read_app_theme() -> AppTheme {
     let Some(base) = dirs::data_dir() else {
         return AppTheme::default();
@@ -325,10 +326,10 @@ pub fn read_app_theme() -> AppTheme {
         theme_mode: pick("theme_mode"),
         accent_mode: pick("accent_mode"),
         accent_color: pick("accent_color"),
+        seasonal_theme: pick("seasonal_theme"),
     }
 }
 
-#[tauri::command]
 pub fn probe_installation() -> Result<InstallerProbe, String> {
     // An update must land on top of the copy the user actually runs. Falling
     // back to the default folder here used to install a second Nimbo next to
@@ -350,14 +351,9 @@ pub fn probe_installation() -> Result<InstallerProbe, String> {
     })
 }
 
-/// Async so Tauri runs it off the UI thread: a blocking native folder dialog
-/// opened from the event-loop thread never showed up on Windows, which left the
-/// «Выбрать» button doing nothing and the install folder stuck on the default.
-#[tauri::command]
-pub async fn choose_install_dir(current_dir: String) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || choose_install_dir_blocking(current_dir))
-        .await
-        .map_err(|e| format!("Не удалось открыть выбор папки: {e}"))?
+/// Opens the native folder picker off the UI thread.
+pub fn choose_install_dir(current_dir: String) -> Result<Option<String>, String> {
+    choose_install_dir_blocking(current_dir)
 }
 
 fn choose_install_dir_blocking(current_dir: String) -> Result<Option<String>, String> {
@@ -453,29 +449,21 @@ fn ensure_install_dir_writable(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-pub async fn install_nimbo(
-    app: AppHandle,
+pub fn install_nimbo(
+    sink: Option<ProgressSink>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
-    tauri::async_runtime::spawn_blocking(move || install_blocking(Some(app), options))
-        .await
-        .map_err(|e| format!("installer task failed: {e}"))?
+    install_blocking(sink, options)
 }
 
-#[tauri::command]
-pub async fn repair_install_permissions(consent: bool) -> Result<(), String> {
+pub fn repair_install_permissions(consent: bool) -> Result<(), String> {
     if !consent {
         return Err("Для исправления прав требуется ваше подтверждение.".into());
     }
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(|| {
-            embedded_helper_action("--repair-install-permissions")?;
-            preflight_embedded_helper()
-        })
-        .await
-        .map_err(|e| format!("Не удалось исправить права: {e}"))?
+        embedded_helper_action("--repair-install-permissions")?;
+        preflight_embedded_helper()
     }
     #[cfg(not(windows))]
     {
@@ -483,7 +471,6 @@ pub async fn repair_install_permissions(consent: bool) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
 pub fn open_nimbo(install_dir: String) -> Result<(), String> {
     let exe = PathBuf::from(install_dir).join(APP_EXE);
     Command::new(exe)
@@ -496,7 +483,7 @@ pub fn open_nimbo(install_dir: String) -> Result<(), String> {
 }
 
 fn install_blocking(
-    app: Option<AppHandle>,
+    app: Option<ProgressSink>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
     #[cfg(windows)]
@@ -518,7 +505,7 @@ fn install_blocking(
 
 #[cfg(windows)]
 fn install_blocking_windows(
-    app: Option<AppHandle>,
+    app: Option<ProgressSink>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
     verify_embedded_awg()?;
@@ -538,7 +525,13 @@ fn install_blocking_windows(
     ensure_install_dir_writable(&install_dir)?;
     emit(app.as_ref(), "prepare", "done", 12, "Окружение готово");
 
-    emit(app.as_ref(), "files", "running", 18, "Обновляем исполняемые файлы");
+    emit(
+        app.as_ref(),
+        "files",
+        "running",
+        18,
+        "Обновляем исполняемые файлы",
+    );
     let (app_installation, awg_installation) = install_runtime_payloads(&install_dir)?;
     write_payload(&install_dir.join("icon.ico"), ICON_BYTES)?;
     copy_self_uninstaller(&install_dir)?;
@@ -572,7 +565,13 @@ fn install_blocking_windows(
     cleanup_old_tun_binaries(&tun_dir);
     emit(app.as_ref(), "tun", "done", 56, "TUN готов");
 
-    emit(app.as_ref(), "service", "running", 64, "Регистрируем helper-сервис");
+    emit(
+        app.as_ref(),
+        "service",
+        "running",
+        64,
+        "Регистрируем helper-сервис",
+    );
     if let Err(error) = run_status(&install_dir.join(HELPER_EXE), &["--install"]) {
         drop(app_installation);
         drop(awg_installation);
@@ -630,17 +629,29 @@ fn install_blocking_windows(
 
 #[cfg(target_os = "linux")]
 fn install_blocking_linux(
-    app: Option<AppHandle>,
+    app: Option<ProgressSink>,
     options: InstallOptions,
 ) -> Result<InstallResult, String> {
     verify_embedded_awg()?;
     let install_dir = resolve_install_target(&options.install_dir)?;
 
-    emit(app.as_ref(), "prepare", "running", 8, "Готовим папку установки");
+    emit(
+        app.as_ref(),
+        "prepare",
+        "running",
+        8,
+        "Готовим папку установки",
+    );
     ensure_install_dir_writable(&install_dir)?;
     emit(app.as_ref(), "prepare", "done", 16, "Окружение готово");
 
-    emit(app.as_ref(), "files", "running", 28, "Обновляем исполняемый файл");
+    emit(
+        app.as_ref(),
+        "files",
+        "running",
+        28,
+        "Обновляем исполняемый файл",
+    );
     let app_path = install_dir.join(APP_EXE);
     let (app_installation, awg_installation) = install_runtime_payloads(&install_dir)?;
     write_payload(&install_dir.join("icon.png"), ICON_BYTES)?;
@@ -668,7 +679,13 @@ fn install_blocking_linux(
     // Юнит systemd ставится отдельным шагом под root. Отказ в повышении прав
     // не должен ломать установку: приложение будет работать в режиме прокси,
     // а TUN включится, когда службу поставят вручную.
-    emit(app.as_ref(), "helper", "running", 56, "Настраиваем службу TUN");
+    emit(
+        app.as_ref(),
+        "helper",
+        "running",
+        56,
+        "Настраиваем службу TUN",
+    );
     match install_linux_helper(&helper_path) {
         Ok(()) => emit(app.as_ref(), "helper", "done", 60, "Служба TUN готова"),
         Err(error) => {
@@ -695,13 +712,25 @@ fn install_blocking_linux(
     write_registry(&install_dir)?;
     emit(app.as_ref(), "integrate", "done", 74, "Интеграция готова");
 
-    emit(app.as_ref(), "shortcuts", "running", 84, "Настраиваем ярлыки");
+    emit(
+        app.as_ref(),
+        "shortcuts",
+        "running",
+        84,
+        "Настраиваем ярлыки",
+    );
     if options.desktop_shortcut {
         create_desktop_shortcut(&install_dir)?;
     }
     emit(app.as_ref(), "shortcuts", "done", 92, "Ярлыки настроены");
 
-    emit(app.as_ref(), "registry", "running", 97, "Проверяем установку");
+    emit(
+        app.as_ref(),
+        "registry",
+        "running",
+        97,
+        "Проверяем установку",
+    );
     emit(app.as_ref(), "registry", "done", 100, "Nimbo установлен");
 
     if options.launch_after_install {
@@ -724,9 +753,7 @@ fn install_blocking_linux(
 pub fn install_from_cli(install_dir: Option<String>) -> Result<InstallResult, String> {
     let install_dir = install_dir
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            existing_install_dir().map(|path| path.to_string_lossy().into_owned())
-        })
+        .or_else(|| existing_install_dir().map(|path| path.to_string_lossy().into_owned()))
         .or_else(|| {
             default_install_dir()
                 .ok()
@@ -757,7 +784,6 @@ pub fn uninstall_from_cli() -> Result<(), String> {
     .map(|_| ())
 }
 
-#[tauri::command]
 pub fn probe_uninstallation() -> Result<UninstallerProbe, String> {
     let install_dir = current_install_dir()?;
     let user_data_dir = user_data_root()?;
@@ -774,18 +800,15 @@ pub fn probe_uninstallation() -> Result<UninstallerProbe, String> {
     })
 }
 
-#[tauri::command]
-pub async fn uninstall_nimbo(
-    app: AppHandle,
+pub fn uninstall_nimbo(
+    sink: Option<ProgressSink>,
     options: UninstallOptions,
 ) -> Result<UninstallResult, String> {
-    tauri::async_runtime::spawn_blocking(move || perform_uninstall(Some(app), options))
-        .await
-        .map_err(|e| format!("uninstaller task failed: {e}"))?
+    perform_uninstall(sink, options)
 }
 
 fn perform_uninstall(
-    app: Option<AppHandle>,
+    app: Option<ProgressSink>,
     options: UninstallOptions,
 ) -> Result<UninstallResult, String> {
     let install_dir = current_install_dir()?;
@@ -991,22 +1014,14 @@ fn remove_webview_data() {
 fn remove_webview_data() {}
 
 fn uemit(
-    app: Option<&AppHandle>,
+    app: Option<&ProgressSink>,
     step: &'static str,
     state: &'static str,
     progress: u8,
     detail: &str,
 ) {
     if let Some(app) = app {
-        let _ = app.emit(
-            "uninstaller_progress",
-            ProgressEvent {
-                step,
-                state,
-                progress,
-                detail: detail.to_string(),
-            },
-        );
+        app.send(true, step, state, progress, detail);
     }
 }
 
@@ -1071,19 +1086,16 @@ fn choose_install_dir_linux(start_dir: &Path) -> Result<Option<String>, String> 
     Ok(None)
 }
 
-fn emit(app: Option<&AppHandle>, step: &'static str, state: &'static str, progress: u8, detail: &str) {
-    let Some(app) = app else {
-        return;
-    };
-    let _ = app.emit(
-        "installer_progress",
-        ProgressEvent {
-            step,
-            state,
-            progress,
-            detail: detail.to_string(),
-        },
-    );
+fn emit(
+    app: Option<&ProgressSink>,
+    step: &'static str,
+    state: &'static str,
+    progress: u8,
+    detail: &str,
+) {
+    if let Some(app) = app {
+        app.send(false, step, state, progress, detail);
+    }
 }
 
 #[cfg(windows)]
@@ -1993,7 +2005,7 @@ fn uninstall_linux_helper(install_dir: &Path) {
 #[cfg(test)]
 mod awg_install_tests {
     use super::*;
-    use std::sync::atomic::AtomicU64;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     struct Fixture(PathBuf);
     impl Fixture {

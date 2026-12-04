@@ -523,6 +523,7 @@ fun NebulaGuardTheme(
     reducedTransparency: Boolean = false,
     pureBlackMode: Boolean = false,
     textScale: Float = 1f,
+    displayFont: String = DisplayFontPreset.UNBOUNDED.id,
     globalBrightness: Float = 1.0f,
     globalTransparency: Float = 0.0f,
     globalBlur: Float = 25.0f,
@@ -614,7 +615,7 @@ fun NebulaGuardTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = universalTypography(textScale),
+            typography = universalTypography(textScale, DisplayFontPreset.fromId(displayFont)),
             shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(20.dp)),
             content = content
         )
