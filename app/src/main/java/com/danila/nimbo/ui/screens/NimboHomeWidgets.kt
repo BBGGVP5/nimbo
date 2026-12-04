@@ -469,9 +469,9 @@ internal fun NimboWidgetsScreen(
                     color = colors.textSecondary
                 )
 
-                catalogOrder.forEach { widgetId ->
+                for (widgetId in catalogOrder) {
+                    val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId } ?: continue
                     androidx.compose.runtime.key(widgetId) {
-                        val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId } ?: return@key
                         val pos = activeOrder.indexOf(widgetId)
                         val enabled = pos >= 0
                         val currentSize = widgetSizes[widgetId] ?: "medium"
