@@ -198,8 +198,9 @@ internal fun ColumnScope.UniversalAppearanceContent(
 
 /** Dismissible Dec 1–Jan 15 offer; enabling it also counts as dismissing it. */
 @Composable
-private fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
+internal fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalNebulaColors.current
+    val onAccent = if (colors.accent.luminance() > 0.45f) Color(0xFF0E1117) else Color.White
     Surface(
         color = colors.surface,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
@@ -218,8 +219,12 @@ private fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onEnable, modifier = Modifier.heightIn(min = 44.dp)) {
-                    Text(t("Включить", "Enable"))
+                Button(
+                    onClick = onEnable,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = onAccent),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(t("Включить", "Enable"), color = onAccent)
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
                     Text(t("Не сейчас", "Not now"))

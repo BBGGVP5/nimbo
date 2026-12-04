@@ -56,53 +56,89 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 .color(p.text_secondary),
             );
             ui.add_space(12.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                let map_btn = if app.settings.home_view_map {
-                    widgets::primary_button(
-                        ui,
-                        &theme,
-                        lang.tr("Карта мира и 3D-Шар", "World Map & 3D Globe"),
-                        true,
-                    )
-                } else {
-                    widgets::secondary_button(
-                        ui,
-                        &theme,
-                        lang.tr("Карта мира и 3D-Шар", "World Map & 3D Globe"),
-                    )
-                };
-                if map_btn.clicked() && !app.settings.home_view_map {
-                    actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                        PrefField::HomeViewMap(true),
-                    )));
-                }
+            ui.columns(2, |cols| {
+                hero_option_card(
+                    &mut cols[0],
+                    &theme,
+                    lang.tr("Карта мира и 3D-Шар", "World Map & 3D Globe"),
+                    true,
+                    app.settings.home_view_map,
+                    || {
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeViewMap(true),
+                        )));
+                    },
+                );
+                hero_option_card(
+                    &mut cols[1],
+                    &theme,
+                    lang.tr("Большая кнопка", "Classic Connect Button"),
+                    false,
+                    !app.settings.home_view_map,
+                    || {
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeViewMap(false),
+                        )));
+                    },
+                );
+            });
+        });
 
-                let orb_btn = if !app.settings.home_view_map {
-                    widgets::primary_button(
-                        ui,
-                        &theme,
-                        lang.tr("Большая кнопка", "Classic Connect Button"),
-                        true,
-                    )
-                } else {
-                    widgets::secondary_button(
-                        ui,
-                        &theme,
-                        lang.tr("Большая кнопка", "Classic Connect Button"),
-                    )
-                };
-                if orb_btn.clicked() && app.settings.home_view_map {
-                    actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                        PrefField::HomeViewMap(false),
-                    )));
+        ui.add_space(16.0);
+
+        // 2. Layout & density
+        section_card(ui, &theme, |ui| {
+            ui.label(
+                RichText::new(lang.tr("Компоновка и плотность", "Layout & Density"))
+                    .font(display(15.0, 600))
+                    .color(p.text),
+            );
+            ui.add_space(10.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+                for (id, label) in [
+                    ("auto", lang.tr("Авто (сетка)", "Auto (Grid)")),
+                    ("stack", lang.tr("Лента (1 колонка)", "Stack (1 col)")),
+                ] {
+                    let active = if id == "stack" {
+                        app.settings.prefs.home_widget_layout == "stack"
+                    } else {
+                        app.settings.prefs.home_widget_layout != "stack"
+                    };
+                    let btn = if active {
+                        widgets::primary_button(ui, &theme, label, true)
+                    } else {
+                        widgets::secondary_button(ui, &theme, label)
+                    };
+                    if btn.clicked() && !active {
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgetLayout(id.into()),
+                        )));
+                    }
+                }
+                ui.add_space(12.0);
+                for (id, label) in [
+                    ("comfortable", lang.tr("Обычные отступы", "Comfortable")),
+                    ("compact", lang.tr("Компактно", "Compact")),
+                ] {
+                    let active = app.settings.prefs.home_widget_density == id;
+                    let btn = if active {
+                        widgets::primary_button(ui, &theme, label, true)
+                    } else {
+                        widgets::secondary_button(ui, &theme, label)
+                    };
+                    if btn.clicked() && !active {
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgetDensity(id.into()),
+                        )));
+                    }
                 }
             });
         });
 
         ui.add_space(16.0);
 
-        // 2. Quick screen presets
+        // 3. Quick screen presets with previews
         let active_widgets = resolved_home_widgets(&app.settings.prefs.home_widgets);
         section_card(ui, &theme, |ui| {
             ui.label(
@@ -136,28 +172,92 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     &["connection", "subscriptions"],
                 ),
             ];
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
-                for (title, ids) in presets {
-                    let candidate: Vec<String> = ids.iter().map(|s| (*s).to_owned()).collect();
-                    let is_current = active_widgets == candidate;
-                    let resp = if is_current {
-                        widgets::primary_button(ui, &theme, title, true)
-                    } else {
-                        widgets::secondary_button(ui, &theme, title)
-                    };
-                    if resp.clicked() && !is_current {
-                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                            PrefField::HomeWidgets(candidate),
-                        )));
+            for row in presets.chunks(2) {
+                ui.columns(2, |cols| {
+                    for (c_idx, (title, ids)) in row.iter().enumerate() {
+                        let candidate: Vec<String> = ids.iter().map(|s| (*s).to_owned()).collect();
+                        let is_current = active_widgets == candidate;
+                        let frame_resp = egui::Frame::new()
+                            .fill(if is_current {
+                                widgets::lerp_color(p.surface, p.accent, 0.08)
+                            } else {
+                                p.background_deep
+                            })
+                            .stroke(Stroke::new(
+                                if is_current { 1.5 } else { 1.0 },
+                                if is_current { p.accent } else { p.border },
+                            ))
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(Margin::symmetric(12, 10))
+                            .show(&mut cols[c_idx], |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(*title)
+                                            .font(display(13.0, 600))
+                                            .color(p.text),
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.label(
+                                                RichText::new(format!("{}", ids.len()))
+                                                    .font(sans(10.5, 700))
+                                                    .color(if is_current {
+                                                        p.accent
+                                                    } else {
+                                                        p.text_secondary
+                                                    }),
+                                            );
+                                        },
+                                    );
+                                });
+                                ui.add_space(6.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                                    for id in *ids {
+                                        let short = match *id {
+                                            "connection" => lang.tr("Соед.", "Conn"),
+                                            "subscriptions" => lang.tr("Подписки", "Subs"),
+                                            "speed" => lang.tr("Скорость", "Speed"),
+                                            "timer" => lang.tr("Время", "Time"),
+                                            "network" => lang.tr("Сеть", "Net"),
+                                            _ => "Mihomo",
+                                        };
+                                        egui::Frame::new()
+                                            .fill(p.surface)
+                                            .stroke(Stroke::new(1.0, p.border))
+                                            .corner_radius(CornerRadius::same(5))
+                                            .inner_margin(Margin::symmetric(6, 2))
+                                            .show(ui, |ui| {
+                                                ui.label(
+                                                    RichText::new(short)
+                                                        .font(sans(10.0, 500))
+                                                        .color(p.text_secondary),
+                                                );
+                                            });
+                                    }
+                                });
+                            })
+                            .response
+                            .interact(egui::Sense::click());
+                        if frame_resp.hovered() {
+                            cols[c_idx].ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        if frame_resp.clicked() && !is_current {
+                            actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                                PrefField::HomeWidgets(candidate),
+                            )));
+                        }
                     }
-                }
-            });
+                });
+                ui.add_space(8.0);
+            }
         });
 
         ui.add_space(16.0);
 
-        // 3. Active order + full catalog of widgets
+        // 4. Active order (drag-and-drop) + full catalog of widgets
         section_card(ui, &theme, |ui| {
             ui.label(
                 RichText::new(lang.tr("Виджеты Главного экрана", "Home Screen Widgets"))
@@ -167,8 +267,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(lang.tr(
-                    "Включённые виджеты отображаются на Главной в указанном порядке сверху вниз.",
-                    "Enabled widgets appear on Home in this exact top-to-bottom order.",
+                    "Перетаскивайте за ручку слева для изменения порядка и выбирайте размер (S / M / L).",
+                    "Drag the grip on the left to reorder cards and pick sizes (S / M / L).",
                 ))
                 .font(sans(12.0, 400))
                 .color(p.text_secondary),
@@ -177,6 +277,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
 
             let mut current = active_widgets.clone();
             let mut changed = false;
+            let mut next_sizes = app.settings.prefs.home_widget_sizes.clone();
+            let mut sizes_changed = false;
             let mut catalog_order = current.clone();
             for (id, _, _) in HOME_WIDGET_IDS {
                 if !catalog_order.iter().any(|existing| existing == id) {
@@ -184,7 +286,12 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 }
             }
 
+            let drag_state_id = ui.make_persistent_id("widgets_drag_state");
+            let mut dragging_id: Option<String> =
+                ui.ctx().data_mut(|d| d.get_temp(drag_state_id)).flatten();
+
             let count = catalog_order.len();
+            let mut item_rects: Vec<(String, egui::Rect)> = Vec::new();
             for (idx, id) in catalog_order.into_iter().enumerate() {
                 let (_, title_ru, title_en) = HOME_WIDGET_IDS
                     .iter()
@@ -195,16 +302,25 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 let desc = widget_description(&id, lang.is_ru());
                 let enabled_pos = current.iter().position(|x| x == &id);
                 let enabled = enabled_pos.is_some();
+                let is_dragged = dragging_id.as_deref() == Some(id.as_str());
+                let size_val = next_sizes
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| "medium".to_owned());
 
-                egui::Frame::new()
-                    .fill(if enabled {
+                let card_resp = egui::Frame::new()
+                    .fill(if is_dragged {
+                        widgets::lerp_color(p.surface, p.accent, 0.12)
+                    } else if enabled {
                         widgets::lerp_color(p.surface, p.accent, 0.05)
                     } else {
                         p.background_deep
                     })
                     .stroke(Stroke::new(
-                        1.0,
-                        if enabled {
+                        if is_dragged { 1.5 } else { 1.0 },
+                        if is_dragged {
+                            p.accent
+                        } else if enabled {
                             p.accent.gamma_multiply(0.35)
                         } else {
                             p.border
@@ -214,6 +330,34 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     .inner_margin(Margin::symmetric(14, 12))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
+                            if enabled {
+                                let (grip_rect, grip) = ui.allocate_exact_size(
+                                    Vec2::new(16.0, 24.0),
+                                    egui::Sense::drag(),
+                                );
+                                let dot_color = if is_dragged || grip.hovered() {
+                                    p.accent
+                                } else {
+                                    p.text_secondary
+                                };
+                                for r in 0..3 {
+                                    for c in 0..2 {
+                                        let cx = grip_rect.center().x + (c as f32 - 0.5) * 5.0;
+                                        let cy = grip_rect.center().y + (r as f32 - 1.0) * 5.0;
+                                        ui.painter().circle_filled(egui::pos2(cx, cy), 1.4, dot_color);
+                                    }
+                                }
+                                if grip.hovered() || grip.dragged() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                                }
+                                if grip.drag_started() {
+                                    dragging_id = Some(id.clone());
+                                }
+                                if grip.drag_stopped() {
+                                    dragging_id = None;
+                                }
+                                ui.add_space(6.0);
+                            }
                             ui.vertical(|ui| {
                                 ui.set_max_width((ui.available_width() - 210.0).max(160.0));
                                 ui.horizontal(|ui| {
@@ -271,22 +415,18 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                                         }
                                     }
 
-                                    if let Some(pos) = enabled_pos {
-                                        let can_down = pos + 1 < current.len();
-                                        if ui
-                                            .add_enabled(can_down, egui::Button::new("↓"))
-                                            .clicked()
-                                        {
-                                            current.swap(pos, pos + 1);
-                                            changed = true;
-                                        }
-                                        let can_up = pos > 0;
-                                        if ui
-                                            .add_enabled(can_up, egui::Button::new("↑"))
-                                            .clicked()
-                                        {
-                                            current.swap(pos - 1, pos);
-                                            changed = true;
+                                    if enabled {
+                                        for (sz_key, sz_label) in [("large", "L"), ("medium", "M"), ("compact", "S")] {
+                                            let sz_active = size_val == sz_key;
+                                            let sz_btn = if sz_active {
+                                                widgets::primary_button(ui, &theme, sz_label, true)
+                                            } else {
+                                                widgets::secondary_button(ui, &theme, sz_label)
+                                            };
+                                            if sz_btn.clicked() && !sz_active {
+                                                next_sizes.insert(id.clone(), sz_key.into());
+                                                sizes_changed = true;
+                                            }
                                         }
                                     }
                                 },
@@ -296,14 +436,49 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                         widget_preview(ui, &theme, &id, lang.is_ru());
                     });
 
+                if enabled {
+                    item_rects.push((id.clone(), card_resp.response.rect));
+                }
+
                 if idx + 1 < count {
                     ui.add_space(8.0);
                 }
             }
 
+            if let Some(ref active_drag) = dragging_id {
+                if let Some(pointer_pos) = ui.ctx().pointer_latest_pos() {
+                    if let Some(cur_idx) = current.iter().position(|x| x == active_drag) {
+                        for (other_id, rect) in &item_rects {
+                            if other_id == active_drag {
+                                continue;
+                            }
+                            if let Some(target_idx) = current.iter().position(|x| x == other_id) {
+                                let mid_y = rect.center().y;
+                                if (cur_idx < target_idx && pointer_pos.y > mid_y)
+                                    || (cur_idx > target_idx && pointer_pos.y < mid_y)
+                                {
+                                    current.swap(cur_idx, target_idx);
+                                    changed = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if !ui.input(|i| i.pointer.any_down()) {
+                    dragging_id = None;
+                }
+            }
+            ui.ctx().data_mut(|d| d.insert_temp(drag_state_id, dragging_id));
+
             if changed {
                 actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                     PrefField::HomeWidgets(current),
+                )));
+            }
+            if sizes_changed {
+                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                    PrefField::HomeWidgetSizes(next_sizes),
                 )));
             }
         });
@@ -425,4 +600,66 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
                 _ => {}
             }
         });
+}
+
+fn hero_option_card(
+    ui: &mut Ui,
+    theme: &theme::Theme,
+    title: &str,
+    is_map: bool,
+    selected: bool,
+    on_click: impl FnOnce(),
+) {
+    let p = theme.palette;
+    let resp = egui::Frame::new()
+        .fill(if selected {
+            widgets::lerp_color(p.surface, p.accent, 0.08)
+        } else {
+            p.background_deep
+        })
+        .stroke(Stroke::new(
+            if selected { 1.5 } else { 1.0 },
+            if selected { p.accent } else { p.border },
+        ))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let (preview_rect, _) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), egui::Sense::hover());
+            let painter = ui.painter_at(preview_rect);
+            painter.rect_filled(preview_rect, CornerRadius::same(8), p.background);
+            painter.rect_stroke(
+                preview_rect,
+                CornerRadius::same(8),
+                Stroke::new(1.0, p.border),
+                egui::StrokeKind::Inside,
+            );
+            if is_map {
+                let p1 = preview_rect.lerp_inside(Vec2::new(0.28, 0.56));
+                let p2 = preview_rect.lerp_inside(Vec2::new(0.72, 0.34));
+                painter.line_segment([p1, p2], Stroke::new(1.5, p.accent));
+                painter.circle_filled(p1, 3.5, p.accent);
+                painter.circle_filled(p2, 3.0, p.text);
+            } else {
+                let c = preview_rect.center();
+                painter.circle_filled(c, 15.0, p.accent.gamma_multiply(0.18));
+                painter.circle_stroke(c, 11.0, Stroke::new(1.5, p.accent));
+                painter.circle_filled(c, 3.0, p.accent);
+            }
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(title)
+                    .font(display(13.0, if selected { 700 } else { 500 }))
+                    .color(p.text),
+            );
+        })
+        .response
+        .interact(egui::Sense::click());
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if resp.clicked() {
+        on_click();
+    }
 }

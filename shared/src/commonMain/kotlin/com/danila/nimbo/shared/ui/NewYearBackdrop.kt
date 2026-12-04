@@ -40,52 +40,72 @@ fun NewYearBackdrop(
             val minDim = size.minDimension
             val time = phase.value
 
-            // Garland: two shallow strands pinned near the top. Segments are
-            // drawn one by one, so no Path is allocated per frame.
-            repeat(2) { strand ->
-                val yBase = h * (0.075f + strand * 0.055f)
-                val amp = h * (0.018f + strand * 0.006f)
-                val segments = 34
-                var previous = Offset(0f, yBase)
-                for (step in 1..segments) {
-                    val k = step / segments.toFloat()
-                    val y = yBase + sin((k * 1.6f + strand * 0.37f) * PI.toFloat()) * amp
-                    val current = Offset(w * k, y)
+            // Subtle warm festive top glow matching Desktop.
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        tokens.accent.copy(alpha = if (dark) 0.14f else 0.10f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, h * 0.05f),
+                    radius = maxOf(w, h) * 0.55f
+                )
+            )
+
+            // Classic draped gold arch garland pinned cleanly across the top edge.
+            val archCount = 5
+            val stepW = w / archCount.toFloat()
+            val topY = h * 0.042f
+            val sag = (minDim * 0.025f).coerceIn(10f, 22f)
+            val wireColor = tokens.garland.copy(alpha = if (dark) 0.36f else 0.28f)
+            for (arch in 0 until archCount) {
+                val x0 = arch * stepW
+                val samples = 12
+                var prev = Offset(x0, topY)
+                for (s in 1..samples) {
+                    val f = s / samples.toFloat()
+                    val x = x0 + f * stepW
+                    val y = topY + kotlin.math.sin(f * PI.toFloat()) * sag
+                    val curr = Offset(x, y)
                     drawLine(
-                        color = tokens.garland.copy(alpha = if (dark) 0.42f else 0.34f),
-                        start = previous,
-                        end = current,
-                        strokeWidth = minDim * 0.0035f,
+                        color = wireColor,
+                        start = prev,
+                        end = curr,
+                        strokeWidth = (minDim * 0.0028f).coerceIn(1.5f, 3f),
                         cap = StrokeCap.Round
                     )
-                    if (step % 3 == 0) {
-                        val twinkle = 0.55f + 0.45f * sin(
-                            (time * (1.0f + newYearNoise(step, strand)) + newYearNoise(step, strand + 9)) *
-                                (PI * 2.0).toFloat()
-                        )
-                        val bulb = minDim * (0.008f + 0.004f * newYearNoise(step, strand + 3))
-                        val color = if ((step / 3) % 2 == 0) tokens.garland else tokens.accentIce
-                        drawCircle(
-                            color = color.copy(alpha = (if (dark) 0.55f else 0.42f) * twinkle),
-                            radius = bulb,
-                            center = current
-                        )
-                    }
-                    previous = current
+                    prev = curr
                 }
+                val bx = x0 + 0.5f * stepW
+                val by = topY + sag + 2f
+                val twinkle = 0.68f + 0.32f * sin(
+                    (time * (0.9f + newYearNoise(arch, 3)) + newYearNoise(arch, 7)) * (PI * 2.0).toFloat()
+                )
+                val bulbColor = if (arch % 2 == 0) tokens.garland else tokens.accentIce
+                val bulbRadius = (minDim * 0.007f).coerceIn(3f, 5.5f)
+                drawCircle(
+                    color = bulbColor.copy(alpha = (if (dark) 0.20f else 0.16f) * twinkle),
+                    radius = bulbRadius * 2.8f,
+                    center = Offset(bx, by)
+                )
+                drawCircle(
+                    color = bulbColor.copy(alpha = (if (dark) 0.88f else 0.72f) * twinkle),
+                    radius = bulbRadius,
+                    center = Offset(bx, by)
+                )
             }
 
-            // Snow: deterministic flake field; speed and size vary per index.
-            repeat(54) { index ->
-                val speed = 0.05f + newYearNoise(index, 41) * 0.10f
+            // Fine slow-drifting snow field; deterministic per-flake positions.
+            repeat(48) { index ->
+                val speed = 0.045f + newYearNoise(index, 41) * 0.075f
                 val drift = sin(
-                    (time * 0.9f + newYearNoise(index, 43)) * (PI * 2.0).toFloat()
-                ) * w * 0.018f
+                    (time * 0.8f + newYearNoise(index, 43)) * (PI * 2.0).toFloat()
+                ) * w * 0.014f
                 val x = newYearNoise(index, 42) * w + drift
                 val y = ((newYearNoise(index, 44) + time * speed) % 1f) * h
-                val radius = minDim * (0.0025f + 0.0045f * newYearNoise(index, 45))
+                val radius = minDim * (0.0018f + 0.0028f * newYearNoise(index, 45))
                 drawCircle(
-                    color = snow.copy(alpha = (if (dark) 0.55f else 0.30f) + 0.30f * newYearNoise(index, 46)),
+                    color = snow.copy(alpha = (if (dark) 0.38f else 0.22f) + 0.25f * newYearNoise(index, 46)),
                     radius = radius,
                     center = Offset(x, y)
                 )

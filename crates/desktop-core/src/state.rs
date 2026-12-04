@@ -376,6 +376,12 @@ pub struct AppPreferences {
     pub home_map_globe: bool,
     #[serde(default = "default_home_widgets")]
     pub home_widgets: Vec<String>,
+    #[serde(default = "default_home_widget_layout")]
+    pub home_widget_layout: String,
+    #[serde(default = "default_home_widget_density")]
+    pub home_widget_density: String,
+    #[serde(default)]
+    pub home_widget_sizes: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub display_font: DisplayFont,
     #[serde(default)]
@@ -474,6 +480,14 @@ fn default_home_view() -> String {
     "button".into()
 }
 
+fn default_home_widget_layout() -> String {
+    "auto".into()
+}
+
+fn default_home_widget_density() -> String {
+    "comfortable".into()
+}
+
 pub fn default_home_widgets() -> Vec<String> {
     vec![
         "connection".into(),
@@ -564,6 +578,9 @@ impl Default for AppPreferences {
             home_view: default_home_view(),
             home_map_globe: false,
             home_widgets: default_home_widgets(),
+            home_widget_layout: default_home_widget_layout(),
+            home_widget_density: default_home_widget_density(),
+            home_widget_sizes: std::collections::BTreeMap::new(),
             display_font: DisplayFont::default(),
             bypass_yt_discord: false,
             bypass_strategy: default_bypass_strategy(),

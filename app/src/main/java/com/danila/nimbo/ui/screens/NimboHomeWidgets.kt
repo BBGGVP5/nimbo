@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +34,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Layers
@@ -64,7 +63,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,18 +74,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -184,8 +192,12 @@ internal fun resolveHomeWidgets(saved: List<String>): List<String> {
     return if (filtered.isEmpty()) listOf("server", "subscriptions", "speed") else filtered
 }
 
+private fun contrastOnAccent(accent: Color): Color =
+    if (accent.luminance() > 0.45f) Color(0xFF0E1117) else Color.White
+
 /**
- * Dedicated «Виджеты» screen for configuring the Home dashboard layout and widget catalog.
+ * Dedicated «Виджеты» screen for configuring the Home dashboard hero, presets,
+ * layout density/grid, widget sizes, and drag-and-drop card ordering.
  */
 @Composable
 internal fun NimboWidgetsScreen(
@@ -194,9 +206,13 @@ internal fun NimboWidgetsScreen(
     onBack: (() -> Unit)? = null
 ) {
     val colors = LocalNebulaColors.current
+    val onAccent = contrastOnAccent(colors.accent)
     val homeMapLayout by preferencesManager.homeMapLayoutState
     val compactButton by preferencesManager.compactConnectButtonState
     val savedWidgets by preferencesManager.nimboHomeWidgetsState
+    val widgetLayoutMode by preferencesManager.homeWidgetLayoutModeState
+    val widgetDensity by preferencesManager.homeWidgetDensityState
+    val widgetSizes by preferencesManager.homeWidgetSizesState
     val activeOrder = remember(savedWidgets) { resolveHomeWidgets(savedWidgets) }
 
     val presets = listOf(
@@ -222,6 +238,11 @@ internal fun NimboWidgetsScreen(
         activeOrder + HOME_WIDGET_CATALOG.map { it.id }.filterNot { it in activeOrder }
     }
 
+    var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<String, Int>() }
+    val latestActiveOrder = androidx.compose.runtime.rememberUpdatedState(activeOrder)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -234,8 +255,8 @@ internal fun NimboWidgetsScreen(
         NimboSubPageHeader(
             title = t("Виджеты", "Widgets"),
             subtitle = t(
-                "Настраивайте карточки Главного экрана и их порядок",
-                "Customize Home screen cards and their display order"
+                "Настраивайте карточки Главного экрана, размер и порядок",
+                "Customize Home screen cards, layout, sizes & order"
             ),
             onBack = { onBack?.invoke() ?: onOpenHome() },
             showBack = onBack != null,
@@ -245,19 +266,22 @@ internal fun NimboWidgetsScreen(
                     onClick = onOpenHome,
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = onAccent
+                    )
                 ) {
                     Text(
                         t("На главную →", "To Home →"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = onAccent
                     )
                 }
             }
         )
 
-        // Hero section switcher
+        // Hero section switcher with mini visual previews
         NimboPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -273,17 +297,19 @@ internal fun NimboWidgetsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroChoiceButton(
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HeroChoiceCard(
                         title = t("Карта и 3D-Шар", "Map & 3D Globe"),
                         icon = Icons.Default.Public,
+                        isMap = true,
                         selected = homeMapLayout,
                         onClick = { preferencesManager.homeMapLayout = true },
                         modifier = Modifier.weight(1f)
                     )
-                    HeroChoiceButton(
+                    HeroChoiceCard(
                         title = t("Большая кнопка", "Connect Button"),
                         icon = Icons.Default.PowerSettingsNew,
+                        isMap = false,
                         selected = !homeMapLayout,
                         onClick = { preferencesManager.homeMapLayout = false },
                         modifier = Modifier.weight(1f)
@@ -313,7 +339,48 @@ internal fun NimboWidgetsScreen(
             }
         }
 
-        // Presets
+        // Layout & Density card
+        NimboPanel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    t("Компоновка и плотность", "Layout & Density"),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LayoutChoiceCard(
+                        title = t("Лента (1 колонка)", "Stack (1 col)"),
+                        isGrid = false,
+                        selected = widgetLayoutMode != "grid",
+                        onClick = { preferencesManager.homeWidgetLayoutMode = "stack" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    LayoutChoiceCard(
+                        title = t("Сетка (2 колонки)", "Grid (2 cols)"),
+                        isGrid = true,
+                        selected = widgetLayoutMode == "grid",
+                        onClick = { preferencesManager.homeWidgetLayoutMode = "grid" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DensityPill(
+                        label = t("Обычные отступы", "Comfortable"),
+                        selected = widgetDensity != "compact",
+                        onClick = { preferencesManager.homeWidgetDensity = "comfortable" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DensityPill(
+                        label = t("Компактно", "Compact"),
+                        selected = widgetDensity == "compact",
+                        onClick = { preferencesManager.homeWidgetDensity = "compact" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Presets with visual mini layout previews
         NimboPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -321,31 +388,67 @@ internal fun NimboWidgetsScreen(
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { (title, list) ->
-                        val active = activeOrder == list
-                        FilterChip(
-                            selected = active,
-                            onClick = {
-                                preferencesManager.nimboHomeWidgets = list
-                                preferencesManager.showSpeed = "speed" in list
-                                preferencesManager.memoryMonitoring = "memory" in list
-                            },
-                            label = { Text(title) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.accent.copy(alpha = 0.18f),
-                                selectedLabelColor = colors.accent
-                            )
-                        )
+                presets.chunked(2).forEach { rowPresets ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowPresets.forEach { (title, list) ->
+                            val active = activeOrder == list
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        preferencesManager.nimboHomeWidgets = list
+                                        preferencesManager.showSpeed = "speed" in list
+                                        preferencesManager.memoryMonitoring = "memory" in list
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (active) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
+                                border = BorderStroke(
+                                    width = if (active) 1.5.dp else 1.dp,
+                                    color = if (active) colors.accent else colors.panelBorder
+                                )
+                            ) {
+                                Column(
+                                    Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            title,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            "${list.size}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (active) onAccent else colors.textSecondary,
+                                            modifier = Modifier
+                                                .background(
+                                                    if (active) colors.accent else colors.panelFill,
+                                                    RoundedCornerShape(6.dp)
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    PresetLayoutMiniPreview(list = list, isGrid = widgetLayoutMode == "grid")
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Widget catalog & ordering
+        // Widget catalog with drag-and-drop & per-widget sizing
         NimboPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,140 +462,229 @@ internal fun NimboWidgetsScreen(
                 }
                 Text(
                     t(
-                        "Включайте нужные карточки и настраивайте их порядок сверху вниз.",
-                        "Enable cards you need and reorder how they appear on Home."
+                        "Перетаскивайте за ручку слева для смены порядка. Ниже выбирайте размер карточки (S / M / L).",
+                        "Drag the left grip handle to reorder cards. Pick card sizes (S / M / L) below."
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
 
                 catalogOrder.forEach { widgetId ->
-                    val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId } ?: return@forEach
-                    val pos = activeOrder.indexOf(widgetId)
-                    val enabled = pos >= 0
-                    val shape = RoundedCornerShape(16.dp)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(
-                                if (enabled) colors.accent.copy(alpha = 0.08f)
-                                else colors.controlFill.copy(alpha = 0.45f)
-                            )
-                            .border(
-                                1.dp,
-                                if (enabled) colors.accent.copy(alpha = 0.42f) else colors.panelBorder,
-                                shape
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(34.dp)
-                                    .background(
-                                        if (enabled) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
-                                        RoundedCornerShape(10.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    spec.icon,
-                                    null,
-                                    Modifier.size(17.dp),
-                                    tint = if (enabled) colors.accent else colors.textSecondary
+                    androidx.compose.runtime.key(widgetId) {
+                        val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId } ?: return@key
+                        val pos = activeOrder.indexOf(widgetId)
+                        val enabled = pos >= 0
+                        val currentSize = widgetSizes[widgetId] ?: "medium"
+                        val isDragging = draggedId == widgetId
+                        val shape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .zIndex(if (isDragging) 10f else 0f)
+                                .graphicsLayer {
+                                    if (isDragging) {
+                                        translationY = dragOffsetY
+                                        scaleX = 1.02f
+                                        scaleY = 1.02f
+                                    }
+                                }
+                                .onSizeChanged { itemHeights[widgetId] = it.height }
+                                .clip(shape)
+                                .background(
+                                    when {
+                                        isDragging -> colors.panelFill
+                                        enabled -> colors.accent.copy(alpha = 0.08f)
+                                        else -> colors.controlFill.copy(alpha = 0.45f)
+                                    }
                                 )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (enabled) {
+                                .border(
+                                    width = if (isDragging) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isDragging -> colors.accent
+                                        enabled -> colors.accent.copy(alpha = 0.42f)
+                                        else -> colors.panelBorder
+                                    },
+                                    shape = shape
+                                )
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (enabled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp, 40.dp)
+                                            .pointerInput(widgetId) {
+                                                detectDragGestures(
+                                                    onDragStart = {
+                                                        draggedId = widgetId
+                                                        dragOffsetY = 0f
+                                                    },
+                                                    onDragEnd = {
+                                                        draggedId = null
+                                                        dragOffsetY = 0f
+                                                    },
+                                                    onDragCancel = {
+                                                        draggedId = null
+                                                        dragOffsetY = 0f
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragOffsetY += dragAmount.y
+                                                        val order = latestActiveOrder.value
+                                                        val idx = order.indexOf(widgetId)
+                                                        if (idx >= 0) {
+                                                            if (dragOffsetY > 0f && idx + 1 < order.size) {
+                                                                val nextId = order[idx + 1]
+                                                                val step = ((itemHeights[nextId] ?: 160) * 0.55f)
+                                                                if (dragOffsetY > step) {
+                                                                    val next = order.toMutableList()
+                                                                    next[idx] = next[idx + 1].also { next[idx + 1] = next[idx] }
+                                                                    preferencesManager.nimboHomeWidgets = next
+                                                                    dragOffsetY -= (itemHeights[nextId] ?: 160).toFloat()
+                                                                }
+                                                            } else if (dragOffsetY < 0f && idx > 0) {
+                                                                val prevId = order[idx - 1]
+                                                                val step = ((itemHeights[prevId] ?: 160) * 0.55f)
+                                                                if (dragOffsetY < -step) {
+                                                                    val next = order.toMutableList()
+                                                                    next[idx] = next[idx - 1].also { next[idx - 1] = next[idx] }
+                                                                    preferencesManager.nimboHomeWidgets = next
+                                                                    dragOffsetY += (itemHeights[prevId] ?: 160).toFloat()
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        DragGripDots(color = if (isDragging) colors.accent else colors.textSecondary)
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Box(
+                                    Modifier
+                                        .size(34.dp)
+                                        .background(
+                                            if (enabled) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
+                                            RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        spec.icon,
+                                        null,
+                                        Modifier.size(17.dp),
+                                        tint = if (enabled) colors.accent else colors.textSecondary
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (enabled) {
+                                            Text(
+                                                "#${pos + 1}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.accent
+                                            )
+                                        }
                                         Text(
-                                            "#${pos + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.accent
+                                            t(spec.titleRu, spec.titleEn),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Text(
-                                        t(spec.titleRu, spec.titleEn),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
+                                        t(spec.descRu, spec.descEn),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(
-                                    t(spec.descRu, spec.descEn),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (enabled) {
+                                    IconButton(
+                                        onClick = {
+                                            if (activeOrder.size > 1) {
+                                                val next = activeOrder.filterNot { it == widgetId }
+                                                preferencesManager.nimboHomeWidgets = next
+                                                if (widgetId == "speed") preferencesManager.showSpeed = false
+                                                if (widgetId == "memory") preferencesManager.memoryMonitoring = false
+                                            }
+                                        },
+                                        enabled = activeOrder.size > 1,
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, t("Убрать", "Remove"), Modifier.size(16.dp), tint = colors.textSecondary)
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = {
+                                            preferencesManager.nimboHomeWidgets = activeOrder + widgetId
+                                            if (widgetId == "speed") preferencesManager.showSpeed = true
+                                            if (widgetId == "memory") preferencesManager.memoryMonitoring = true
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.Add, null, Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(t("Добавить", "Add"), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                             if (enabled) {
-                                IconButton(
-                                    onClick = {
-                                        if (pos > 0) {
-                                            val next = activeOrder.toMutableList()
-                                            next[pos] = next[pos - 1].also { next[pos - 1] = next[pos] }
-                                            preferencesManager.nimboHomeWidgets = next
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        t("Размер:", "Size:"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                    listOf(
+                                        "compact" to t("Компакт.", "Small"),
+                                        "medium" to t("Обычный", "Medium"),
+                                        "large" to t("Крупный", "Large")
+                                    ).forEach { (sizeKey, label) ->
+                                        val isSizeSelected = currentSize == sizeKey
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isSizeSelected) colors.accent else colors.controlFill)
+                                                .border(
+                                                    1.dp,
+                                                    if (isSizeSelected) colors.accent else colors.panelBorder,
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .clickable { preferencesManager.setHomeWidgetSize(widgetId, sizeKey) }
+                                                .padding(vertical = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isSizeSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSizeSelected) onAccent else colors.textSecondary,
+                                                maxLines = 1
+                                            )
                                         }
-                                    },
-                                    enabled = pos > 0,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(Icons.Default.ArrowUpward, t("Выше", "Move up"), Modifier.size(16.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        if (pos + 1 < activeOrder.size) {
-                                            val next = activeOrder.toMutableList()
-                                            next[pos] = next[pos + 1].also { next[pos + 1] = next[pos] }
-                                            preferencesManager.nimboHomeWidgets = next
-                                        }
-                                    },
-                                    enabled = pos + 1 < activeOrder.size,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(Icons.Default.ArrowDownward, t("Ниже", "Move down"), Modifier.size(16.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        if (activeOrder.size > 1) {
-                                            val next = activeOrder.filterNot { it == widgetId }
-                                            preferencesManager.nimboHomeWidgets = next
-                                            if (widgetId == "speed") preferencesManager.showSpeed = false
-                                            if (widgetId == "memory") preferencesManager.memoryMonitoring = false
-                                        }
-                                    },
-                                    enabled = activeOrder.size > 1,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(Icons.Default.Delete, t("Убрать", "Remove"), Modifier.size(16.dp), tint = colors.textSecondary)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = {
-                                        preferencesManager.nimboHomeWidgets = activeOrder + widgetId
-                                        if (widgetId == "speed") preferencesManager.showSpeed = true
-                                        if (widgetId == "memory") preferencesManager.memoryMonitoring = true
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(32.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, null, Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(t("Добавить", "Add"), style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
+                            HomeWidgetMiniPreview(widgetId = widgetId, widgetSize = currentSize)
                         }
-                        HomeWidgetMiniPreview(widgetId = widgetId)
                     }
                 }
             }
@@ -501,40 +693,170 @@ internal fun NimboWidgetsScreen(
 }
 
 @Composable
-private fun HeroChoiceButton(
+private fun DragGripDots(color: Color) {
+    Canvas(Modifier.size(14.dp, 20.dp)) {
+        val r = 1.6.dp.toPx()
+        val colGap = 5.dp.toPx()
+        val rowGap = 5.dp.toPx()
+        val startX = (size.width - colGap) / 2f
+        val startY = (size.height - rowGap * 2f) / 2f
+        for (row in 0..2) {
+            for (col in 0..1) {
+                drawCircle(
+                    color = color,
+                    radius = r,
+                    center = Offset(startX + col * colGap, startY + row * rowGap)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroChoiceCard(
     title: String,
     icon: ImageVector,
+    isMap: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNebulaColors.current
+    val shape = RoundedCornerShape(14.dp)
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
-        border = BorderStroke(
-            1.dp,
-            if (selected) colors.accent else colors.panelBorder
-        ),
-        modifier = modifier
+        modifier = modifier.clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.panelBorder)
+    ) {
+        Column(
+            Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HeroMiniPreview(isMap = isMap, accent = colors.accent, ink = colors.textPrimary, dim = colors.textSecondary, bg = colors.background)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    icon,
+                    null,
+                    Modifier.size(16.dp),
+                    tint = if (selected) colors.accent else colors.textSecondary
+                )
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroMiniPreview(isMap: Boolean, accent: Color, ink: Color, dim: Color, bg: Color) {
+    val colors = LocalNebulaColors.current
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg.copy(alpha = 0.85f))
+            .border(1.dp, colors.panelBorder.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+    ) {
+        val w = size.width
+        val h = size.height
+        if (isMap) {
+            for (r in 0..4) {
+                for (c in 0..11) {
+                    val keep = (c in 1..3 && r in 1..3) || (c in 5..9 && r in 0..3) || (c in 9..10 && r == 4)
+                    if (keep) {
+                        drawCircle(
+                            color = dim.copy(alpha = 0.35f),
+                            radius = 1.6.dp.toPx(),
+                            center = Offset(w * (0.09f + c * 0.075f), h * (0.18f + r * 0.16f))
+                        )
+                    }
+                }
+            }
+            val p1 = Offset(w * 0.30f, h * 0.56f)
+            val p2 = Offset(w * 0.72f, h * 0.34f)
+            drawLine(
+                color = accent,
+                start = p1,
+                end = p2,
+                strokeWidth = 1.6.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+            )
+            drawCircle(accent.copy(alpha = 0.25f), radius = 6.dp.toPx(), center = p1)
+            drawCircle(accent, radius = 3.dp.toPx(), center = p1)
+            drawCircle(ink.copy(alpha = 0.9f), radius = 3.dp.toPx(), center = p2)
+        } else {
+            val c = Offset(w / 2f, h / 2f)
+            drawCircle(accent.copy(alpha = 0.14f), radius = 21.dp.toPx(), center = c)
+            drawCircle(accent.copy(alpha = 0.35f), radius = 15.dp.toPx(), center = c, style = Stroke(1.2.dp.toPx()))
+            drawCircle(colors.panelFill, radius = 12.dp.toPx(), center = c)
+            drawArc(
+                color = accent,
+                startAngle = -55f,
+                sweepAngle = 290f,
+                useCenter = false,
+                topLeft = Offset(c.x - 5.dp.toPx(), c.y - 5.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(10.dp.toPx(), 10.dp.toPx()),
+                style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawLine(accent, Offset(c.x, c.y - 7.dp.toPx()), Offset(c.x, c.y - 1.dp.toPx()), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun LayoutChoiceCard(
+    title: String,
+    isGrid: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNebulaColors.current
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = modifier.clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.panelBorder)
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                icon,
-                null,
-                Modifier.size(18.dp),
-                tint = if (selected) colors.accent else colors.textSecondary
-            )
+            Column(
+                Modifier
+                    .size(26.dp, 22.dp)
+                    .background(colors.background.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .padding(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(if (selected) colors.accent else colors.textSecondary, RoundedCornerShape(2.dp)))
+                if (isGrid) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.weight(1f).height(6.dp).background(if (selected) colors.accent.copy(alpha = 0.65f) else colors.textSecondary.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
+                        Box(Modifier.weight(1f).height(6.dp).background(if (selected) colors.accent.copy(alpha = 0.65f) else colors.textSecondary.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(if (selected) colors.accent.copy(alpha = 0.65f) else colors.textSecondary.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
+                }
+            }
             Text(
                 title,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) colors.textPrimary else colors.textSecondary,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -543,16 +865,113 @@ private fun HeroChoiceButton(
 }
 
 @Composable
-private fun HomeWidgetMiniPreview(widgetId: String) {
+private fun DensityPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNebulaColors.current
+    val onAccent = contrastOnAccent(colors.accent)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) colors.accent else colors.controlFill)
+            .border(1.dp, if (selected) colors.accent else colors.panelBorder, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) onAccent else colors.textSecondary
+        )
+    }
+}
+
+@Composable
+private fun PresetLayoutMiniPreview(list: List<String>, isGrid: Boolean) {
+    val colors = LocalNebulaColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.background.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .border(1.dp, colors.panelBorder.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        val visible = list.take(5)
+        var i = 0
+        while (i < visible.size) {
+            val id = visible[i]
+            val next = visible.getOrNull(i + 1)
+            val pairable = setOf("timer", "network", "speed", "memory")
+            if (isGrid && id in pairable && next in pairable) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PresetMiniBlock(id, Modifier.weight(1f))
+                    PresetMiniBlock(next!!, Modifier.weight(1f))
+                }
+                i += 2
+            } else {
+                PresetMiniBlock(id, Modifier.fillMaxWidth())
+                i += 1
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetMiniBlock(widgetId: String, modifier: Modifier) {
+    val colors = LocalNebulaColors.current
+    val label = when (widgetId) {
+        "server" -> t("Сервер", "Server")
+        "subscriptions" -> t("Подписки", "Subs")
+        "mihomo_groups" -> "Mihomo"
+        "timer" -> t("Время", "Time")
+        "network" -> t("Сеть", "Net")
+        "speed" -> t("Скорость", "Speed")
+        else -> t("Память", "RAM")
+    }
+    Row(
+        modifier
+            .background(colors.surface.copy(alpha = 0.9f), RoundedCornerShape(5.dp))
+            .border(0.7.dp, colors.panelBorder.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 9.sp, lineHeight = 10.sp, color = colors.textSecondary, maxLines = 1)
+        Box(
+            Modifier
+                .size(if (widgetId == "subscriptions") 20.dp else 10.dp, 3.dp)
+                .background(colors.accent.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+        )
+    }
+}
+
+@Composable
+private fun HomeWidgetMiniPreview(widgetId: String, widgetSize: String = "medium") {
     val colors = LocalNebulaColors.current
     val shape = RoundedCornerShape(12.dp)
+    val verticalPad = when (widgetSize) {
+        "compact" -> 5.dp
+        "large" -> 12.dp
+        else -> 8.dp
+    }
+    val sparkHeight = when (widgetSize) {
+        "compact" -> 12.dp
+        "large" -> 30.dp
+        else -> 20.dp
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.background.copy(alpha = 0.65f))
             .border(1.dp, colors.panelBorder.copy(alpha = 0.7f), shape)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = verticalPad)
     ) {
         when (widgetId) {
             "server" -> Row(
@@ -563,7 +982,9 @@ private fun HomeWidgetMiniPreview(widgetId: String) {
                 Text("🇳🇱", fontSize = 15.sp)
                 Column(Modifier.weight(1f)) {
                     Text("Netherlands · NL-01", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                    Text("VLESS · 42 ms", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    if (widgetSize != "compact") {
+                        Text("VLESS · 42 ms", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    }
                 }
                 Box(
                     Modifier
@@ -587,30 +1008,39 @@ private fun HomeWidgetMiniPreview(widgetId: String) {
                     Text("Proxy · Auto", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                     Text("← " + t("свайп", "swipe") + " →", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("🇳🇱 NL-01" to true, "🇩🇪 DE-02" to false, "🇫🇮 FI-01" to false).forEach { (chip, active) ->
-                        Text(
-                            chip,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) colors.accent else colors.textSecondary,
-                            modifier = Modifier
-                                .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.controlFill, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
+                if (widgetSize != "compact") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("🇳🇱 NL-01" to true, "🇩🇪 DE-02" to false, "🇫🇮 FI-01" to false).forEach { (chip, active) ->
+                            Text(
+                                chip,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) colors.accent else colors.textSecondary,
+                                modifier = Modifier
+                                    .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.controlFill, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
             }
             "timer" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(t("ВРЕМЯ СЕССИИ", "SESSION TIME"), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, fontSize = 9.sp)
-                    Text("00:42:17", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    Text(
+                        "00:42:17",
+                        style = if (widgetSize == "compact") MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
                 }
                 Icon(Icons.Default.Schedule, null, Modifier.size(18.dp), tint = colors.accent)
             }
             "network" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(t("СЕТЬ · Защищено", "NETWORK · Protected"), style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                    Text("TUN · DNS-over-HTTPS", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    if (widgetSize != "compact") {
+                        Text("TUN · DNS-over-HTTPS", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("TUN", "AdBlock").forEach { tag ->
@@ -630,22 +1060,22 @@ private fun HomeWidgetMiniPreview(widgetId: String) {
                     Text("↓ 12.6 MB/s", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                     Text("↑ 2.1 MB/s", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
-                MiniSparklinePreview(values = listOf(0.25f, 0.42f, 0.36f, 0.68f, 0.55f, 0.85f, 0.72f, 0.90f), color = colors.accent)
+                MiniSparklinePreview(values = listOf(0.25f, 0.42f, 0.36f, 0.68f, 0.55f, 0.85f, 0.72f, 0.90f), color = colors.accent, chartHeight = sparkHeight)
             }
             "memory" -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(t("Память ядра", "Core memory"), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                     Text("48.2 MB", style = MaterialTheme.typography.labelSmall, color = colors.accent, fontWeight = FontWeight.SemiBold)
                 }
-                MiniSparklinePreview(values = listOf(0.45f, 0.48f, 0.52f, 0.50f, 0.56f, 0.54f, 0.58f, 0.57f), color = colors.accent)
+                MiniSparklinePreview(values = listOf(0.45f, 0.48f, 0.52f, 0.50f, 0.56f, 0.54f, 0.58f, 0.57f), color = colors.accent, chartHeight = sparkHeight)
             }
         }
     }
 }
 
 @Composable
-private fun MiniSparklinePreview(values: List<Float>, color: Color) {
-    Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+private fun MiniSparklinePreview(values: List<Float>, color: Color, chartHeight: androidx.compose.ui.unit.Dp = 20.dp) {
+    Canvas(Modifier.fillMaxWidth().height(chartHeight)) {
         if (values.size < 2) return@Canvas
         val w = size.width
         val h = size.height
@@ -885,9 +1315,12 @@ internal fun HomeTopQuickPillsRow(
 internal fun HomeTimerCard(
     vpnState: VpnState,
     connectedSeconds: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    widgetSize: String = "medium"
 ) {
     val colors = LocalNebulaColors.current
+    val compact = widgetSize == "compact"
+    val large = widgetSize == "large"
     val formatted = remember(vpnState, connectedSeconds) {
         if (vpnState == VpnState.DISCONNECTED) "00:00:00"
         else {
@@ -899,11 +1332,18 @@ internal fun HomeTimerCard(
     }
     NimboPanel(modifier) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(
+                horizontal = if (compact) 12.dp else 16.dp,
+                vertical = when {
+                    compact -> 10.dp
+                    large -> 18.dp
+                    else -> 14.dp
+                }
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
                 Text(
                     t("ВРЕМЯ СЕССИИ", "SESSION TIME"),
                     style = MaterialTheme.typography.labelSmall,
@@ -912,24 +1352,28 @@ internal fun HomeTimerCard(
                 )
                 Text(
                     formatted,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = when {
+                        compact -> MaterialTheme.typography.titleLarge
+                        large -> MaterialTheme.typography.headlineLarge
+                        else -> MaterialTheme.typography.headlineMedium
+                    },
                     fontWeight = FontWeight.Bold,
                     color = if (vpnState == VpnState.CONNECTED) colors.textPrimary else colors.textSecondary
                 )
             }
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(if (compact) 32.dp else 40.dp)
                     .background(
                         if (vpnState == VpnState.CONNECTED) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(if (compact) 9.dp else 12.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Schedule,
                     null,
-                    Modifier.size(20.dp),
+                    Modifier.size(if (compact) 16.dp else 20.dp),
                     tint = if (vpnState == VpnState.CONNECTED) colors.accent else colors.textSecondary
                 )
             }
@@ -942,9 +1386,12 @@ internal fun HomeNetworkCard(
     vpnState: VpnState,
     preferencesManager: PreferencesManager,
     server: Server?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    widgetSize: String = "medium"
 ) {
     val colors = LocalNebulaColors.current
+    val compact = widgetSize == "compact"
+    val large = widgetSize == "large"
     val active = vpnState == VpnState.CONNECTED
     val standalone = active && DpiBypassOverlay.isLocalBypassServer(server)
     val dnsMode = preferencesManager.vpnDnsMode
@@ -952,7 +1399,10 @@ internal fun HomeNetworkCard(
     val bypassOn by preferencesManager.bypassYtDiscordState
 
     NimboPanel(modifier) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(if (compact) 12.dp else if (large) 18.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     t("СЕТЬ", "NETWORK"),
@@ -1021,8 +1471,15 @@ private fun NetworkTagChip(label: String) {
 @Composable
 internal fun HomeMihomoGroupsCard(
     onOpenMihomo: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    widgetSize: String = "medium"
 ) {
+    val compact = widgetSize == "compact"
+    val maxChips = when (widgetSize) {
+        "compact" -> 6
+        "large" -> 16
+        else -> 10
+    }
     val context = LocalContext.current
     val colors = LocalNebulaColors.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -1062,7 +1519,7 @@ internal fun HomeMihomoGroupsCard(
     }
 
     NimboPanel(modifier) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 11.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     t("Группы Mihomo", "Mihomo Groups"),
@@ -1147,7 +1604,7 @@ internal fun HomeMihomoGroupsCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        group.members.take(10).forEach { member ->
+                        group.members.take(maxChips).forEach { member ->
                             val selected = group.selected == member
                             val flag = extractFlagEmoji(member)
                             FilterChip(

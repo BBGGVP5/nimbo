@@ -320,6 +320,10 @@ fn render_home_widgets(
     order: &[String],
     actions: &mut Vec<Action>,
 ) {
+    let layout_mode = ctx.app.settings.prefs.home_widget_layout.as_str();
+    let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
+    let gap = if compact_density { 10.0 } else { 18.0 };
+    let allow_pairs = layout_mode != "stack";
     let has_conn = order.iter().any(|w| w == "connection");
     let has_subs = order.iter().any(|w| w == "subscriptions");
     let has_timer = order.iter().any(|w| w == "timer");
@@ -331,7 +335,7 @@ fn render_home_widgets(
     for (idx, widget_id) in order.iter().enumerate() {
         match widget_id.as_str() {
             "connection" | "subscriptions" => {
-                if has_conn && has_subs {
+                if allow_pairs && has_conn && has_subs {
                     if !conn_subs_done {
                         conn_subs_done = true;
                         home_grid(ui, ctx, actions);
@@ -363,7 +367,7 @@ fn render_home_widgets(
                 }
             }
             "timer" | "network" => {
-                if has_timer && has_network {
+                if allow_pairs && has_timer && has_network {
                     if !timer_net_done {
                         timer_net_done = true;
                         timer_and_network_pair(ui, ctx, actions);
@@ -387,7 +391,7 @@ fn render_home_widgets(
             _ => continue,
         }
         if idx + 1 < order.len() {
-            ui.add_space(18.0);
+            ui.add_space(gap);
         }
     }
 }

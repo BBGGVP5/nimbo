@@ -359,6 +359,35 @@ fun NimboBrandHeader(onImport: (() -> Unit)? = LocalNimboImportAction.current) {
             Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary, modifier = Modifier.align(Alignment.CenterVertically))
         }
+        val seasonal by preferences.seasonalThemeState
+        val today = remember { java.time.LocalDate.now() }
+        if (com.danila.nimbo.shared.ui.isNewYearSeason(today.monthValue, today.dayOfMonth)) {
+            val newYearOn = seasonal == com.danila.nimbo.shared.ui.NimboSeasonalTheme.NEW_YEAR
+            Surface(
+                onClick = {
+                    preferences.seasonalTheme = if (newYearOn) {
+                        com.danila.nimbo.shared.ui.NimboSeasonalTheme.DEFAULT
+                    } else {
+                        com.danila.nimbo.shared.ui.NimboSeasonalTheme.NEW_YEAR
+                    }
+                    preferences.seasonalHintDismissed = true
+                },
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+                color = if (newYearOn) colors.accent.copy(alpha = 0.16f) else colors.panelFill,
+                border = BorderStroke(1.dp, if (newYearOn) colors.accent else colors.panelBorder)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Star,
+                        t("Новогоднее оформление", "New Year theme"),
+                        Modifier.size(20.dp),
+                        tint = if (newYearOn) colors.accent else colors.textSecondary
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Surface(onClick = {
             preferences.pureBlackMode = false
             preferences.themeMode = if (colors.background.luminance() > 0.5f) 2 else 1

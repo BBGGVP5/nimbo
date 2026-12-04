@@ -773,9 +773,30 @@ private fun FlagBubble(
         ) {
             Box(contentAlignment = Alignment.Center) { Text(emoji, fontSize = if (selected) 23.sp else 16.sp) }
         }
-        if (badge != null) Text(badge, Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp)
-            .background(colors.accent, RoundedCornerShape(50)).padding(horizontal = 4.dp),
-            fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        if (badge != null) {
+            val badgeBorder = if (colors.accent.luminance() > 0.55f) {
+                colors.textPrimary.copy(alpha = 0.50f)
+            } else {
+                colors.accent.copy(alpha = 0.75f)
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 6.dp, y = 4.dp)
+                    .background(colors.panelFill.copy(alpha = 0.96f), RoundedCornerShape(50))
+                    .border(1.dp, badgeBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    badge,
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+            }
+        }
     }
 }
 
@@ -803,7 +824,7 @@ private fun EdgePointerChip(pointer: EdgePointer, density: androidx.compose.ui.u
             }
             Spacer(Modifier.width(3.dp))
             Text(pointer.flag.emoji, fontSize = 13.sp)
-            if (pointer.count > 1) Text("+${pointer.count - 1}", fontSize = 8.sp, color = colors.textSecondary)
+            if (pointer.count > 1) Text("+${pointer.count - 1}", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
         }
     }
 }

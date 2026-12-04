@@ -215,6 +215,9 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         private const val KEY_HOME_MAP_LAYOUT = "home_map_layout"
         private const val KEY_HOME_MAP_GLOBE = "home_map_globe"
         private const val KEY_NIMBO_HOME_WIDGETS = "nimbo_home_widgets_v1"
+        private const val KEY_HOME_WIDGET_LAYOUT_MODE = "nimbo_home_widget_layout_mode"
+        private const val KEY_HOME_WIDGET_DENSITY = "nimbo_home_widget_density"
+        private const val KEY_HOME_WIDGET_SIZES = "nimbo_home_widget_sizes_v1"
         private const val KEY_BYPASS_YT_DISCORD = "bypass_yt_discord"
         private const val KEY_BYPASS_STRATEGY = "bypass_strategy"
         private const val KEY_GEMINI_ROUTING_ENABLED = "gemini_routing_enabled"
@@ -350,6 +353,12 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     val homeMapGlobeState = mutableStateOf(sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false))
     /** Активные и упорядоченные виджеты главного экрана. */
     val nimboHomeWidgetsState = mutableStateOf(parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS)))
+    /** Компоновка виджетов на Главной: "stack" (1 колонка) или "grid" (2 колонки). */
+    val homeWidgetLayoutModeState = mutableStateOf(sharedPreferences.getString(KEY_HOME_WIDGET_LAYOUT_MODE, "stack") ?: "stack")
+    /** Плотность карточек Главной: "comfortable" или "compact". */
+    val homeWidgetDensityState = mutableStateOf(sharedPreferences.getString(KEY_HOME_WIDGET_DENSITY, "comfortable") ?: "comfortable")
+    /** Размеры виджетов: id -> "compact" | "medium" | "large". */
+    val homeWidgetSizesState = mutableStateOf(parseHomeWidgetSizesMap(sharedPreferences.getString(KEY_HOME_WIDGET_SIZES, null)))
     /** Включён ли локальный обход Discord · YouTube без VPN. */
     val bypassYtDiscordState = mutableStateOf(sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false))
     /** Стратегия локального обхода DPI. */
@@ -687,6 +696,9 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             KEY_HOME_MAP_LAYOUT -> homeMapLayoutState.value = prefs.getBoolean(KEY_HOME_MAP_LAYOUT, false)
             KEY_HOME_MAP_GLOBE -> homeMapGlobeState.value = prefs.getBoolean(KEY_HOME_MAP_GLOBE, false)
             KEY_NIMBO_HOME_WIDGETS -> nimboHomeWidgetsState.value = parseHomeWidgetsList(prefs.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
+            KEY_HOME_WIDGET_LAYOUT_MODE -> homeWidgetLayoutModeState.value = prefs.getString(KEY_HOME_WIDGET_LAYOUT_MODE, "stack") ?: "stack"
+            KEY_HOME_WIDGET_DENSITY -> homeWidgetDensityState.value = prefs.getString(KEY_HOME_WIDGET_DENSITY, "comfortable") ?: "comfortable"
+            KEY_HOME_WIDGET_SIZES -> homeWidgetSizesState.value = parseHomeWidgetSizesMap(prefs.getString(KEY_HOME_WIDGET_SIZES, null))
             KEY_BYPASS_YT_DISCORD -> bypassYtDiscordState.value = prefs.getBoolean(KEY_BYPASS_YT_DISCORD, false)
             KEY_BYPASS_STRATEGY -> bypassStrategyState.value = prefs.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls"
             KEY_GEMINI_ROUTING_ENABLED -> geminiRoutingEnabledState.value = prefs.getBoolean(KEY_GEMINI_ROUTING_ENABLED, false)
@@ -773,6 +785,9 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         homeMapLayoutState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_LAYOUT, false)
         homeMapGlobeState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false)
         nimboHomeWidgetsState.value = parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
+        homeWidgetLayoutModeState.value = sharedPreferences.getString(KEY_HOME_WIDGET_LAYOUT_MODE, "stack") ?: "stack"
+        homeWidgetDensityState.value = sharedPreferences.getString(KEY_HOME_WIDGET_DENSITY, "comfortable") ?: "comfortable"
+        homeWidgetSizesState.value = parseHomeWidgetSizesMap(sharedPreferences.getString(KEY_HOME_WIDGET_SIZES, null))
         bypassYtDiscordState.value = sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false)
         bypassStrategyState.value = sharedPreferences.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls"
         geminiRoutingEnabledState.value = sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, false)
@@ -1835,6 +1850,58 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             sharedPreferences.edit().putString(KEY_NIMBO_HOME_WIDGETS, serialized).apply()
             nimboHomeWidgetsState.value = sanitized
         }
+
+    var homeWidgetLayoutMode: String
+        get() = normalizeHomeWidgetLayoutMode(sharedPreferences.getString(KEY_HOME_WIDGET_LAYOUT_MODE, "stack"))
+        set(value) {
+            val normalized = normalizeHomeWidgetLayoutMode(value)
+            sharedPreferences.edit().putString(KEY_HOME_WIDGET_LAYOUT_MODE, normalized).apply()
+            homeWidgetLayoutModeState.value = normalized
+        }
+
+    var homeWidgetDensity: String
+        get() = normalizeHomeWidgetDensity(sharedPreferences.getString(KEY_HOME_WIDGET_DENSITY, "comfortable"))
+        set(value) {
+            val normalized = normalizeHomeWidgetDensity(value)
+            sharedPreferences.edit().putString(KEY_HOME_WIDGET_DENSITY, normalized).apply()
+            homeWidgetDensityState.value = normalized
+        }
+
+    var homeWidgetSizes: Map<String, String>
+        get() = parseHomeWidgetSizesMap(sharedPreferences.getString(KEY_HOME_WIDGET_SIZES, null))
+        set(value) {
+            val sanitized = value.entries
+                .filter { it.key.isNotBlank() }
+                .associate { it.key.trim() to normalizeHomeWidgetSize(it.value) }
+            val serialized = sanitized.entries.joinToString(",") { "${it.key}=${it.value}" }
+            sharedPreferences.edit().putString(KEY_HOME_WIDGET_SIZES, serialized).apply()
+            homeWidgetSizesState.value = sanitized
+        }
+
+    fun setHomeWidgetSize(widgetId: String, size: String) {
+        val normalized = normalizeHomeWidgetSize(size)
+        homeWidgetSizes = homeWidgetSizesState.value.toMutableMap().apply { put(widgetId, normalized) }
+    }
+
+    private fun normalizeHomeWidgetLayoutMode(raw: String?): String =
+        if (raw == "grid") "grid" else "stack"
+
+    private fun normalizeHomeWidgetDensity(raw: String?): String =
+        if (raw == "compact") "compact" else "comfortable"
+
+    private fun normalizeHomeWidgetSize(raw: String?): String = when (raw) {
+        "compact", "large" -> raw
+        else -> "medium"
+    }
+
+    private fun parseHomeWidgetSizesMap(raw: String?): Map<String, String> =
+        raw.orEmpty().split(',').mapNotNull { entry ->
+            val eq = entry.indexOf('=')
+            if (eq <= 0) return@mapNotNull null
+            val k = entry.substring(0, eq).trim()
+            val v = normalizeHomeWidgetSize(entry.substring(eq + 1).trim())
+            if (k.isEmpty()) null else k to v
+        }.toMap()
 
     var bypassYtDiscord: Boolean
         get() = sharedPreferences.getBoolean(KEY_BYPASS_YT_DISCORD, false)
