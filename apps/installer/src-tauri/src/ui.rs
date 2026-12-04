@@ -323,26 +323,26 @@ impl SetupPalette {
 
         if seasonal {
             if mode == "light" {
-                let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0x7a, 0x52, 0x00));
+                let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0xb0, 0x25, 0x2c));
                 return Self {
                     dark: false,
                     seasonal: true,
-                    bg: Color32::from_rgb(0xee, 0xf3, 0xfc),
+                    bg: Color32::from_rgb(0xf9, 0xf6, 0xf0),
                     surface: Color32::WHITE,
-                    surface_elev: Color32::from_rgb(0xe9, 0xf0, 0xfb),
-                    border: Color32::from_rgb(0xc6, 0xd4, 0xea),
-                    border_strong: Color32::from_rgb(0x9b, 0xb0, 0xd1),
-                    text: Color32::from_rgb(0x11, 0x1a, 0x30),
-                    muted: Color32::from_rgb(0x4a, 0x58, 0x78),
+                    surface_elev: Color32::from_rgb(0xf2, 0xec, 0xe0),
+                    border: Color32::from_rgb(0xd6, 0xcc, 0xbc),
+                    border_strong: Color32::from_rgb(0xb8, 0xab, 0x98),
+                    text: Color32::from_rgb(0x1a, 0x17, 0x14),
+                    muted: Color32::from_rgb(0x57, 0x4f, 0x46),
                     primary,
                     on_primary: contrast_ink(primary),
-                    success: Color32::from_rgb(0x17, 0x6b, 0x47),
-                    danger: Color32::from_rgb(0xb3, 0x26, 0x1e),
-                    garland_gold: Color32::from_rgb(0x7a, 0x52, 0x00),
-                    garland_ice: Color32::from_rgb(0x0b, 0x6c, 0x84),
+                    success: Color32::from_rgb(0x14, 0x66, 0x42),
+                    danger: Color32::from_rgb(0xb0, 0x25, 0x2c),
+                    garland_gold: Color32::from_rgb(0xf2, 0xc9, 0x6b),
+                    garland_ice: Color32::from_rgb(0xb0, 0x25, 0x2c),
                 };
             }
-            let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0xf4, 0xce, 0x7a));
+            let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0xf2, 0xc9, 0x6b));
             let black = mode == "black";
             return Self {
                 dark: true,
@@ -350,20 +350,20 @@ impl SetupPalette {
                 bg: if black {
                     Color32::BLACK
                 } else {
-                    Color32::from_rgb(0x0a, 0x10, 0x29)
+                    Color32::from_rgb(0x0b, 0x0e, 0x0d)
                 },
-                surface: Color32::from_rgb(0x12, 0x1a, 0x3a),
-                surface_elev: Color32::from_rgb(0x17, 0x20, 0x48),
-                border: Color32::from_rgb(0x31, 0x40, 0x6e),
-                border_strong: Color32::from_rgb(0x45, 0x56, 0x88),
-                text: Color32::from_rgb(0xf3, 0xf7, 0xff),
-                muted: Color32::from_rgb(0xb9, 0xc6, 0xe6),
+                surface: Color32::from_rgb(0x13, 0x18, 0x16),
+                surface_elev: Color32::from_rgb(0x17, 0x1d, 0x1b),
+                border: Color32::from_rgb(0x2f, 0x3c, 0x36),
+                border_strong: Color32::from_rgb(0x41, 0x52, 0x4a),
+                text: Color32::from_rgb(0xf8, 0xf5, 0xee),
+                muted: Color32::from_rgb(0xbc, 0xc4, 0xbe),
                 primary,
                 on_primary: contrast_ink(primary),
-                success: Color32::from_rgb(0x6c, 0xe0, 0xa6),
-                danger: Color32::from_rgb(0xff, 0x9d, 0xa3),
-                garland_gold: Color32::from_rgb(0xf4, 0xce, 0x7a),
-                garland_ice: Color32::from_rgb(0x9f, 0xe9, 0xff),
+                success: Color32::from_rgb(0x5e, 0xe0, 0x9b),
+                danger: Color32::from_rgb(0xff, 0x7a, 0x80),
+                garland_gold: Color32::from_rgb(0xf2, 0xc9, 0x6b),
+                garland_ice: Color32::from_rgb(0xe5, 0x48, 0x4d),
             };
         }
 
@@ -1115,6 +1115,9 @@ impl SetupApp {
                 ui,
                 Rect::from_center_size(icon_rect.center(), Vec2::splat(24.0)),
             );
+            if p.seasonal {
+                paint_santa_hat_mark(ui, icon_rect);
+            }
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.label(
@@ -2163,17 +2166,44 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
     painter.add(Shape::mesh(glow));
 
     let snow_color = if p.dark {
-        Color32::from_rgb(0xe8, 0xf2, 0xff)
+        Color32::from_rgb(0xf8, 0xf5, 0xee)
     } else {
-        p.garland_ice
+        p.muted
     };
     let time = ui.ctx().input(|i| i.time) as f32;
-    let count = ((rect.width() * rect.height()) / 18_000.0)
+
+    // Subtle festive pine trees at bottom corners.
+    let tree_fill = if p.dark {
+        Color32::from_rgba_unmultiplied(0x1a, 0x2f, 0x24, 150)
+    } else {
+        Color32::from_rgba_unmultiplied(0x14, 0x66, 0x42, 34)
+    };
+    for &(x_norm, tree_h, half_w) in &[(0.06_f32, 92.0_f32, 36.0_f32), (0.94, 96.0, 38.0)] {
+        let bx = rect.left() + rect.width() * x_norm;
+        let by = rect.bottom();
+        for tier in 0..3 {
+            let t = tier as f32;
+            let top = by - tree_h * (1.0 - t * 0.25);
+            let bot = by - tree_h * (0.46 - t * 0.23);
+            let hw = half_w * (0.48 + t * 0.28);
+            painter.add(Shape::convex_polygon(
+                vec![Pos2::new(bx, top), Pos2::new(bx + hw, bot), Pos2::new(bx - hw, bot)],
+                tree_fill,
+                Stroke::NONE,
+            ));
+        }
+        let star = Pos2::new(bx, by - tree_h - 2.0);
+        painter.circle_filled(star, 4.5, p.garland_gold.gamma_multiply(0.28));
+        painter.circle_filled(star, 1.9, p.garland_gold.gamma_multiply(0.85));
+    }
+
+    let count = ((rect.width() * rect.height()) / 20_000.0)
         .round()
-        .clamp(22.0, 48.0) as usize;
+        .clamp(20.0, 40.0) as usize;
     for index in 0..count {
         let base_x = seasonal_noise(index, 11);
         let base_y = seasonal_noise(index, 22);
+        let depth = seasonal_noise(index, 77);
         let speed = 0.022 + seasonal_noise(index, 33) * 0.036;
         let y_norm = (base_y + time * speed).rem_euclid(1.0);
         let sway_speed = 0.42 + seasonal_noise(index, 44) * 0.48;
@@ -2182,14 +2212,61 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
         let x =
             rect.left() + base_x * rect.width() + (time * sway_speed + sway_phase).sin() * sway_amp;
         let y = rect.top() + y_norm * rect.height();
-        let radius = 0.75 + seasonal_noise(index, 77) * 0.95;
+        let radius = 0.8 + depth * 1.1;
         let alpha = if p.dark {
-            0.22 + seasonal_noise(index, 88) * 0.36
+            0.22 + seasonal_noise(index, 88) * 0.34
         } else {
             0.16 + seasonal_noise(index, 88) * 0.22
         };
+        if depth > 0.55 {
+            painter.circle_filled(Pos2::new(x, y), radius * 2.0, snow_color.gamma_multiply(alpha * 0.28));
+        }
         painter.circle_filled(Pos2::new(x, y), radius, snow_color.gamma_multiply(alpha));
     }
+
+    // Foreground 6-point crystal snowflakes.
+    for idx in 0..10usize {
+        let base_x = seasonal_noise(idx + 100, 13);
+        let speed = 0.025 + seasonal_noise(idx + 100, 29) * 0.03;
+        let y_norm = (seasonal_noise(idx + 100, 19) + time * speed).rem_euclid(1.0);
+        let sway = (time * 0.65 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 12.0;
+        let center = Pos2::new(rect.left() + base_x * rect.width() + sway, rect.top() + y_norm * rect.height());
+        let r = 3.6 + seasonal_noise(idx + 100, 53) * 3.0;
+        let spin = time * 0.35 + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
+        let c = snow_color.gamma_multiply(if p.dark { 0.36 } else { 0.24 });
+        let st = Stroke::new(1.0, c);
+        for arm in 0..6 {
+            let a = spin + arm as f32 * (std::f32::consts::PI / 3.0);
+            let tip = Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r);
+            painter.line_segment([center, tip], st);
+            let mid = Pos2::new(center.x + a.cos() * r * 0.6, center.y + a.sin() * r * 0.6);
+            for side in [-0.58_f32, 0.58_f32] {
+                let ba = a + side;
+                painter.line_segment([mid, Pos2::new(mid.x + ba.cos() * r * 0.34, mid.y + ba.sin() * r * 0.34)], st);
+            }
+        }
+    }
+}
+
+fn paint_santa_hat_mark(ui: &Ui, mark: Rect) {
+    let painter = ui.painter();
+    let w = mark.width();
+    let base_l = Pos2::new(mark.left() - w * 0.08, mark.top() + 3.0);
+    let base_r = Pos2::new(mark.left() + w * 0.60, mark.top() - 2.0);
+    let peak = Pos2::new(mark.left() + w * 0.16, mark.top() - 13.0);
+    let tip = Pos2::new(mark.left() + w * 0.72, mark.top() - 9.5);
+    let crimson = Color32::from_rgb(0xdc, 0x35, 0x45);
+    painter.add(Shape::convex_polygon(vec![base_l, peak, base_r], crimson, Stroke::NONE));
+    painter.add(Shape::convex_polygon(
+        vec![peak, tip, Pos2::new((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52)],
+        crimson,
+        Stroke::NONE,
+    ));
+    let snow = Color32::from_rgb(0xf8, 0xf5, 0xee);
+    painter.line_segment([base_l, base_r], Stroke::new(4.2, snow));
+    painter.circle_filled(base_l, 2.1, snow);
+    painter.circle_filled(base_r, 2.1, snow);
+    painter.circle_filled(tip, 3.0, snow);
 }
 
 fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
@@ -2198,12 +2275,18 @@ fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
     }
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let time = ui.ctx().input(|i| i.time) as f32;
-    let arch_w = 96.0_f32;
+    let arch_w = 104.0_f32;
     let arch_count = ((rect.width() / arch_w).ceil() as usize).max(1);
     let step_w = rect.width() / arch_count as f32;
     let top_y = rect.top() + 1.0;
-    let sag = (rect.height() * 0.44).clamp(6.0, 10.5);
-    let wire_color = p.garland_gold.gamma_multiply(0.32);
+    let sag = (rect.height() * 0.46).clamp(6.5, 11.0);
+    let wire_color = Color32::from_rgba_unmultiplied(0x3e, 0x59, 0x4a, 165);
+    let colors = [
+        p.garland_gold,
+        p.garland_ice,
+        Color32::from_rgb(0x4a, 0xde, 0x80),
+        Color32::from_rgb(0xff, 0xf3, 0xd6),
+    ];
 
     let samples = arch_count * 12;
     let mut wire_pts = Vec::with_capacity(samples + 1);
@@ -2214,15 +2297,23 @@ fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
         let drop = (std::f32::consts::PI * f).sin() * sag;
         wire_pts.push(Pos2::new(x, top_y + drop));
     }
-    painter.add(Shape::line(wire_pts, Stroke::new(1.1, wire_color)));
+    painter.add(Shape::line(wire_pts, Stroke::new(1.3, wire_color)));
 
     for k in 0..arch_count {
-        let speed = 0.75 + seasonal_noise(k, 3) * 0.65;
-        let phase = seasonal_noise(k, 4) * std::f32::consts::TAU;
-        let pulse = 0.70 + 0.30 * ((time * speed + phase).sin() * 0.5 + 0.5);
-        let pos = Pos2::new(rect.left() + (k as f32 + 0.5) * step_w, top_y + sag + 1.0);
-        painter.circle_filled(pos, 5.2, p.garland_gold.gamma_multiply(0.16 * pulse));
-        painter.circle_filled(pos, 1.9, p.garland_gold.gamma_multiply(0.88 * pulse));
+        for (slot, frac) in [(0usize, 0.25_f32), (1, 0.50), (2, 0.75)] {
+            let seed = k * 3 + slot;
+            let speed = 0.75 + seasonal_noise(seed, 3) * 0.65;
+            let phase = seasonal_noise(seed, 4) * std::f32::consts::TAU;
+            let pulse = 0.70 + 0.30 * ((time * speed + phase).sin() * 0.5 + 0.5);
+            let pos = Pos2::new(
+                rect.left() + (k as f32 + frac) * step_w,
+                top_y + (std::f32::consts::PI * frac).sin() * sag + 1.2,
+            );
+            let bulb = colors[seed % colors.len()];
+            let r = if slot == 1 { 2.2 } else { 1.65 };
+            painter.circle_filled(pos, r * 2.9, bulb.gamma_multiply(0.19 * pulse));
+            painter.circle_filled(pos, r, bulb.gamma_multiply(0.92 * pulse));
+        }
     }
 }
 

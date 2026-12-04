@@ -5,8 +5,8 @@
     "en": "New Year"
   },
   "description": {
-    "ru": "Полуночный синий, лёд и тёплое золото",
-    "en": "Midnight blue, ice and warm gold"
+    "ru": "Хвойный графит, рубиновый, ёлочки и тёплое золото",
+    "en": "Winter pine charcoal, crimson, festive trees and warm gold"
   },
   "season": {
     "startMonth": 12,
@@ -15,44 +15,44 @@
     "endDay": 15
   },
   "dark": {
-    "background": "#0A1029",
-    "backgroundDeep": "#060A1C",
-    "surface": "#121A3A",
-    "surfaceStrong": "#1A2450",
-    "control": "#172048",
-    "soft": "#202C5C",
-    "border": "#31406E",
-    "text": "#F3F7FF",
-    "textSecondary": "#B9C6E6",
-    "accent": "#F4CE7A",
-    "accentIce": "#9FE9FF",
-    "green": "#6CE0A6",
-    "amber": "#F4CE7A",
-    "red": "#FF9DA3"
+    "background": "#0B0E0D",
+    "backgroundDeep": "#060807",
+    "surface": "#131816",
+    "surfaceStrong": "#1B221F",
+    "control": "#171D1B",
+    "soft": "#202925",
+    "border": "#2F3C36",
+    "text": "#F8F5EE",
+    "textSecondary": "#BCC4BE",
+    "accent": "#F2C96B",
+    "accentIce": "#FF7A80",
+    "green": "#5EE09B",
+    "amber": "#F2C96B",
+    "red": "#FF7A80"
   },
   "light": {
-    "background": "#EEF3FC",
-    "backgroundDeep": "#E2EAF8",
+    "background": "#F9F6F0",
+    "backgroundDeep": "#EFEAE0",
     "surface": "#FFFFFF",
-    "surfaceStrong": "#F3F7FF",
-    "control": "#E9F0FB",
-    "soft": "#DFE8F6",
-    "border": "#C6D4EA",
-    "text": "#111A30",
-    "textSecondary": "#4A5878",
-    "accent": "#7A5200",
-    "accentIce": "#0B6C84",
-    "green": "#176B47",
-    "amber": "#7A5200",
-    "red": "#B3261E"
+    "surfaceStrong": "#F5F0E6",
+    "control": "#F2ECE0",
+    "soft": "#E9E2D4",
+    "border": "#D6CCBC",
+    "text": "#1A1714",
+    "textSecondary": "#574F46",
+    "accent": "#B0252C",
+    "accentIce": "#146642",
+    "green": "#146642",
+    "amber": "#855800",
+    "red": "#B0252C"
   },
   "gradient": {
-    "dark": ["#0A1029", "#141C42", "#060A1C"],
-    "light": ["#EEF3FC", "#E6EEFB", "#DCE6F6"]
+    "dark": ["#0B0E0D", "#121A16", "#060807"],
+    "light": ["#F9F6F0", "#F4EFE5", "#EAE2D3"]
   },
   "decoration": {
-    "garland": "#F4CE7A",
-    "garlandIce": "#9FE9FF",
-    "snow": "#E8F2FF"
+    "garland": "#F2C96B",
+    "garlandIce": "#FF7A80",
+    "snow": "#F8F5EE"
   }
 }

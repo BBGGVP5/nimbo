@@ -2,17 +2,19 @@
 
 package com.danila.nimbo.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -239,15 +241,20 @@ internal fun NimboWidgetsScreen(
     }
 
     var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragStartIndex by remember { mutableIntStateOf(-1) }
+    var dragTargetIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val itemHeights = remember { mutableStateMapOf<String, Int>() }
     val latestActiveOrder = androidx.compose.runtime.rememberUpdatedState(activeOrder)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val itemSpacingPx = with(density) { 10.dp.toPx() }
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState, enabled = draggedId == null)
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp, bottom = LocalFloatingNavHeight.current + 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -389,12 +396,18 @@ internal fun NimboWidgetsScreen(
                     color = colors.textPrimary
                 )
                 presets.chunked(2).forEach { rowPresets ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         rowPresets.forEach { (title, list) ->
                             val active = activeOrder == list
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         preferencesManager.nimboHomeWidgets = list
@@ -409,7 +422,7 @@ internal fun NimboWidgetsScreen(
                                 )
                             ) {
                                 Column(
-                                    Modifier.padding(10.dp),
+                                    Modifier.fillMaxHeight().padding(10.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
@@ -476,6 +489,14 @@ internal fun NimboWidgetsScreen(
                         val enabled = pos >= 0
                         val currentSize = widgetSizes[widgetId] ?: "medium"
                         val isDragging = draggedId == widgetId
+                        val draggedH = (draggedId?.let { itemHeights[it] } ?: 160).toFloat() + itemSpacingPx
+                        val targetShiftY = when {
+                            isDragging || !enabled || draggedId == null || dragStartIndex < 0 || dragTargetIndex < 0 -> 0f
+                            pos in (dragStartIndex + 1)..dragTargetIndex -> -draggedH
+                            pos in dragTargetIndex until dragStartIndex -> draggedH
+                            else -> 0f
+                        }
+                        val animatedShiftY by animateFloatAsState(targetValue = targetShiftY, label = "widget-shift-$widgetId")
                         val shape = RoundedCornerShape(16.dp)
                         Column(
                             modifier = Modifier
@@ -486,6 +507,8 @@ internal fun NimboWidgetsScreen(
                                         translationY = dragOffsetY
                                         scaleX = 1.02f
                                         scaleY = 1.02f
+                                    } else {
+                                        translationY = animatedShiftY
                                     }
                                 }
                                 .onSizeChanged { itemHeights[widgetId] = it.height }
@@ -516,47 +539,67 @@ internal fun NimboWidgetsScreen(
                                 if (enabled) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp, 40.dp)
+                                            .size(34.dp, 44.dp)
                                             .pointerInput(widgetId) {
-                                                detectDragGestures(
+                                                detectVerticalDragGestures(
                                                     onDragStart = {
-                                                        draggedId = widgetId
-                                                        dragOffsetY = 0f
+                                                        val order = latestActiveOrder.value
+                                                        val start = order.indexOf(widgetId)
+                                                        if (start >= 0) {
+                                                            draggedId = widgetId
+                                                            dragStartIndex = start
+                                                            dragTargetIndex = start
+                                                            dragOffsetY = 0f
+                                                        }
                                                     },
                                                     onDragEnd = {
+                                                        val order = latestActiveOrder.value
+                                                        val from = dragStartIndex
+                                                        val to = dragTargetIndex
+                                                        if (from in order.indices && to in order.indices && from != to) {
+                                                            val next = order.toMutableList()
+                                                            val moved = next.removeAt(from)
+                                                            next.add(to, moved)
+                                                            preferencesManager.nimboHomeWidgets = next
+                                                        }
                                                         draggedId = null
+                                                        dragStartIndex = -1
+                                                        dragTargetIndex = -1
                                                         dragOffsetY = 0f
                                                     },
                                                     onDragCancel = {
                                                         draggedId = null
+                                                        dragStartIndex = -1
+                                                        dragTargetIndex = -1
                                                         dragOffsetY = 0f
                                                     },
-                                                    onDrag = { change, dragAmount ->
+                                                    onVerticalDrag = { change, dragAmount ->
                                                         change.consume()
-                                                        dragOffsetY += dragAmount.y
                                                         val order = latestActiveOrder.value
-                                                        val idx = order.indexOf(widgetId)
-                                                        if (idx >= 0) {
-                                                            if (dragOffsetY > 0f && idx + 1 < order.size) {
-                                                                val nextId = order[idx + 1]
-                                                                val step = ((itemHeights[nextId] ?: 160) * 0.55f)
-                                                                if (dragOffsetY > step) {
-                                                                    val next = order.toMutableList()
-                                                                    next[idx] = next[idx + 1].also { next[idx + 1] = next[idx] }
-                                                                    preferencesManager.nimboHomeWidgets = next
-                                                                    dragOffsetY -= (itemHeights[nextId] ?: 160).toFloat()
-                                                                }
-                                                            } else if (dragOffsetY < 0f && idx > 0) {
-                                                                val prevId = order[idx - 1]
-                                                                val step = ((itemHeights[prevId] ?: 160) * 0.55f)
-                                                                if (dragOffsetY < -step) {
-                                                                    val next = order.toMutableList()
-                                                                    next[idx] = next[idx - 1].also { next[idx - 1] = next[idx] }
-                                                                    preferencesManager.nimboHomeWidgets = next
-                                                                    dragOffsetY += (itemHeights[prevId] ?: 160).toFloat()
-                                                                }
+                                                        val start = dragStartIndex
+                                                        if (start !in order.indices) return@detectVerticalDragGestures
+                                                        dragOffsetY += dragAmount
+                                                        var target = start
+                                                        if (dragOffsetY > 0f) {
+                                                            var acc = 0f
+                                                            for (i in (start + 1) until order.size) {
+                                                                val h = (itemHeights[order[i]] ?: 160).toFloat() + itemSpacingPx
+                                                                if (dragOffsetY > acc + h * 0.48f) {
+                                                                    target = i
+                                                                    acc += h
+                                                                } else break
+                                                            }
+                                                        } else if (dragOffsetY < 0f) {
+                                                            var acc = 0f
+                                                            for (i in (start - 1) downTo 0) {
+                                                                val h = (itemHeights[order[i]] ?: 160).toFloat() + itemSpacingPx
+                                                                if (-dragOffsetY > acc + h * 0.48f) {
+                                                                    target = i
+                                                                    acc += h
+                                                                } else break
                                                             }
                                                         }
+                                                        dragTargetIndex = target
                                                     }
                                                 )
                                             },

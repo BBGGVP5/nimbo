@@ -213,8 +213,8 @@ internal fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Новогоднее оформление", "New Year theme"),
                         style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                    Text(t("Полуночный синий, лёд и золото — доступно до 15 января.",
-                        "Midnight blue, ice and gold — available until January 15."),
+                    Text(t("Хвойный графит, ёлочки, шапочка Санты, гирлянда и снег.",
+                        "Winter pine charcoal, festive trees, Santa hat, garland and snow."),
                         style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
             }

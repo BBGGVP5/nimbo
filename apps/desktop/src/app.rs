@@ -2884,12 +2884,10 @@ impl NimboApp {
         }
         if theme.seasonal {
             ui.ctx().request_repaint();
-            widgets::paint_snow(
-                ui,
-                rect,
-                theme.snow,
-                ui.ctx().input(|input| input.time) as f32,
-            );
+            let time = ui.ctx().input(|input| input.time) as f32;
+            let dark = theme.palette.background.r() < 128;
+            widgets::paint_pine_trees(ui, rect, dark, time);
+            widgets::paint_snow(ui, rect, theme.snow, time);
         }
         // React `.app-main`: padding 28 32 40 32 (20 on every side with the icon
         // rail); the workspace bar is 72 px with a bottom border and the page
@@ -3751,6 +3749,9 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
         Rect::from_center_size(mark.center(), Vec2::splat(26.0)),
         theme.palette.text,
     );
+    if theme.seasonal {
+        widgets::paint_santa_hat(ui, mark);
+    }
     let name = egui::text::LayoutJob::single_section(
         "nimbo".to_owned(),
         egui::TextFormat {

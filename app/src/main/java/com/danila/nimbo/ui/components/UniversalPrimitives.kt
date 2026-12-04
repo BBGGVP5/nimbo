@@ -352,10 +352,45 @@ fun NimboBrandHeader(onImport: (() -> Unit)? = LocalNimboImportAction.current) {
     val colors = LocalNebulaColors.current
     val preferences = LocalPreferencesManager.current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val seasonalHeader by preferences.seasonalThemeState
+        val newYearHeader = seasonalHeader == com.danila.nimbo.shared.ui.NimboSeasonalTheme.NEW_YEAR
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.Center) {
-            Text("nimbo", fontFamily = NimboHeadingFont, fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, color = colors.textPrimary)
+            Box {
+                Text("nimbo", fontFamily = NimboHeadingFont, fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, color = colors.textPrimary)
+                if (newYearHeader) {
+                    androidx.compose.foundation.Canvas(
+                        Modifier
+                            .size(22.dp, 18.dp)
+                            .offset(x = (-5).dp, y = (-7).dp)
+                            .rotate(-18f)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        val hat = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(w * 0.08f, h * 0.78f)
+                            quadraticTo(w * 0.36f, h * 0.04f, w * 0.86f, h * 0.32f)
+                            quadraticTo(w * 0.72f, h * 0.56f, w * 0.68f, h * 0.78f)
+                            close()
+                        }
+                        drawPath(hat, Color(0xFFDC3545))
+                        // Fluffy white brim
+                        drawRoundRect(
+                            color = Color(0xFFF8F5EE),
+                            topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.68f),
+                            size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.28f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.14f, h * 0.14f)
+                        )
+                        // White pom-pom
+                        drawCircle(
+                            color = Color(0xFFF8F5EE),
+                            radius = w * 0.13f,
+                            center = androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.34f)
+                        )
+                    }
+                }
+            }
             Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary, modifier = Modifier.align(Alignment.CenterVertically))
         }

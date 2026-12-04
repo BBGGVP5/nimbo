@@ -342,28 +342,188 @@ pub fn paint_snow(ui: &Ui, rect: Rect, color: Color32, time: f32) {
         return;
     }
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-    let count = ((rect.width() * rect.height()) / 18_000.0)
+    let count = ((rect.width() * rect.height()) / 20_000.0)
         .round()
-        .clamp(24.0, 54.0) as usize;
+        .clamp(22.0, 44.0) as usize;
     let light_snow_tint = color.r() <= 160 || color.g() <= 160;
     for index in 0..count {
         let base_x = seasonal_noise(index, 11);
         let y_norm = snow_y_norm(index, time);
+        let depth = seasonal_noise(index, 77);
         let sway_speed = 0.42 + seasonal_noise(index, 44) * 0.48;
         let sway_phase = seasonal_noise(index, 55) * std::f32::consts::TAU;
         let sway_amp = 4.0 + seasonal_noise(index, 66) * 9.0;
         let x =
             rect.left() + base_x * rect.width() + (time * sway_speed + sway_phase).sin() * sway_amp;
         let y = rect.top() + y_norm * rect.height();
-        let radius = 0.75 + seasonal_noise(index, 77) * 0.95;
+        let radius = 0.85 + depth * 1.15;
         let alpha = if light_snow_tint {
             0.16 + seasonal_noise(index, 88) * 0.22
         } else {
-            0.22 + seasonal_noise(index, 88) * 0.38
+            0.22 + seasonal_noise(index, 88) * 0.36
         };
         let pos = egui::pos2(x, y);
+        if depth > 0.55 {
+            painter.circle_filled(pos, radius * 2.1, color.gamma_multiply(alpha * 0.28));
+        }
         painter.circle_filled(pos, radius, color.gamma_multiply(alpha));
     }
+
+    // Foreground rotating 6-point crystal snowflakes.
+    let crystal_count = ((rect.width() * rect.height()) / 75_000.0)
+        .round()
+        .clamp(8.0, 14.0) as usize;
+    for idx in 0..crystal_count {
+        let base_x = seasonal_noise(idx + 100, 13);
+        let speed = 0.025 + seasonal_noise(idx + 100, 29) * 0.032;
+        let y_norm = (seasonal_noise(idx + 100, 19) + time * speed).rem_euclid(1.0);
+        let sway = (time * 0.65 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 14.0;
+        let cx = rect.left() + base_x * rect.width() + sway;
+        let cy = rect.top() + y_norm * rect.height();
+        let r = 3.8 + seasonal_noise(idx + 100, 53) * 3.4;
+        let spin = time * (0.28 + seasonal_noise(idx + 100, 59) * 0.38)
+            + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
+        let alpha = if light_snow_tint { 0.24 } else { 0.38 };
+        paint_crystal_snowflake(&painter, egui::pos2(cx, cy), r, spin, color.gamma_multiply(alpha));
+    }
+}
+
+fn paint_crystal_snowflake(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    rotation: f32,
+    color: Color32,
+) {
+    let stroke = Stroke::new((radius * 0.17).clamp(0.8, 1.4), color);
+    let barb_stroke = Stroke::new((radius * 0.13).clamp(0.7, 1.1), color);
+    for arm in 0..6 {
+        let a = rotation + arm as f32 * (std::f32::consts::PI / 3.0);
+        let dx = a.cos();
+        let dy = a.sin();
+        let tip = egui::pos2(center.x + dx * radius, center.y + dy * radius);
+        painter.line_segment([center, tip], stroke);
+        let mid = egui::pos2(center.x + dx * radius * 0.60, center.y + dy * radius * 0.60);
+        let barb = radius * 0.34;
+        for side in [-0.58_f32, 0.58_f32] {
+            let ba = a + side;
+            painter.line_segment(
+                [mid, egui::pos2(mid.x + ba.cos() * barb, mid.y + ba.sin() * barb)],
+                barb_stroke,
+            );
+        }
+    }
+}
+
+/// Layered festive winter pine trees along the bottom corners with frosted tips and tiny ornaments.
+pub fn paint_pine_trees(ui: &Ui, rect: Rect, dark: bool, time: f32) {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let back = if dark {
+        Color32::from_rgba_unmultiplied(0x15, 0x26, 0x1d, 155)
+    } else {
+        Color32::from_rgba_unmultiplied(0x1e, 0x4c, 0x35, 34)
+    };
+    let front = if dark {
+        Color32::from_rgba_unmultiplied(0x1d, 0x33, 0x28, 180)
+    } else {
+        Color32::from_rgba_unmultiplied(0x17, 0x43, 0x2d, 48)
+    };
+    let cap = if dark {
+        Color32::from_rgba_unmultiplied(0xf8, 0xf5, 0xee, 42)
+    } else {
+        Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 115)
+    };
+    let ornaments = [
+        Color32::from_rgb(0xf2, 0xc9, 0x6b),
+        Color32::from_rgb(0xe5, 0x48, 0x4d),
+        Color32::from_rgb(0x4a, 0xde, 0x80),
+    ];
+    let trees: [(f32, f32, f32); 4] = [
+        (0.05, 112.0, 44.0),
+        (0.12, 76.0, 31.0),
+        (0.89, 82.0, 33.0),
+        (0.95, 118.0, 46.0),
+    ];
+    for (idx, (x_norm, tree_h, half_w)) in trees.iter().enumerate() {
+        let bx = rect.left() + rect.width() * *x_norm;
+        let by = rect.bottom();
+        let fill = if idx == 0 || idx == 3 { front } else { back };
+        for tier in 0..3 {
+            let t = tier as f32;
+            let top = by - tree_h * (1.0 - t * 0.25);
+            let bot = by - tree_h * (0.46 - t * 0.23);
+            let hw = half_w * (0.48 + t * 0.28);
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    egui::pos2(bx, top),
+                    egui::pos2(bx + hw, bot),
+                    egui::pos2(bx - hw, bot),
+                ],
+                fill,
+                Stroke::NONE,
+            ));
+            if tier == 0 {
+                let cap_bot = top + (bot - top) * 0.36;
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        egui::pos2(bx, top),
+                        egui::pos2(bx + hw * 0.42, cap_bot),
+                        egui::pos2(bx - hw * 0.42, cap_bot),
+                    ],
+                    cap,
+                    Stroke::NONE,
+                ));
+            }
+        }
+        if idx == 0 || idx == 3 {
+            let star = egui::pos2(bx, by - tree_h - 2.0);
+            painter.circle_filled(star, 5.5, Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.28));
+            painter.circle_filled(star, 2.2, Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.88));
+            let pulse = 0.62 + 0.38 * ((time * 1.1 + idx as f32 * 1.5).sin() * 0.5 + 0.5);
+            painter.circle_filled(
+                egui::pos2(bx - half_w * 0.26, by - tree_h * 0.42),
+                2.1,
+                ornaments[idx % ornaments.len()].gamma_multiply(0.70 * pulse),
+            );
+            painter.circle_filled(
+                egui::pos2(bx + half_w * 0.30, by - tree_h * 0.22),
+                2.1,
+                ornaments[(idx + 1) % ornaments.len()].gamma_multiply(0.65 * (1.2 - pulse * 0.4)),
+            );
+        }
+    }
+}
+
+/// Cute tilted Santa hat perched on top of a brand emblem rect.
+pub fn paint_santa_hat(ui: &Ui, mark: Rect) {
+    let painter = ui.painter();
+    let w = mark.width();
+    let base_l = egui::pos2(mark.left() - w * 0.10, mark.top() + 3.0);
+    let base_r = egui::pos2(mark.left() + w * 0.62, mark.top() - 2.0);
+    let peak = egui::pos2(mark.left() + w * 0.16, mark.top() - 13.5);
+    let tip = egui::pos2(mark.left() + w * 0.72, mark.top() - 10.0);
+    // Crimson cap (two convex triangles to form a gentle curved droop)
+    let crimson = Color32::from_rgb(0xdc, 0x35, 0x45);
+    painter.add(egui::Shape::convex_polygon(
+        vec![base_l, peak, base_r],
+        crimson,
+        Stroke::NONE,
+    ));
+    painter.add(egui::Shape::convex_polygon(
+        vec![peak, tip, egui::pos2((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52)],
+        crimson,
+        Stroke::NONE,
+    ));
+    // Fluffy white brim
+    let snow = Color32::from_rgb(0xf8, 0xf5, 0xee);
+    painter.line_segment([base_l, base_r], Stroke::new(4.2, snow));
+    painter.circle_filled(base_l, 2.2, snow);
+    painter.circle_filled(base_r, 2.2, snow);
+    // White pom-pom
+    painter.circle_filled(tip, 3.0, snow);
 }
 
 fn paint_garland_bulb(
@@ -377,23 +537,28 @@ fn paint_garland_bulb(
     let speed = 0.75 + seasonal_noise(seed, 3) * 0.65;
     let phase = seasonal_noise(seed, 4) * std::f32::consts::TAU;
     let pulse = 0.70 + 0.30 * ((time * speed + phase).sin() * 0.5 + 0.5);
-    painter.circle_filled(pos, radius * 2.8, color.gamma_multiply(0.16 * pulse));
-    painter.circle_filled(pos, radius, color.gamma_multiply(0.88 * pulse));
+    painter.circle_filled(pos, radius * 2.9, color.gamma_multiply(0.19 * pulse));
+    painter.circle_filled(pos, radius, color.gamma_multiply(0.92 * pulse));
 }
 
-/// Delicate draped gold wire with warm glowing bulbs at the bottom of each arch,
-/// matching the classic Nimbo New Year header aesthetic.
-pub fn paint_garland(ui: &Ui, rect: Rect, gold: Color32, _ice: Color32, time: f32) {
+/// Delicate draped pine-cord garland with warm festive bulbs (gold, crimson, emerald, ivory).
+pub fn paint_garland(ui: &Ui, rect: Rect, gold: Color32, crimson: Color32, time: f32) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-    let arch_w = 96.0_f32;
+    let arch_w = 104.0_f32;
     let arch_count = ((rect.width() / arch_w).ceil() as usize).max(1);
     let step_w = rect.width() / arch_count as f32;
     let top_y = rect.top() + 1.0;
-    let sag = (rect.height() * 0.44).clamp(6.0, 10.5);
-    let wire_color = gold.gamma_multiply(0.32);
+    let sag = (rect.height() * 0.46).clamp(6.5, 11.0);
+    let wire_color = Color32::from_rgba_unmultiplied(0x3e, 0x59, 0x4a, 165);
+    let palette = [
+        gold,
+        crimson,
+        Color32::from_rgb(0x4a, 0xde, 0x80),
+        Color32::from_rgb(0xff, 0xf3, 0xd6),
+    ];
 
     let samples = arch_count * 12;
     let mut wire_pts = Vec::with_capacity(samples + 1);
@@ -404,12 +569,16 @@ pub fn paint_garland(ui: &Ui, rect: Rect, gold: Color32, _ice: Color32, time: f3
         let drop = (std::f32::consts::PI * f).sin() * sag;
         wire_pts.push(egui::pos2(x, top_y + drop));
     }
-    painter.add(egui::Shape::line(wire_pts, Stroke::new(1.1, wire_color)));
+    painter.add(egui::Shape::line(wire_pts, Stroke::new(1.3, wire_color)));
 
     for k in 0..arch_count {
-        let bx = rect.left() + (k as f32 + 0.5) * step_w;
-        let by = top_y + sag + 1.0;
-        paint_garland_bulb(&painter, egui::pos2(bx, by), gold, 1.9, k, time);
+        for (slot, frac) in [(0usize, 0.25_f32), (1, 0.50), (2, 0.75)] {
+            let bx = rect.left() + (k as f32 + frac) * step_w;
+            let by = top_y + (std::f32::consts::PI * frac).sin() * sag + 1.2;
+            let seed = k * 3 + slot;
+            let r = if slot == 1 { 2.2 } else { 1.65 };
+            paint_garland_bulb(&painter, egui::pos2(bx, by), palette[seed % palette.len()], r, seed, time);
+        }
     }
 }
 

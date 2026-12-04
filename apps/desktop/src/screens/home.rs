@@ -4124,8 +4124,8 @@ fn hint_banner(app: &mut AppView, actions: &mut Vec<Action>, ui: &mut Ui) {
                 );
                 ui.label(
                     egui::RichText::new(app.lang.tr(
-                        "До 15 января можно включить снег, гирлянды и зимнюю палитру.",
-                        "Until January 15 you can turn on snow, garlands and a winter palette.",
+                        "До 15 января можно включить ёлочки, шапочку Санты, гирлянду и снежинки.",
+                        "Until January 15 you can turn on festive trees, Santa hat, garland and snowflakes.",
                     ))
                     .size(12.0)
                     .color(theme.palette.text_secondary),
