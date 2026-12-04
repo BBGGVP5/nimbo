@@ -1,4 +1,4 @@
-//! Pure-Rust installer and uninstaller GUI (`eframe`/`egui`), matching Nimbo's Signal design.
+//! Pure-Rust installer and uninstaller GUI (`eframe`/`egui`), matching Nimbo's design.
 
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
@@ -135,17 +135,17 @@ pub fn run(uninstall_mode: bool, _single_instance: crate::SingleInstanceGuard) -
     let title = if uninstall_mode {
         "Nimbo — Удаление"
     } else {
-        "Nimbo Setup"
+        "Nimbo — Установка"
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(title)
-            .with_inner_size([1080.0, 680.0])
-            .with_min_inner_size([360.0, 520.0])
+            .with_inner_size([640.0, 584.0])
+            .with_min_inner_size([360.0, 500.0])
             .with_decorations(true)
             .with_icon(Arc::new(decode_app_icon())),
         centered: true,
-        persist_window: true,
+        persist_window: false,
         ..Default::default()
     };
 
@@ -330,7 +330,7 @@ impl SetupPalette {
                     bg: Color32::from_rgb(0xf9, 0xf6, 0xf0),
                     surface: Color32::WHITE,
                     surface_elev: Color32::from_rgb(0xf2, 0xec, 0xe0),
-                    border: Color32::from_rgb(0xd6, 0xcc, 0xbc),
+                    border: Color32::from_rgb(0xdc, 0xd2, 0xc3),
                     border_strong: Color32::from_rgb(0xb8, 0xab, 0x98),
                     text: Color32::from_rgb(0x1a, 0x17, 0x14),
                     muted: Color32::from_rgb(0x57, 0x4f, 0x46),
@@ -352,74 +352,82 @@ impl SetupPalette {
                 } else {
                     Color32::from_rgb(0x0b, 0x0e, 0x0d)
                 },
-                surface: Color32::from_rgb(0x13, 0x18, 0x16),
-                surface_elev: Color32::from_rgb(0x17, 0x1d, 0x1b),
-                border: Color32::from_rgb(0x2f, 0x3c, 0x36),
-                border_strong: Color32::from_rgb(0x41, 0x52, 0x4a),
+                surface: if black {
+                    Color32::from_rgb(0x0e, 0x12, 0x10)
+                } else {
+                    Color32::from_rgb(0x13, 0x18, 0x16)
+                },
+                surface_elev: if black {
+                    Color32::from_rgb(0x15, 0x1b, 0x18)
+                } else {
+                    Color32::from_rgb(0x1a, 0x21, 0x1e)
+                },
+                border: Color32::from_rgb(0x28, 0x34, 0x2f),
+                border_strong: Color32::from_rgb(0x3c, 0x4d, 0x45),
                 text: Color32::from_rgb(0xf8, 0xf5, 0xee),
-                muted: Color32::from_rgb(0xbc, 0xc4, 0xbe),
+                muted: Color32::from_rgb(0xa8, 0xb3, 0xac),
                 primary,
                 on_primary: contrast_ink(primary),
                 success: Color32::from_rgb(0x5e, 0xe0, 0x9b),
-                danger: Color32::from_rgb(0xff, 0x7a, 0x80),
+                danger: Color32::from_rgb(0xff, 0x73, 0x78),
                 garland_gold: Color32::from_rgb(0xf2, 0xc9, 0x6b),
                 garland_ice: Color32::from_rgb(0xe5, 0x48, 0x4d),
             };
         }
 
         if mode == "light" {
-            let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0x20, 0x20, 0x20));
+            let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0x18, 0x18, 0x18));
             return Self {
                 dark: false,
                 seasonal: false,
-                bg: Color32::from_rgb(0xf5, 0xf4, 0xf1),
+                bg: Color32::from_rgb(0xf6, 0xf5, 0xf2),
                 surface: Color32::WHITE,
-                surface_elev: Color32::from_rgb(0xef, 0xef, 0xec),
-                border: Color32::from_rgb(0xde, 0xde, 0xdb),
-                border_strong: Color32::from_rgb(0xb9, 0xb9, 0xb5),
-                text: Color32::from_rgb(0x20, 0x20, 0x20),
-                muted: Color32::from_rgb(0x67, 0x67, 0x67),
+                surface_elev: Color32::from_rgb(0xf0, 0xef, 0xeb),
+                border: Color32::from_rgb(0xe0, 0xdf, 0xdb),
+                border_strong: Color32::from_rgb(0xc2, 0xc1, 0xbc),
+                text: Color32::from_rgb(0x18, 0x18, 0x18),
+                muted: Color32::from_rgb(0x64, 0x64, 0x64),
                 primary,
                 on_primary: contrast_ink(primary),
                 success: Color32::from_rgb(0x17, 0x6b, 0x47),
-                danger: Color32::from_rgb(0xb3, 0x26, 0x1e),
+                danger: Color32::from_rgb(0xc0, 0x28, 0x24),
                 garland_gold: Color32::TRANSPARENT,
                 garland_ice: Color32::TRANSPARENT,
             };
         }
 
         let black = mode == "black";
-        let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0xe8, 0xe8, 0xe8));
+        let primary = custom_accent.unwrap_or_else(|| Color32::from_rgb(0xef, 0xef, 0xef));
         Self {
             dark: true,
             seasonal: false,
             bg: if black {
-                Color32::from_rgb(0x04, 0x05, 0x0a)
+                Color32::from_rgb(0x05, 0x05, 0x07)
             } else {
-                Color32::from_rgb(0x12, 0x12, 0x12)
+                Color32::from_rgb(0x10, 0x10, 0x11)
             },
             surface: if black {
-                Color32::from_rgb(0x0a, 0x0b, 0x12)
+                Color32::from_rgb(0x0c, 0x0d, 0x10)
             } else {
-                Color32::from_rgb(0x1c, 0x1c, 0x1c)
+                Color32::from_rgb(0x18, 0x18, 0x1a)
             },
             surface_elev: if black {
-                Color32::from_rgb(0x10, 0x12, 0x1b)
+                Color32::from_rgb(0x14, 0x15, 0x1a)
             } else {
-                Color32::from_rgb(0x26, 0x26, 0x26)
+                Color32::from_rgb(0x22, 0x22, 0x25)
             },
             border: if black {
-                Color32::from_rgb(0x22, 0x24, 0x2e)
+                Color32::from_rgb(0x22, 0x24, 0x2c)
             } else {
-                Color32::from_rgb(0x30, 0x30, 0x30)
+                Color32::from_rgb(0x2c, 0x2c, 0x30)
             },
-            border_strong: Color32::from_rgb(0x45, 0x45, 0x45),
-            text: Color32::from_rgb(0xf1, 0xf1, 0xf1),
-            muted: Color32::from_rgb(0xa0, 0xa0, 0xa0),
+            border_strong: Color32::from_rgb(0x42, 0x42, 0x48),
+            text: Color32::from_rgb(0xf4, 0xf4, 0xf5),
+            muted: Color32::from_rgb(0x9a, 0x9a, 0xa2),
             primary,
             on_primary: contrast_ink(primary),
             success: Color32::from_rgb(0x5d, 0xd9, 0xa1),
-            danger: Color32::from_rgb(0xff, 0x7a, 0x7a),
+            danger: Color32::from_rgb(0xff, 0x73, 0x78),
             garland_gold: Color32::TRANSPARENT,
             garland_ice: Color32::TRANSPARENT,
         }
@@ -448,10 +456,14 @@ fn contrast_ink(bg: Color32) -> Color32 {
     };
     let lum = 0.2126 * channel(bg.r()) + 0.7152 * channel(bg.g()) + 0.0722 * channel(bg.b());
     if lum > 0.179 {
-        Color32::from_rgb(0x14, 0x14, 0x14)
+        Color32::from_rgb(0x12, 0x12, 0x12)
     } else {
         Color32::WHITE
     }
+}
+
+fn with_alpha(c: Color32, a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)
 }
 
 pub(crate) fn install_steps(platform: &str) -> Vec<Step> {
@@ -980,6 +992,12 @@ impl SetupApp {
         (0, &self.steps[0])
     }
 
+    fn has_progress_activity(&self) -> bool {
+        self.phase == Phase::Busy
+            || (self.phase == Phase::Failed
+                && self.steps.iter().any(|s| s.state != StepState::Queued))
+    }
+
     pub fn show(&mut self, ui: &mut Ui) {
         self.poll_workers();
         let system_dark = matches!(ui.ctx().theme(), egui::Theme::Dark);
@@ -989,6 +1007,7 @@ impl SetupApp {
         visuals.override_text_color = Some(p.text);
         visuals.selection.bg_fill = p.primary;
         visuals.selection.stroke = Stroke::new(1.0, p.on_primary);
+
         let full = ui.max_rect();
         if p.seasonal {
             paint_seasonal_backdrop(ui, full, &p);
@@ -996,400 +1015,757 @@ impl SetupApp {
                 ui.ctx().request_repaint_after(Duration::from_millis(16));
             }
         } else {
-            ui.painter().rect_filled(full, CornerRadius::ZERO, p.bg);
+            paint_clean_backdrop(ui, full, &p, self.uninstall_mode);
         }
 
-        let stacked = full.width() < 760.0;
-        if stacked {
-            egui::ScrollArea::vertical()
-                .id_salt("setup-narrow")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    ui.set_width(full.width());
-                    self.render_rail_narrow(ui, &p);
-                    self.render_panel(ui, &p, true);
-                });
+        let wide_canvas = full.width() > 700.0;
+        let narrow = full.width() < 440.0;
+        let top_pad = if p.seasonal { 32.0 } else { 22.0 };
+        let bottom_pad = 20.0;
+        let side_pad = if narrow { 16.0 } else { 28.0 };
+        let stage_w = (full.width() - side_pad * 2.0).clamp(280.0, 584.0);
+        let stage_left = full.center().x - stage_w * 0.5;
+
+        // On oversized windows (e.g. maximized / 1080x680), frame the centered stage in a subtle
+        // frosted container so content never floats awkwardly in empty space.
+        let stage_rect = if wide_canvas {
+            let max_h = (full.height() - top_pad - bottom_pad).clamp(460.0, 584.0);
+            let top = (full.center().y - max_h * 0.5).max(full.top() + top_pad);
+            let card_rect = Rect::from_min_size(
+                Pos2::new(stage_left - 24.0, top),
+                Vec2::new(stage_w + 48.0, max_h),
+            );
+            let card_fill = if p.dark {
+                with_alpha(p.bg, 228)
+            } else {
+                with_alpha(p.surface, 238)
+            };
+            ui.painter().rect(
+                card_rect,
+                CornerRadius::same(22),
+                card_fill,
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+            Rect::from_min_max(
+                Pos2::new(card_rect.left() + 24.0, card_rect.top() + 22.0),
+                Pos2::new(card_rect.right() - 24.0, card_rect.bottom() - 20.0),
+            )
         } else {
-            let rail_rect = Rect::from_min_size(full.min, Vec2::new(260.0, full.height()));
-            let panel_rect = Rect::from_min_max(
-                Pos2::new(rail_rect.right(), full.top()),
-                full.right_bottom(),
-            );
-            let mut rail_ui = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(rail_rect)
-                    .layout(Layout::top_down(Align::Min)),
-            );
-            self.render_rail_wide(&mut rail_ui, &p, rail_rect);
+            Rect::from_min_max(
+                Pos2::new(stage_left, full.top() + top_pad),
+                Pos2::new(stage_left + stage_w, full.bottom() - bottom_pad),
+            )
+        };
 
-            let mut panel_ui = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(panel_rect)
-                    .layout(Layout::top_down(Align::Min)),
-            );
-            self.render_panel(&mut panel_ui, &p, false);
-        }
+        let mut stage_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(stage_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        stage_ui.set_width(stage_rect.width());
+        stage_ui.spacing_mut().item_spacing = Vec2::new(10.0, 12.0);
+
+        self.render_top_bar(&mut stage_ui, &p, narrow);
+        stage_ui.add_space(4.0);
+
+        // Reserve space for pinned footer if current screen uses one, and scroll body only when needed.
+        let footer_h = self.footer_height();
+        let body_h = (stage_ui.available_height() - footer_h).max(120.0);
+        let body_rect = Rect::from_min_size(
+            stage_ui.cursor().min,
+            Vec2::new(stage_rect.width(), body_h),
+        );
+
+        let mut body_ui = stage_ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(body_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        egui::ScrollArea::vertical()
+            .id_salt("setup-stage-body")
+            .auto_shrink([false, false])
+            .show(&mut body_ui, |ui| {
+                ui.set_width(body_rect.width());
+                ui.spacing_mut().item_spacing = Vec2::new(10.0, 12.0);
+
+                if self.permission_recovery {
+                    self.render_permission_recovery_body(ui, &p);
+                } else if self.phase == Phase::Done {
+                    self.render_done_body(ui, &p, body_rect.height());
+                } else if self.has_progress_activity() {
+                    self.render_progress_body(ui, &p);
+                } else if self.uninstall_mode {
+                    self.render_uninstall_body(ui, &p);
+                } else {
+                    self.render_install_body(ui, &p);
+                }
+            });
+
+        // Position footer at the bottom of the stage cleanly.
+        let footer_rect = Rect::from_min_max(
+            Pos2::new(stage_rect.left(), stage_rect.bottom() - footer_h),
+            stage_rect.right_bottom(),
+        );
+        let mut footer_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(footer_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        footer_ui.set_width(footer_rect.width());
+        self.render_footer(&mut footer_ui, &p, narrow);
 
         if p.seasonal {
             let strip = Rect::from_min_max(
                 full.min,
-                Pos2::new(full.right(), full.top() + 24.0),
+                Pos2::new(full.right(), full.top() + 18.0),
             );
             paint_seasonal_top(ui, strip, &p);
         }
 
         if self.phase == Phase::Busy || self.repairing {
             self.wake();
-            ui.ctx().request_repaint_after(Duration::from_millis(50));
+            ui.ctx().request_repaint_after(Duration::from_millis(33));
         }
     }
 
-    fn render_rail_wide(&self, ui: &mut Ui, p: &SetupPalette, rect: Rect) {
-        ui.painter().rect_filled(
-            rect,
-            CornerRadius::ZERO,
-            if p.seasonal && p.dark {
-                p.surface.gamma_multiply(0.82)
+    fn footer_height(&self) -> f32 {
+        56.0
+    }
+
+    fn render_top_bar(&self, ui: &mut Ui, p: &SetupPalette, narrow: bool) {
+        let existing = self
+            .install_probe
+            .as_ref()
+            .is_some_and(|pr| pr.existing_install);
+        let (mode_label, mode_tint) = if self.uninstall_mode {
+            ("Удаление", p.danger)
+        } else if existing {
+            ("Обновление", p.primary)
+        } else {
+            ("Установка", p.primary)
+        };
+
+        let (version, arch) = if self.uninstall_mode {
+            let pr = self.uninstall_probe.as_ref();
+            (
+                pr.map(|x| format!("v{}", x.product_version))
+                    .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION"))),
+                pr.map(|x| x.product_arch.as_str()).unwrap_or("Windows"),
+            )
+        } else {
+            let pr = self.install_probe.as_ref();
+            (
+                pr.map(|x| format!("v{}", x.product_version))
+                    .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION"))),
+                pr.map(|x| x.product_arch.as_str())
+                    .unwrap_or(if cfg!(target_os = "linux") {
+                        "Linux"
+                    } else {
+                        "Windows"
+                    }),
+            )
+        };
+
+        let bar_h = 38.0;
+        let (bar_rect, _) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), bar_h), Sense::hover());
+
+        // Left: Brand icon + wordmark + mode badge.
+        let icon_rect = Rect::from_min_size(
+            Pos2::new(bar_rect.left(), bar_rect.center().y - 18.0),
+            Vec2::splat(36.0),
+        );
+        ui.painter().rect(
+            icon_rect,
+            CornerRadius::same(10),
+            p.surface_elev,
+            Stroke::new(1.0, p.border_strong),
+            StrokeKind::Inside,
+        );
+        static CLOUD_WHITE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        let svg_bytes = CLOUD_WHITE
+            .get_or_init(|| CLOUD_SVG_RAW.replace("currentColor", "#ffffff").into_bytes())
+            .as_slice();
+        let image = egui::Image::from_bytes("bytes://nimbo-cloud-white.svg", svg_bytes)
+            .tint(p.text);
+        image.paint_at(
+            ui,
+            Rect::from_center_size(icon_rect.center(), Vec2::splat(21.0)),
+        );
+        if p.seasonal {
+            paint_santa_hat_mark(ui, icon_rect);
+        }
+
+        let word_galley =
+            ui.painter()
+                .layout_no_wrap("nimbo".to_owned(), display(20.0, 700), p.text);
+        let word_x = icon_rect.right() + 12.0;
+        let word_y = bar_rect.center().y - word_galley.size().y * 0.5 - 1.0;
+        ui.painter()
+            .galley(Pos2::new(word_x, word_y), word_galley.clone(), p.text);
+
+        // Mode pill next to wordmark.
+        let badge_galley =
+            ui.painter()
+                .layout_no_wrap(mode_label.to_owned(), sans(11.0, 600), mode_tint);
+        let badge_w = badge_galley.size().x + 16.0;
+        let badge_h = 22.0;
+        let badge_x = word_x + word_galley.size().x + 10.0;
+        let badge_rect = Rect::from_min_size(
+            Pos2::new(badge_x, bar_rect.center().y - badge_h * 0.5),
+            Vec2::new(badge_w, badge_h),
+        );
+        ui.painter().rect(
+            badge_rect,
+            CornerRadius::same(11),
+            with_alpha(mode_tint, 24),
+            Stroke::new(1.0, with_alpha(mode_tint, 75)),
+            StrokeKind::Inside,
+        );
+        ui.painter().galley(
+            badge_rect.center() - badge_galley.size() * 0.5,
+            badge_galley,
+            mode_tint,
+        );
+
+        // Right: Version · Arch pill (when space permits).
+        if !narrow {
+            let meta = format!("{version}  ·  {arch}");
+            let meta_galley = ui
+                .painter()
+                .layout_no_wrap(meta, sans(11.5, 500), p.muted);
+            let pill_w = meta_galley.size().x + 20.0;
+            let pill_h = 26.0;
+            if bar_rect.right() - pill_w > badge_rect.right() + 12.0 {
+                let pill_rect = Rect::from_min_size(
+                    Pos2::new(bar_rect.right() - pill_w, bar_rect.center().y - pill_h * 0.5),
+                    Vec2::new(pill_w, pill_h),
+                );
+                ui.painter().rect(
+                    pill_rect,
+                    CornerRadius::same(13),
+                    p.surface,
+                    Stroke::new(1.0, p.border),
+                    StrokeKind::Inside,
+                );
+                ui.painter().galley(
+                    pill_rect.center() - meta_galley.size() * 0.5,
+                    meta_galley,
+                    p.muted,
+                );
+            }
+        }
+    }
+
+    fn render_install_body(&mut self, ui: &mut Ui, p: &SetupPalette) {
+        let probe = self.install_probe.as_ref();
+        let existing = probe.is_some_and(|pr| pr.existing_install);
+        let is_linux = probe.is_some_and(|pr| pr.platform == "linux");
+
+        // Hero heading
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(if existing {
+                "Обновить Nimbo"
             } else {
-                p.surface
-            },
+                "Установить Nimbo"
+            })
+            .font(display(25.0, 700))
+            .color(p.text),
         );
-        ui.painter().rect_filled(
-            Rect::from_min_max(
-                Pos2::new(rect.right() - 1.0, rect.top()),
-                rect.right_bottom(),
-            ),
-            CornerRadius::ZERO,
-            p.border,
+        let subtitle = if existing {
+            "Подписки, серверы и настройки сохранятся — обновим клиент до новой версии."
+        } else if is_linux {
+            "Установим нативный клиент, desktop entry и обработчик ссылок nimbo://."
+        } else {
+            "Установим нативный клиент, сетевой хелпер TUN и ярлыки запуска."
+        };
+        ui.add(
+            egui::Label::new(RichText::new(subtitle).font(sans(13.0, 400)).color(p.muted)).wrap(),
         );
-        let compact_h = rect.height() < 560.0;
-        let pad_x = if compact_h { 20.0 } else { 24.0 };
-        let pad_y = if compact_h { 20.0 } else { 32.0 };
-        let inner = Rect::from_min_max(
-            Pos2::new(rect.left() + pad_x, rect.top() + pad_y),
-            Pos2::new(rect.right() - pad_x - 1.0, rect.bottom() - pad_y),
-        );
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(inner)
-                .layout(Layout::top_down(Align::Min)),
-        );
-        self.render_brand(&mut child, p);
-        child.add_space(if compact_h { 14.0 } else { 28.0 });
-        self.render_rail_progress(&mut child, p, false, compact_h);
-    }
+        ui.add_space(4.0);
 
-    fn render_rail_narrow(&self, ui: &mut Ui, p: &SetupPalette) {
-        let w = ui.available_width();
-        egui::Frame::new()
-            .fill(p.surface)
-            .inner_margin(Margin::symmetric(16, 16))
-            .show(ui, |ui| {
-                ui.set_width((w - 32.0).max(200.0));
-                self.render_brand(ui, p);
-                ui.add_space(12.0);
-                self.render_rail_progress(ui, p, true, true);
+        // Card 1: Install directory + helper status
+        let (helper_label, helper_color) = if is_linux {
+            ("Интеграция Linux", p.primary)
+        } else if probe.is_some_and(|pr| pr.helper_running) {
+            ("Хелпер запущен", p.success)
+        } else if probe.is_some_and(|pr| pr.helper_installed) {
+            ("Хелпер установлен", p.success)
+        } else {
+            ("Хелпер установится", p.primary)
+        };
+
+        let busy = self.phase == Phase::Busy;
+        surface_card(ui, p, Margin::symmetric(16, 14), |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("ПАПКА УСТАНОВКИ")
+                        .font(sans(10.5, 600))
+                        .color(p.muted),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    paint_status_pill(ui, p, helper_label, helper_color);
+                });
             });
-        let (sep, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
-        ui.painter().rect_filled(sep, CornerRadius::ZERO, p.border);
-    }
+            ui.add_space(10.0);
 
-    fn render_brand(&self, ui: &mut Ui, p: &SetupPalette) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::hover());
+            // Crisp single-line path bar with mathematically centered input and button.
+            let bar_w = ui.available_width();
+            let bar_h = 42.0;
+            let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(bar_w, bar_h), Sense::hover());
             ui.painter().rect(
-                icon_rect,
+                bar_rect,
                 CornerRadius::same(11),
                 p.surface_elev,
-                Stroke::new(1.0, p.border_strong),
+                Stroke::new(1.0, p.border),
                 StrokeKind::Inside,
             );
-            static CLOUD_WHITE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-            let svg_bytes = CLOUD_WHITE
-                .get_or_init(|| CLOUD_SVG_RAW.replace("currentColor", "#ffffff").into_bytes())
-                .as_slice();
-            let image = egui::Image::from_bytes("bytes://nimbo-cloud-white.svg", svg_bytes)
-                .tint(p.text);
-            image.paint_at(
+
+            // Folder vector icon on left
+            let icon_center = Pos2::new(bar_rect.left() + 20.0, bar_rect.center().y);
+            paint_folder_icon(ui.painter(), icon_center, p.muted);
+
+            // Inline pick button on right (strictly centered vertically: 5px inset top/bottom/right)
+            let btn_w = 88.0;
+            let btn_h = 32.0;
+            let btn_rect = Rect::from_min_size(
+                Pos2::new(bar_rect.right() - btn_w - 5.0, bar_rect.center().y - btn_h * 0.5),
+                Vec2::new(btn_w, btn_h),
+            );
+            if inline_action_button(ui, p, btn_rect, "Изменить", !busy).clicked() {
+                self.begin_folder_pick();
+            }
+
+            // Vertically centered TextEdit between icon and button
+            let text_left = bar_rect.left() + 36.0;
+            let text_right = (btn_rect.left() - 10.0).max(text_left + 40.0);
+            let edit_h = 20.0;
+            let edit_rect = Rect::from_min_max(
+                Pos2::new(text_left, bar_rect.center().y - edit_h * 0.5),
+                Pos2::new(text_right, bar_rect.center().y + edit_h * 0.5),
+            );
+            let mut edit_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(edit_rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            edit_ui.add_enabled_ui(!busy, |ui| {
+                ui.add_sized(
+                    edit_rect.size(),
+                    egui::TextEdit::singleline(&mut self.install_dir)
+                        .frame(egui::Frame::NONE)
+                        .margin(Margin::ZERO)
+                        .font(sans(13.0, 400))
+                        .text_color(p.text),
+                );
+            });
+        });
+
+        // Card 2: Unified Options List
+        let menu_label = if is_linux {
+            "Ярлык в меню приложений"
+        } else {
+            "Ярлык в меню «Пуск»"
+        };
+        surface_card(ui, p, Margin::symmetric(0, 4), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            option_switch_row(
                 ui,
-                Rect::from_center_size(icon_rect.center(), Vec2::splat(24.0)),
+                p,
+                "opt_start_menu",
+                OptionIcon::Menu,
+                menu_label,
+                None,
+                &mut self.start_menu_shortcut,
+                !busy,
+                false,
             );
-            if p.seasonal {
-                paint_santa_hat_mark(ui, icon_rect);
-            }
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label(
-                    RichText::new("Nimbo")
-                        .font(display(24.0, 700))
-                        .color(p.text),
-                );
-                let caption = if self.uninstall_mode {
-                    "Удаление"
-                } else {
-                    "Установщик"
-                };
-                ui.label(RichText::new(caption).font(sans(12.0, 500)).color(p.muted));
-            });
-        });
-    }
-
-    fn render_rail_progress(&self, ui: &mut Ui, p: &SetupPalette, narrow: bool, compact: bool) {
-        let phase_label = if self.uninstall_mode {
-            match self.phase {
-                Phase::Busy => "Удаление Nimbo",
-                Phase::Done => "Готово",
-                Phase::Failed => "Нужно внимание",
-                Phase::Idle => "Готов к удалению",
-            }
-        } else {
-            match self.phase {
-                Phase::Busy => "Установка Nimbo",
-                Phase::Done => "Готово",
-                Phase::Failed => "Нужно внимание",
-                Phase::Idle => "Готов к запуску",
-            }
-        };
-        let running_label = if self.uninstall_mode {
-            "Удаление"
-        } else {
-            "Установка"
-        };
-        let done_count = self
-            .steps
-            .iter()
-            .filter(|s| s.state == StepState::Done)
-            .count();
-
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(phase_label)
-                    .font(sans(12.0, 500))
-                    .color(p.muted),
+            card_hairline(ui, p);
+            option_switch_row(
+                ui,
+                p,
+                "opt_desktop",
+                OptionIcon::Desktop,
+                "Ярлык на рабочем столе",
+                None,
+                &mut self.desktop_shortcut,
+                !busy,
+                false,
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(
-                    RichText::new(format!("{}%", self.progress))
-                        .font(sans(12.0, 600))
-                        .color(p.text),
-                );
-            });
-        });
-        ui.add_space(10.0);
-        paint_progress_track(ui, p, self.progress as f32 / 100.0);
-        ui.add_space(8.0);
-        ui.label(
-            RichText::new(format!("{done_count} / {}", self.steps.len()))
-                .font(sans(11.0, 400))
-                .color(p.muted),
-        );
-        ui.add_space(if compact { 12.0 } else { 20.0 });
-
-        if narrow {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::splat(8.0);
-                for (idx, step) in self.steps.iter().enumerate() {
-                    paint_step_badge(ui, p, idx, step.state);
-                }
-            });
-        } else {
-            let gap = if compact { 10.0 } else { 14.0 };
-            for (idx, step) in self.steps.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    paint_step_badge(ui, p, idx, step.state);
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(
-                            RichText::new(step.title)
-                                .font(sans(12.0, 600))
-                                .color(p.text),
-                        );
-                        let sub = match step.state {
-                            StepState::Done => "Готово",
-                            StepState::Running => running_label,
-                            StepState::Failed => "Ошибка",
-                            StepState::Queued => "Ожидает",
-                        };
-                        ui.label(RichText::new(sub).font(sans(10.5, 400)).color(p.muted));
-                    });
-                });
-                ui.add_space(gap);
-            }
-        }
-
-        let (_, cur) = self.current_step();
-        ui.add_space(if compact { 4.0 } else { 10.0 });
-        ui.add(
-            egui::Label::new(
-                RichText::new(&cur.detail)
-                    .font(sans(11.0, 400))
-                    .color(p.muted),
-            )
-            .wrap(),
-        );
-    }
-
-    fn render_panel(&mut self, ui: &mut Ui, p: &SetupPalette, stacked: bool) {
-        let rect = ui.available_rect_before_wrap();
-        let compact_h = rect.height() < 600.0 && !stacked;
-        let pad_x = if stacked {
-            16
-        } else {
-            (rect.width() * 0.045).clamp(20.0, 40.0).round() as i8
-        };
-        let pad_y = if compact_h { 18 } else { 24 };
-        let inner_body = |ui: &mut Ui, app: &mut Self| {
-            let inner_w = ui.available_width();
-            ui.set_width(inner_w);
-            ui.spacing_mut().item_spacing = Vec2::new(10.0, if compact_h { 10.0 } else { 14.0 });
-
-            if app.permission_recovery {
-                app.render_permission_recovery(ui, p);
-            } else if app.phase == Phase::Done {
-                app.render_done(ui, p);
-            } else if app.uninstall_mode {
-                app.render_uninstall_wizard(ui, p, compact_h);
-            } else {
-                app.render_install_wizard(ui, p, compact_h, stacked);
-            }
-        };
-
-        let frame = egui::Frame::new().inner_margin(Margin::symmetric(pad_x, pad_y));
-        if stacked {
-            frame.show(ui, |ui| inner_body(ui, self));
-        } else {
-            egui::ScrollArea::vertical()
-                .id_salt("setup-panel")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    frame.show(ui, |ui| inner_body(ui, self));
-                });
-        }
-    }
-
-    fn render_permission_recovery(&mut self, ui: &mut Ui, p: &SetupPalette) {
-        ui.label(
-            RichText::new("Подготовим Windows для Nimbo")
-                .font(display(26.0, 700))
-                .color(p.text),
-        );
-        ui.add(
-            egui::Label::new(
-                RichText::new("Прежняя версия и подписки сохранены. Удалять Nimbo не нужно.")
-                    .font(sans(13.0, 400))
-                    .color(p.muted),
-            )
-            .wrap(),
-        );
-
-        surface_card(ui, p, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
-            ui.label(
-                RichText::new("Что мешает установке")
-                    .font(sans(14.0, 600))
-                    .color(p.text),
+            card_hairline(ui, p);
+            option_switch_row(
+                ui,
+                p,
+                "opt_launch",
+                OptionIcon::Launch,
+                "Запустить Nimbo после установки",
+                None,
+                &mut self.launch_after_install,
+                !busy,
+                false,
             );
-            ui.add(
-                egui::Label::new(
-                    RichText::new("У вашей учётной записи есть лишнее разрешение менять защищённые папки на диске с Program Files. Это небезопасно для TUN и Kill Switch.")
-                        .font(sans(13.0, 400))
-                        .color(p.muted),
-                )
-                .wrap(),
-            );
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new("Что исправит Nimbo")
-                    .font(sans(14.0, 600))
-                    .color(p.text),
-            );
-            ui.add(
-                egui::Label::new(
-                    RichText::new("Уберёт только это разрешение на корне диска. Права файлов и подпапок не изменит. Сначала сохранит копию прав в корне диска: Nimbo-permissions-backup-*.sddl.")
-                        .font(sans(13.0, 400))
-                        .color(p.muted),
-                )
-                .wrap(),
-            );
-            ui.add(
-                egui::Label::new(
-                    RichText::new("Windows запросит подтверждение администратора. Выберите ту же учётную запись, под которой запущен установщик.")
-                        .font(sans(13.0, 400))
-                        .color(p.muted),
-                )
-                .wrap(),
-            );
-        });
-
-        ui.add_enabled_ui(!self.repairing, |ui| {
-            ui.horizontal(|ui| {
-                ui.checkbox(&mut self.repair_consent, "");
-                ui.add(
-                    egui::Label::new(
-                        RichText::new("Разрешаю исправить это разрешение на корне диска.")
-                            .font(sans(13.0, 400))
-                            .color(p.text),
-                    )
-                    .wrap(),
-                );
-            });
         });
 
         if let Some(error) = &self.error {
             render_error_box(ui, p, error);
         }
-        if self.repairing {
-            ui.label(
-                RichText::new(
-                    "Подтвердите запрос Windows. Сохраняем копию прав и проверяем исправление…",
-                )
-                .font(sans(12.5, 400))
-                .color(p.muted),
-            );
-        }
-
-        ui.add_space(6.0);
-        let bw = ((ui.available_width() - 12.0) * 0.5).max(120.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            if ghost_button(ui, p, "Не сейчас", !self.repairing, bw).clicked() {
-                self.cancel_repair();
-            }
-            let can_repair = self.repair_consent && !self.repairing;
-            let label = if self.repairing {
-                "Исправляем…"
-            } else {
-                "Исправить и продолжить"
-            };
-            if primary_button(ui, p, label, can_repair, false, bw).clicked() {
-                self.begin_repair();
-            }
-        });
     }
 
-    fn render_done(&mut self, ui: &mut Ui, p: &SetupPalette) {
-        let avail = ui.available_height();
-        if avail > 360.0 {
-            ui.add_space((avail - 330.0) * 0.35);
+    fn render_uninstall_body(&mut self, ui: &mut Ui, p: &SetupPalette) {
+        let probe = self.uninstall_probe.as_ref();
+
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new("Удалить Nimbo")
+                .font(display(25.0, 700))
+                .color(p.text),
+        );
+        ui.add(
+            egui::Label::new(
+                RichText::new(
+                    "Остановим хелпер, уберём ярлыки и файлы приложения. Подписки и настройки можно сохранить.",
+                )
+                .font(sans(13.0, 400))
+                .color(p.muted),
+            )
+            .wrap(),
+        );
+        ui.add_space(4.0);
+
+        // Card 1: What will be removed + installed folder
+        let (helper_label, helper_color) = if probe.is_some_and(|pr| pr.helper_running) {
+            ("Хелпер будет остановлен", p.danger)
+        } else if probe.is_some_and(|pr| pr.helper_installed) {
+            ("Хелпер будет удалён", p.muted)
+        } else {
+            ("Хелпер не установлен", p.muted)
+        };
+        let dir_display = probe
+            .map(|pr| pr.install_dir.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Папка установки определяется…")
+            .to_owned();
+
+        surface_card(ui, p, Margin::symmetric(16, 13), |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            if ui.available_width() < 360.0 {
+                ui.label(
+                    RichText::new("ЧТО БУДЕТ УДАЛЕНО")
+                        .font(sans(10.5, 600))
+                        .color(p.muted),
+                );
+                paint_status_pill(ui, p, helper_label, helper_color);
+            } else {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("ЧТО БУДЕТ УДАЛЕНО")
+                            .font(sans(10.5, 600))
+                            .color(p.muted),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        paint_status_pill(ui, p, helper_label, helper_color);
+                    });
+                });
+            }
+            ui.add_space(4.0);
+
+            // Path bar
+            egui::Frame::new()
+                .fill(p.surface_elev)
+                .stroke(Stroke::new(1.0, p.border))
+                .corner_radius(CornerRadius::same(10))
+                .inner_margin(Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 10.0;
+                        let (icon_r, _) =
+                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        paint_folder_icon(ui.painter(), icon_r.center(), p.muted);
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(&dir_display)
+                                    .font(sans(12.5, 400))
+                                    .color(p.text),
+                            )
+                            .truncate(),
+                        );
+                    });
+                });
+
+            ui.add_space(4.0);
+            for item in [
+                "Файлы приложения Nimbo и компоненты TUN",
+                "Системный хелпер и сетевая служба",
+                "Ярлыки и обработчик ссылок nimbo://",
+            ] {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let (dot_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 16.0), Sense::hover());
+                    ui.painter()
+                        .circle_filled(dot_r.center(), 2.5, with_alpha(p.danger, 190));
+                    ui.add(
+                        egui::Label::new(RichText::new(item).font(sans(12.5, 400)).color(p.muted))
+                            .wrap(),
+                    );
+                });
+            }
+        });
+
+        // Card 2: User Data toggle with clear visual warning when armed
+        let busy = self.phase == Phase::Busy;
+        let data_absent = probe.is_some_and(|pr| !pr.user_data_present);
+        let enabled = !busy && !data_absent;
+        let armed = enabled && self.remove_user_data;
+
+        let card_fill = if armed {
+            with_alpha(p.danger, 18)
+        } else {
+            p.surface
+        };
+        let card_border = if armed {
+            with_alpha(p.danger, 120)
+        } else {
+            p.border
+        };
+
+        let sub_text = if data_absent {
+            "Сохранённых данных в AppData не найдено".to_owned()
+        } else if armed {
+            probe
+                .map(|pr| format!("Папка {} будет удалена безвозвратно", pr.user_data_dir))
+                .unwrap_or_else(|| "Подписки и настройки будут удалены безвозвратно".to_owned())
+        } else {
+            "Подписки и настройки останутся на компьютере".to_owned()
+        };
+
+        egui::Frame::new()
+            .fill(card_fill)
+            .stroke(Stroke::new(1.0, card_border))
+            .corner_radius(CornerRadius::same(16))
+            .inner_margin(Margin::symmetric(0, 6))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                option_switch_row(
+                    ui,
+                    p,
+                    "opt_remove_data",
+                    OptionIcon::Data,
+                    "Удалить подписки, настройки и журналы",
+                    Some((&sub_text, if armed { p.danger } else { p.muted })),
+                    &mut self.remove_user_data,
+                    enabled,
+                    true,
+                );
+            });
+
+        if let Some(error) = &self.error {
+            render_error_box(ui, p, error);
         }
+    }
+
+    fn render_progress_body(&self, ui: &mut Ui, p: &SetupPalette) {
+        let failed = self.phase == Phase::Failed;
+        let (_, cur) = self.current_step();
+        let accent = if failed || self.uninstall_mode {
+            p.danger
+        } else {
+            p.primary
+        };
+
+        ui.add_space(2.0);
+        // Header row: Active action + big crisp percentage
+        let pct_text = format!("{}%", self.progress);
+        let title = if failed {
+            if self.uninstall_mode {
+                "Ошибка при удалении"
+            } else {
+                "Ошибка при установке"
+            }
+        } else if self.uninstall_mode {
+            "Удаляем Nimbo…"
+        } else {
+            "Устанавливаем Nimbo…"
+        };
+
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(RichText::new(title).font(display(22.0, 700)).color(p.text));
+                ui.label(
+                    RichText::new(&cur.detail)
+                        .font(sans(13.0, 400))
+                        .color(if failed { p.danger } else { p.muted }),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new(pct_text)
+                        .font(display(22.0, 700))
+                        .color(accent),
+                );
+            });
+        });
+
+        ui.add_space(4.0);
+        paint_progress_track(ui, p, self.progress as f32 / 100.0, accent);
+        ui.add_space(6.0);
+
+        // Single clean vertical timeline card (zero duplication!)
+        surface_card(ui, p, Margin::symmetric(16, 12), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let count = self.steps.len();
+            let row_h = 38.0;
+            let total_h = count as f32 * row_h;
+            let (area, _) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), total_h), Sense::hover());
+
+            let time = ui.ctx().input(|i| i.time) as f32;
+            let badge_cx = area.left() + 13.0;
+
+            // Vertical connector segments between step circles
+            for (i, step) in self.steps.iter().enumerate().take(count.saturating_sub(1)) {
+                let y1 = area.top() + (i as f32 + 0.5) * row_h + 11.0;
+                let y2 = area.top() + ((i + 1) as f32 + 0.5) * row_h - 11.0;
+                let conn_color = if step.state == StepState::Done {
+                    with_alpha(p.success, 140)
+                } else {
+                    p.border
+                };
+                ui.painter().line_segment(
+                    [Pos2::new(badge_cx, y1), Pos2::new(badge_cx, y2)],
+                    Stroke::new(1.5, conn_color),
+                );
+            }
+
+            let running_word = if self.uninstall_mode {
+                "Удаляется…"
+            } else {
+                "Выполняется…"
+            };
+
+            for (i, step) in self.steps.iter().enumerate() {
+                let cy = area.top() + (i as f32 + 0.5) * row_h;
+                let center = Pos2::new(badge_cx, cy);
+
+                // Step circle indicator
+                paint_timeline_node(ui.painter(), p, center, i, step.state, accent, time);
+
+                // Right-aligned status text
+                let (status_text, status_color) = match step.state {
+                    StepState::Done => ("Готово", p.success),
+                    StepState::Running => (running_word, accent),
+                    StepState::Failed => ("Ошибка", p.danger),
+                    StepState::Queued => ("Ожидает", with_alpha(p.muted, 150)),
+                };
+                let status_galley = ui.painter().layout_no_wrap(
+                    status_text.to_owned(),
+                    sans(11.5, if step.state == StepState::Running { 600 } else { 500 }),
+                    status_color,
+                );
+                let status_x = area.right() - status_galley.size().x;
+                ui.painter().galley(
+                    Pos2::new(status_x, cy - status_galley.size().y * 0.5),
+                    status_galley,
+                    status_color,
+                );
+
+                // Step title + subtle detail when active/failed
+                let text_x = badge_cx + 22.0;
+                let title_color = match step.state {
+                    StepState::Running | StepState::Failed => p.text,
+                    StepState::Done => with_alpha(p.text, 225),
+                    StepState::Queued => p.muted,
+                };
+                let title_weight = match step.state {
+                    StepState::Running | StepState::Failed => 600,
+                    _ => 500,
+                };
+                let title_galley = ui.painter().layout_no_wrap(
+                    step.title.to_owned(),
+                    sans(13.0, title_weight),
+                    title_color,
+                );
+
+                let max_detail_w = (status_x - text_x - title_galley.size().x - 24.0).max(0.0);
+                ui.painter().galley(
+                    Pos2::new(text_x, cy - title_galley.size().y * 0.5),
+                    title_galley.clone(),
+                    title_color,
+                );
+                if max_detail_w > 60.0
+                    && matches!(step.state, StepState::Running | StepState::Failed)
+                    && !step.detail.is_empty()
+                {
+                    let detail_color = if step.state == StepState::Failed {
+                        with_alpha(p.danger, 220)
+                    } else {
+                        p.muted
+                    };
+                    let mut detail_galley = ui.painter().layout(
+                        format!("·  {}", step.detail),
+                        sans(11.5, 400),
+                        detail_color,
+                        max_detail_w,
+                    );
+                    if detail_galley.rows.len() > 1 {
+                        // Keep single-line crispness by clipping width if long.
+                        detail_galley = ui.painter().layout_no_wrap(
+                            format!("·  {}", step.detail),
+                            sans(11.5, 400),
+                            detail_color,
+                        );
+                    }
+                    let clip = Rect::from_min_max(
+                        Pos2::new(text_x + title_galley.size().x + 8.0, cy - row_h * 0.5),
+                        Pos2::new(status_x - 10.0, cy + row_h * 0.5),
+                    );
+                    ui.painter().with_clip_rect(clip).galley(
+                        Pos2::new(
+                            text_x + title_galley.size().x + 8.0,
+                            cy - detail_galley.size().y * 0.5,
+                        ),
+                        detail_galley,
+                        detail_color,
+                    );
+                }
+            }
+        });
+
+        if let Some(error) = &self.error {
+            render_error_box(ui, p, error);
+        }
+    }
+
+    fn render_done_body(&self, ui: &mut Ui, p: &SetupPalette, avail_h: f32) {
+        let content_est = 250.0;
+        if avail_h > content_est + 20.0 {
+            ui.add_space((avail_h - content_est) * 0.40);
+        }
+
         ui.vertical_centered(|ui| {
-            let (badge_rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
-            ui.painter().rect(
-                badge_rect,
-                CornerRadius::same(20),
-                p.surface,
-                Stroke::new(1.0, p.border),
-                StrokeKind::Inside,
+            // Glowing emerald check badge
+            let (badge_rect, _) = ui.allocate_exact_size(Vec2::splat(68.0), Sense::hover());
+            let c = badge_rect.center();
+            ui.painter()
+                .circle_filled(c, 34.0, with_alpha(p.success, 24));
+            ui.painter()
+                .circle_filled(c, 26.0, with_alpha(p.success, 42));
+            ui.painter().circle_stroke(
+                c,
+                26.0,
+                Stroke::new(1.5, with_alpha(p.success, 140)),
             );
-            paint_check(ui.painter(), badge_rect.center(), 16.0, p.success, 3.0);
-            ui.add_space(14.0);
+            paint_check(ui.painter(), c, 12.5, p.success, 2.8);
+
+            ui.add_space(16.0);
 
             if self.uninstall_mode {
                 ui.label(
                     RichText::new("Nimbo удалён")
-                        .font(display(28.0, 700))
+                        .font(display(25.0, 700))
                         .color(p.text),
                 );
                 let removed = self
@@ -1397,33 +1773,48 @@ impl SetupApp {
                     .as_ref()
                     .is_some_and(|r| r.removed_user_data);
                 let msg = if removed {
-                    "Папка установки и пользовательские данные удалены."
+                    "Приложение, хелпер и пользовательские данные полностью удалены."
                 } else {
-                    "Подписки и настройки сохранены."
+                    "Приложение и хелпер удалены. Подписки и настройки сохранены."
                 };
-                ui.label(RichText::new(msg).font(sans(13.0, 400)).color(p.muted));
+                ui.add(
+                    egui::Label::new(RichText::new(msg).font(sans(13.0, 400)).color(p.muted))
+                        .wrap(),
+                );
                 if !removed {
                     if let Some(probe) = &self.uninstall_probe {
-                        ui.add_space(10.0);
-                        render_location_box(
+                        ui.add_space(14.0);
+                        render_location_card(
                             ui,
                             p,
-                            "Папка пользовательских данных",
+                            "СОХРАНЁННЫЕ ДАННЫЕ",
                             &probe.user_data_dir,
                         );
                     }
                 }
-                ui.add_space(16.0);
-                let bw = ui.available_width().min(240.0);
-                if primary_button(ui, p, "Закрыть", true, false, bw).clicked() {
-                    let ctx = ui.ctx().clone();
-                    self.request_close(&ctx);
-                }
             } else {
+                let existing = self
+                    .install_probe
+                    .as_ref()
+                    .is_some_and(|pr| pr.existing_install);
+                let heading = if existing {
+                    "Обновление завершено"
+                } else {
+                    "Nimbo готов к работе"
+                };
+                let subtitle = if existing {
+                    "Новая версия установлена, все подписки и настройки на месте."
+                } else {
+                    "Приложение установлено — можно сразу открыть и подключиться."
+                };
                 ui.label(
-                    RichText::new("Nimbo установлен")
-                        .font(display(28.0, 700))
+                    RichText::new(heading)
+                        .font(display(25.0, 700))
                         .color(p.text),
+                );
+                ui.add(
+                    egui::Label::new(RichText::new(subtitle).font(sans(13.0, 400)).color(p.muted))
+                        .wrap(),
                 );
                 let path = self
                     .install_result
@@ -1431,22 +1822,193 @@ impl SetupApp {
                     .map(|r| r.install_dir.as_str())
                     .unwrap_or(self.install_dir.as_str())
                     .to_owned();
-                ui.add_space(10.0);
-                render_location_box(ui, p, "Папка установки", &path);
-                ui.add_space(16.0);
-                let total_w = ui.available_width().min(480.0);
-                let bw = ((total_w - 12.0) * 0.5).max(120.0);
-                ui.allocate_ui_with_layout(
-                    Vec2::new(total_w, 44.0),
-                    Layout::left_to_right(Align::Center),
-                    |ui| {
-                        ui.spacing_mut().item_spacing.x = 12.0;
-                        if ghost_button(ui, p, "Закрыть", true, bw).clicked() {
-                            let ctx = ui.ctx().clone();
-                            self.request_close(&ctx);
-                        }
-                        if primary_button(ui, p, "Открыть Nimbo", true, false, bw).clicked()
-                        {
+                if !path.is_empty() {
+                    ui.add_space(14.0);
+                    render_location_card(ui, p, "ПАПКА УСТАНОВКИ", &path);
+                }
+            }
+        });
+    }
+
+    fn render_permission_recovery_body(&mut self, ui: &mut Ui, p: &SetupPalette) {
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new("Нужно исправить права")
+                .font(display(23.0, 700))
+                .color(p.text),
+        );
+        ui.add(
+            egui::Label::new(
+                RichText::new("Прежняя версия и подписки сохранены — удалять Nimbo не нужно.")
+                    .font(sans(13.0, 400))
+                    .color(p.muted),
+            )
+            .wrap(),
+        );
+
+        surface_card(ui, p, Margin::symmetric(16, 14), |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new("Что мешает установке")
+                    .font(sans(13.5, 600))
+                    .color(p.text),
+            );
+            ui.add(
+                egui::Label::new(
+                    RichText::new("У вашей учётной записи есть лишнее разрешение менять защищённые папки на диске с Program Files. Это небезопасно для TUN и Kill Switch.")
+                        .font(sans(12.5, 400))
+                        .color(p.muted),
+                )
+                .wrap(),
+            );
+            ui.add_space(4.0);
+            card_hairline(ui, p);
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("Что исправит Nimbo")
+                    .font(sans(13.5, 600))
+                    .color(p.text),
+            );
+            ui.add(
+                egui::Label::new(
+                    RichText::new("Уберёт только это разрешение на корне диска, не трогая файлы и подпапки. Сначала сохранит копию прав: Nimbo-permissions-backup-*.sddl. Windows запросит подтверждение администратора.")
+                        .font(sans(12.5, 400))
+                        .color(p.muted),
+                )
+                .wrap(),
+            );
+        });
+
+        // Clean full-row custom checkbox card
+        let enabled = !self.repairing;
+        let fill = if self.repair_consent {
+            with_alpha(p.primary, 18)
+        } else {
+            p.surface
+        };
+        let border = if self.repair_consent {
+            with_alpha(p.primary, 110)
+        } else {
+            p.border
+        };
+        let row_w = ui.available_width();
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(row_w, 46.0), Sense::click());
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(14),
+            if enabled && resp.hovered() {
+                p.surface_elev
+            } else {
+                fill
+            },
+            Stroke::new(1.0, border),
+            StrokeKind::Inside,
+        );
+        let box_rect = Rect::from_center_size(
+            Pos2::new(rect.left() + 24.0, rect.center().y),
+            Vec2::splat(20.0),
+        );
+        ui.painter().rect(
+            box_rect,
+            CornerRadius::same(6),
+            if self.repair_consent {
+                p.primary
+            } else {
+                p.surface_elev
+            },
+            Stroke::new(
+                1.0,
+                if self.repair_consent {
+                    p.primary
+                } else {
+                    p.border_strong
+                },
+            ),
+            StrokeKind::Inside,
+        );
+        if self.repair_consent {
+            paint_check(ui.painter(), box_rect.center(), 5.0, p.on_primary, 2.0);
+        }
+        let label_galley = ui.painter().layout(
+            "Разрешаю исправить это разрешение на корне диска".to_owned(),
+            sans(12.5, 500),
+            p.text,
+            (rect.width() - 56.0).max(80.0),
+        );
+        ui.painter().galley(
+            Pos2::new(
+                box_rect.right() + 12.0,
+                rect.center().y - label_galley.size().y * 0.5,
+            ),
+            label_galley,
+            p.text,
+        );
+        if enabled && resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if enabled && resp.clicked() {
+            self.repair_consent = !self.repair_consent;
+        }
+
+        if let Some(error) = &self.error {
+            render_error_box(ui, p, error);
+        }
+        if self.repairing {
+            ui.label(
+                RichText::new("Подтвердите запрос Windows. Сохраняем копию прав и проверяем исправление…")
+                    .font(sans(12.0, 400))
+                    .color(p.muted),
+            );
+        }
+    }
+
+    fn render_footer(&mut self, ui: &mut Ui, p: &SetupPalette, narrow: bool) {
+        let w = ui.available_width();
+        // Top subtle hairline separating content from action bar
+        let (sep, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+        ui.painter()
+            .rect_filled(sep, CornerRadius::ZERO, with_alpha(p.border, 170));
+        ui.add_space(13.0);
+
+        if self.permission_recovery {
+            let can_repair = self.repair_consent && !self.repairing;
+            let primary_label = if self.repairing {
+                "Исправляем…"
+            } else {
+                "Исправить и продолжить"
+            };
+            let (left_w, right_w) = footer_button_widths(w, narrow, 120.0, 224.0);
+            ui.horizontal(|ui| {
+                if ghost_button(ui, p, "Не сейчас", !self.repairing, left_w).clicked() {
+                    self.cancel_repair();
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if primary_button(ui, p, primary_label, can_repair, false, right_w).clicked() {
+                        self.begin_repair();
+                    }
+                });
+            });
+            return;
+        }
+
+        if self.phase == Phase::Done {
+            if self.uninstall_mode {
+                let bw = if narrow { w } else { 180.0 };
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if primary_button(ui, p, "Готово", true, false, bw).clicked() {
+                        let ctx = ui.ctx().clone();
+                        self.request_close(&ctx);
+                    }
+                });
+            } else {
+                let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 196.0);
+                ui.horizontal(|ui| {
+                    if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                        let ctx = ui.ctx().clone();
+                        self.request_close(&ctx);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if primary_button(ui, p, "Открыть Nimbo", true, false, right_w).clicked() {
                             let target = self
                                 .install_result
                                 .as_ref()
@@ -1456,371 +2018,86 @@ impl SetupApp {
                             let ctx = ui.ctx().clone();
                             self.request_close(&ctx);
                         }
-                    },
-                );
-            }
-        });
-    }
-
-    fn render_install_wizard(
-        &mut self,
-        ui: &mut Ui,
-        p: &SetupPalette,
-        compact_h: bool,
-        stacked: bool,
-    ) {
-        let probe = self.install_probe.as_ref();
-        let existing = probe.is_some_and(|pr| pr.existing_install);
-        let is_linux = probe.is_some_and(|pr| pr.platform == "linux");
-        let arch =
-            probe
-                .map(|pr| pr.product_arch.as_str())
-                .unwrap_or(if cfg!(target_os = "linux") {
-                    "Linux"
-                } else {
-                    "Windows"
-                });
-        let version = probe
-            .map(|pr| format!("v{}", pr.product_version))
-            .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")));
-        let mode_word = if existing {
-            "Обновление"
-        } else {
-            "Установка"
-        };
-
-        ui.label(
-            RichText::new(format!("{mode_word}  ·  {arch}  ·  {version}"))
-                .font(sans(11.5, 500))
-                .color(p.muted),
-        );
-        ui.label(
-            RichText::new(if existing {
-                "Обновление Nimbo"
-            } else {
-                "Установка Nimbo"
-            })
-            .font(display(if compact_h { 25.0 } else { 30.0 }, 700))
-            .color(p.text),
-        );
-        let subtitle = if existing {
-            "Подписки и настройки сохранятся — подтвердите установку, чтобы получить последнюю версию."
-        } else if is_linux {
-            "Подготовим приложение, desktop entry и протокол nimbo://."
-        } else {
-            "Подготовим приложение, сетевые компоненты и ярлыки."
-        };
-        ui.add(
-            egui::Label::new(RichText::new(subtitle).font(sans(13.0, 400)).color(p.muted)).wrap(),
-        );
-
-        let helper_text = if is_linux {
-            "Интеграция: будет настроена"
-        } else if probe.is_some_and(|pr| pr.helper_running) {
-            "Хелпер: запущен"
-        } else if probe.is_some_and(|pr| pr.helper_installed) {
-            "Хелпер: установлен"
-        } else {
-            "Хелпер: будет установлен"
-        };
-
-        let busy = self.phase == Phase::Busy;
-        surface_card(ui, p, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("ПАПКА УСТАНОВКИ")
-                        .font(sans(10.5, 600))
-                        .color(p.muted),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(helper_text)
-                            .font(sans(11.5, 400))
-                            .color(p.muted),
-                    );
-                });
-            });
-            ui.add_space(6.0);
-            egui::Frame::new()
-                .fill(p.surface_elev)
-                .stroke(Stroke::new(1.0, p.border))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::symmetric(10, 5))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        let pick_w = 88.0;
-                        let edit_w = (ui.available_width() - pick_w - 8.0).max(80.0);
-                        ui.add_enabled_ui(!busy, |ui| {
-                            ui.add_sized(
-                                [edit_w, 32.0],
-                                egui::TextEdit::singleline(&mut self.install_dir)
-                                    .frame(egui::Frame::NONE)
-                                    .font(sans(13.0, 400))
-                                    .text_color(p.text),
-                            );
-                        });
-                        if ghost_button(ui, p, "Выбрать", !busy, pick_w).clicked() {
-                            self.begin_folder_pick();
-                        }
                     });
                 });
-        });
-
-        let menu_label = if is_linux {
-            "Меню приложений"
-        } else {
-            "Меню Пуск"
-        };
-        if stacked || ui.available_width() < 520.0 {
-            toggle_tile(ui, p, menu_label, &mut self.start_menu_shortcut, !busy);
-            toggle_tile(ui, p, "Рабочий стол", &mut self.desktop_shortcut, !busy);
-            toggle_tile(
-                ui,
-                p,
-                "Открыть после установки",
-                &mut self.launch_after_install,
-                !busy,
-            );
-        } else {
-            let gap = 10.0;
-            let cw = ((ui.available_width() - gap * 2.0) / 3.0).max(120.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                ui.allocate_ui(Vec2::new(cw, 46.0), |ui| {
-                    toggle_tile(ui, p, menu_label, &mut self.start_menu_shortcut, !busy);
-                });
-                ui.allocate_ui(Vec2::new(cw, 46.0), |ui| {
-                    toggle_tile(ui, p, "Рабочий стол", &mut self.desktop_shortcut, !busy);
-                });
-                ui.allocate_ui(Vec2::new(cw, 46.0), |ui| {
-                    toggle_tile(
-                        ui,
-                        p,
-                        "Открыть после установки",
-                        &mut self.launch_after_install,
-                        !busy,
-                    );
-                });
-            });
-        }
-
-        self.render_steps_card(
-            ui,
-            p,
-            if self.phase == Phase::Failed {
-                "Нужно внимание"
-            } else {
-                "Ход установки"
-            },
-            compact_h,
-        );
-
-        if let Some(error) = &self.error {
-            render_error_box(ui, p, error);
-        }
-
-        let gap = 12.0;
-        let bw = ((ui.available_width() - gap) * 0.5).max(120.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
-            if ghost_button(ui, p, "Закрыть", !busy, bw).clicked() {
-                let ctx = ui.ctx().clone();
-                self.request_close(&ctx);
             }
-            let can_install = !busy && !self.install_dir.trim().is_empty();
-            let action_label = if busy {
-                "Устанавливаем…"
-            } else if existing {
-                "Установить обновление"
+            return;
+        }
+
+        if self.phase == Phase::Busy {
+            let note = if self.uninstall_mode {
+                "Пожалуйста, не закрывайте окно — идёт удаление…"
             } else {
-                "Установить"
+                "Пожалуйста, не закрывайте окно — идёт установка…"
             };
-            if primary_button(ui, p, action_label, can_install, false, bw).clicked() {
-                self.begin_install();
-            }
-        });
-    }
-
-    fn render_uninstall_wizard(&mut self, ui: &mut Ui, p: &SetupPalette, compact_h: bool) {
-        let probe = self.uninstall_probe.as_ref();
-        let arch = probe
-            .map(|pr| pr.product_arch.as_str())
-            .unwrap_or("Windows");
-        let version = probe
-            .map(|pr| format!("v{}", pr.product_version))
-            .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")));
-
-        ui.label(
-            RichText::new(format!("Удаление  ·  {arch}  ·  {version}"))
-                .font(sans(11.5, 500))
-                .color(p.muted),
-        );
-        ui.label(
-            RichText::new("Удаление Nimbo")
-                .font(display(if compact_h { 25.0 } else { 30.0 }, 700))
-                .color(p.text),
-        );
-        ui.add(
-            egui::Label::new(
-                RichText::new(
-                    "Остановим хелпер, удалим ярлыки и файлы. Подписки и настройки можно сохранить или удалить ниже.",
-                )
-                .font(sans(13.0, 400))
-                .color(p.muted),
-            )
-            .wrap(),
-        );
-
-        let helper_text = if probe.is_some_and(|pr| pr.helper_running) {
-            "Хелпер: запущен"
-        } else if probe.is_some_and(|pr| pr.helper_installed) {
-            "Хелпер: установлен"
-        } else {
-            "Хелпер: не установлен"
-        };
-        let dir_display = probe
-            .map(|pr| pr.install_dir.as_str())
-            .unwrap_or("")
-            .to_owned();
-        surface_card(ui, p, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("ПАПКА УСТАНОВКИ")
-                        .font(sans(10.5, 600))
-                        .color(p.muted),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(helper_text)
-                            .font(sans(11.5, 400))
-                            .color(p.muted),
-                    );
-                });
-            });
-            ui.add_space(6.0);
-            egui::Frame::new()
-                .fill(p.surface_elev)
-                .stroke(Stroke::new(1.0, p.border))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::symmetric(12, 10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&dir_display)
-                                .font(sans(13.0, 400))
-                                .color(p.muted),
-                        )
-                        .wrap(),
-                    );
-                });
-        });
-
-        let busy = self.phase == Phase::Busy;
-        let data_absent = probe.is_some_and(|pr| !pr.user_data_present);
-        let resp = toggle_tile(
-            ui,
-            p,
-            "Удалить подписки и настройки",
-            &mut self.remove_user_data,
-            !busy && !data_absent,
-        );
-        if data_absent {
-            let _ = resp.on_hover_text("В AppData нет сохранённых данных Nimbo");
-        } else if let Some(pr) = probe {
-            let _ = resp.on_hover_text(format!("Удалить {}", pr.user_data_dir));
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 42.0), Sense::hover());
+            let galley = ui
+                .painter()
+                .layout_no_wrap(note.to_owned(), sans(12.5, 400), p.muted);
+            ui.painter()
+                .galley(rect.center() - galley.size() * 0.5, galley, p.muted);
+            return;
         }
 
-        self.render_steps_card(
-            ui,
-            p,
-            if self.phase == Phase::Failed {
-                "Нужно внимание"
-            } else {
-                "Ход удаления"
-            },
-            compact_h,
-        );
-
-        if let Some(error) = &self.error {
-            render_error_box(ui, p, error);
-        }
-
-        let gap = 12.0;
-        let bw = ((ui.available_width() - gap) * 0.5).max(120.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
-            if ghost_button(ui, p, "Отмена", !busy, bw).clicked() {
-                let ctx = ui.ctx().clone();
-                self.request_close(&ctx);
-            }
-            let action_label = if busy {
-                "Удаляем…"
-            } else {
-                "Удалить Nimbo"
-            };
-            if primary_button(ui, p, action_label, !busy, true, bw).clicked() {
-                self.begin_uninstall();
-            }
-        });
-    }
-
-    fn render_steps_card(&self, ui: &mut Ui, p: &SetupPalette, heading: &str, compact_h: bool) {
-        surface_card(ui, p, |ui| {
+        if self.has_progress_activity() && self.phase == Phase::Failed {
+            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 180.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(heading).font(sans(13.0, 600)).color(p.text));
+                if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                    let ctx = ui.ctx().clone();
+                    self.request_close(&ctx);
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(format!("{}%", self.progress))
-                            .font(sans(13.0, 700))
-                            .color(p.text),
-                    );
-                });
-            });
-            ui.add_space(6.0);
-            paint_progress_track(ui, p, self.progress as f32 / 100.0);
-            ui.add_space(10.0);
-
-            let cols = if ui.available_width() >= 480.0 { 2 } else { 1 };
-            let col_w =
-                ((ui.available_width() - (cols - 1) as f32 * 12.0) / cols as f32).max(140.0);
-            for chunk in self.steps.chunks(cols) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    for step in chunk {
-                        ui.allocate_ui(
-                            Vec2::new(col_w, if compact_h { 28.0 } else { 36.0 }),
-                            |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 10.0;
-                                    paint_step_icon(ui, p, step.state);
-                                    ui.vertical(|ui| {
-                                        ui.spacing_mut().item_spacing.y = 1.0;
-                                        ui.label(
-                                            RichText::new(step.title)
-                                                .font(sans(12.0, 600))
-                                                .color(p.text),
-                                        );
-                                        if !compact_h {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(&step.detail)
-                                                        .font(sans(11.0, 400))
-                                                        .color(p.muted),
-                                                )
-                                                .truncate(),
-                                            );
-                                        }
-                                    });
-                                });
-                            },
-                        );
+                    let retry_danger = self.uninstall_mode;
+                    if primary_button(ui, p, "Повторить", true, retry_danger, right_w).clicked() {
+                        if self.uninstall_mode {
+                            self.begin_uninstall();
+                        } else {
+                            self.begin_install();
+                        }
                     }
                 });
-                ui.add_space(if compact_h { 4.0 } else { 6.0 });
-            }
-        });
+            });
+            return;
+        }
+
+        // Idle (or pre-start error) footer
+        if self.uninstall_mode {
+            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 196.0);
+            ui.horizontal(|ui| {
+                if ghost_button(ui, p, "Отмена", true, left_w).clicked() {
+                    let ctx = ui.ctx().clone();
+                    self.request_close(&ctx);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if primary_button(ui, p, "Удалить Nimbo", true, true, right_w).clicked() {
+                        self.begin_uninstall();
+                    }
+                });
+            });
+        } else {
+            let existing = self
+                .install_probe
+                .as_ref()
+                .is_some_and(|pr| pr.existing_install);
+            let can_install = !self.install_dir.trim().is_empty();
+            let action_label = if existing {
+                "Установить обновление"
+            } else {
+                "Установить Nimbo"
+            };
+            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 224.0);
+            ui.horizontal(|ui| {
+                if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                    let ctx = ui.ctx().clone();
+                    self.request_close(&ctx);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if primary_button(ui, p, action_label, can_install, false, right_w).clicked() {
+                        self.begin_install();
+                    }
+                });
+            });
+        }
     }
 }
 
@@ -1830,117 +2107,304 @@ impl eframe::App for SetupApp {
     }
 }
 
-fn surface_card(ui: &mut Ui, p: &SetupPalette, add: impl FnOnce(&mut Ui)) {
+fn footer_button_widths(avail_w: f32, narrow: bool, left_pref: f32, right_pref: f32) -> (f32, f32) {
+    let gap = 12.0;
+    if narrow || left_pref + right_pref + gap > avail_w {
+        let left = ((avail_w - gap) * 0.38).max(88.0);
+        let right = (avail_w - gap - left).max(120.0);
+        (left, right)
+    } else {
+        (left_pref, right_pref)
+    }
+}
+
+fn surface_card(ui: &mut Ui, p: &SetupPalette, margin: Margin, add: impl FnOnce(&mut Ui)) {
+    let target_w = ui.available_width();
     egui::Frame::new()
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(16))
-        .inner_margin(Margin::same(14))
+        .inner_margin(margin)
         .show(ui, |ui| {
-            ui.set_width(ui.available_width());
+            let inner = (target_w - f32::from(margin.left + margin.right)).max(120.0);
+            ui.set_min_width(inner);
+            ui.set_max_width(inner);
             add(ui);
         });
 }
 
-fn render_error_box(ui: &mut Ui, p: &SetupPalette, error: &str) {
-    let fill = Color32::from_rgba_unmultiplied(p.danger.r(), p.danger.g(), p.danger.b(), 26);
-    egui::Frame::new()
-        .fill(fill)
-        .stroke(Stroke::new(1.0, p.danger.gamma_multiply(0.55)))
-        .corner_radius(CornerRadius::same(14))
-        .inner_margin(Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.add(
-                egui::Label::new(RichText::new(error).font(sans(12.0, 400)).color(p.text)).wrap(),
-            );
-        });
+fn card_hairline(ui: &mut Ui, p: &SetupPalette) {
+    let w = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+    let inset = 16.0_f32.min(w * 0.1);
+    ui.painter().rect_filled(
+        Rect::from_min_max(
+            Pos2::new(rect.left() + inset, rect.top()),
+            Pos2::new(rect.right() - inset, rect.bottom()),
+        ),
+        CornerRadius::ZERO,
+        with_alpha(p.border, 160),
+    );
 }
 
-fn render_location_box(ui: &mut Ui, p: &SetupPalette, label: &str, path: &str) {
-    ui.vertical(|ui| {
-        ui.label(RichText::new(label).font(sans(12.0, 400)).color(p.muted));
-        egui::Frame::new()
-            .fill(p.surface)
-            .stroke(Stroke::new(1.0, p.border))
-            .corner_radius(CornerRadius::same(12))
-            .inner_margin(Margin::symmetric(14, 12))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width().min(480.0));
-                ui.add(
-                    egui::Label::new(RichText::new(path).font(sans(13.0, 400)).color(p.text))
-                        .wrap(),
-                );
-            });
-    });
-}
-
-fn toggle_tile(
-    ui: &mut Ui,
-    p: &SetupPalette,
-    label: &str,
-    checked: &mut bool,
-    enabled: bool,
-) -> egui::Response {
-    let w = ui.available_width().max(120.0);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 46.0), Sense::click());
-    let fill = if resp.hovered() && enabled {
-        p.surface_elev
-    } else {
-        p.surface
-    };
+fn paint_status_pill(ui: &mut Ui, p: &SetupPalette, text: &str, dot_color: Color32) {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), sans(11.0, 500), p.muted);
+    let pill_w = galley.size().x + 24.0;
+    let pill_h = 22.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(pill_w, pill_h), Sense::hover());
     ui.painter().rect(
         rect,
-        CornerRadius::same(12),
-        fill,
+        CornerRadius::same(11),
+        p.surface_elev,
         Stroke::new(1.0, p.border),
         StrokeKind::Inside,
     );
+    ui.painter()
+        .circle_filled(Pos2::new(rect.left() + 10.0, rect.center().y), 3.0, dot_color);
+    ui.painter().galley(
+        Pos2::new(rect.left() + 18.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        p.muted,
+    );
+}
 
-    let track_w = 34.0;
-    let track_h = 20.0;
+fn render_error_box(ui: &mut Ui, p: &SetupPalette, error: &str) {
+    let fill = with_alpha(p.danger, 22);
+    egui::Frame::new()
+        .fill(fill)
+        .stroke(Stroke::new(1.0, with_alpha(p.danger, 130)))
+        .corner_radius(CornerRadius::same(14))
+        .inner_margin(Margin::symmetric(14, 12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let (icon_r, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+                let c = icon_r.center();
+                ui.painter()
+                    .circle_stroke(c, 7.5, Stroke::new(1.5, p.danger));
+                ui.painter().line_segment(
+                    [Pos2::new(c.x, c.y - 3.5), Pos2::new(c.x, c.y + 0.8)],
+                    Stroke::new(1.6, p.danger),
+                );
+                ui.painter()
+                    .circle_filled(Pos2::new(c.x, c.y + 3.6), 1.1, p.danger);
+                ui.add(
+                    egui::Label::new(RichText::new(error).font(sans(12.0, 400)).color(p.text))
+                        .wrap(),
+                );
+            });
+        });
+}
+
+fn render_location_card(ui: &mut Ui, p: &SetupPalette, label: &str, path: &str) {
+    let card_w = ui.available_width().min(480.0);
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(CornerRadius::same(14))
+        .inner_margin(Margin::symmetric(16, 12))
+        .show(ui, |ui| {
+            ui.set_width((card_w - 32.0).max(160.0));
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.label(
+                    RichText::new(label)
+                        .font(sans(10.0, 600))
+                        .color(p.muted),
+                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                    paint_folder_icon(ui.painter(), ir.center(), p.muted);
+                    ui.add(
+                        egui::Label::new(RichText::new(path).font(sans(12.5, 400)).color(p.text))
+                            .wrap(),
+                    );
+                });
+            });
+        });
+}
+
+#[derive(Clone, Copy)]
+enum OptionIcon {
+    Menu,
+    Desktop,
+    Launch,
+    Data,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn option_switch_row(
+    ui: &mut Ui,
+    p: &SetupPalette,
+    id_salt: &str,
+    icon: OptionIcon,
+    label: &str,
+    subtitle: Option<(&str, Color32)>,
+    checked: &mut bool,
+    enabled: bool,
+    danger_on: bool,
+) -> egui::Response {
+    let w = ui.available_width().max(160.0);
+    let alpha = if enabled { 1.0 } else { 0.45 };
+    let track_w = 38.0;
+    let track_h = 22.0;
+    let text_left_offset = 56.0;
+    let text_max_w = (w - text_left_offset - track_w - 30.0).max(60.0);
+    let title_color = p.text.gamma_multiply(alpha);
+    let title_galley = ui.painter().layout(
+        label.to_owned(),
+        sans(13.0, if subtitle.is_some() { 600 } else { 500 }),
+        title_color,
+        text_max_w,
+    );
+    let sub_layout = subtitle.map(|(sub_str, sub_col)| {
+        let sub_color = sub_col.gamma_multiply(alpha);
+        let galley =
+            ui.painter()
+                .layout(sub_str.to_owned(), sans(11.5, 400), sub_color, text_max_w);
+        (galley, sub_color)
+    });
+    let h = if let Some((ref sub_galley, _)) = sub_layout {
+        (title_galley.size().y + 3.0 + sub_galley.size().y + 20.0).max(58.0)
+    } else {
+        (title_galley.size().y + 26.0).max(48.0)
+    };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+
+    if enabled && resp.hovered() {
+        let hover_rect = rect.shrink2(Vec2::new(6.0, 3.0));
+        ui.painter().rect_filled(
+            hover_rect,
+            CornerRadius::same(10),
+            with_alpha(p.surface_elev, if p.dark { 210 } else { 190 }),
+        );
+    }
+
+    // Left subtle vector icon inside a soft 28x28 tile
+    let icon_rect = Rect::from_center_size(
+        Pos2::new(rect.left() + 30.0, rect.center().y),
+        Vec2::splat(28.0),
+    );
+    let icon_bg = if *checked && danger_on && enabled {
+        with_alpha(p.danger, 32)
+    } else {
+        p.surface_elev
+    };
+    let icon_fg = if *checked && danger_on && enabled {
+        p.danger
+    } else if *checked && enabled {
+        p.text
+    } else {
+        p.muted
+    }
+    .gamma_multiply(alpha);
+
+    ui.painter()
+        .rect_filled(icon_rect, CornerRadius::same(8), icon_bg);
+    paint_option_icon(ui.painter(), icon_rect.center(), icon, icon_fg);
+
+    // Right toggle switch with smooth egui animation
     let track = Rect::from_center_size(
-        Pos2::new(rect.right() - 12.0 - track_w * 0.5, rect.center().y),
+        Pos2::new(rect.right() - 16.0 - track_w * 0.5, rect.center().y),
         Vec2::new(track_w, track_h),
     );
-    let track_fill = if *checked { p.primary } else { p.surface_elev };
-    let track_alpha = if enabled { 1.0 } else { 0.45 };
+    let anim = ui
+        .ctx()
+        .animate_bool_responsive(ui.make_persistent_id(id_salt), *checked);
+    let on_color = if danger_on { p.danger } else { p.primary };
+    let on_knob = if danger_on {
+        contrast_ink(p.danger)
+    } else {
+        p.on_primary
+    };
+    let track_fill = lerp_color(p.surface_elev, on_color, anim).gamma_multiply(alpha);
+    let track_border = lerp_color(p.border_strong, on_color, anim).gamma_multiply(alpha);
     ui.painter().rect(
         track,
-        CornerRadius::same(10),
-        track_fill.gamma_multiply(track_alpha),
-        Stroke::new(
-            1.0,
-            if *checked { p.primary } else { p.border_strong }.gamma_multiply(track_alpha),
-        ),
+        CornerRadius::same(11),
+        track_fill,
+        Stroke::new(1.0, track_border),
         StrokeKind::Inside,
     );
-    let knob_x = if *checked {
-        track.right() - 10.0
-    } else {
-        track.left() + 10.0
-    };
-    let knob_color = if *checked { p.on_primary } else { p.muted }.gamma_multiply(track_alpha);
+    let knob_x = egui::lerp((track.left() + 11.0)..=(track.right() - 11.0), anim);
+    let knob_col = lerp_color(p.muted, on_knob, anim).gamma_multiply(alpha);
     ui.painter()
-        .circle_filled(Pos2::new(knob_x, track.center().y), 7.0, knob_color);
+        .circle_filled(Pos2::new(knob_x, track.center().y), 7.5, knob_col);
 
-    let galley = ui.painter().layout(
-        label.to_owned(),
-        sans(12.0, 400),
-        p.text.gamma_multiply(if enabled { 1.0 } else { 0.55 }),
-        (track.left() - rect.left() - 20.0).max(40.0),
-    );
-    ui.painter().galley(
-        Pos2::new(rect.left() + 12.0, rect.center().y - galley.size().y * 0.5),
-        galley,
-        p.text,
-    );
+    // Title & optional subtitle
+    let text_left = icon_rect.right() + 12.0;
+    if let Some((sub_galley, sub_color)) = sub_layout {
+        let total_text_h = title_galley.size().y + 3.0 + sub_galley.size().y;
+        let top_y = rect.center().y - total_text_h * 0.5;
+        ui.painter()
+            .galley(Pos2::new(text_left, top_y), title_galley.clone(), title_color);
+        ui.painter().galley(
+            Pos2::new(text_left, top_y + title_galley.size().y + 3.0),
+            sub_galley,
+            sub_color,
+        );
+    } else {
+        ui.painter().galley(
+            Pos2::new(text_left, rect.center().y - title_galley.size().y * 0.5),
+            title_galley,
+            title_color,
+        );
+    }
 
     if enabled && resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     if enabled && resp.clicked() {
         *checked = !*checked;
+    }
+    resp
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let mix = |x: u8, y: u8| -> u8 {
+        (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8
+    };
+    Color32::from_rgba_unmultiplied(
+        mix(a.r(), b.r()),
+        mix(a.g(), b.g()),
+        mix(a.b(), b.b()),
+        mix(a.a(), b.a()),
+    )
+}
+
+fn inline_action_button(
+    ui: &mut Ui,
+    p: &SetupPalette,
+    rect: Rect,
+    text: &str,
+    enabled: bool,
+) -> egui::Response {
+    let resp = ui.interact(rect, ui.make_persistent_id(text), Sense::click());
+    let fill = if enabled && resp.hovered() {
+        p.border
+    } else {
+        p.surface
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(8),
+        fill,
+        Stroke::new(1.0, if enabled && resp.hovered() { p.border_strong } else { p.border }),
+        StrokeKind::Inside,
+    );
+    let fg = if enabled { p.text } else { p.muted };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), sans(12.0, 500), fg);
+    ui.painter()
+        .galley(rect.center() - galley.size() * 0.5, galley, fg);
+    if enabled && resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     resp
 }
@@ -1968,13 +2432,23 @@ fn primary_button(
         p.on_primary
     };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 42.0), Sense::click());
-    let draw_bg = if enabled && resp.hovered() {
-        bg.gamma_multiply(0.90)
+    let draw_bg = if enabled && resp.is_pointer_button_down_on() {
+        bg.gamma_multiply(0.82)
+    } else if enabled && resp.hovered() {
+        bg.gamma_multiply(0.92)
     } else {
         bg
     };
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(12), draw_bg);
+        .rect_filled(rect, CornerRadius::same(11), draw_bg);
+    if !enabled {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(11),
+            Stroke::new(1.0, p.border),
+            StrokeKind::Inside,
+        );
+    }
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), sans(13.0, 700), fg);
@@ -2001,9 +2475,16 @@ fn ghost_button(
     };
     ui.painter().rect(
         rect,
-        CornerRadius::same(12),
+        CornerRadius::same(11),
         fill,
-        Stroke::new(1.0, p.border),
+        Stroke::new(
+            1.0,
+            if enabled && resp.hovered() {
+                p.border_strong
+            } else {
+                p.border
+            },
+        ),
         StrokeKind::Inside,
     );
     let fg = if enabled { p.text } else { p.muted };
@@ -2018,97 +2499,202 @@ fn ghost_button(
     resp
 }
 
-fn paint_progress_track(ui: &mut Ui, p: &SetupPalette, ratio: f32) {
+fn paint_progress_track(ui: &mut Ui, p: &SetupPalette, ratio: f32, accent: Color32) {
     let w = ui.available_width().max(40.0);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 4.0), Sense::hover());
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(2), p.border);
-    let fill_w = (rect.width() * ratio.clamp(0.0, 1.0)).max(0.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 8.0), Sense::hover());
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(4),
+        p.surface_elev,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    let clamped = ratio.clamp(0.0, 1.0);
+    let fill_w = (rect.width() * clamped).max(if clamped > 0.0 { 8.0 } else { 0.0 });
     if fill_w > 0.0 {
-        let fill_rect = Rect::from_min_size(rect.min, Vec2::new(fill_w, rect.height()));
+        let fill_rect = Rect::from_min_size(rect.min, Vec2::new(fill_w.min(rect.width()), rect.height()));
         ui.painter()
-            .rect_filled(fill_rect, CornerRadius::same(2), p.primary);
-    }
-}
-
-fn paint_step_badge(ui: &mut Ui, p: &SetupPalette, index: usize, state: StepState) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
-    let (fill, stroke, text_col) = match state {
-        StepState::Done => (p.primary, p.primary, p.on_primary),
-        StepState::Running => (p.surface_elev, p.primary, p.text),
-        StepState::Failed => (p.surface_elev, p.danger, p.danger),
-        StepState::Queued => (Color32::TRANSPARENT, p.border, p.muted),
-    };
-    ui.painter().rect(
-        rect,
-        CornerRadius::same(10),
-        fill,
-        Stroke::new(1.0, stroke),
-        StrokeKind::Inside,
-    );
-    if state == StepState::Done {
-        paint_check(ui.painter(), rect.center(), 6.5, text_col, 2.0);
-    } else {
-        let galley =
-            ui.painter()
-                .layout_no_wrap((index + 1).to_string(), sans(11.0, 600), text_col);
-        ui.painter()
-            .galley(rect.center() - galley.size() * 0.5, galley, text_col);
-    }
-}
-
-fn paint_step_icon(ui: &mut Ui, p: &SetupPalette, state: StepState) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-    let (fill, border) = match state {
-        StepState::Done => (
-            Color32::from_rgba_unmultiplied(p.success.r(), p.success.g(), p.success.b(), 32),
-            p.success.gamma_multiply(0.5),
-        ),
-        StepState::Failed => (
-            Color32::from_rgba_unmultiplied(p.danger.r(), p.danger.g(), p.danger.b(), 32),
-            p.danger.gamma_multiply(0.5),
-        ),
-        StepState::Running => (p.surface_elev, p.primary),
-        StepState::Queued => (p.surface_elev, p.border),
-    };
-    ui.painter().rect(
-        rect,
-        CornerRadius::same(7),
-        fill,
-        Stroke::new(1.0, border),
-        StrokeKind::Inside,
-    );
-    let c = rect.center();
-    match state {
-        StepState::Done => paint_check(ui.painter(), c, 5.0, p.success, 2.0),
-        StepState::Failed => {
-            let d = 3.5;
-            ui.painter().line_segment(
-                [Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)],
-                Stroke::new(2.0, p.danger),
+            .rect_filled(fill_rect, CornerRadius::same(4), accent);
+        // Subtle glow dot at leading edge while in progress
+        if clamped > 0.02 && clamped < 0.99 {
+            ui.painter().circle_filled(
+                Pos2::new(fill_rect.right() - 4.0, fill_rect.center().y),
+                7.0,
+                with_alpha(accent, 45),
             );
-            ui.painter().line_segment(
-                [Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)],
-                Stroke::new(2.0, p.danger),
+        }
+    }
+}
+
+fn paint_timeline_node(
+    painter: &egui::Painter,
+    p: &SetupPalette,
+    center: Pos2,
+    index: usize,
+    state: StepState,
+    accent: Color32,
+    time: f32,
+) {
+    let r = 10.5;
+    match state {
+        StepState::Done => {
+            painter.circle_filled(center, r, with_alpha(p.success, 34));
+            painter.circle_stroke(center, r, Stroke::new(1.2, with_alpha(p.success, 150)));
+            paint_check(painter, center, 4.6, p.success, 1.8);
+        }
+        StepState::Failed => {
+            painter.circle_filled(center, r, with_alpha(p.danger, 34));
+            painter.circle_stroke(center, r, Stroke::new(1.2, with_alpha(p.danger, 165)));
+            let d = 3.2;
+            painter.line_segment(
+                [
+                    Pos2::new(center.x - d, center.y - d),
+                    Pos2::new(center.x + d, center.y + d),
+                ],
+                Stroke::new(1.8, p.danger),
+            );
+            painter.line_segment(
+                [
+                    Pos2::new(center.x + d, center.y - d),
+                    Pos2::new(center.x - d, center.y + d),
+                ],
+                Stroke::new(1.8, p.danger),
             );
         }
         StepState::Running => {
-            ui.painter()
-                .circle_stroke(c, 4.5, Stroke::new(1.8, p.primary));
+            painter.circle_filled(center, r, with_alpha(accent, 26));
+            painter.circle_stroke(center, r, Stroke::new(1.2, with_alpha(accent, 80)));
+            // Smooth spinning arc
+            let start = time * 4.5;
+            let arc_len = std::f32::consts::PI * 1.15;
+            let steps = 14;
+            let mut pts = Vec::with_capacity(steps + 1);
+            for k in 0..=steps {
+                let a = start + (k as f32 / steps as f32) * arc_len;
+                pts.push(Pos2::new(center.x + a.cos() * 5.8, center.y + a.sin() * 5.8));
+            }
+            painter.add(Shape::line(pts, Stroke::new(1.8, accent)));
         }
         StepState::Queued => {
-            ui.painter().circle_filled(c, 2.5, p.muted);
+            painter.circle_filled(center, r, p.surface_elev);
+            painter.circle_stroke(center, r, Stroke::new(1.0, p.border));
+            let g = painter.layout_no_wrap((index + 1).to_string(), sans(10.0, 600), p.muted);
+            painter.galley(center - g.size() * 0.5, g, p.muted);
+        }
+    }
+}
+
+fn paint_folder_icon(painter: &egui::Painter, c: Pos2, color: Color32) {
+    let st = Stroke::new(1.3, color);
+    // Folder outline (tab + body)
+    let pts = vec![
+        Pos2::new(c.x - 6.5, c.y - 4.5),
+        Pos2::new(c.x - 1.8, c.y - 4.5),
+        Pos2::new(c.x - 0.3, c.y - 2.6),
+        Pos2::new(c.x + 6.5, c.y - 2.6),
+        Pos2::new(c.x + 6.5, c.y + 4.8),
+        Pos2::new(c.x - 6.5, c.y + 4.8),
+        Pos2::new(c.x - 6.5, c.y - 4.5),
+    ];
+    painter.add(Shape::line(pts, st));
+}
+
+fn paint_option_icon(painter: &egui::Painter, c: Pos2, icon: OptionIcon, color: Color32) {
+    let st = Stroke::new(1.35, color);
+    match icon {
+        OptionIcon::Menu => {
+            // 2x2 crisp Start grid
+            for (dx, dy) in [(-4.8, -4.8), (1.0, -4.8), (-4.8, 1.0), (1.0, 1.0)] {
+                painter.rect_stroke(
+                    Rect::from_min_size(Pos2::new(c.x + dx, c.y + dy), Vec2::splat(3.8)),
+                    CornerRadius::same(1),
+                    st,
+                    StrokeKind::Inside,
+                );
+            }
+        }
+        OptionIcon::Desktop => {
+            // Minimal monitor + stand
+            painter.rect_stroke(
+                Rect::from_center_size(Pos2::new(c.x, c.y - 1.2), Vec2::new(12.0, 8.5)),
+                CornerRadius::same(2),
+                st,
+                StrokeKind::Inside,
+            );
+            painter.line_segment(
+                [Pos2::new(c.x - 3.0, c.y + 5.2), Pos2::new(c.x + 3.0, c.y + 5.2)],
+                st,
+            );
+            painter.line_segment(
+                [Pos2::new(c.x, c.y + 3.0), Pos2::new(c.x, c.y + 5.2)],
+                st,
+            );
+        }
+        OptionIcon::Launch => {
+            // Crisp play triangle
+            let pts = vec![
+                Pos2::new(c.x - 3.5, c.y - 5.0),
+                Pos2::new(c.x + 5.0, c.y),
+                Pos2::new(c.x - 3.5, c.y + 5.0),
+                Pos2::new(c.x - 3.5, c.y - 5.0),
+            ];
+            painter.add(Shape::line(pts, st));
+        }
+        OptionIcon::Data => {
+            // Trash/storage outline
+            painter.line_segment(
+                [Pos2::new(c.x - 5.5, c.y - 3.6), Pos2::new(c.x + 5.5, c.y - 3.6)],
+                st,
+            );
+            painter.line_segment(
+                [Pos2::new(c.x - 2.2, c.y - 5.4), Pos2::new(c.x + 2.2, c.y - 5.4)],
+                st,
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(
+                    Pos2::new(c.x - 4.2, c.y - 3.6),
+                    Pos2::new(c.x + 4.2, c.y + 5.4),
+                ),
+                CornerRadius::same(1),
+                st,
+                StrokeKind::Inside,
+            );
         }
     }
 }
 
 fn paint_check(painter: &egui::Painter, center: Pos2, scale: f32, color: Color32, width: f32) {
     let pts = vec![
-        Pos2::new(center.x - scale * 0.9, center.y + scale * 0.05),
-        Pos2::new(center.x - scale * 0.2, center.y + scale * 0.75),
-        Pos2::new(center.x + scale * 0.95, center.y - scale * 0.65),
+        Pos2::new(center.x - scale * 0.85, center.y + scale * 0.05),
+        Pos2::new(center.x - scale * 0.18, center.y + scale * 0.72),
+        Pos2::new(center.x + scale * 0.90, center.y - scale * 0.62),
     ];
     painter.add(Shape::line(pts, Stroke::new(width, color)));
+}
+
+fn paint_clean_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette, uninstall_mode: bool) {
+    ui.painter().rect_filled(rect, CornerRadius::ZERO, p.bg);
+    // Subtle radial top accent glow so non-seasonal dark/light themes still feel refined.
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let glow_color = if uninstall_mode { p.danger } else { p.primary };
+    let glow_alpha = if p.dark { 0.055 } else { 0.035 };
+    let center = Pos2::new(rect.center().x, rect.top());
+    let rx = rect.width() * 0.60;
+    let ry = rect.height() * 0.42;
+    let mut glow = egui::Mesh::default();
+    glow.colored_vertex(center, glow_color.gamma_multiply(glow_alpha));
+    let segments = 28;
+    for step in 0..=segments {
+        let angle = step as f32 / segments as f32 * std::f32::consts::PI;
+        glow.colored_vertex(
+            Pos2::new(center.x + angle.cos() * rx, center.y + angle.sin() * ry),
+            Color32::TRANSPARENT,
+        );
+    }
+    for step in 0..segments {
+        glow.add_triangle(0, step + 1, step + 2);
+    }
+    painter.add(Shape::mesh(glow));
 }
 
 fn seasonal_noise(index: usize, salt: usize) -> f32 {
@@ -2117,17 +2703,18 @@ fn seasonal_noise(index: usize, salt: usize) -> f32 {
 }
 
 fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
+    // Matches Nimbo's winter pine-charcoal (dark) and warm parchment (light) New Year palette.
     let stops = if p.dark && p.bg != Color32::BLACK {
         [
-            Color32::from_rgb(0x0a, 0x10, 0x29),
-            Color32::from_rgb(0x14, 0x1c, 0x42),
-            Color32::from_rgb(0x06, 0x0a, 0x1c),
+            Color32::from_rgb(0x0b, 0x0e, 0x0d),
+            Color32::from_rgb(0x11, 0x18, 0x15),
+            Color32::from_rgb(0x07, 0x0a, 0x09),
         ]
     } else if !p.dark {
         [
-            Color32::from_rgb(0xee, 0xf3, 0xfc),
-            Color32::from_rgb(0xe6, 0xee, 0xfb),
-            Color32::from_rgb(0xdc, 0xe6, 0xf6),
+            Color32::from_rgb(0xfa, 0xf7, 0xf1),
+            Color32::from_rgb(0xf4, 0xef, 0xe4),
+            Color32::from_rgb(0xec, 0xe4, 0xd4),
         ]
     } else {
         [Color32::BLACK; 3]
@@ -2148,10 +2735,14 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
 
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let center = Pos2::new(rect.center().x, rect.top());
-    let rx = rect.width() * 0.54;
-    let ry = rect.height() * 0.48;
+    let rx = rect.width() * 0.56;
+    let ry = rect.height() * 0.44;
     let mut glow = egui::Mesh::default();
-    glow.colored_vertex(center, p.primary.gamma_multiply(0.11));
+    glow.colored_vertex(
+        center,
+        p.garland_gold
+            .gamma_multiply(if p.dark { 0.08 } else { 0.12 }),
+    );
     let segments = 32;
     for step in 0..=segments {
         let angle = step as f32 / segments as f32 * std::f32::consts::PI;
@@ -2172,13 +2763,13 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
     };
     let time = ui.ctx().input(|i| i.time) as f32;
 
-    // Subtle festive pine trees at bottom corners.
+    // Subtle winter pine silhouettes framing the bottom corners.
     let tree_fill = if p.dark {
-        Color32::from_rgba_unmultiplied(0x1a, 0x2f, 0x24, 150)
+        Color32::from_rgba_unmultiplied(0x1b, 0x33, 0x27, 130)
     } else {
-        Color32::from_rgba_unmultiplied(0x14, 0x66, 0x42, 34)
+        Color32::from_rgba_unmultiplied(0x14, 0x66, 0x42, 32)
     };
-    for &(x_norm, tree_h, half_w) in &[(0.06_f32, 92.0_f32, 36.0_f32), (0.94, 96.0, 38.0)] {
+    for &(x_norm, tree_h, half_w) in &[(0.055_f32, 86.0_f32, 34.0_f32), (0.945, 92.0, 36.0)] {
         let bx = rect.left() + rect.width() * x_norm;
         let by = rect.bottom();
         for tier in 0..3 {
@@ -2187,62 +2778,84 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
             let bot = by - tree_h * (0.46 - t * 0.23);
             let hw = half_w * (0.48 + t * 0.28);
             painter.add(Shape::convex_polygon(
-                vec![Pos2::new(bx, top), Pos2::new(bx + hw, bot), Pos2::new(bx - hw, bot)],
+                vec![
+                    Pos2::new(bx, top),
+                    Pos2::new(bx + hw, bot),
+                    Pos2::new(bx - hw, bot),
+                ],
                 tree_fill,
                 Stroke::NONE,
             ));
         }
         let star = Pos2::new(bx, by - tree_h - 2.0);
-        painter.circle_filled(star, 4.5, p.garland_gold.gamma_multiply(0.28));
-        painter.circle_filled(star, 1.9, p.garland_gold.gamma_multiply(0.85));
+        painter.circle_filled(star, 4.5, p.garland_gold.gamma_multiply(0.24));
+        painter.circle_filled(star, 1.8, p.garland_gold.gamma_multiply(0.85));
     }
 
-    let count = ((rect.width() * rect.height()) / 20_000.0)
+    let count = ((rect.width() * rect.height()) / 18_000.0)
         .round()
-        .clamp(20.0, 40.0) as usize;
+        .clamp(18.0, 34.0) as usize;
     for index in 0..count {
         let base_x = seasonal_noise(index, 11);
         let base_y = seasonal_noise(index, 22);
         let depth = seasonal_noise(index, 77);
-        let speed = 0.022 + seasonal_noise(index, 33) * 0.036;
+        let speed = 0.020 + seasonal_noise(index, 33) * 0.032;
         let y_norm = (base_y + time * speed).rem_euclid(1.0);
-        let sway_speed = 0.42 + seasonal_noise(index, 44) * 0.48;
+        let sway_speed = 0.42 + seasonal_noise(index, 44) * 0.45;
         let sway_phase = seasonal_noise(index, 55) * std::f32::consts::TAU;
-        let sway_amp = 4.0 + seasonal_noise(index, 66) * 9.0;
-        let x =
-            rect.left() + base_x * rect.width() + (time * sway_speed + sway_phase).sin() * sway_amp;
+        let sway_amp = 4.0 + seasonal_noise(index, 66) * 8.0;
+        let x = rect.left()
+            + base_x * rect.width()
+            + (time * sway_speed + sway_phase).sin() * sway_amp;
         let y = rect.top() + y_norm * rect.height();
         let radius = 0.8 + depth * 1.1;
         let alpha = if p.dark {
-            0.22 + seasonal_noise(index, 88) * 0.34
+            0.18 + seasonal_noise(index, 88) * 0.28
         } else {
-            0.16 + seasonal_noise(index, 88) * 0.22
+            0.14 + seasonal_noise(index, 88) * 0.20
         };
         if depth > 0.55 {
-            painter.circle_filled(Pos2::new(x, y), radius * 2.0, snow_color.gamma_multiply(alpha * 0.28));
+            painter.circle_filled(
+                Pos2::new(x, y),
+                radius * 2.0,
+                snow_color.gamma_multiply(alpha * 0.26),
+            );
         }
         painter.circle_filled(Pos2::new(x, y), radius, snow_color.gamma_multiply(alpha));
     }
 
     // Foreground 6-point crystal snowflakes.
-    for idx in 0..10usize {
+    for idx in 0..8usize {
         let base_x = seasonal_noise(idx + 100, 13);
-        let speed = 0.025 + seasonal_noise(idx + 100, 29) * 0.03;
+        let speed = 0.022 + seasonal_noise(idx + 100, 29) * 0.028;
         let y_norm = (seasonal_noise(idx + 100, 19) + time * speed).rem_euclid(1.0);
-        let sway = (time * 0.65 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 12.0;
-        let center = Pos2::new(rect.left() + base_x * rect.width() + sway, rect.top() + y_norm * rect.height());
-        let r = 3.6 + seasonal_noise(idx + 100, 53) * 3.0;
-        let spin = time * 0.35 + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
-        let c = snow_color.gamma_multiply(if p.dark { 0.36 } else { 0.24 });
+        let sway =
+            (time * 0.60 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 11.0;
+        let center = Pos2::new(
+            rect.left() + base_x * rect.width() + sway,
+            rect.top() + y_norm * rect.height(),
+        );
+        let r = 3.4 + seasonal_noise(idx + 100, 53) * 2.6;
+        let spin = time * 0.32 + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
+        let c = snow_color.gamma_multiply(if p.dark { 0.28 } else { 0.20 });
         let st = Stroke::new(1.0, c);
         for arm in 0..6 {
             let a = spin + arm as f32 * (std::f32::consts::PI / 3.0);
             let tip = Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r);
             painter.line_segment([center, tip], st);
-            let mid = Pos2::new(center.x + a.cos() * r * 0.6, center.y + a.sin() * r * 0.6);
+            let mid = Pos2::new(
+                center.x + a.cos() * r * 0.6,
+                center.y + a.sin() * r * 0.6,
+            );
             for side in [-0.58_f32, 0.58_f32] {
                 let ba = a + side;
-                painter.line_segment([mid, Pos2::new(mid.x + ba.cos() * r * 0.34, mid.y + ba.sin() * r * 0.34)], st);
+                painter.line_segment(
+                    [
+                        mid,
+                        Pos2::new(mid.x + ba.cos() * r * 0.34, mid.y + ba.sin() * r * 0.34),
+                    ],
+                    st,
+                );
             }
         }
     }
@@ -2251,22 +2864,30 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
 fn paint_santa_hat_mark(ui: &Ui, mark: Rect) {
     let painter = ui.painter();
     let w = mark.width();
-    let base_l = Pos2::new(mark.left() - w * 0.08, mark.top() + 3.0);
-    let base_r = Pos2::new(mark.left() + w * 0.60, mark.top() - 2.0);
-    let peak = Pos2::new(mark.left() + w * 0.16, mark.top() - 13.0);
-    let tip = Pos2::new(mark.left() + w * 0.72, mark.top() - 9.5);
+    let base_l = Pos2::new(mark.left() - w * 0.06, mark.top() + 3.0);
+    let base_r = Pos2::new(mark.left() + w * 0.58, mark.top() - 1.5);
+    let peak = Pos2::new(mark.left() + w * 0.16, mark.top() - 11.0);
+    let tip = Pos2::new(mark.left() + w * 0.68, mark.top() - 8.0);
     let crimson = Color32::from_rgb(0xdc, 0x35, 0x45);
-    painter.add(Shape::convex_polygon(vec![base_l, peak, base_r], crimson, Stroke::NONE));
     painter.add(Shape::convex_polygon(
-        vec![peak, tip, Pos2::new((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52)],
+        vec![base_l, peak, base_r],
+        crimson,
+        Stroke::NONE,
+    ));
+    painter.add(Shape::convex_polygon(
+        vec![
+            peak,
+            tip,
+            Pos2::new((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52),
+        ],
         crimson,
         Stroke::NONE,
     ));
     let snow = Color32::from_rgb(0xf8, 0xf5, 0xee);
-    painter.line_segment([base_l, base_r], Stroke::new(4.2, snow));
-    painter.circle_filled(base_l, 2.1, snow);
-    painter.circle_filled(base_r, 2.1, snow);
-    painter.circle_filled(tip, 3.0, snow);
+    painter.line_segment([base_l, base_r], Stroke::new(3.8, snow));
+    painter.circle_filled(base_l, 1.9, snow);
+    painter.circle_filled(base_r, 1.9, snow);
+    painter.circle_filled(tip, 2.6, snow);
 }
 
 fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
@@ -2279,8 +2900,8 @@ fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
     let arch_count = ((rect.width() / arch_w).ceil() as usize).max(1);
     let step_w = rect.width() / arch_count as f32;
     let top_y = rect.top() + 1.0;
-    let sag = (rect.height() * 0.46).clamp(6.5, 11.0);
-    let wire_color = Color32::from_rgba_unmultiplied(0x3e, 0x59, 0x4a, 165);
+    let sag = (rect.height() * 0.44).clamp(6.0, 9.5);
+    let wire_color = Color32::from_rgba_unmultiplied(0x3e, 0x59, 0x4a, 155);
     let colors = [
         p.garland_gold,
         p.garland_ice,
@@ -2297,7 +2918,7 @@ fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
         let drop = (std::f32::consts::PI * f).sin() * sag;
         wire_pts.push(Pos2::new(x, top_y + drop));
     }
-    painter.add(Shape::line(wire_pts, Stroke::new(1.3, wire_color)));
+    painter.add(Shape::line(wire_pts, Stroke::new(1.2, wire_color)));
 
     for k in 0..arch_count {
         for (slot, frac) in [(0usize, 0.25_f32), (1, 0.50), (2, 0.75)] {
@@ -2310,9 +2931,9 @@ fn paint_seasonal_top(ui: &Ui, rect: Rect, p: &SetupPalette) {
                 top_y + (std::f32::consts::PI * frac).sin() * sag + 1.2,
             );
             let bulb = colors[seed % colors.len()];
-            let r = if slot == 1 { 2.2 } else { 1.65 };
-            painter.circle_filled(pos, r * 2.9, bulb.gamma_multiply(0.19 * pulse));
-            painter.circle_filled(pos, r, bulb.gamma_multiply(0.92 * pulse));
+            let r = if slot == 1 { 2.1 } else { 1.6 };
+            painter.circle_filled(pos, r * 2.8, bulb.gamma_multiply(0.18 * pulse));
+            painter.circle_filled(pos, r, bulb.gamma_multiply(0.90 * pulse));
         }
     }
 }
@@ -2350,6 +2971,7 @@ mod tests {
     #[test]
     fn setup_renders_cleanly_across_sizes_and_modes() {
         for (w, h) in [
+            (640.0, 560.0),
             (1080.0, 680.0),
             (900.0, 600.0),
             (780.0, 520.0),
@@ -2427,5 +3049,153 @@ mod tests {
         assert_eq!(app.phase, Phase::Failed);
         assert_eq!(app.steps[1].state, StepState::Failed);
         assert_eq!(app.error.as_deref(), Some("Нет доступа"));
+    }
+
+    #[test]
+    #[ignore = "renders visual preview PNGs to NIMBO_SETUP_PREVIEW_DIR for design inspection"]
+    fn render_setup_previews() {
+        let out_dir = match std::env::var("NIMBO_SETUP_PREVIEW_DIR") {
+            Ok(v) if !v.is_empty() => std::path::PathBuf::from(v),
+            _ => return,
+        };
+        let _ = std::fs::create_dir_all(&out_dir);
+
+        let save = |name: &str, size: Vec2, app: SetupApp| {
+            let mut harness = Harness::builder()
+                .with_size(size)
+                .with_pixels_per_point(2.0)
+                .with_accessibility_check(false)
+                .with_context_setup(|ctx| {
+                    install_fonts(ctx);
+                    egui_extras::install_image_loaders(ctx);
+                })
+                .build_ui_state(|ui, state| state.show(ui), app);
+            // Step a few frames so SVG images and animations settle.
+            for _ in 0..4 {
+                harness.step();
+            }
+            let image = harness.render().expect("render preview");
+            image
+                .save(out_dir.join(format!("{name}.png")))
+                .expect("save preview png");
+        };
+
+        // 1. Installer Update (New Year Dark, default 640x584)
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            let p = sample_install_probe(true);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            save("01_install_update_ny_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 5. Uninstaller Ready (New Year Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(true);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            app.uninstall_probe = Some(sample_uninstall_probe(true));
+            save("05_uninstall_ready_ny_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 6. Uninstaller Armed Delete Data (Light theme, 640x584)
+        {
+            let mut app = SetupApp::new_headless(true);
+            app.theme.theme_mode = Some("light".into());
+            app.theme.seasonal_theme = Some("none".into());
+            app.uninstall_probe = Some(sample_uninstall_probe(true));
+            app.remove_user_data = true;
+            save("06_uninstall_armed_light", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 9. Permission Recovery (Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            let p = sample_install_probe(true);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            app.permission_recovery = true;
+            app.repair_consent = true;
+            save("09_permission_recovery", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 10. Narrow 360x520 check
+        {
+            let mut app = SetupApp::new_headless(true);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            app.uninstall_probe = Some(sample_uninstall_probe(true));
+            save("10_uninstall_narrow_360", Vec2::new(360.0, 520.0), app);
+        }
+
+        // 2. Installer Fresh (Default Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("none".into());
+            let p = sample_install_probe(false);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            save("02_install_fresh_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 3. Installer Running (New Year Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            let p = sample_install_probe(true);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            app.phase = Phase::Busy;
+            app.progress = 56;
+            app.steps[0].state = StepState::Done;
+            app.steps[1].state = StepState::Done;
+            app.steps[2].state = StepState::Running;
+            app.steps[2].detail = "Настройка драйвера Wintun…".into();
+            save("03_install_busy_ny_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 4. Installer Done (New Year Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            let p = sample_install_probe(false);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            app.phase = Phase::Done;
+            app.progress = 100;
+            save("04_install_done_ny_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 7. Uninstaller Running (Dark, 640x584)
+        {
+            let mut app = SetupApp::new_headless(true);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            app.uninstall_probe = Some(sample_uninstall_probe(true));
+            app.phase = Phase::Busy;
+            app.progress = 42;
+            app.steps[0].state = StepState::Done;
+            app.steps[1].state = StepState::Done;
+            app.steps[2].state = StepState::Running;
+            save("07_uninstall_busy_ny_dark", Vec2::new(640.0, 584.0), app);
+        }
+
+        // 8. Wide window (1080x680) check
+        {
+            let mut app = SetupApp::new_headless(false);
+            app.theme.theme_mode = Some("dark".into());
+            app.theme.seasonal_theme = Some("new_year".into());
+            let p = sample_install_probe(true);
+            app.install_dir = p.default_install_dir.clone();
+            app.install_probe = Some(p);
+            save("08_install_wide_1080", Vec2::new(1080.0, 680.0), app);
+        }
     }
 }
