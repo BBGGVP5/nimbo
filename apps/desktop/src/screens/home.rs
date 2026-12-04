@@ -1937,6 +1937,15 @@ fn subscription_card(
         }
         bx += width + 8.0;
     }
+    let updated = layout(
+        ui,
+        &updated_label(ctx, row),
+        sans(10.0, 400),
+        palette.text_secondary,
+        0.0,
+        f32::INFINITY,
+    );
+    let updated_reserve = updated.size().x + 12.0;
     let renew_url = meta
         .and_then(|m| m.website_url.as_ref().or(m.support_url.as_ref()))
         .cloned();
@@ -1948,7 +1957,6 @@ fn subscription_card(
         };
         let text = layout(ui, label, sans(11.0, 600), palette.on_accent(), 0.0, f32::INFINITY);
         let width = text.size().x + 22.0;
-        let updated_reserve = 52.0;
         if bx + width + updated_reserve <= right {
             let button = Rect::from_min_size(Pos2::new(bx, footer_top), Vec2::new(width, 36.0));
             let response = ui
@@ -1967,14 +1975,6 @@ fn subscription_card(
             }
         }
     }
-    let updated = layout(
-        ui,
-        &updated_label(ctx, row),
-        sans(10.0, 400),
-        palette.text_secondary,
-        0.0,
-        f32::INFINITY,
-    );
     let ux = right - updated.size().x;
     put(ui, updated, ux, footer_top + 10.5, 14.5);
 }
@@ -2417,6 +2417,8 @@ struct World {
     step: f32,
     /// Land cell centres: (lon, lat).
     land: Vec<(f32, f32)>,
+    /// Precomputed 3D unit-sphere vectors for fast zero-trig 3D globe rendering.
+    globe_land: Vec<[f32; 3]>,
     /// ISO2 → (lat, lon).
     countries: HashMap<String, (f32, f32)>,
     timezones: HashMap<String, (f32, f32)>,
@@ -2462,9 +2464,16 @@ fn world() -> &'static World {
                 })
                 .unwrap_or_default()
         };
+        let globe_land: Vec<[f32; 3]> = land
+            .iter()
+            .enumerate()
+            .filter(|(idx, &(_, lat))| (*idx % 2 == 0) && ((lat.round() as i32) & 1 == 0))
+            .map(|(_, &(lon, lat))| ll_to_vec3(lat, lon))
+            .collect();
         World {
             step,
             land,
+            globe_land,
             countries: points("countries"),
             timezones: points("timezones"),
         }
@@ -2736,8 +2745,11 @@ struct MapMemory {
     manual: Option<MapView>,
     globe_yaw: Option<f32>,
     globe_pitch: Option<f32>,
+    globe_vel_yaw: f32,
+    globe_vel_pitch: f32,
     globe_zoom: f32,
     globe_morph: f32,
+    switch_cooldown_until: f64,
     last_time: f64,
 }
 
@@ -2747,11 +2759,145 @@ impl Default for MapMemory {
             manual: None,
             globe_yaw: None,
             globe_pitch: None,
+            globe_vel_yaw: 0.0,
+            globe_vel_pitch: 0.0,
             globe_zoom: 1.0,
             globe_morph: 0.0,
+            switch_cooldown_until: 0.0,
             last_time: 0.0,
         }
     }
+}
+
+/// Append a tiny crisp dot to a single batched `egui::Mesh` (4-vertex quad or 6-gon)
+/// instead of thousands of individual `painter.circle_filled` calls.
+#[inline]
+fn push_mesh_dot(mesh: &mut egui::Mesh, center: Pos2, radius: f32, color: Color32, hex: bool) {
+    let base = mesh.vertices.len() as u32;
+    if hex {
+        const COS6: [f32; 6] = [1.0, 0.5, -0.5, -1.0, -0.5, 0.5];
+        const SIN6: [f32; 6] = [0.0, 0.866_025_4, 0.866_025_4, 0.0, -0.866_025_4, -0.866_025_4];
+        mesh.colored_vertex(center, color);
+        for k in 0..6 {
+            mesh.colored_vertex(
+                Pos2::new(center.x + COS6[k] * radius, center.y + SIN6[k] * radius),
+                color,
+            );
+        }
+        for k in 0..6u32 {
+            mesh.add_triangle(base, base + 1 + k, base + 1 + (k + 1) % 6);
+        }
+    } else {
+        let r = radius * 1.08;
+        mesh.colored_vertex(Pos2::new(center.x - r, center.y - r), color);
+        mesh.colored_vertex(Pos2::new(center.x + r, center.y - r), color);
+        mesh.colored_vertex(Pos2::new(center.x + r, center.y + r), color);
+        mesh.colored_vertex(Pos2::new(center.x - r, center.y + r), color);
+        mesh.add_triangle(base, base + 1, base + 2);
+        mesh.add_triangle(base, base + 2, base + 3);
+    }
+}
+
+/// Top-left status pill + 1-click Map / 3D-Globe toggle shared by both modes so nothing flickers.
+fn paint_map_top_left_bar(
+    ui: &Ui,
+    ctx: &Ctx,
+    painter: &egui::Painter,
+    frame: Rect,
+    is_globe: bool,
+) -> bool {
+    let palette = &ctx.theme.palette;
+    let connected = ctx.state == HomeState::Connected;
+    let connecting = ctx.state == HomeState::Connecting;
+    let word = if connected {
+        ctx.tr("ЗАЩИЩЕНО", "PROTECTED")
+    } else if connecting {
+        ctx.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING")
+    } else {
+        ctx.tr("ОТКЛЮЧЕНО", "DISCONNECTED")
+    };
+    let label = layout(
+        ui,
+        word,
+        sans(10.0, 700),
+        if connected {
+            palette.accent
+        } else {
+            palette.text_secondary
+        },
+        0.8,
+        f32::INFINITY,
+    );
+    let pill_r = Rect::from_min_size(
+        Pos2::new(frame.left() + 12.0, frame.top() + 12.0),
+        Vec2::new(label.size().x + 28.0, 28.0),
+    );
+    painter.rect_filled(pill_r, CornerRadius::same(14), fade(palette.surface, 0.90));
+    painter.rect_stroke(
+        pill_r,
+        CornerRadius::same(14),
+        Stroke::new(1.0, palette.border),
+        StrokeKind::Inside,
+    );
+    let dot = Pos2::new(pill_r.left() + 12.0, pill_r.center().y);
+    painter.circle_filled(
+        dot,
+        3.5,
+        if connected {
+            palette.accent
+        } else if connecting {
+            palette.amber
+        } else {
+            palette.text_secondary
+        },
+    );
+    painter.galley(
+        Pos2::new(pill_r.left() + 20.0, pill_r.center().y - label.size().y * 0.5),
+        label,
+        palette.text,
+    );
+
+    // Compact 1-click mode toggle right beside status pill
+    let mode_text = if is_globe {
+        ctx.tr("Карта", "Map")
+    } else {
+        ctx.tr("3D-шар", "3D Globe")
+    };
+    let mode_galley = layout(ui, mode_text, sans(10.5, 600), palette.text, 0.2, f32::INFINITY);
+    let btn_r = Rect::from_min_size(
+        Pos2::new(pill_r.right() + 8.0, frame.top() + 12.0),
+        Vec2::new(mode_galley.size().x + 20.0, 28.0),
+    );
+    let hit = ui
+        .interact(
+            btn_r,
+            ui.scope_id().with("home-map-mode-toggle"),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if is_globe {
+            ctx.tr("Переключить на плоскую карту", "Switch to flat world map")
+        } else {
+            ctx.tr("Свернуть в 3D-глобус", "Fold into interactive 3D globe")
+        });
+    let fill = if hit.hovered() {
+        palette.surface_strong
+    } else {
+        fade(palette.surface, 0.90)
+    };
+    painter.rect_filled(btn_r, CornerRadius::same(14), fill);
+    painter.rect_stroke(
+        btn_r,
+        CornerRadius::same(14),
+        Stroke::new(1.0, if hit.hovered() { palette.accent } else { palette.border }),
+        StrokeKind::Inside,
+    );
+    painter.galley(
+        btn_r.center() - mode_galley.size() * 0.5,
+        mode_galley,
+        palette.text,
+    );
+    hit.clicked()
 }
 
 fn ll_to_vec3(lat_deg: f32, lon_deg: f32) -> [f32; 3] {
@@ -2908,13 +3054,16 @@ struct GlobeTarget<'a> {
     groups: &'a [(String, Vec<&'a ServerRow>)],
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_globe_scene(
-    ui: &Ui,
+    ui: &mut Ui,
     ctx: &Ctx,
     world: &World,
     frame: Rect,
     target: &GlobeTarget<'_>,
     memory: &mut MapMemory,
+    dt: f32,
+    now_sec: f64,
     actions: &mut Vec<Action>,
 ) {
     let home = target.home;
@@ -2923,7 +3072,8 @@ fn paint_globe_scene(
     let groups = target.groups;
     let theme = ctx.theme;
     let palette = &theme.palette;
-    let painter = ui.painter().with_clip_rect(frame.intersect(ui.clip_rect()));
+    let clip = frame.intersect(ui.clip_rect());
+    let painter = ui.painter().with_clip_rect(clip);
 
     let auto_lon = match route_end {
         Some(end) => {
@@ -2945,27 +3095,55 @@ fn paint_globe_scene(
     );
     if response.dragged() {
         let delta = response.drag_delta();
-        let yaw = memory.globe_yaw.unwrap_or(auto_lon) - delta.x * 0.35;
-        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + delta.y * 0.30).clamp(-75.0, 75.0);
+        let dyaw = -delta.x * 0.34;
+        let dpitch = delta.y * 0.28;
+        let yaw = memory.globe_yaw.unwrap_or(auto_lon) + dyaw;
+        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + dpitch).clamp(-75.0, 75.0);
         memory.globe_yaw = Some(yaw);
         memory.globe_pitch = Some(pitch);
+        if dt > 0.0005 {
+            memory.globe_vel_yaw = (dyaw / dt).clamp(-220.0, 220.0);
+            memory.globe_vel_pitch = (dpitch / dt).clamp(-160.0, 160.0);
+        }
+    } else if memory.globe_vel_yaw.abs() > 0.5 || memory.globe_vel_pitch.abs() > 0.5 {
+        let yaw = memory.globe_yaw.unwrap_or(auto_lon) + memory.globe_vel_yaw * dt;
+        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + memory.globe_vel_pitch * dt)
+            .clamp(-75.0, 75.0);
+        memory.globe_yaw = Some(yaw);
+        memory.globe_pitch = Some(pitch);
+        let decay = (-dt * 5.8).exp();
+        memory.globe_vel_yaw *= decay;
+        memory.globe_vel_pitch *= decay;
+        ui.ctx().request_repaint();
+    } else {
+        memory.globe_vel_yaw = 0.0;
+        memory.globe_vel_pitch = 0.0;
     }
     if response.double_clicked() {
         memory.globe_yaw = None;
         memory.globe_pitch = None;
+        memory.globe_vel_yaw = 0.0;
+        memory.globe_vel_pitch = 0.0;
         memory.globe_zoom = 1.0;
     }
 
+    // Intercept wheel scroll anywhere inside `frame` (including over flags/controls)
+    // so the outer page ScrollArea never fights map zooming.
     let mut zoom_delta = 0.0_f32;
-    if response.hovered() {
+    if ui.rect_contains_pointer(frame) {
         let scroll = ui.input(|input| input.smooth_scroll_delta.y);
         if scroll != 0.0 {
             zoom_delta += scroll;
-            ui.input_mut(|input| input.smooth_scroll_delta.y = 0.0);
+            ui.input_mut(|input| {
+                input.smooth_scroll_delta = Vec2::ZERO;
+                input
+                    .events
+                    .retain(|ev| !matches!(ev, egui::Event::MouseWheel { .. }));
+            });
         }
     }
 
-    let time = ui.input(|i| i.time) as f32;
+    let time = now_sec as f32;
     let connected = ctx.state == HomeState::Connected;
     let connecting = ctx.state == HomeState::Connecting;
     let idle_drift = if memory.globe_yaw.is_none() && (connected || connecting) {
@@ -2978,9 +3156,9 @@ fn paint_globe_scene(
     let cam_lat = memory.globe_pitch.unwrap_or(auto_lat);
 
     let center = frame.center();
-    let zoom_scale = memory.globe_zoom.clamp(0.75, 1.35);
-    let morph_scale = 0.86 + 0.14 * memory.globe_morph;
-    let radius = (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(78.0, 175.0);
+    let zoom_scale = memory.globe_zoom.clamp(0.76, 1.24);
+    let morph_scale = 0.90 + 0.10 * memory.globe_morph;
+    let radius = (frame.height().min(frame.width()) * 0.42 * zoom_scale * morph_scale).clamp(84.0, 185.0);
 
     // Outer sphere atmospheric glow & shaded orb.
     for ring in 0..3 {
@@ -3016,7 +3194,7 @@ fn paint_globe_scene(
     }
     painter.circle_stroke(center, radius, Stroke::new(1.0, fade(palette.border, 0.9)));
 
-    // Subtle latitude & meridian grid lines on front hemisphere.
+    // Subtle latitude grid lines on front hemisphere.
     let grid_color = fade(palette.text, if theme.dark { 0.06 } else { 0.08 });
     for &lat in &[-30.0_f32, 0.0, 30.0, 60.0] {
         let mut pts = Vec::new();
@@ -3035,20 +3213,29 @@ fn paint_globe_scene(
         }
     }
 
-    // 3D dotted continents from world.land (spaced finely so individual dots read cleanly).
-    let dot_base = if theme.dark { 0.38 } else { 0.34 };
-    for (idx, &(lon, lat)) in world.land.iter().enumerate() {
-        // Skip every alternate dense grid sample so the globe shows crisp dotted texture.
-        if (idx % 2 == 1) || ((lat.round() as i32) & 1 != 0) {
+    // Fast zero-trig batched-Mesh 3D dotted continents (1 draw call instead of thousands).
+    let (slon, clon) = cam_lon.to_radians().sin_cos();
+    let (sc, cc) = cam_lat.to_radians().sin_cos();
+    let dot_base = if theme.dark { 0.42 } else { 0.36 };
+    let mut land_mesh = egui::Mesh::default();
+    land_mesh.vertices.reserve(world.globe_land.len() * 2);
+    land_mesh.indices.reserve(world.globe_land.len() * 3);
+    for &v in &world.globe_land {
+        let rx = v[0] * clon + v[2] * slon;
+        let z = cc * rx + sc * v[1];
+        if z < -0.02 {
             continue;
         }
-        let Some((p, z)) = project_sphere(lat, lon, cam_lat, cam_lon, center, radius) else {
-            continue;
-        };
+        let x = -v[0] * slon + v[2] * clon;
+        let y = cc * v[1] - sc * rx;
+        let p = Pos2::new(center.x + x * radius, center.y - y * radius);
         let depth = z.clamp(0.0, 1.0);
-        let alpha = (0.10 + dot_base * depth.powf(0.8)).min(0.62);
-        let r = (0.70 + 0.65 * depth).clamp(0.65, 1.35);
-        painter.circle_filled(p, r, fade(palette.text, alpha));
+        let alpha = (0.12 + dot_base * depth.powf(0.8)).min(0.66);
+        let r = (0.72 + 0.62 * depth).clamp(0.7, 1.38);
+        push_mesh_dot(&mut land_mesh, p, r, fade(palette.text, alpha), false);
+    }
+    if !land_mesh.is_empty() {
+        painter.add(Shape::mesh(land_mesh));
     }
 
     // 3D great-circle route arc with elevated midpoint.
@@ -3111,12 +3298,14 @@ fn paint_globe_scene(
         }
     }
 
-    if let Some((you, _)) = home_pos {
-        painter.circle_filled(you, 6.5, fade(palette.accent, 0.28));
-        painter.circle_filled(you, 3.6, palette.accent);
+    if let Some((you, z)) = home_pos {
+        if z > 0.04 {
+            painter.circle_filled(you, 6.5, fade(palette.accent, 0.28));
+            painter.circle_filled(you, 3.6, palette.accent);
+        }
     }
 
-    // Front-hemisphere server nodes.
+    // Front-hemisphere server nodes with screen-space clustering so Europe flags never pile up.
     let flag_name = |iso: &str| -> String {
         groups
             .iter()
@@ -3125,7 +3314,9 @@ fn paint_globe_scene(
             .map(|row| row.name.clone())
             .unwrap_or_else(|| iso.to_owned())
     };
-    let mut picked: Option<String> = None;
+    let target_visible = end_pos.filter(|(_, z)| *z >= 0.06);
+    let mut free = Vec::new();
+    let mut under_target: Vec<String> = Vec::new();
     for (iso, list) in groups {
         if Some(iso.as_str()) == target_iso {
             continue;
@@ -3136,31 +3327,104 @@ fn paint_globe_scene(
         let Some((at, z)) = project_sphere(geo.0, geo.1, cam_lat, cam_lon, center, radius) else {
             continue;
         };
-        if z < 0.12 {
+        if z < 0.08 {
             continue;
         }
-        let r = 10.5;
-        painter.circle_filled(at, r + 1.5, orb_fill);
-        round_flag(ui, at, r, &flag_name(iso), orb_fill);
-        let hit = ui
-            .interact(
-                Rect::from_center_size(at, Vec2::splat(24.0)),
-                ui.scope_id().with(("home-globe-flag", iso)),
-                Sense::click(),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(country_name(iso, ctx.ru));
-        if hit.clicked() {
-            let _ = list;
-            picked = Some(iso.clone());
+        if let Some((end, _)) = target_visible {
+            if (end - at).length() < 26.0 {
+                under_target.push(iso.clone());
+                continue;
+            }
+        }
+        free.push(Marker {
+            at: at.to_vec2(),
+            iso: iso.clone(),
+            weight: list.len(),
+            members: vec![iso.clone()],
+            angle: z, // reuse `angle` field to carry depth `z` for smooth horizon scaling
+        });
+    }
+    let clusters = cluster(free, 15.0);
+    let mut picked: Option<String> = None;
+
+    let badge = |painter: &egui::Painter,
+                 c: Pos2,
+                 r: f32,
+                 text: String,
+                 fill: Color32,
+                 ink: Color32| {
+        let galley = painter.layout_no_wrap(text, sans(9.5, 700), ink);
+        let size = Vec2::new((galley.size().x + 8.0).max(17.0), 15.5);
+        let rect = Rect::from_min_size(
+            Pos2::new(c.x + r + 7.0 - size.x, c.y - r - 5.0),
+            size,
+        );
+        painter.rect_filled(rect.expand(1.5), CornerRadius::same(9), orb_fill);
+        painter.rect_filled(rect, CornerRadius::same(8), fill);
+        painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
+    };
+
+    {
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(frame));
+        child.set_clip_rect(clip);
+        let ui = &child;
+        let clipped = ui.painter();
+        for marker in &clusters {
+            let at = marker.at.to_pos2();
+            let depth_scale = ((marker.angle - 0.08) / 0.18).clamp(0.72, 1.0);
+            let r = 10.5 * depth_scale;
+            clipped.circle_filled(at, r + 1.8, orb_fill);
+            round_flag(ui, at, r, &flag_name(&marker.iso), orb_fill);
+            if marker.members.len() > 1 {
+                clipped.circle_stroke(at, r + 3.2, Stroke::new(1.2, fade(palette.text, 0.42)));
+                badge(
+                    clipped,
+                    at,
+                    r + 1.5,
+                    format!("+{}", marker.members.len() - 1),
+                    palette.surface_strong,
+                    palette.text,
+                );
+            }
+            let tip = if marker.members.len() > 1 {
+                format!(
+                    "{} (+{})",
+                    country_name(&marker.iso, ctx.ru),
+                    marker.members.len() - 1
+                )
+            } else {
+                country_name(&marker.iso, ctx.ru)
+            };
+            let hit = ui
+                .interact(
+                    Rect::from_center_size(at, Vec2::splat(26.0)),
+                    ui.scope_id().with(("home-globe-flag", &marker.iso)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(tip);
+            if hit.clicked() {
+                picked = Some(marker.iso.clone());
+            }
+        }
+        if let (Some(iso), Some((end, _))) = (target_iso, target_visible) {
+            clipped.circle_filled(end, 17.5, fade(palette.accent, 0.24));
+            clipped.circle_filled(end, 14.0, orb_fill);
+            round_flag(ui, end, 12.0, &flag_name(iso), orb_fill);
+            clipped.circle_stroke(end, 14.0, Stroke::new(2.0, palette.accent));
+            if !under_target.is_empty() {
+                badge(
+                    clipped,
+                    end,
+                    14.0,
+                    format!("+{}", under_target.len()),
+                    palette.accent,
+                    palette.on_accent(),
+                );
+            }
         }
     }
-    if let (Some(iso), Some((end, _))) = (target_iso, end_pos) {
-        painter.circle_filled(end, 18.0, fade(palette.accent, 0.24));
-        painter.circle_filled(end, 14.5, orb_fill);
-        round_flag(ui, end, 12.5, &flag_name(iso), orb_fill);
-        painter.circle_stroke(end, 14.5, Stroke::new(2.0, palette.accent));
-    }
+
     if let Some(iso) = picked {
         if let Some((_, list)) = groups.iter().find(|(code, _)| *code == iso) {
             if let Some(best) = list.iter().min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX)) {
@@ -3169,52 +3433,42 @@ fn paint_globe_scene(
         }
     }
 
-    // Status pill top-left & zoom/rotate controls top-right.
-    {
-        let word = if connected {
-            ctx.tr("ЗАЩИЩЕНО", "PROTECTED")
-        } else if connecting {
-            ctx.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING")
-        } else {
-            ctx.tr("ОТКЛЮЧЕНО", "DISCONNECTED")
-        };
-        let label = layout(
-            ui,
-            word,
-            sans(10.0, 700),
-            if connected { palette.accent } else { palette.text_secondary },
-            0.8,
-            f32::INFINITY,
-        );
-        let r = Rect::from_min_size(
-            Pos2::new(frame.left() + 12.0, frame.top() + 12.0),
-            Vec2::new(label.size().x + 28.0, 28.0),
-        );
-        painter.rect_filled(r, CornerRadius::same(14), fade(palette.surface, 0.88));
-        painter.rect_stroke(r, CornerRadius::same(14), Stroke::new(1.0, palette.border), StrokeKind::Inside);
-        let dot = Pos2::new(r.left() + 12.0, r.center().y);
-        painter.circle_filled(dot, 3.5, if connected { palette.accent } else { palette.text_secondary });
-        painter.galley(Pos2::new(r.left() + 20.0, r.center().y - label.size().y * 0.5), label, palette.text);
-    }
+    // Shared top-left status pill + 1-click Map toggle.
+    let switch_to_map = paint_map_top_left_bar(ui, ctx, &painter, frame, true);
 
     let has_override = memory.globe_yaw.is_some()
         || memory.globe_pitch.is_some()
         || (memory.globe_zoom - 1.0).abs() > 0.02;
+    let can_switch = now_sec >= memory.switch_cooldown_until;
     let mut new_zoom = memory.globe_zoom * (zoom_delta * 0.0018).exp();
+    let mut want_map = switch_to_map;
     match paint_zoom_tools(ui, ctx, &painter, frame, has_override, true, "home-globe-zoom") {
-        Some(ZoomControlClick::ZoomIn) => new_zoom = (memory.globe_zoom + 0.16).max(1.16),
-        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_zoom - 0.12).max(0.75),
+        Some(ZoomControlClick::ZoomIn) => {
+            if memory.globe_zoom >= 1.12 {
+                want_map = true;
+            } else {
+                new_zoom = (memory.globe_zoom + 0.18).min(1.22);
+            }
+        }
+        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_zoom - 0.12).max(0.76),
         Some(ZoomControlClick::Reset) => {
             memory.globe_yaw = None;
             memory.globe_pitch = None;
+            memory.globe_vel_yaw = 0.0;
+            memory.globe_vel_pitch = 0.0;
             new_zoom = 1.0;
         }
         None => {}
     }
-    if new_zoom >= 1.15 {
+    if want_map || (can_switch && new_zoom >= 1.22) {
         let kx = cam_lat.to_radians().cos().max(0.35);
-        let min_ppd = (frame.width() / (360.0 * kx)).max(frame.height() / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+        let min_ppd = (frame.width() / (360.0 * kx))
+            .max(frame.height() / ((LAT_MAX - LAT_MIN) + 24.0))
+            * 0.98;
         memory.globe_zoom = 1.0;
+        memory.globe_vel_yaw = 0.0;
+        memory.globe_vel_pitch = 0.0;
+        memory.switch_cooldown_until = now_sec + 0.35;
         memory.manual = Some(clamp_view(
             MapView {
                 cx: cam_lon.rem_euclid(360.0).let_wrap_lon(),
@@ -3223,13 +3477,13 @@ fn paint_globe_scene(
                 kx,
             },
             frame.width(),
-            frame.height().max(420.0),
+            frame.height(),
         ));
         actions.push(Action::PatchPreferences(PrefsPatch::Pref(
             PrefField::HomeMapGlobe(false),
         )));
     } else {
-        memory.globe_zoom = new_zoom.clamp(0.75, 1.15);
+        memory.globe_zoom = new_zoom.clamp(0.76, 1.22);
     }
 }
 
@@ -3254,24 +3508,24 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
     let now_sec = ui.input(|i| i.time);
     let target_morph = if is_globe { 1.0_f32 } else { 0.0_f32 };
-    if memory.last_time == 0.0 {
+    let dt = if memory.last_time == 0.0 {
         memory.globe_morph = target_morph;
+        0.016_f32
     } else {
         let dt = (now_sec - memory.last_time).clamp(0.0, 0.05) as f32;
         let diff = target_morph - memory.globe_morph;
         if diff.abs() > 0.002 {
-            let step = (dt * 4.2).min(diff.abs());
+            let step = (dt * 5.0).min(diff.abs());
             memory.globe_morph += diff.signum() * step;
             ui.ctx().request_repaint();
         } else {
             memory.globe_morph = target_morph;
         }
-    }
+        dt
+    };
     memory.last_time = now_sec;
-    let ease = memory.globe_morph * memory.globe_morph * (3.0 - 2.0 * memory.globe_morph);
-    let flat_h = (window_h - 318.0).clamp(360.0, 860.0);
-    let globe_h = 330.0;
-    let frame_h = flat_h + (globe_h - flat_h) * ease;
+    // Constant height across flat map & 3D globe so switching never jumps the page by 300px.
+    let frame_h = (window_h - 420.0).clamp(350.0, 460.0);
     let dock_h = 69.0;
     let (section, _) =
         ui.allocate_exact_size(Vec2::new(width, frame_h + dock_h + 2.0), Sense::hover());
@@ -3308,7 +3562,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let route_end = target_iso.and_then(|iso| world.countries.get(iso).copied());
 
     // View: auto fit «you are here» + route, unless the user zoomed or dragged.
-    if is_globe || memory.globe_morph > 0.5 {
+    if is_globe {
         let globe_target = GlobeTarget {
             home,
             route_end,
@@ -3322,29 +3576,33 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             frame,
             &globe_target,
             &mut memory,
+            dt,
+            now_sec,
             actions,
         );
         ui.data_mut(|data| data.insert_temp(memory_id, memory));
-        let outside = theme.palette.background;
-        for (corner, sign) in [
-            (section.left_top(), Vec2::new(1.0, 1.0)),
-            (section.right_top(), Vec2::new(-1.0, 1.0)),
-        ] {
-            let r = 22.0;
-            let c = corner + sign * r;
-            let mut mesh = egui::Mesh::default();
-            mesh.colored_vertex(corner, outside);
-            for step in 0..=12 {
-                let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
-                mesh.colored_vertex(
-                    c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
-                    outside,
-                );
+        if !theme.seasonal {
+            let outside = theme.palette.background;
+            for (corner, sign) in [
+                (section.left_top(), Vec2::new(1.0, 1.0)),
+                (section.right_top(), Vec2::new(-1.0, 1.0)),
+            ] {
+                let r = 22.0;
+                let c = corner + sign * r;
+                let mut mesh = egui::Mesh::default();
+                mesh.colored_vertex(corner, outside);
+                for step in 0..=12 {
+                    let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+                    mesh.colored_vertex(
+                        c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
+                        outside,
+                    );
+                }
+                for step in 0..12 {
+                    mesh.add_triangle(0, step + 1, step + 2);
+                }
+                ui.painter().add(Shape::mesh(mesh));
             }
-            for step in 0..12 {
-                mesh.add_triangle(0, step + 1, step + 2);
-            }
-            ui.painter().add(Shape::mesh(mesh));
         }
         ui.painter().rect_stroke(
             section,
@@ -3419,23 +3677,36 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             fh,
         )
     };
-    if response.hovered() {
+    if ui.rect_contains_pointer(frame) {
         let scroll = ui.input(|input| input.smooth_scroll_delta.y);
         if scroll != 0.0 {
             let cur = next.unwrap_or(auto);
             let min_ppd = (fw / (360.0 * cur.kx)).max(fh / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
             let factor = (scroll * 0.0016).exp();
-            if scroll < -1.0 && cur.ppd <= min_ppd * 1.05 && cur.ppd * factor <= min_ppd * 0.98 {
+            let can_switch = now_sec >= memory.switch_cooldown_until;
+            if can_switch
+                && scroll < -1.0
+                && cur.ppd <= min_ppd * 1.05
+                && cur.ppd * factor <= min_ppd * 0.98
+            {
                 memory.globe_yaw = Some(cur.cx);
                 memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
+                memory.globe_vel_yaw = 0.0;
+                memory.globe_vel_pitch = 0.0;
                 memory.globe_zoom = 1.0;
+                memory.switch_cooldown_until = now_sec + 0.35;
                 actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                     PrefField::HomeMapGlobe(true),
                 )));
-            } else if let Some(pointer) = response.hover_pos() {
+            } else if let Some(pointer) = ui.ctx().pointer_latest_pos() {
                 next = Some(zoom_at(cur, factor, pointer - frame.min));
             }
-            ui.input_mut(|input| input.smooth_scroll_delta.y = 0.0);
+            ui.input_mut(|input| {
+                input.smooth_scroll_delta = Vec2::ZERO;
+                input
+                    .events
+                    .retain(|ev| !matches!(ev, egui::Event::MouseWheel { .. }));
+            });
         }
     }
     let view = next.unwrap_or(auto);
@@ -3484,9 +3755,10 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         0.0
     };
 
-    // Land dots in three brightness buckets.
+    // Land dots in three brightness buckets — batched into ONE mesh with route AABB culling.
     let cell = vp.px_lat * world.step;
-    let radius = (cell * 0.22).clamp(0.6, 3.8);
+    let radius = (cell * 0.22).clamp(0.65, 3.8);
+    let use_hex = radius >= 1.65;
     let base = if theme.dark { 0.19 } else { 0.24 };
     let fills = [
         fade(palette.text, base),
@@ -3499,21 +3771,45 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             base + if theme.dark { 0.32 } else { 0.26 } * corridor,
         ),
     ];
+    let path_bbox = path.as_deref().filter(|_| corridor > 0.0).map(|pts| {
+        let mut min_x = f32::INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for pt in pts {
+            min_x = min_x.min(pt.x);
+            min_y = min_y.min(pt.y);
+            max_x = max_x.max(pt.x);
+            max_y = max_y.max(pt.y);
+        }
+        Rect::from_min_max(
+            Pos2::new(min_x - 36.0, min_y - 36.0),
+            Pos2::new(max_x + 36.0, max_y + 36.0),
+        )
+    });
+    let mut land_mesh = egui::Mesh::default();
+    land_mesh.vertices.reserve(4096);
+    land_mesh.indices.reserve(6144);
     for &(lon, lat) in &world.land {
         let p = vp.project(lat, lon);
         if p.x < -6.0 || p.y < -6.0 || p.x > fw + 6.0 || p.y > fh + 6.0 {
             continue;
         }
         let mut bucket = 0;
-        if let Some(path) = path.as_deref().filter(|_| corridor > 0.0) {
-            let d = distance_to_polyline(p, path);
-            if d < 34.0 * 0.45 {
-                bucket = 2;
-            } else if d < 34.0 {
-                bucket = 1;
+        if let (Some(pts), Some(bbox)) = (path.as_deref(), path_bbox) {
+            if bbox.contains(p.to_pos2()) {
+                let d = distance_to_polyline(p, pts);
+                if d < 34.0 * 0.45 {
+                    bucket = 2;
+                } else if d < 34.0 {
+                    bucket = 1;
+                }
             }
         }
-        painter.circle_filled(to_screen(p), radius, fills[bucket]);
+        push_mesh_dot(&mut land_mesh, to_screen(p), radius, fills[bucket], use_hex);
+    }
+    if !land_mesh.is_empty() {
+        painter.add(Shape::mesh(land_mesh));
     }
 
     // Arc: dashed hint while idle, solid with a glow when the tunnel is up.
@@ -3857,6 +4153,20 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         }
     }
 
+    // Shared top-left status pill + 1-click 3D-Globe toggle (same position as globe mode).
+    if paint_map_top_left_bar(ui, ctx, &painter, frame, false) {
+        let cur = next.unwrap_or(auto);
+        memory.globe_yaw = Some(cur.cx);
+        memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
+        memory.globe_vel_yaw = 0.0;
+        memory.globe_vel_pitch = 0.0;
+        memory.globe_zoom = 1.0;
+        memory.switch_cooldown_until = now_sec + 0.35;
+        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::HomeMapGlobe(true),
+        )));
+    }
+
     match paint_zoom_tools(
         ui,
         ctx,
@@ -3879,7 +4189,10 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             if cur.ppd <= min_ppd * 1.08 {
                 memory.globe_yaw = Some(cur.cx);
                 memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
+                memory.globe_vel_yaw = 0.0;
+                memory.globe_vel_pitch = 0.0;
                 memory.globe_zoom = 1.0;
+                memory.switch_cooldown_until = now_sec + 0.35;
                 actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                     PrefField::HomeMapGlobe(true),
                 )));
@@ -3895,29 +4208,29 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     memory.manual = next;
     ui.data_mut(|data| data.insert_temp(memory_id, memory));
 
-    // Section border on top of the map (covers the clipped corners).
-    let outside = theme.palette.background;
-    for (corner, sign) in [
-        (section.left_top(), Vec2::new(1.0, 1.0)),
-        (section.right_top(), Vec2::new(-1.0, 1.0)),
-    ] {
-        // Re-paint the page background outside the 22 px rounded corners:
-        // a fan from the square corner to the arc (the region is concave).
-        let r = 22.0;
-        let c = corner + sign * r;
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(corner, outside);
-        for step in 0..=12 {
-            let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
-            mesh.colored_vertex(
-                c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
-                outside,
-            );
+    // Section border on top of the map (covers clipped corners on solid backgrounds).
+    if !theme.seasonal {
+        let outside = theme.palette.background;
+        for (corner, sign) in [
+            (section.left_top(), Vec2::new(1.0, 1.0)),
+            (section.right_top(), Vec2::new(-1.0, 1.0)),
+        ] {
+            let r = 22.0;
+            let c = corner + sign * r;
+            let mut mesh = egui::Mesh::default();
+            mesh.colored_vertex(corner, outside);
+            for step in 0..=12 {
+                let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+                mesh.colored_vertex(
+                    c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
+                    outside,
+                );
+            }
+            for step in 0..12 {
+                mesh.add_triangle(0, step + 1, step + 2);
+            }
+            ui.painter().add(Shape::mesh(mesh));
         }
-        for step in 0..12 {
-            mesh.add_triangle(0, step + 1, step + 2);
-        }
-        ui.painter().add(Shape::mesh(mesh));
     }
     ui.painter().rect_stroke(
         section,

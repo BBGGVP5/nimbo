@@ -907,7 +907,7 @@ pub(super) fn state_panel(
     state_content(ui, theme, rect, title, detail, button)
 }
 
-/// The `.secondary-state` content alone (centred column, gap 12).
+/// The `.secondary-state` content alone (vertically centred column, gap 12).
 pub(super) fn state_content(
     ui: &Ui,
     theme: &Theme,
@@ -918,48 +918,62 @@ pub(super) fn state_content(
 ) -> bool {
     let p = &theme.palette;
     let cx = rect.center().x;
-    let mut y = rect.top() + 31.0;
-    let mark = Rect::from_min_size(Pos2::new(cx - 20.0, y), Vec2::splat(40.0));
-    box_paint(ui, mark, 12, Color32::TRANSPARENT, Some(p.border));
-    let dash = galley(
-        ui,
-        "—",
-        theme::sans(13.0, 400),
-        p.text_secondary,
-        0.0,
-        18.85,
-        None,
-    );
-    draw_centered(ui, mark, &dash);
-    y += 52.0;
+    let max_text_w = (rect.width() - 48.0).max(120.0);
     let h3 = galley(
         ui,
         title,
         theme::display(15.0, 600),
         p.text,
         -0.33,
-        22.5,
-        None,
+        21.0,
+        Some(max_text_w),
     );
-    draw(ui, Pos2::new(cx - h3.size().x / 2.0, y), &h3);
-    y += 22.5 + 12.0;
-    if !detail.is_empty() {
-        let text = galley(
+    let detail_galley = if detail.is_empty() {
+        None
+    } else {
+        Some(galley(
             ui,
             detail,
             theme::sans(12.0, 400),
             p.text_secondary,
             0.0,
-            19.2,
-            None,
-        );
-        draw(ui, Pos2::new(cx - text.size().x / 2.0, y), &text);
-        y += 19.2 + 12.0;
+            18.5,
+            Some(max_text_w),
+        ))
+    };
+    let mut total_h = 36.0 + 12.0 + h3.size().y;
+    if let Some(ref dg) = detail_galley {
+        total_h += 8.0 + dg.size().y;
+    }
+    if button.is_some() {
+        total_h += 14.0 + 40.0;
+    }
+    let mut y = (rect.center().y - total_h * 0.5).max(rect.top() + 16.0);
+    let mark = Rect::from_min_size(Pos2::new(cx - 18.0, y), Vec2::splat(36.0));
+    box_paint(ui, mark, 10, Color32::TRANSPARENT, Some(p.border));
+    let dash = galley(
+        ui,
+        "—",
+        theme::sans(13.0, 400),
+        p.text_secondary,
+        0.0,
+        18.0,
+        None,
+    );
+    draw_centered(ui, mark, &dash);
+    y += 36.0 + 12.0;
+    draw(ui, Pos2::new(cx - h3.size().x / 2.0, y), &h3);
+    y += h3.size().y;
+    if let Some(dg) = detail_galley {
+        y += 8.0;
+        draw(ui, Pos2::new(cx - dg.size().x / 2.0, y), &dg);
+        y += dg.size().y;
     }
     if let Some(label) = button {
+        y += 14.0;
         let button = secondary_btn(theme, label);
         let w = button.width(ui);
-        let r = Rect::from_min_size(Pos2::new(cx - w / 2.0, y), Vec2::new(w, 44.0));
+        let r = Rect::from_min_size(Pos2::new(cx - w / 2.0, y), Vec2::new(w, 40.0));
         return button.show(ui, r, ("state-button", title)).clicked();
     }
     false

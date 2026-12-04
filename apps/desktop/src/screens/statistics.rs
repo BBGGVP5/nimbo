@@ -523,7 +523,9 @@ fn secondary_header(
         if column {
             Rect::from_min_size(pos2(rect.left(), rect.bottom() - size.y), size)
         } else {
-            Rect::from_min_max(rect.right_bottom() - size, rect.right_bottom())
+            // Align vertically with the h1 heading row instead of sinking to the bottom corner.
+            let top = (rect.top() + 25.0 + (35.0 - size.y) * 0.5).max(rect.top());
+            Rect::from_min_size(pos2(rect.right() - size.x, top), size)
         }
     })
 }
@@ -1078,19 +1080,24 @@ fn route_card(
     }
     let total = values.route.map(|r| r.2);
     let strong = if narrow {
-        Txt::sans(17.0, 600, ink.text).ls(-0.595).lh(24.65)
+        Txt::sans(17.0, 600, ink.text).ls(-0.595).lh(20.0)
     } else {
-        Txt::sans(20.0, 600, ink.text).ls(-0.7).lh(29.0)
+        Txt::sans(20.0, 600, ink.text).ls(-0.7).lh(23.0)
     };
-    let center_h = strong.line + 5.0 + 14.5;
-    let center_top = ring.top() + (size - center_h) / 2.0;
-    text_center(ui, center.x, center_top, &opt_bytes(total), &strong);
-    text_center(
-        ui,
-        center.x,
-        center_top + strong.line + 5.0,
-        lang.tr("Всего", "Total"),
-        &Txt::sans(10.0, 400, ink.dim).lh(14.5),
+    let sub = Txt::sans(10.5, 400, ink.dim).lh(14.0);
+    let val_g = layout(ui, &opt_bytes(total), &strong, None, false);
+    let sub_g = layout(ui, lang.tr("Всего", "Total"), &sub, None, false);
+    let center_h = val_g.size().y + 3.0 + sub_g.size().y;
+    let center_top = center.y - center_h * 0.5;
+    ui.painter().galley(
+        pos2(center.x - val_g.size().x * 0.5, center_top),
+        val_g.clone(),
+        Color32::PLACEHOLDER,
+    );
+    ui.painter().galley(
+        pos2(center.x - sub_g.size().x * 0.5, center_top + val_g.size().y + 3.0),
+        sub_g,
+        Color32::PLACEHOLDER,
     );
 
     // `.traffic-route-legend` (the body is capped at 500 px at ≤900).

@@ -14,7 +14,7 @@ use crate::screens::routing::{
 use crate::screens::scroll_page;
 use crate::theme::{self, Theme};
 
-const LAUNCH_W: f32 = 290.0;
+const LAUNCH_W: f32 = 316.0;
 
 /// One line of `.apps-list`: a saved rule or an installed program.
 struct Entry {
@@ -684,28 +684,30 @@ fn launch_tools(ui: &Ui, app: &AppView, actions: &mut Vec<Action>, frame: Rect) 
     }
     y += 40.0 + 16.0;
 
-    // Explorer integration row: radius 16, padding 12 16, gap 12.
+    // Explorer integration row: top line has title + ON/OFF pill, description spans full width below
+    // so text never collides with the badge.
     let on = app.settings.run_through_menu;
     let badge_text = if on { "ON" } else { "OFF" };
     let badge_label = galley(
         ui,
         badge_text,
         egui::FontId::monospace(10.0),
-        if on { p.accent_ice } else { p.text_secondary },
+        if on { p.on_accent() } else { p.text_secondary },
         0.8,
         14.5,
         None,
     );
-    let badge_w = badge_label.size().x + 20.0;
-    let text_w = w - 34.0 - 12.0 - badge_w;
+    let badge_w = (badge_label.size().x + 18.0).max(40.0);
+    let inner_w = (w - 32.0).max(120.0);
+    let title_w = (inner_w - badge_w - 10.0).max(80.0);
     let strong = galley(
         ui,
         lang.tr("Пункт в меню Проводника", "Explorer menu item"),
         theme::sans(13.0, 600),
         p.text,
         0.0,
-        18.85,
-        Some(text_w),
+        18.5,
+        Some(title_w),
     );
     let small = galley(
         ui,
@@ -716,26 +718,36 @@ fn launch_tools(ui: &Ui, app: &AppView, actions: &mut Vec<Action>, frame: Rect) 
         theme::sans(12.0, 400),
         p.text_secondary,
         0.0,
-        19.8,
-        Some(text_w),
+        18.0,
+        Some(inner_w),
     );
-    let row_h = 26.0 + strong.size().y + small.size().y;
+    let header_h = strong.size().y.max(24.0);
+    let row_h = 14.0 + header_h + 8.0 + small.size().y + 14.0;
     let row = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, row_h));
     let response = click(ui, row, "apps-explorer");
-    box_paint(ui, row, 16, Color32::TRANSPARENT, Some(p.border));
-    draw(ui, Pos2::new(x + 17.0, y + 13.0), &strong);
-    draw(ui, Pos2::new(x + 17.0, y + 13.0 + strong.size().y), &small);
+    let row_fill = if response.hovered() {
+        mix(p.text, p.surface, 0.04)
+    } else {
+        Color32::TRANSPARENT
+    };
+    box_paint(ui, row, 16, row_fill, Some(p.border));
+    draw(
+        ui,
+        Pos2::new(x + 16.0, y + 14.0 + (header_h - strong.size().y) * 0.5),
+        &strong,
+    );
     let badge = Rect::from_min_size(
-        Pos2::new(row.right() - 17.0 - badge_w, row.center().y - 12.5),
-        Vec2::new(badge_w, 25.0),
+        Pos2::new(row.right() - 16.0 - badge_w, y + 14.0 + (header_h - 24.0) * 0.5),
+        Vec2::new(badge_w, 24.0),
     );
     let badge_fill = if on {
-        mix(p.accent, p.surface, if theme.dark { 0.16 } else { 0.12 })
+        p.accent
     } else {
-        mix(p.text, p.surface, 0.04)
+        mix(p.text, p.surface, 0.06)
     };
-    box_paint(ui, badge, 6, badge_fill, Some(p.border));
+    box_paint(ui, badge, 7, badge_fill, if on { None } else { Some(p.border) });
     draw_centered(ui, badge, &badge_label);
+    draw(ui, Pos2::new(x + 16.0, y + 14.0 + header_h + 8.0), &small);
     if response.clicked() {
         actions.push(Action::SetRunThroughMenu(!on));
     }

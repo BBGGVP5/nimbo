@@ -3730,9 +3730,12 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
     // React `.signal-rail-brand`: padding 0 10 28; 30 px mark (radius 9, card
     // fill, strong border) + "nimbo" Manrope 25/700 and the version at 10 px.
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 51.0 + 28.0), egui::Sense::hover());
+    let top_extra = if theme.seasonal { 6.0 } else { 0.0 };
+    let (rect, _) =
+        ui.allocate_exact_size(Vec2::new(width, 51.0 + 28.0 + top_extra), egui::Sense::hover());
+    let base_top = rect.top() + top_extra;
     let mark = Rect::from_min_size(
-        egui::pos2(rect.left() + 10.0, rect.top() + 11.0),
+        egui::pos2(rect.left() + 10.0, base_top + 11.0),
         Vec2::splat(30.0),
     );
     ui.painter().rect(
@@ -3764,12 +3767,12 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
     );
     let galley = ui.painter().layout_job(name);
     ui.painter().galley(
-        egui::pos2(mark.right() + 10.0, rect.top()),
+        egui::pos2(mark.right() + 10.0, base_top),
         galley,
         theme.palette.text,
     );
     ui.painter().text(
-        egui::pos2(mark.right() + 10.0, rect.top() + 39.0),
+        egui::pos2(mark.right() + 10.0, base_top + 39.0),
         Align2::LEFT_TOP,
         version_label(env!("CARGO_PKG_VERSION")),
         theme::sans(10.0, 400),
@@ -3777,7 +3780,7 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
     );
     // Collapse control (24×26) at the right of the brand row.
     let collapse = Rect::from_min_size(
-        egui::pos2(rect.left() + 157.0, rect.top() + 13.0),
+        egui::pos2(rect.left() + 157.0, base_top + 13.0),
         Vec2::new(24.0, 26.0),
     );
     icons::paint(
@@ -3849,47 +3852,63 @@ fn theme_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
 }
 
 fn nav_status(ui: &mut egui::Ui, theme: &Theme, view: &AppView) {
-    // React `.signal-rail-foot` > `.signal-core-chip`: mono 10 px, letter
-    // spacing 0.8, "Соединение" left and the state (500, caps) right.
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 47.0), egui::Sense::hover());
-    let chip = rect.shrink(8.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 46.0), egui::Sense::hover());
+    let chip = Rect::from_min_max(
+        egui::pos2(rect.left() + 4.0, rect.top() + 6.0),
+        egui::pos2(rect.right() - 4.0, rect.bottom() - 6.0),
+    );
+    ui.painter().rect(
+        chip,
+        CornerRadius::same(10),
+        theme.palette.surface_strong.gamma_multiply(0.55),
+        Stroke::new(1.0, theme.palette.border),
+        egui::StrokeKind::Inside,
+    );
     let mono = |text: &str, color: Color32| {
         egui::text::LayoutJob::single_section(
             text.to_owned(),
             egui::TextFormat {
                 font_id: FontId::new(10.0, egui::FontFamily::Monospace),
                 color,
-                extra_letter_spacing: 0.8,
+                extra_letter_spacing: 0.7,
                 ..Default::default()
             },
         )
     };
-    let label = match view.status.state {
-        ConnState::Connected => view.lang.tr("ПОДКЛЮЧЕНО", "CONNECTED"),
-        ConnState::Connecting => view.lang.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"),
-        ConnState::Error => view.lang.tr("ОШИБКА", "ERROR"),
-        ConnState::Disconnected => view.lang.tr("ОЖИДАНИЕ", "IDLE"),
+    let (label, dot_col) = match view.status.state {
+        ConnState::Connected => (view.lang.tr("ПОДКЛЮЧЕНО", "CONNECTED"), theme.palette.green),
+        ConnState::Connecting => (view.lang.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"), theme.palette.amber),
+        ConnState::Error => (view.lang.tr("ОШИБКА", "ERROR"), theme.palette.red),
+        ConnState::Disconnected => (view.lang.tr("ОЖИДАНИЕ", "IDLE"), theme.palette.text_secondary),
     };
+    ui.painter().circle_filled(
+        egui::pos2(chip.left() + 12.0, chip.center().y),
+        3.2,
+        dot_col,
+    );
     let left = ui.painter().layout_job(mono(
         view.lang.tr("Соединение", "Connection"),
         theme.palette.text_secondary,
     ));
     ui.painter().galley(
-        egui::pos2(chip.left() + 4.0, chip.center().y - left.size().y / 2.0),
+        egui::pos2(chip.left() + 21.0, chip.center().y - left.size().y / 2.0),
         left,
         theme.palette.text_secondary,
     );
-    let right = ui
-        .painter()
-        .layout_job(mono(label, theme.palette.text_secondary));
+    let state_col = if view.status.state == ConnState::Disconnected {
+        theme.palette.text_secondary
+    } else {
+        dot_col
+    };
+    let right = ui.painter().layout_job(mono(label, state_col));
     ui.painter().galley(
         egui::pos2(
-            chip.right() - 4.0 - right.size().x,
+            chip.right() - 10.0 - right.size().x,
             chip.center().y - right.size().y / 2.0,
         ),
         right,
-        theme.palette.text_secondary,
+        state_col,
     );
 }
 

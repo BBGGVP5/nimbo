@@ -1140,3 +1140,94 @@ fn design_parity_snapshots() {
     }
     drop(results);
 }
+
+#[test]
+#[ignore = "renders visual polish preview PNGs to NIMBO_POLISH_PREVIEW_DIR"]
+fn render_polish_previews() {
+    let out_dir = match std::env::var("NIMBO_POLISH_PREVIEW_DIR") {
+        Ok(v) if !v.is_empty() => PathBuf::from(v),
+        _ => return,
+    };
+    let _ = std::fs::create_dir_all(&out_dir);
+
+    let save = |name: &str, f: Fixture| {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1280.0, 820.0))
+            .with_accessibility_check(false)
+            .with_context_setup(theme::install_fonts)
+            .build_ui_state(
+                |ui, state| {
+                    theme::apply(ui.ctx(), &state.theme);
+                    let full = ui.ctx().content_rect();
+                    let mut root = ui.new_child(egui::UiBuilder::new().max_rect(full));
+                    root.set_clip_rect(full);
+                    crate::app::shell_ui(&mut root, &mut state.view, &mut state.actions);
+                },
+                f,
+            );
+        harness.run_steps(6);
+        let img = harness.render().expect("render polish preview");
+        img.save(out_dir.join(format!("{name}.png")))
+            .expect("save polish preview");
+    };
+
+    // 1. Home — Flat Map (New Year Dark)
+    {
+        let mut f = shell_fixture(Screen::Home, true);
+        f.view.settings.home_view_map = true;
+        f.view.settings.prefs.home_map_globe = false;
+        save("01_home_map_ny", f);
+    }
+
+    // 2. Home — 3D Globe (New Year Dark, Connected, clustered Europe flags)
+    {
+        let mut f = shell_fixture(Screen::Home, true);
+        f.view.settings.home_view_map = true;
+        f.view.settings.prefs.home_map_globe = true;
+        f.view.status.state = ConnState::Connected;
+        save("02_home_globe_ny", f);
+    }
+
+    // 3. Widgets screen (New Year Dark)
+    {
+        let f = shell_fixture(Screen::Widgets, true);
+        save("03_widgets_ny", f);
+    }
+
+    // 4. Applications screen (New Year Dark — empty list & Explorer menu card check)
+    {
+        let mut f = shell_fixture(Screen::Applications, true);
+        f.view.app_rules.clear();
+        f.view.installed_apps.clear();
+        save("04_applications_empty_ny", f);
+    }
+
+    // 5. Statistics screen (New Year Dark — Reset button & donut center check)
+    {
+        let f = shell_fixture(Screen::Statistics, true);
+        save("05_statistics_ny", f);
+    }
+
+    // 6. Widgets full catalog (tall canvas to inspect all 6 rich widget previews)
+    {
+        let f = shell_fixture(Screen::Widgets, true);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1280.0, 1520.0))
+            .with_accessibility_check(false)
+            .with_context_setup(theme::install_fonts)
+            .build_ui_state(
+                |ui, state| {
+                    theme::apply(ui.ctx(), &state.theme);
+                    let full = ui.ctx().content_rect();
+                    let mut root = ui.new_child(egui::UiBuilder::new().max_rect(full));
+                    root.set_clip_rect(full);
+                    crate::app::shell_ui(&mut root, &mut state.view, &mut state.actions);
+                },
+                f,
+            );
+        harness.run_steps(6);
+        let img = harness.render().expect("render widgets catalog");
+        img.save(out_dir.join("06_widgets_full_ny.png"))
+            .expect("save widgets catalog");
+    }
+}
