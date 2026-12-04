@@ -479,10 +479,9 @@ internal enum class MiniDestination {
     }
 
     fun sourceTransformOrigin(): TransformOrigin = when (this) {
-        Home -> TransformOrigin(0.14f, 0.94f)
-        Subscription -> TransformOrigin(0.32f, 0.94f)
-        Widgets -> TransformOrigin(0.50f, 0.94f)
-        AppAccess -> TransformOrigin(0.68f, 0.94f)
+        Home -> TransformOrigin(0.18f, 0.94f)
+        Subscription -> TransformOrigin(0.38f, 0.94f)
+        AppAccess -> TransformOrigin(0.62f, 0.94f)
         Settings -> TransformOrigin(0.86f, 0.94f)
         else -> TransformOrigin(0.50f, settingsRowYFraction())
     }
@@ -972,7 +971,6 @@ fun NimboMiniApp(
 
     val showBottomControls = destination == MiniDestination.Home ||
             destination == MiniDestination.Subscription ||
-            destination == MiniDestination.Widgets ||
             destination == MiniDestination.AppAccess ||
             destination == MiniDestination.Connections ||
             destination == MiniDestination.Settings
@@ -1018,13 +1016,13 @@ fun NimboMiniApp(
                     onConnect = onConnectRemembered,
                     onDisconnect = onDisconnect,
                     onNeedSubscription = onNeedSubscriptionRemembered,
-                    onOpenWidgets = { navigateTo(MiniDestination.Widgets) },
                     onAddMethod = onAddMethodRemembered
                 )
 
                 MiniDestination.Widgets -> NimboWidgetsScreen(
                     preferencesManager = preferencesManager,
-                    onOpenHome = { navigateTo(MiniDestination.Home) }
+                    onOpenHome = { navigateTo(MiniDestination.Home) },
+                    onBack = { navigateBackInMiniApp() }
                 )
 
                 MiniDestination.Subscription -> NimboSubscriptionScreen(
@@ -1071,6 +1069,7 @@ fun NimboMiniApp(
                     onStatsClick = onStatsClickRemembered,
                     onWhitelistClick = onWhitelistClickRemembered,
                     onCrossSyncClick = onCrossSyncClickRemembered,
+                    onWidgetsClick = { navigateTo(MiniDestination.Widgets) },
                     onRefreshFirstProfile = onProfileRefresh,
                     onShowTvQr = onShowTvQrRemembered,
                     onConnect = onConnectRemembered
@@ -1457,7 +1456,6 @@ private fun rememberNavIconBounce(
 private fun navMotionKind(destination: MiniDestination): NavIconMotionKind = when (destination) {
     MiniDestination.Home -> NavIconMotionKind.HOP
     MiniDestination.Subscription -> NavIconMotionKind.SPIN
-    MiniDestination.Widgets -> NavIconMotionKind.HOP
     MiniDestination.AppAccess -> NavIconMotionKind.WOBBLE
     MiniDestination.Settings -> NavIconMotionKind.TURN
     // Остальные пункты в нижнюю панель не попадают, но перечисление общее.
@@ -1585,7 +1583,6 @@ private fun NimboHomeScreen(
     onConnect: (Server) -> Unit,
     onDisconnect: () -> Unit,
     onNeedSubscription: () -> Unit,
-    onOpenWidgets: () -> Unit = {},
     onAddMethod: (AddProfileAction) -> Unit = {}
 ) {
     val loadedProfiles by mainViewModel.profilesState.collectAsStateWithLifecycle()
@@ -1673,8 +1670,7 @@ private fun NimboHomeScreen(
             preferencesManager = preferencesManager,
             vpnState = vpnState,
             onConnectBypass = onConnect,
-            onDisconnect = onDisconnect,
-            onOpenWidgets = onOpenWidgets
+            onDisconnect = onDisconnect
         )
         val compactLabel = when {
             recoveryStatus != VpnRecoveryStatus.IDLE -> instruction
@@ -1699,10 +1695,10 @@ private fun NimboHomeScreen(
                 onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = true, statusText = compactLabel)
         }
         if (homeMapLayout) {
-            Spacer(Modifier.height(14.dp))
-            val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.56f).dp.coerceIn(360.dp, 640.dp)
+            Spacer(Modifier.height(10.dp))
+            val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
             val animatedMapHeight by animateDpAsState(
-                targetValue = if (homeMapGlobe) 310.dp else flatMapHeight,
+                targetValue = if (homeMapGlobe) 236.dp else flatMapHeight,
                 animationSpec = tween(320, easing = FastOutSlowInEasing),
                 label = "home_map_globe_height"
             )
@@ -4880,6 +4876,7 @@ private fun NimboSettingsScreen(
     onRoutingClick: () -> Unit,
     onStatsClick: () -> Unit,
     onWhitelistClick: () -> Unit,
+    onWidgetsClick: () -> Unit,
     onCrossSyncClick: () -> Unit,
     onRefreshFirstProfile: (String) -> Unit,
     onShowTvQr: (String) -> Unit,
@@ -4992,6 +4989,9 @@ private fun NimboSettingsScreen(
                 t("Автоподключение, память и отклик", "Auto-connect, memory and haptics"), keywords = "kill switch фон батарея уведомления") { section = 0 })
             add(MiniSettingsDestination(appGroup, t("Внешний вид", "Appearance"), Icons.Default.Palette,
                 t("Тема, цвет и доступность", "Theme, color and accessibility")) { section = 1 })
+            add(MiniSettingsDestination(appGroup, t("Виджеты главной", "Home widgets"), Icons.Default.GridView,
+                t("Карточки, макет, 3D-шар и порядок", "Cards, layout, 3D globe & order"),
+                keywords = "widgets макет шар карта карточки", open = onWidgetsClick))
             add(MiniSettingsDestination(appGroup, t("Язык", "Language"), Icons.Default.Language, currentLanguageLabel(), open = onLanguageClick))
             add(MiniSettingsDestination(appGroup, t("Синхронизация", "Sync"), Icons.Default.Sync,
                 t("Ваши устройства", "Your devices"), open = onCrossSyncClick))
@@ -8929,7 +8929,6 @@ private fun NimboBottomControlsBar(
     val entries = listOf(
         Triple(MiniDestination.Home, Icons.Default.PowerSettingsNew, t("Главная", "Home")),
         Triple(MiniDestination.Subscription, Icons.Default.Layers, t("Профили", "Profiles")),
-        Triple(MiniDestination.Widgets, Icons.Default.GridView, t("Виджеты", "Widgets")),
         Triple(MiniDestination.Connections, Icons.AutoMirrored.Filled.ShowChart, t("Активность", "Activity")),
         Triple(MiniDestination.Settings, Icons.Default.Tune, t("Настройки", "Settings"))
     )
@@ -8998,7 +8997,6 @@ private fun LiquidGlassBottomNavRow(
     val items = listOf(
         Triple(MiniDestination.Home, Icons.Default.Home, t("Главная", "Home")),
         Triple(MiniDestination.Subscription, Icons.Default.Public, t("Профили", "Profiles")),
-        Triple(MiniDestination.Widgets, Icons.Default.GridView, t("Виджеты", "Widgets")),
         Triple(MiniDestination.AppAccess, Icons.Default.Smartphone, t("Приложения", "Apps")),
         Triple(MiniDestination.Settings, Icons.Default.Settings, t("Настройки", "Settings"))
     )
@@ -9397,12 +9395,6 @@ private fun MaterialYouBottomNavRow(
             Icons.Default.Public,
             Icons.Outlined.Public,
             t("Профили", "Profiles")
-        ),
-        MaterialYouNavEntry(
-            MiniDestination.Widgets,
-            Icons.Default.GridView,
-            Icons.Outlined.GridView,
-            t("Виджеты", "Widgets")
         ),
         MaterialYouNavEntry(
             MiniDestination.AppAccess,

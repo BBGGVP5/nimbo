@@ -355,7 +355,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     /** Стратегия локального обхода DPI. */
     val bypassStrategyState = mutableStateOf(sharedPreferences.getString(KEY_BYPASS_STRATEGY, "xray_fragment_tls") ?: "xray_fragment_tls")
     /** Авто-маршрутизация Gemini / AI Studio. */
-    val geminiRoutingEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true))
+    val geminiRoutingEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, false))
     val showConnectionWidgetsOnlyWhenConnectedState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_WIDGETS_ONLY_WHEN_CONNECTED, false))
     val showProtectedStatusCardState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_PROTECTED_STATUS_CARD, true))
     val showConnectionTimeCardState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_CONNECTION_TIME_CARD, true))
@@ -1851,7 +1851,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         }
 
     var geminiRoutingEnabled: Boolean
-        get() = sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, true)
+        get() = sharedPreferences.getBoolean(KEY_GEMINI_ROUTING_ENABLED, false)
         set(value) {
             sharedPreferences.edit().putBoolean(KEY_GEMINI_ROUTING_ENABLED, value).apply()
             geminiRoutingEnabledState.value = value

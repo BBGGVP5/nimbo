@@ -522,16 +522,15 @@ private fun HeroChoiceButton(
 }
 
 /**
- * Top quick pills on Home: Discord · YouTube DPI bypass (with 5 built-in Xray strategies),
- * + Gemini 1-tap, and shortcut to the Widgets section.
+ * Top quick pills on Home: Discord · YouTube DPI bypass (with 5 built-in Xray strategies)
+ * and + Gemini 1-tap.
  */
 @Composable
 internal fun HomeTopQuickPillsRow(
     preferencesManager: PreferencesManager,
     vpnState: VpnState,
     onConnectBypass: (Server) -> Unit,
-    onDisconnect: () -> Unit,
-    onOpenWidgets: () -> Unit
+    onDisconnect: () -> Unit
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -597,9 +596,9 @@ internal fun HomeTopQuickPillsRow(
     }
 
     FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         val activeDot = when {
             standaloneActive || (bypassOn && vpnState == VpnState.CONNECTED) -> colors.accent
@@ -607,79 +606,76 @@ internal fun HomeTopQuickPillsRow(
             else -> colors.textSecondary
         }
         Surface(
-            onClick = {
-                val next = !bypassOn
-                preferencesManager.bypassYtDiscord = next
-                if (next) {
-                    if (vpnState == VpnState.DISCONNECTED) {
-                        onConnectBypass(DpiBypassOverlay.localBypassServer())
-                    } else if (vpnState == VpnState.CONNECTED) {
-                        MyVpnService.requestConfigurationReload(context)
-                    }
-                } else {
-                    if (standaloneActive) {
-                        onDisconnect()
-                    } else if (vpnState == VpnState.CONNECTED) {
-                        MyVpnService.requestConfigurationReload(context)
-                    }
-                }
-            },
             shape = RoundedCornerShape(50),
-            color = if (bypassOn) colors.accent.copy(alpha = 0.16f) else colors.surface,
-            border = BorderStroke(1.dp, if (bypassOn) colors.accent.copy(alpha = 0.65f) else colors.panelBorder)
+            color = if (bypassOn) colors.accent.copy(alpha = 0.14f) else colors.surface,
+            border = BorderStroke(1.dp, if (bypassOn) colors.accent.copy(alpha = 0.55f) else colors.panelBorder)
         ) {
-            Row(
-                Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(Modifier.size(7.dp).background(activeDot, CircleShape))
-                Icon(Icons.Default.PlayArrow, null, Modifier.size(14.dp), tint = if (bypassOn) colors.accent else colors.textSecondary)
-                Text(
-                    "Discord · YouTube",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (bypassOn) colors.textPrimary else colors.textSecondary
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .clickable {
+                            val next = !bypassOn
+                            preferencesManager.bypassYtDiscord = next
+                            if (next) {
+                                if (vpnState == VpnState.DISCONNECTED) {
+                                    onConnectBypass(DpiBypassOverlay.localBypassServer())
+                                } else if (vpnState == VpnState.CONNECTED) {
+                                    MyVpnService.requestConfigurationReload(context)
+                                }
+                            } else {
+                                if (standaloneActive) {
+                                    onDisconnect()
+                                } else if (vpnState == VpnState.CONNECTED) {
+                                    MyVpnService.requestConfigurationReload(context)
+                                }
+                            }
+                        }
+                        .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(Modifier.size(6.dp).background(activeDot, CircleShape))
+                    Icon(Icons.Default.PlayArrow, null, Modifier.size(13.dp), tint = if (bypassOn) colors.accent else colors.textSecondary)
+                    Text(
+                        "Discord · YouTube",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (bypassOn) colors.textPrimary else colors.textSecondary
+                    )
+                }
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(16.dp)
+                        .background(colors.panelBorder)
                 )
-            }
-        }
-
-        Surface(
-            onClick = { showStrategies = true },
-            shape = CircleShape,
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.panelBorder),
-            modifier = Modifier.size(32.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Settings, t("Стратегия обхода", "Bypass strategy"), Modifier.size(15.dp), tint = colors.textSecondary)
+                Box(
+                    Modifier
+                        .clickable { showStrategies = true }
+                        .padding(start = 7.dp, end = 9.dp, top = 6.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Settings, t("Стратегия обхода", "Bypass strategy"), Modifier.size(13.dp), tint = colors.textSecondary)
+                }
             }
         }
 
         Box {
             Surface(
-                onClick = {
-                    if (!geminiOn) {
-                        preferencesManager.geminiRoutingEnabled = true
-                        if (vpnState == VpnState.CONNECTED) {
-                            MyVpnService.requestConfigurationReload(context)
-                        }
-                    }
-                    showGeminiMenu = true
-                },
+                onClick = { showGeminiMenu = true },
                 shape = RoundedCornerShape(50),
-                color = if (geminiOn) colors.accent.copy(alpha = 0.16f) else colors.surface,
-                border = BorderStroke(1.dp, if (geminiOn) colors.accent.copy(alpha = 0.55f) else colors.panelBorder)
+                color = if (geminiOn) colors.accent.copy(alpha = 0.14f) else colors.surface,
+                border = BorderStroke(1.dp, if (geminiOn) colors.accent.copy(alpha = 0.50f) else colors.panelBorder)
             ) {
                 Row(
-                    Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp), tint = if (geminiOn) colors.accent else colors.textSecondary)
+                    Icon(Icons.Default.AutoAwesome, null, Modifier.size(13.dp), tint = if (geminiOn) colors.accent else colors.textSecondary)
                     Text(
                         "+ Gemini",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (geminiOn) colors.textPrimary else colors.textSecondary
                     )
@@ -723,27 +719,6 @@ internal fun HomeTopQuickPillsRow(
                             MyVpnService.requestConfigurationReload(context)
                         }
                     }
-                )
-            }
-        }
-
-        Surface(
-            onClick = onOpenWidgets,
-            shape = RoundedCornerShape(50),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.panelBorder)
-        ) {
-            Row(
-                Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(Icons.Default.GridView, null, Modifier.size(14.dp), tint = colors.textSecondary)
-                Text(
-                    t("Виджеты", "Widgets"),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textSecondary
                 )
             }
         }

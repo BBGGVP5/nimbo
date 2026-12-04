@@ -382,7 +382,7 @@ pub struct AppPreferences {
     pub bypass_yt_discord: bool,
     #[serde(default = "default_bypass_strategy")]
     pub bypass_strategy: String,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub gemini_routing_enabled: bool,
     #[serde(default)]
     pub zapret_path: String,
@@ -567,7 +567,7 @@ impl Default for AppPreferences {
             display_font: DisplayFont::default(),
             bypass_yt_discord: false,
             bypass_strategy: default_bypass_strategy(),
-            gemini_routing_enabled: true,
+            gemini_routing_enabled: false,
             zapret_path: String::new(),
             servers_ui_scale: default_servers_ui_scale(),
             servers_proxy_only_button: false,

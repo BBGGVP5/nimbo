@@ -1072,8 +1072,8 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
                         for (k in 0 until count) {
                             val f = ((phase.value * 0.45f + k / count.toFloat()) % 1f)
                             val idx = (f * (arc.size - 1)).toInt().coerceIn(0, arc.size - 1)
-                            drawCircle(accent.copy(alpha = 0.35f), 4.dp.toPx(), arc[idx])
-                            drawCircle(Color.White.copy(alpha = 0.9f), 1.8.dp.toPx(), arc[idx])
+                            drawCircle(accent.copy(alpha = 0.24f), 2.5.dp.toPx(), arc[idx])
+                            drawCircle(Color.White.copy(alpha = 0.85f), 1.2.dp.toPx(), arc[idx])
                         }
                     }
                 } else {
@@ -1083,33 +1083,68 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
             }
         }
         globeProject(home.lat, home.lon, camLat, camLon, center, radius)?.let { (pt, _) ->
-            drawCircle(accent.copy(alpha = 0.28f), 7.dp.toPx(), pt)
-            drawCircle(accent, 3.8.dp.toPx(), pt)
+            drawCircle(accent.copy(alpha = 0.24f), 5.5.dp.toPx(), pt)
+            drawCircle(accent, 3.0.dp.toPx(), pt)
         }
         if (dest != null) {
             globeProject(dest.lat, dest.lon, camLat, camLon, center, radius)?.let { (pt, _) ->
-                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = if (connected) 0.4f else 0.18f), Color.Transparent), pt, 24.dp.toPx()), 24.dp.toPx(), pt)
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = if (connected) 0.34f else 0.14f), Color.Transparent), pt, 20.dp.toPx()), 20.dp.toPx(), pt)
             }
         }
     }
 
-    val flagPx = with(density) { 26.dp.toPx() }
-    val activePx = with(density) { 36.dp.toPx() }
+    val flagPx = with(density) { 22.dp.toPx() }
+    val activePx = with(density) { 30.dp.toPx() }
+    val clusterDist = with(density) { 28.dp.toPx() }
+    val activeFlag = destCode?.let { code -> flags.firstOrNull { it.code == code } }
+    val activePos = activeFlag?.let { flag ->
+        globeProject(flag.point.lat, flag.point.lon, camLat, camLon, center, radius)?.takeIf { it.second >= 0.08f }?.first
+    }
+
+    val placed = ArrayList<Pair<Offset, MutableList<MapFlag>>>()
     flags.forEach { flag ->
+        if (flag.code == destCode) return@forEach
         val (pt, z) = globeProject(flag.point.lat, flag.point.lon, camLat, camLon, center, radius) ?: return@forEach
-        if (z < 0.14f) return@forEach
-        val isTarget = flag.code == destCode
-        val size = if (isTarget) 36.dp else 26.dp
-        val px = if (isTarget) activePx else flagPx
+        if (z < 0.16f) return@forEach
+        if (activePos != null && hypot(pt.x - activePos.x, pt.y - activePos.y) < clusterDist * 1.15f) return@forEach
+        val hit = placed.firstOrNull { (pos, _) -> hypot(pos.x - pt.x, pos.y - pt.y) < clusterDist }
+        if (hit != null) {
+            hit.second.add(flag)
+        } else {
+            placed.add(pt to mutableListOf(flag))
+        }
+    }
+
+    placed.forEach { (pt, groupFlags) ->
+        val lead = groupFlags.first()
+        val extraCount = groupFlags.size - 1
+        val badgeText = when {
+            extraCount > 0 -> "+$extraCount"
+            lead.servers.size > 1 -> "${lead.servers.size}"
+            else -> null
+        }
         FlagBubble(
-            emoji = flag.emoji,
-            size = size,
-            selected = isTarget,
-            badge = if (flag.servers.size > 1 && !isTarget) "${flag.servers.size}" else null,
-            contentDescription = countryDisplayName(flag.code),
-            offset = { IntOffset((pt.x - px / 2).toInt(), (pt.y - px / 2).toInt()) }
+            emoji = lead.emoji,
+            size = 22.dp,
+            selected = false,
+            badge = badgeText,
+            contentDescription = countryDisplayName(lead.code),
+            offset = { IntOffset((pt.x - flagPx / 2).toInt(), (pt.y - flagPx / 2).toInt()) }
         ) {
-            onSelectServer(pickServer(flag.servers, targetServer))
+            onSelectServer(pickServer(lead.servers, targetServer))
+        }
+    }
+
+    if (activeFlag != null && activePos != null) {
+        FlagBubble(
+            emoji = activeFlag.emoji,
+            size = 30.dp,
+            selected = true,
+            badge = null,
+            contentDescription = countryDisplayName(activeFlag.code),
+            offset = { IntOffset((activePos.x - activePx / 2).toInt(), (activePos.y - activePx / 2).toInt()) }
+        ) {
+            onSelectServer(pickServer(activeFlag.servers, targetServer))
         }
     }
 

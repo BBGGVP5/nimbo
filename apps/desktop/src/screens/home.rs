@@ -159,24 +159,6 @@ fn home_header_pills(
     let p = &theme.palette;
     let lang = state.lang;
 
-    let widgets_label = lang.tr("Виджеты", "Widgets");
-    if pill_button(
-        ui,
-        theme,
-        widgets_label,
-        false,
-        p.accent,
-        None,
-        Some(lang.tr(
-            "Перейти в раздел виджетов и настройки Главной",
-            "Open Widgets section to customize Home",
-        )),
-    )
-    .clicked()
-    {
-        actions.push(Action::Navigate(Screen::Widgets));
-    }
-
     let gemini_btn = pill_button(
         ui,
         theme,
