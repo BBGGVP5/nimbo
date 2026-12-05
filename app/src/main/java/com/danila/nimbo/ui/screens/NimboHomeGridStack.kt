@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -297,6 +298,34 @@ internal fun NimboInteractiveWidgetBoard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (editMode) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showAddBar = false
+                            inspectedStackSlot = -1
+                            stackIndices.clear()
+                            preStackSizes.clear()
+                            preferencesManager.resetHomeWidgetsLayout()
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.panelBorder)
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.RestartAlt, null, Modifier.size(13.dp), tint = colors.textSecondary)
+                            Text(
+                                t("Сброс", "Reset"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
                 if (editMode && hiddenSpecs.isNotEmpty()) {
                     Surface(
                         onClick = { showAddBar = !showAddBar },
@@ -917,7 +946,7 @@ internal fun NimboInteractiveWidgetBoard(
 
                                 // Drop target overlays ("+ В стопку (4×2)" or edge insertion line)
                                 if (isStackTarget) {
-                                    val merged = activeDrop?.mergedSize
+                                    val merged = activeDrop.mergedSize
                                     val stackHint = if (merged != null && (merged.first != item.cols || merged.second != item.rows)) {
                                         t("+ В стопку (${merged.first}×${merged.second})", "+ Stack (${merged.first}×${merged.second})")
                                     } else {

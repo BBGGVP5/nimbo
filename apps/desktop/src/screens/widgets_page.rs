@@ -46,6 +46,26 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     if widgets::secondary_button(
                         ui,
                         &theme,
+                        lang.tr("Сбросить сетку", "Reset layout"),
+                    )
+                    .clicked()
+                    {
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgets(nimbo_desktop_core::state::default_home_widgets()),
+                        )));
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgetSizes(std::collections::BTreeMap::new()),
+                        )));
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgetLayout("grid".into()),
+                        )));
+                        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                            PrefField::HomeWidgetDensity("comfortable".into()),
+                        )));
+                    }
+                    if widgets::secondary_button(
+                        ui,
+                        &theme,
                         lang.tr("← Настройки", "← Settings"),
                     )
                     .clicked()

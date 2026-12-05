@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
@@ -459,14 +460,41 @@ internal fun NimboWidgetsScreen(
         // Widget catalog with drag-and-drop & per-widget sizing
         NimboPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.GridView, null, Modifier.size(18.dp), tint = colors.accent)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        t("Виджеты на Главной (${activeOrder.size})", "Home Widgets (${activeOrder.size})"),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.textPrimary
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.GridView, null, Modifier.size(18.dp), tint = colors.accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            t("Виджеты на Главной (${activeOrder.size})", "Home Widgets (${activeOrder.size})"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        onClick = { preferencesManager.resetHomeWidgetsLayout() },
+                        shape = RoundedCornerShape(50),
+                        color = colors.controlFill,
+                        border = BorderStroke(1.dp, colors.panelBorder)
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.RestartAlt, null, Modifier.size(13.dp), tint = colors.textSecondary)
+                            Text(
+                                t("Сбросить", "Reset"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
                 }
                 Text(
                     t(

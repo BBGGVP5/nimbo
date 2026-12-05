@@ -1883,6 +1883,16 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         homeWidgetSizes = homeWidgetSizesState.value.toMutableMap().apply { put(widgetId, normalized) }
     }
 
+    /** Сбрасывает порядок, стопки и пользовательские размеры виджетов Главной к заводским. */
+    fun resetHomeWidgetsLayout() {
+        nimboHomeWidgets = parseHomeWidgetsList(DEFAULT_NIMBO_HOME_WIDGETS)
+        homeWidgetSizes = emptyMap()
+        homeWidgetLayoutMode = "stack"
+        homeWidgetDensity = "comfortable"
+        showSpeed = true
+        memoryMonitoring = false
+    }
+
     private fun normalizeHomeWidgetLayoutMode(raw: String?): String =
         if (raw == "grid") "grid" else "stack"
 

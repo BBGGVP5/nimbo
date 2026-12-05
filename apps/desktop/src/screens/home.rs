@@ -546,6 +546,52 @@ fn render_home_widgets(
             }
 
             if state.edit_mode {
+                // Reset layout button right inside the Home edit bar
+                let rst_lbl = ctx.tr("Сбросить", "Reset");
+                let rg = layout(
+                    ui,
+                    rst_lbl,
+                    sans(11.5, 500),
+                    palette.text_secondary,
+                    0.0,
+                    f32::INFINITY,
+                );
+                let (rr, rresp) =
+                    ui.allocate_exact_size(Vec2::new(rg.size().x + 20.0, 26.0), Sense::click());
+                let rresp = rresp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(ctx.tr(
+                        "Сбросить порядок, стопки и размеры виджетов",
+                        "Reset widget order, stacks and sizes",
+                    ));
+                ui.painter().rect(
+                    rr,
+                    CornerRadius::same(13),
+                    if rresp.hovered() {
+                        palette.surface_strong
+                    } else {
+                        palette.surface
+                    },
+                    Stroke::new(1.0, palette.border),
+                    StrokeKind::Inside,
+                );
+                ui.painter()
+                    .galley(rr.center() - rg.size() * 0.5, rg, palette.text_secondary);
+                if rresp.clicked() {
+                    next_slots = nimbo_desktop_core::state::default_home_widgets()
+                        .into_iter()
+                        .map(|id| vec![id])
+                        .collect();
+                    next_sizes.clear();
+                    state.stacks.clear();
+                    state.pre_stack_sizes.clear();
+                    state.stack_popup_slot = None;
+                    state.popup_drag = None;
+                    state.add_open = false;
+                    slots_changed = true;
+                    sizes_changed = true;
+                }
+
                 let active_flat: Vec<String> = next_slots.iter().flatten().cloned().collect();
                 let available: Vec<(&str, &str, &str)> = HOME_WIDGET_IDS
                     .iter()
