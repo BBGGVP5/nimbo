@@ -23,7 +23,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.drag
@@ -45,13 +44,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -78,15 +77,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -95,6 +95,7 @@ import androidx.compose.ui.zIndex
 import com.danila.nimbo.ui.i18n.t
 import com.danila.nimbo.ui.theme.LocalNebulaColors
 import com.danila.nimbo.utils.PreferencesManager
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -135,7 +136,7 @@ internal fun defaultWidgetCells(id: String): Pair<Int, Int> = when (id) {
     "subscriptions" -> 4 to 2
     "timer" -> 2 to 1
     "network" -> 2 to 1
-    "speed" -> 4 to 1
+    "speed" -> 4 to 2
     "memory" -> 2 to 1
     "mihomo_groups" -> 4 to 2
     else -> 2 to 1
@@ -161,15 +162,24 @@ internal fun parseWidgetCells(sizes: Map<String, String>, id: String): Pair<Int,
 internal fun formatWidgetCells(cols: Int, rows: Int): String =
     "${cols.coerceIn(1, 4)}x${rows.coerceIn(1, 2)}"
 
+/**
+ * Tight, zero-dead-space size buckets aligned with the compact 88dp row unit:
+ * - 1 row (80-88dp): crisp compact presentation without clipped charts or blank voids;
+ * - 2 rows wide (3-4 cols, 166-184dp): full chart/expanded presentation filling the card;
+ * - 2 rows narrow (1-2 cols): balanced medium presentation.
+ */
 internal fun widgetSizeBucket(cols: Int, rows: Int, dense: Boolean): String = when {
-    cols <= 2 && rows == 1 -> "compact"
-    cols >= 3 && rows >= 2 -> "large"
-    dense && rows == 1 -> "compact"
+    rows <= 1 -> "compact"
+    cols >= 3 -> "large"
     else -> "medium"
 }
 
 private enum class BoardDropKind { STACK, BEFORE, AFTER }
-private data class BoardDropTarget(val slotIndex: Int, val kind: BoardDropKind)
+private data class BoardDropTarget(
+    val slotIndex: Int,
+    val kind: BoardDropKind,
+    val mergedSize: Pair<Int, Int>? = null
+)
 
 private data class PlacedBoardSlot(
     val slotIdx: Int,
@@ -181,15 +191,28 @@ private data class PlacedBoardSlot(
     val yPx: Float,
     val widthPx: Float,
     val heightPx: Float
-)
+) {
+    fun contains(pos: Offset): Boolean =
+        pos.x >= xPx && pos.x <= xPx + widthPx && pos.y >= yPx && pos.y <= yPx + heightPx
+
+    fun inResizeCorner(pos: Offset, cornerPx: Float): Boolean =
+        pos.x >= xPx + widthPx - cornerPx && pos.x <= xPx + widthPx + 10f &&
+            pos.y >= yPx + heightPx - cornerPx && pos.y <= yPx + heightPx + 10f
+
+    fun inDeleteCorner(pos: Offset, cornerPx: Float): Boolean =
+        pos.x >= xPx + widthPx - cornerPx && pos.x <= xPx + widthPx + 12f &&
+            pos.y >= yPx - 12f && pos.y <= yPx + cornerPx
+}
 
 /**
  * Interactive 4-cell Home widget board with:
- * - Smooth spring-animated coordinates (x, y, width, height) for every widget — zero snapping jitter;
- * - Direct touch corner resizing (1..4 columns × 1..2 rows) with live elastic drag preview;
- * - Drag-to-stack (drop onto center of another widget) & reorder with crisp visual feedback;
- * - Long-press on any widget stack opens a floating stack popup menu where any widget can be
- *   dragged directly out onto Home (no cluttering "Pop" button or overlapping badges).
+ * - Tight, compact row heights (88dp / 80dp dense) so widgets never have huge empty gaps;
+ * - Single stationary board-level pointer handler (zero graphicsLayer feedback-loop jitter!);
+ * - 1:1 butter-smooth 120Hz finger tracking during drag & elastic corner resize + spring settling;
+ * - Smart Stack size harmonization: stacking a small widget onto a larger one seamlessly upgrades
+ *   the stack to `max(cols) × max(rows)` and adapts every widget inside; dragging a widget back out
+ *   restores its natural standalone size;
+ * - Long-press on a stacked widget opens the floating stack popup menu to drag widgets out to Home.
  */
 @Composable
 internal fun NimboInteractiveWidgetBoard(
@@ -204,6 +227,7 @@ internal fun NimboInteractiveWidgetBoard(
     val onAccent = if (colors.accent.luminance() > 0.45f) Color(0xFF0E1117) else Color.White
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val viewConfig = LocalViewConfiguration.current
 
     val slots = remember(savedWidgets) { parseHomeWidgetSlots(savedWidgets) }
     val allActiveIds = remember(slots) { slots.flatten().toSet() }
@@ -216,32 +240,37 @@ internal fun NimboInteractiveWidgetBoard(
 
     // Per-stack active index keyed by leading widget id
     val stackIndices = remember { mutableStateMapOf<String, Int>() }
+    // Remember standalone widget sizes before stacking so pulling a widget out restores its natural size
+    val preStackSizes = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
 
     // Floating stack popup menu opened on long-press of a stacked widget
     var inspectedStackSlot by remember { mutableIntStateOf(-1) }
 
-    // Drag-and-drop state (reordering + dropping onto another card to stack)
+    // Drag-and-drop state (tracked strictly in stationary board coordinates — zero jitter!)
     var draggedLeadId by remember { mutableStateOf<String?>(null) }
-    var dragPointerInBoard by remember { mutableStateOf(Offset.Zero) }
-    var dragDeltaAccum by remember { mutableStateOf(Offset.Zero) }
+    var dragDelta by remember { mutableStateOf(Offset.Zero) }
     var dropTarget by remember { mutableStateOf<BoardDropTarget?>(null) }
 
-    // Live corner resize state with elastic preview delta
+    // Live corner resize state
     var resizingLeadId by remember { mutableStateOf<String?>(null) }
     var resizePreview by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var resizeDragAccum by remember { mutableStateOf(Offset.Zero) }
+    var resizeRawPx by remember { mutableStateOf<Pair<Float, Float>?>(null) }
 
     val latestSlots = rememberUpdatedState(slots)
     val latestSizes = rememberUpdatedState(widgetSizes)
+    val latestEditMode = rememberUpdatedState(editMode)
 
-    val gapDp = if (dense) 8.dp else 10.dp
-    val rowUnitDp = if (dense) 112.dp else 124.dp
+    // Tight, balanced cell rhythm (no huge empty vertical gaps!)
+    val gapDp = if (dense) 6.dp else 8.dp
+    val rowUnitDp = if (dense) 82.dp else 90.dp
     val gapPx = with(density) { gapDp.toPx() }
     val rowUnitPx = with(density) { rowUnitDp.toPx() }
+    val cornerHitPx = with(density) { 40.dp.toPx() }
+    val deleteHitPx = with(density) { 28.dp.toPx() }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Compact Home grid toolbar
         Row(
@@ -295,9 +324,10 @@ internal fun NimboInteractiveWidgetBoard(
                         if (!editMode) {
                             showAddBar = false
                             draggedLeadId = null
+                            dragDelta = Offset.Zero
                             resizingLeadId = null
                             resizePreview = null
-                            resizeDragAccum = Offset.Zero
+                            resizeRawPx = null
                             dropTarget = null
                             onInteractionLockChange(false)
                         }
@@ -369,7 +399,7 @@ internal fun NimboInteractiveWidgetBoard(
             }
         }
 
-        // 4-column spring-animated absolute grid (smooth move & resize like HyperOS / iOS)
+        // 4-column spring-animated grid with stationary board-level pointer handler (zero jitter!)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val totalWidthPx = with(density) { maxWidth.toPx() }
             val cellWidthPx = ((totalWidthPx - gapPx * 3f) / 4f).coerceAtLeast(48f)
@@ -433,8 +463,8 @@ internal fun NimboInteractiveWidgetBoard(
 
             val latestPlaced = rememberUpdatedState(placed)
             val animatedBoardHeight by animateDpAsState(
-                targetValue = with(density) { (totalBoardHeightPx + if (editMode) 12f else 4f).toDp() },
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                targetValue = with(density) { (totalBoardHeightPx + if (editMode) 10f else 2f).toDp() },
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
                 label = "board_total_height"
             )
 
@@ -442,12 +472,200 @@ internal fun NimboInteractiveWidgetBoard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(animatedBoardHeight)
+                    // Stationary board-level gesture engine in edit mode:
+                    // Coordinates NEVER move under the finger → 0 feedback-loop jitter at 120/144 Hz!
+                    .pointerInput(editMode, cellWidthPx, rowUnitPx) {
+                        if (!editMode) return@pointerInput
+                        val slop = viewConfig.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val startPos = down.position
+                            val hitSlot = latestPlaced.value.firstOrNull {
+                                it.contains(startPos) || it.inResizeCorner(startPos, cornerHitPx)
+                            } ?: return@awaitEachGesture
+
+                            // Let the top-right delete badge handle its own click cleanly
+                            if (hitSlot.inDeleteCorner(startPos, deleteHitPx)) {
+                                return@awaitEachGesture
+                            }
+
+                            val leadId = hitSlot.leadId
+                            // Case 1: Bottom-right corner → smooth live resize
+                            if (hitSlot.inResizeCorner(startPos, cornerHitPx)) {
+                                down.consume()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                resizingLeadId = leadId
+                                val base = parseWidgetCells(latestSizes.value, leadId)
+                                val startW = base.first * cellWidthPx + (base.first - 1) * gapPx
+                                val startH = base.second * rowUnitPx + (base.second - 1) * gapPx
+                                resizePreview = base
+                                resizeRawPx = startW to startH
+                                onInteractionLockChange(true)
+                                try {
+                                    drag(down.id) { change ->
+                                        change.consume()
+                                        val dx = change.position.x - startPos.x
+                                        val dy = change.position.y - startPos.y
+                                        val rawW = (startW + dx).coerceIn(cellWidthPx * 0.85f, totalWidthPx)
+                                        val rawH = (startH + dy).coerceIn(rowUnitPx * 0.85f, rowUnitPx * 2f + gapPx + 8f)
+                                        resizeRawPx = rawW to rawH
+                                        val newCols = ((rawW + cellWidthPx * 0.30f) / (cellWidthPx + gapPx))
+                                            .roundToInt()
+                                            .coerceIn(1, 4)
+                                        val newRows = ((rawH + rowUnitPx * 0.30f) / (rowUnitPx + gapPx))
+                                            .roundToInt()
+                                            .coerceIn(1, 2)
+                                        val nextPair = newCols to newRows
+                                        if (nextPair != resizePreview) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            resizePreview = nextPair
+                                        }
+                                    }
+                                    resizePreview?.let { (c, r) ->
+                                        preferencesManager.setHomeWidgetSize(leadId, formatWidgetCells(c, r))
+                                    }
+                                } finally {
+                                    resizingLeadId = null
+                                    resizePreview = null
+                                    resizeRawPx = null
+                                    onInteractionLockChange(false)
+                                }
+                                return@awaitEachGesture
+                            }
+
+                            // Case 2: Card body → cleanly disambiguate Hold (open stack menu) vs Drag (move/stack)
+                            var mode = 0 // 0 = undecided, 1 = dragging, 2 = long-pressed
+                            val holdResult = withTimeoutOrNull(360L) {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) return@withTimeoutOrNull "up"
+                                    val dist = hypot(change.position.x - startPos.x, change.position.y - startPos.y)
+                                    if (dist > slop) {
+                                        mode = 1
+                                        change.consume()
+                                        return@withTimeoutOrNull "drag"
+                                    }
+                                }
+                                "up"
+                            }
+
+                            if (holdResult == null && mode == 0) {
+                                // Held stationary for 360ms
+                                if (hitSlot.stack.size > 1) {
+                                    mode = 2
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
+                                    if (curIdx >= 0) inspectedStackSlot = curIdx
+                                    return@awaitEachGesture
+                                } else {
+                                    // Holding a single card starts drag smoothly
+                                    mode = 1
+                                }
+                            }
+
+                            if (mode != 1) return@awaitEachGesture
+
+                            // Active 1:1 butter-smooth drag in stationary board coordinates
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            draggedLeadId = leadId
+                            dragDelta = Offset.Zero
+                            dropTarget = null
+                            onInteractionLockChange(true)
+                            try {
+                                val draggedSize = parseWidgetCells(latestSizes.value, leadId)
+                                drag(down.id) { change ->
+                                    change.consume()
+                                    val pos = change.position
+                                    dragDelta = pos - startPos
+
+                                    // Compute drop intent against stationary slot rects
+                                    var hit: BoardDropTarget? = null
+                                    for (other in latestPlaced.value) {
+                                        if (other.leadId == leadId) continue
+                                        val rect = Rect(
+                                            left = other.xPx,
+                                            top = other.yPx,
+                                            right = other.xPx + other.widthPx,
+                                            bottom = other.yPx + other.heightPx
+                                        )
+                                        if (rect.inflate(6f).contains(pos)) {
+                                            val relX = ((pos.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                            val kind = when {
+                                                relX < 0.20f -> BoardDropKind.BEFORE
+                                                relX > 0.80f -> BoardDropKind.AFTER
+                                                else -> BoardDropKind.STACK
+                                            }
+                                            val merged = if (kind == BoardDropKind.STACK) {
+                                                max(draggedSize.first, other.cols) to max(draggedSize.second, other.rows)
+                                            } else {
+                                                null
+                                            }
+                                            hit = BoardDropTarget(other.slotIdx, kind, merged)
+                                            break
+                                        }
+                                    }
+                                    if (hit?.slotIndex != dropTarget?.slotIndex || hit?.kind != dropTarget?.kind) {
+                                        if (hit != null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        dropTarget = hit
+                                    }
+                                }
+
+                                // Commit drop on finger release
+                                val curList = latestSlots.value.toMutableList()
+                                val fromIdx = curList.indexOfFirst { it.firstOrNull() == leadId }
+                                val target = dropTarget
+                                if (target != null && fromIdx in curList.indices && target.slotIndex in curList.indices && target.slotIndex != fromIdx) {
+                                    val moved = curList.removeAt(fromIdx)
+                                    val adj = if (fromIdx < target.slotIndex) target.slotIndex - 1 else target.slotIndex
+                                    when (target.kind) {
+                                        BoardDropKind.STACK -> {
+                                            val dstStack = curList[adj]
+                                            val dstLead = dstStack.first()
+                                            val dstSize = parseWidgetCells(latestSizes.value, dstLead)
+                                            // Remember pre-stack standalone sizes so popping restores natural geometry
+                                            if (dstStack.size == 1) {
+                                                preStackSizes.putIfAbsent(dstLead, dstSize)
+                                            }
+                                            for (wid in moved) {
+                                                preStackSizes.putIfAbsent(wid, parseWidgetCells(latestSizes.value, wid))
+                                            }
+                                            val mergedCols = max(draggedSize.first, dstSize.first).coerceIn(1, 4)
+                                            val mergedRows = max(draggedSize.second, dstSize.second).coerceIn(1, 2)
+                                            val combined = dstStack + moved
+                                            curList[adj] = combined
+                                            stackIndices[dstLead] = combined.lastIndex
+                                            // Harmonize stack size to fit both small and large widgets cleanly
+                                            preferencesManager.setHomeWidgetSize(
+                                                dstLead,
+                                                formatWidgetCells(mergedCols, mergedRows)
+                                            )
+                                        }
+                                        BoardDropKind.BEFORE -> {
+                                            curList.add(adj.coerceIn(0, curList.size), moved)
+                                        }
+                                        BoardDropKind.AFTER -> {
+                                            curList.add((adj + 1).coerceIn(0, curList.size), moved)
+                                        }
+                                    }
+                                    preferencesManager.nimboHomeWidgets = encodeHomeWidgetSlots(curList)
+                                }
+                            } finally {
+                                draggedLeadId = null
+                                dragDelta = Offset.Zero
+                                dropTarget = null
+                                onInteractionLockChange(false)
+                            }
+                        }
+                    }
             ) {
                 // Subtle dashed 4-column guides in edit mode
                 if (editMode) {
                     Canvas(Modifier.fillMaxSize()) {
                         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-                        val guideColor = colors.panelBorder.copy(alpha = 0.50f)
+                        val guideColor = colors.panelBorder.copy(alpha = 0.45f)
                         val cr = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
                         for ((bandY, bandH) in rowBands) {
                             for (c in 0 until 4) {
@@ -464,7 +682,7 @@ internal fun NimboInteractiveWidgetBoard(
                     }
                 }
 
-                // Render every slot keyed by leadId so coordinates and dimensions spring smoothly!
+                // Render every slot keyed by leadId so positions/sizes animate cleanly with zero jitter
                 placed.forEach { item ->
                     key(item.leadId) {
                         val slotIdx = item.slotIdx
@@ -473,13 +691,14 @@ internal fun NimboInteractiveWidgetBoard(
                         val activeIndex = (stackIndices[leadId] ?: 0).coerceIn(0, stack.lastIndex)
                         val isDragged = draggedLeadId == leadId
                         val isResizing = resizingLeadId == leadId
-                        val isStackTarget = dropTarget?.slotIndex == slotIdx && dropTarget?.kind == BoardDropKind.STACK
-                        val isBeforeTarget = dropTarget?.slotIndex == slotIdx && dropTarget?.kind == BoardDropKind.BEFORE
-                        val isAfterTarget = dropTarget?.slotIndex == slotIdx && dropTarget?.kind == BoardDropKind.AFTER
+                        val activeDrop = dropTarget?.takeIf { it.slotIndex == slotIdx }
+                        val isStackTarget = activeDrop?.kind == BoardDropKind.STACK
+                        val isBeforeTarget = activeDrop?.kind == BoardDropKind.BEFORE
+                        val isAfterTarget = activeDrop?.kind == BoardDropKind.AFTER
 
                         val posSpec = spring<androidx.compose.ui.unit.Dp>(
-                            dampingRatio = 0.80f,
-                            stiffness = 400f
+                            dampingRatio = 0.84f,
+                            stiffness = 460f
                         )
                         val animX by animateDpAsState(
                             targetValue = with(density) { item.xPx.toDp() },
@@ -491,63 +710,43 @@ internal fun NimboInteractiveWidgetBoard(
                             animationSpec = posSpec,
                             label = "slot_y_$leadId"
                         )
-                        // Elastic resize follow: subtly stretches with finger while resizing, then springs cleanly
-                        val targetW = with(density) {
-                            val liveW = if (isResizing) {
-                                (item.widthPx + (resizeDragAccum.x * 0.14f).coerceIn(-22f, 22f))
-                                    .coerceIn(cellWidthPx * 0.85f, totalWidthPx)
-                            } else {
-                                item.widthPx
-                            }
-                            liveW.toDp()
-                        }
-                        val targetH = with(density) {
-                            val liveH = if (isResizing) {
-                                (item.heightPx + (resizeDragAccum.y * 0.14f).coerceIn(-18f, 18f))
-                                    .coerceIn(rowUnitPx * 0.85f, rowUnitPx * 2f + gapPx + 16f)
-                            } else {
-                                item.heightPx
-                            }
-                            liveH.toDp()
-                        }
                         val animW by animateDpAsState(
-                            targetValue = targetW,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                            targetValue = with(density) {
+                                val target = if (isResizing && resizeRawPx != null) {
+                                    // Smoothly blend live finger width with snapped grid width
+                                    (item.widthPx * 0.65f + resizeRawPx!!.first * 0.35f)
+                                        .coerceIn(cellWidthPx * 0.88f, totalWidthPx)
+                                } else {
+                                    item.widthPx
+                                }
+                                target.toDp()
+                            },
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
                             label = "slot_w_$leadId"
                         )
                         val animH by animateDpAsState(
-                            targetValue = targetH,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                            targetValue = with(density) {
+                                val target = if (isResizing && resizeRawPx != null) {
+                                    (item.heightPx * 0.65f + resizeRawPx!!.second * 0.35f)
+                                        .coerceIn(rowUnitPx * 0.88f, rowUnitPx * 2f + gapPx + 8f)
+                                } else {
+                                    item.heightPx
+                                }
+                                target.toDp()
+                            },
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
                             label = "slot_h_$leadId"
                         )
 
                         val cardScale by animateFloatAsState(
                             targetValue = when {
-                                isDragged -> 1.035f
-                                isResizing -> 1.015f
-                                isStackTarget -> 1.025f
+                                isDragged -> 1.03f
+                                isResizing -> 1.01f
+                                isStackTarget -> 1.02f
                                 else -> 1f
                             },
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
                             label = "slot_scale_$leadId"
-                        )
-                        val dragShiftX by animateFloatAsState(
-                            targetValue = if (isDragged) dragDeltaAccum.x else 0f,
-                            animationSpec = if (isDragged) {
-                                spring(stiffness = Spring.StiffnessHigh)
-                            } else {
-                                spring(dampingRatio = 0.76f, stiffness = 400f)
-                            },
-                            label = "slot_drag_x_$leadId"
-                        )
-                        val dragShiftY by animateFloatAsState(
-                            targetValue = if (isDragged) dragDeltaAccum.y else 0f,
-                            animationSpec = if (isDragged) {
-                                spring(stiffness = Spring.StiffnessHigh)
-                            } else {
-                                spring(dampingRatio = 0.76f, stiffness = 400f)
-                            },
-                            label = "slot_drag_y_$leadId"
                         )
 
                         Box(
@@ -565,9 +764,12 @@ internal fun NimboInteractiveWidgetBoard(
                                 .graphicsLayer {
                                     scaleX = cardScale
                                     scaleY = cardScale
-                                    translationX = dragShiftX
-                                    translationY = dragShiftY
-                                    alpha = if (isDragged) 0.92f else 1f
+                                    // Direct 1:1 finger tracking while dragging — ZERO spring lag/jitter!
+                                    if (isDragged) {
+                                        translationX = dragDelta.x
+                                        translationY = dragDelta.y
+                                        alpha = 0.94f
+                                    }
                                 }
                                 .then(
                                     if (!editMode) {
@@ -577,7 +779,6 @@ internal fun NimboInteractiveWidgetBoard(
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
                                                     if (stack.size > 1 && curIdx >= 0) {
-                                                        // Long-press on a widget stack opens the interactive stack popup menu!
                                                         inspectedStackSlot = curIdx
                                                     } else {
                                                         editMode = true
@@ -613,11 +814,11 @@ internal fun NimboInteractiveWidgetBoard(
                                 )
                             }
 
-                            // Clean edit-mode interactive frame (ZERO badges overlapping widget titles!)
+                            // Clean edit-mode frame (ZERO badges overlapping titles, handled by stationary board pointerInput)
                             if (editMode) {
                                 val borderCol = when {
                                     isStackTarget || isDragged || isResizing -> colors.accent
-                                    else -> colors.accent.copy(alpha = 0.42f)
+                                    else -> colors.accent.copy(alpha = 0.40f)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -628,107 +829,16 @@ internal fun NimboInteractiveWidgetBoard(
                                             color = borderCol,
                                             shape = RoundedCornerShape(18.dp)
                                         )
-                                        // Hold in edit mode on a stack opens its popup menu; drag moves/stacks the card.
-                                        .pointerInput(leadId, stack.size) {
-                                            detectTapGestures(
-                                                onLongPress = {
-                                                    if (stack.size > 1) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
-                                                        if (curIdx >= 0) inspectedStackSlot = curIdx
-                                                    }
-                                                }
-                                            )
-                                        }
-                                        .pointerInput(leadId) {
-                                            detectDragGestures(
-                                                onDragStart = { startOffset ->
-                                                    val curPlaced = latestPlaced.value.firstOrNull { it.leadId == leadId }
-                                                        ?: return@detectDragGestures
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    draggedLeadId = leadId
-                                                    dragDeltaAccum = Offset.Zero
-                                                    dragPointerInBoard = Offset(
-                                                        curPlaced.xPx + startOffset.x,
-                                                        curPlaced.yPx + startOffset.y
-                                                    )
-                                                    dropTarget = null
-                                                    onInteractionLockChange(true)
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    dragDeltaAccum += dragAmount
-                                                    dragPointerInBoard += dragAmount
-                                                    var hit: BoardDropTarget? = null
-                                                    for (other in latestPlaced.value) {
-                                                        if (other.leadId == leadId) continue
-                                                        val rect = Rect(
-                                                            left = other.xPx,
-                                                            top = other.yPx,
-                                                            right = other.xPx + other.widthPx,
-                                                            bottom = other.yPx + other.heightPx
-                                                        )
-                                                        if (rect.inflate(10f).contains(dragPointerInBoard)) {
-                                                            val relX = ((dragPointerInBoard.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                                            val kind = when {
-                                                                relX < 0.22f -> BoardDropKind.BEFORE
-                                                                relX > 0.78f -> BoardDropKind.AFTER
-                                                                else -> BoardDropKind.STACK
-                                                            }
-                                                            hit = BoardDropTarget(other.slotIdx, kind)
-                                                            break
-                                                        }
-                                                    }
-                                                    if (hit != dropTarget && hit != null) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    }
-                                                    dropTarget = hit
-                                                },
-                                                onDragEnd = {
-                                                    val curList = latestSlots.value.toMutableList()
-                                                    val fromIdx = curList.indexOfFirst { it.firstOrNull() == leadId }
-                                                    val target = dropTarget
-                                                    if (target != null && fromIdx in curList.indices && target.slotIndex in curList.indices && target.slotIndex != fromIdx) {
-                                                        val moved = curList.removeAt(fromIdx)
-                                                        val adj = if (fromIdx < target.slotIndex) target.slotIndex - 1 else target.slotIndex
-                                                        when (target.kind) {
-                                                            BoardDropKind.STACK -> {
-                                                                val combined = curList[adj] + moved
-                                                                curList[adj] = combined
-                                                                stackIndices[combined.first()] = combined.lastIndex
-                                                            }
-                                                            BoardDropKind.BEFORE -> {
-                                                                curList.add(adj.coerceIn(0, curList.size), moved)
-                                                            }
-                                                            BoardDropKind.AFTER -> {
-                                                                curList.add((adj + 1).coerceIn(0, curList.size), moved)
-                                                            }
-                                                        }
-                                                        preferencesManager.nimboHomeWidgets = encodeHomeWidgetSlots(curList)
-                                                    }
-                                                    draggedLeadId = null
-                                                    dragDeltaAccum = Offset.Zero
-                                                    dropTarget = null
-                                                    onInteractionLockChange(false)
-                                                },
-                                                onDragCancel = {
-                                                    draggedLeadId = null
-                                                    dragDeltaAccum = Offset.Zero
-                                                    dropTarget = null
-                                                    onInteractionLockChange(false)
-                                                }
-                                            )
-                                        }
                                 )
 
-                                // Floating size indicator ONLY while actively resizing — never covers titles at rest
+                                // Floating size pill ONLY while actively resizing
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = isResizing,
-                                    enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.85f),
-                                    exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.85f),
+                                    enter = fadeIn(tween(90)) + scaleIn(initialScale = 0.85f),
+                                    exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.85f),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(end = 34.dp, bottom = 8.dp)
+                                        .padding(end = 30.dp, bottom = 7.dp)
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(50),
@@ -745,7 +855,7 @@ internal fun NimboInteractiveWidgetBoard(
                                     }
                                 }
 
-                                // Outer corner delete button (sits cleanly on the top-right corner edge, never on title text)
+                                // Outer top-right delete button
                                 if (allActiveIds.size > 1) {
                                     Surface(
                                         onClick = {
@@ -760,6 +870,14 @@ internal fun NimboInteractiveWidgetBoard(
                                                 } else {
                                                     curList[curIdx] = curStack
                                                     stackIndices[curStack.first()] = 0
+                                                    if (curStack.size == 1) {
+                                                        preStackSizes[curStack.first()]?.let { (c, r) ->
+                                                            preferencesManager.setHomeWidgetSize(
+                                                                curStack.first(),
+                                                                formatWidgetCells(c, r)
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                                 preferencesManager.nimboHomeWidgets = encodeHomeWidgetSlots(curList)
                                             }
@@ -769,8 +887,8 @@ internal fun NimboInteractiveWidgetBoard(
                                         border = BorderStroke(1.dp, colors.panelBorder),
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .offset(x = 6.dp, y = (-6).dp)
-                                            .size(22.dp)
+                                            .offset(x = 5.dp, y = (-5).dp)
+                                            .size(21.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(Icons.Default.Close, null, Modifier.size(12.dp), tint = colors.textSecondary)
@@ -778,74 +896,33 @@ internal fun NimboInteractiveWidgetBoard(
                                     }
                                 }
 
-                                // Bottom-right tactile L-arc resize handle (1..4 cols × 1..2 rows)
+                                // Visual bottom-right L-arc resize handle (gesture handled cleanly by board pointerInput)
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .size(38.dp)
-                                        .pointerInput(leadId, cellWidthPx) {
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    resizingLeadId = leadId
-                                                    resizeDragAccum = Offset.Zero
-                                                    resizePreview = parseWidgetCells(latestSizes.value, leadId)
-                                                    onInteractionLockChange(true)
-                                                },
-                                                onDrag = { change, amount ->
-                                                    change.consume()
-                                                    resizeDragAccum += amount
-                                                    val base = parseWidgetCells(latestSizes.value, leadId)
-                                                    val startW = base.first * cellWidthPx + (base.first - 1) * gapPx
-                                                    val startH = base.second * rowUnitPx + (base.second - 1) * gapPx
-                                                    val newCols = ((startW + resizeDragAccum.x + cellWidthPx * 0.35f) / (cellWidthPx + gapPx))
-                                                        .roundToInt()
-                                                        .coerceIn(1, 4)
-                                                    val newRows = ((startH + resizeDragAccum.y + rowUnitPx * 0.35f) / (rowUnitPx + gapPx))
-                                                        .roundToInt()
-                                                        .coerceIn(1, 2)
-                                                    val nextPair = newCols to newRows
-                                                    if (nextPair != resizePreview) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        resizePreview = nextPair
-                                                    }
-                                                },
-                                                onDragEnd = {
-                                                    resizePreview?.let { (c, r) ->
-                                                        preferencesManager.setHomeWidgetSize(
-                                                            leadId,
-                                                            formatWidgetCells(c, r)
-                                                        )
-                                                    }
-                                                    resizingLeadId = null
-                                                    resizePreview = null
-                                                    resizeDragAccum = Offset.Zero
-                                                    onInteractionLockChange(false)
-                                                },
-                                                onDragCancel = {
-                                                    resizingLeadId = null
-                                                    resizePreview = null
-                                                    resizeDragAccum = Offset.Zero
-                                                    onInteractionLockChange(false)
-                                                }
-                                            )
-                                        },
+                                        .size(24.dp),
                                     contentAlignment = Alignment.BottomEnd
                                 ) {
                                     val handleColor = if (isResizing) colors.accent else colors.textSecondary
-                                    Canvas(Modifier.size(22.dp).padding(end = 5.dp, bottom = 5.dp)) {
+                                    Canvas(Modifier.size(20.dp).padding(end = 5.dp, bottom = 5.dp)) {
                                         drawArc(
                                             color = handleColor,
                                             startAngle = 0f,
                                             sweepAngle = 90f,
                                             useCenter = false,
-                                            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
                                         )
                                     }
                                 }
 
-                                // Drop target overlays ("+ В стопку" or edge insertion line)
+                                // Drop target overlays ("+ В стопку (4×2)" or edge insertion line)
                                 if (isStackTarget) {
+                                    val merged = activeDrop?.mergedSize
+                                    val stackHint = if (merged != null && (merged.first != item.cols || merged.second != item.rows)) {
+                                        t("+ В стопку (${merged.first}×${merged.second})", "+ Stack (${merged.first}×${merged.second})")
+                                    } else {
+                                        t("+ В стопку", "+ Stack")
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .matchParentSize()
@@ -864,7 +941,7 @@ internal fun NimboInteractiveWidgetBoard(
                                             ) {
                                                 Icon(Icons.Default.Layers, null, Modifier.size(14.dp), tint = onAccent)
                                                 Text(
-                                                    t("+ В стопку", "+ Stack"),
+                                                    stackHint,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = onAccent
@@ -877,7 +954,7 @@ internal fun NimboInteractiveWidgetBoard(
                                         modifier = Modifier
                                             .align(Alignment.CenterStart)
                                             .offset(x = (-4).dp)
-                                            .padding(vertical = 10.dp)
+                                            .padding(vertical = 8.dp)
                                             .width(3.5.dp)
                                             .height(animH * 0.72f)
                                             .background(colors.accent, RoundedCornerShape(2.dp))
@@ -887,7 +964,7 @@ internal fun NimboInteractiveWidgetBoard(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .offset(x = 4.dp)
-                                            .padding(vertical = 10.dp)
+                                            .padding(vertical = 8.dp)
                                             .width(3.5.dp)
                                             .height(animH * 0.72f)
                                             .background(colors.accent, RoundedCornerShape(2.dp))
@@ -918,11 +995,26 @@ internal fun NimboInteractiveWidgetBoard(
                 if (inspectedStackSlot in curList.indices) {
                     val curStack = curList[inspectedStackSlot].toMutableList()
                     if (curStack.remove(widgetId)) {
+                        // Restore popped widget to its natural standalone size
+                        val restored = preStackSizes.remove(widgetId) ?: defaultWidgetCells(widgetId)
+                        preferencesManager.setHomeWidgetSize(
+                            widgetId,
+                            formatWidgetCells(restored.first, restored.second)
+                        )
                         if (curStack.isEmpty()) {
                             curList.removeAt(inspectedStackSlot)
                         } else {
                             curList[inspectedStackSlot] = curStack
-                            stackIndices[curStack.first()] = 0
+                            val remainingLead = curStack.first()
+                            stackIndices[remainingLead] = 0
+                            // If only 1 widget remains in the former stack, restore its pre-stack size cleanly
+                            if (curStack.size == 1) {
+                                val remSize = preStackSizes.remove(remainingLead) ?: defaultWidgetCells(remainingLead)
+                                preferencesManager.setHomeWidgetSize(
+                                    remainingLead,
+                                    formatWidgetCells(remSize.first, remSize.second)
+                                )
+                            }
                         }
                         curList.add((inspectedStackSlot + 1).coerceAtMost(curList.size), listOf(widgetId))
                         preferencesManager.nimboHomeWidgets = encodeHomeWidgetSlots(curList)
@@ -952,8 +1044,8 @@ internal fun NimboInteractiveWidgetBoard(
 
 /**
  * Floating Stack Popup Menu shown when holding a widget stack.
- * Users can tap any item to bring it to front, reorder within the stack, or drag any widget
- * outside the popup card to pull it back out onto the Home screen.
+ * Pointer input runs on a stationary wrapper Box BEFORE graphicsLayer so dragging any widget out
+ * onto the Home screen tracks the finger 1:1 with zero jitter!
  */
 @Composable
 private fun NimboStackPopupMenu(
@@ -973,12 +1065,12 @@ private fun NimboStackPopupMenu(
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var isOutsideCard by remember { mutableStateOf(false) }
     var menuBounds by remember { mutableStateOf<Rect?>(null) }
-    val rowHeightPx = with(density) { 64.dp.toPx() }
-    val pullOutThresholdPx = with(density) { 62.dp.toPx() }
+    val rowHeightPx = with(density) { 60.dp.toPx() }
+    val pullOutThresholdPx = with(density) { 58.dp.toPx() }
 
     val cardDimAlpha by animateFloatAsState(
-        targetValue = if (isOutsideCard) 0.52f else 1f,
-        animationSpec = tween(160),
+        targetValue = if (isOutsideCard) 0.55f else 1f,
+        animationSpec = tween(140),
         label = "stack_menu_dim"
     )
 
@@ -989,7 +1081,7 @@ private fun NimboStackPopupMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.50f))
+                .background(Color.Black.copy(alpha = 0.52f))
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { if (draggedId == null) onDismiss() })
                 },
@@ -1060,56 +1152,33 @@ private fun NimboStackPopupMenu(
                         }
                     }
 
-                    // Each stacked widget item — tap to select, drag out to pop onto Home!
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         stack.forEachIndexed { idx, widgetId ->
                             val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId }
                             val isActive = idx == activeIndex
                             val isThisDragged = draggedId == widgetId
                             val itemScale by animateFloatAsState(
-                                targetValue = if (isThisDragged) 1.04f else 1f,
-                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                                targetValue = if (isThisDragged) 1.035f else 1f,
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
                                 label = "stack_item_scale_$widgetId"
                             )
                             var itemOriginInWindow by remember { mutableStateOf(Offset.Zero) }
 
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = when {
-                                    isThisDragged -> colors.surface
-                                    isActive -> colors.accent.copy(alpha = 0.12f)
-                                    else -> colors.controlFill
-                                },
-                                border = BorderStroke(
-                                    width = if (isThisDragged || isActive) 1.5.dp else 1.dp,
-                                    color = if (isThisDragged || isActive) colors.accent else colors.panelBorder
-                                ),
-                                shadowElevation = if (isThisDragged) 10.dp else 0.dp,
+                            // Stationary gesture wrapper BEFORE graphicsLayer → 1:1 butter-smooth drag with zero jitter!
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .zIndex(if (isThisDragged) 40f else 1f)
                                     .onGloballyPositioned { coords ->
                                         itemOriginInWindow = coords.boundsInWindow().center
                                     }
-                                    .graphicsLayer {
-                                        scaleX = itemScale
-                                        scaleY = itemScale
-                                        if (isThisDragged) {
-                                            translationX = dragOffset.x
-                                            translationY = dragOffset.y
-                                        }
-                                    }
-                                    .clickable {
-                                        if (draggedId == null) onSelectActive(idx)
-                                    }
                                     .pointerInput(widgetId, idx, stack.size) {
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false)
+                                            val startPos = down.position
                                             var started = false
-                                            var total = Offset.Zero
                                             drag(down.id) { change ->
-                                                val delta = change.positionChange()
-                                                total += delta
+                                                val total = change.position - startPos
                                                 if (!started && hypot(total.x, total.y) > 8f) {
                                                     started = true
                                                     draggedId = widgetId
@@ -1122,9 +1191,9 @@ private fun NimboStackPopupMenu(
                                                     change.consume()
                                                     val curPos = itemOriginInWindow + dragOffset
                                                     val bounds = menuBounds
-                                                    val outByBounds = bounds != null && !bounds.inflate(16f).contains(curPos)
+                                                    val outByBounds = bounds != null && !bounds.inflate(14f).contains(curPos)
                                                     val outByDistance = abs(dragOffset.x) > pullOutThresholdPx ||
-                                                        abs(dragOffset.y) > max(pullOutThresholdPx, rowHeightPx * (stack.size * 0.6f))
+                                                        abs(dragOffset.y) > max(pullOutThresholdPx, rowHeightPx * (stack.size * 0.55f))
                                                     val nowOut = outByBounds || outByDistance
                                                     if (nowOut != isOutsideCard) {
                                                         isOutsideCard = nowOut
@@ -1148,88 +1217,114 @@ private fun NimboStackPopupMenu(
                                                 draggedId = null
                                                 dragOffset = Offset.Zero
                                                 isOutsideCard = false
+                                            } else {
+                                                onSelectActive(idx)
                                             }
                                         }
                                     }
                             ) {
-                                Row(
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = when {
+                                        isThisDragged -> colors.surface
+                                        isActive -> colors.accent.copy(alpha = 0.12f)
+                                        else -> colors.controlFill
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isThisDragged || isActive) 1.5.dp else 1.dp,
+                                        color = if (isThisDragged || isActive) colors.accent else colors.panelBorder
+                                    ),
+                                    shadowElevation = if (isThisDragged) 10.dp else 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.DragIndicator,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = if (isThisDragged) colors.accent else colors.textSecondary
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .background(
-                                                if (isActive) colors.accent.copy(alpha = 0.18f) else colors.surface,
-                                                RoundedCornerShape(9.dp)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = spec?.icon ?: Icons.Default.Layers,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = if (isActive || isThisDragged) colors.accent else colors.textPrimary
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (spec != null) t(spec.titleRu, spec.titleEn) else widgetId,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = if (isThisDragged && isOutsideCard) {
-                                                t("Отпустите — вынесется на Главную", "Release to place on Home")
-                                            } else if (spec != null) {
-                                                t(spec.descRu, spec.descEn)
-                                            } else {
-                                                ""
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isThisDragged && isOutsideCard) colors.accent else colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (isThisDragged && isOutsideCard) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = colors.accent
-                                        ) {
-                                            Row(
-                                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                Icon(Icons.Default.OpenInNew, null, Modifier.size(12.dp), tint = onAccent)
-                                                Text(
-                                                    t("На Главную", "To Home"),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = onAccent
-                                                )
+                                        .graphicsLayer {
+                                            scaleX = itemScale
+                                            scaleY = itemScale
+                                            if (isThisDragged) {
+                                                translationX = dragOffset.x
+                                                translationY = dragOffset.y
                                             }
                                         }
-                                    } else if (isActive) {
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DragIndicator,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = if (isThisDragged) colors.accent else colors.textSecondary
+                                        )
                                         Box(
                                             modifier = Modifier
-                                                .size(7.dp)
-                                                .background(colors.accent, CircleShape)
-                                        )
+                                                .size(30.dp)
+                                                .background(
+                                                    if (isActive) colors.accent.copy(alpha = 0.18f) else colors.surface,
+                                                    RoundedCornerShape(9.dp)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = spec?.icon ?: Icons.Default.Layers,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = if (isActive || isThisDragged) colors.accent else colors.textPrimary
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (spec != null) t(spec.titleRu, spec.titleEn) else widgetId,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = if (isThisDragged && isOutsideCard) {
+                                                    t("Отпустите — вынесется на Главную", "Release to place on Home")
+                                                } else if (spec != null) {
+                                                    t(spec.descRu, spec.descEn)
+                                                } else {
+                                                    ""
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isThisDragged && isOutsideCard) colors.accent else colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (isThisDragged && isOutsideCard) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = colors.accent
+                                            ) {
+                                                Row(
+                                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(12.dp), tint = onAccent)
+                                                    Text(
+                                                        t("На Главную", "To Home"),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = onAccent
+                                                    )
+                                                }
+                                            }
+                                        } else if (isActive) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .background(colors.accent, CircleShape)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1284,7 +1379,7 @@ private fun NimboWidgetStackCard(
 
     Box(
         modifier = modifier
-            .padding(bottom = 8.dp)
+            .padding(bottom = 6.dp)
             .then(
                 if (!editMode) {
                     Modifier.pointerInput(stack, safeIndex) {
@@ -1298,7 +1393,7 @@ private fun NimboWidgetStackCard(
                                 swipeOffsetY = (swipeOffsetY + dragAmount).coerceIn(-120f, 120f)
                             },
                             onDragEnd = {
-                                val threshold = 38f
+                                val threshold = 34f
                                 if (swipeOffsetY <= -threshold) {
                                     flipDirection = 1
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1326,7 +1421,7 @@ private fun NimboWidgetStackCard(
         val layers = (stack.size - 1).coerceAtMost(2)
         for (layer in layers downTo 1) {
             val insetH = (layer * 8).dp
-            val shiftY = (layer * 4).dp
+            val shiftY = (layer * 3).dp
             val layerAlpha = if (layer == 1) 0.72f else 0.42f
             Box(
                 modifier = Modifier
@@ -1382,7 +1477,6 @@ private fun NimboWidgetStackCard(
         }
 
         // Minimalist right-edge vertical Nimbo Stack dot indicator
-        // Normal mode: tap cycles cards; Edit mode: tap opens the floating stack popup menu
         Surface(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1401,8 +1495,8 @@ private fun NimboWidgetStackCard(
                 .padding(end = 6.dp)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(3.5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 repeat(stack.size) { d ->
@@ -1410,7 +1504,7 @@ private fun NimboWidgetStackCard(
                     Box(
                         modifier = Modifier
                             .width(4.dp)
-                            .height(if (active) 11.dp else 4.dp)
+                            .height(if (active) 10.dp else 4.dp)
                             .background(
                                 color = if (active) colors.accent else colors.textSecondary.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(2.dp)

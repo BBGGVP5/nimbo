@@ -396,6 +396,8 @@ struct HomeGridState {
     popup_drag: Option<(usize, usize, Pos2)>,
     /// Smoothly animated visual rects keyed by leading widget id for springy move & resize transitions
     anim_rects: HashMap<String, Rect>,
+    /// Standalone widget sizes remembered before stacking so dragging out restores natural size
+    pre_stack_sizes: HashMap<String, (u8, u8)>,
     last_anim_time: f64,
     /// Per-slot stack state keyed by leading widget id: (active_idx, prev_idx, anim_t, dir, swipe_dy, last_time)
     stacks: HashMap<String, StackAnim>,
@@ -452,11 +454,11 @@ fn render_home_widgets(
         .unwrap_or_default();
 
     let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
-    let gap = if compact_density { 10.0 } else { 14.0 };
+    let gap = if compact_density { 8.0 } else { 12.0 };
     let total_w = ui.available_width();
     let max_cols: u8 = if total_w < 540.0 { 2 } else { 4 };
     let cell_w = ((total_w - gap * (max_cols as f32 - 1.0)) / max_cols as f32).max(96.0);
-    let row_unit = if compact_density { 132.0 } else { 152.0 };
+    let row_unit = if compact_density { 124.0 } else { 140.0 };
 
     let mut next_slots = slots.to_vec();
     let mut slots_changed = false;
@@ -1486,10 +1488,26 @@ fn render_home_widgets(
                         } else {
                             target_idx
                         };
+                        let moved_size = moved
+                            .first()
+                            .map(|id| parse_widget_cells(&next_sizes, id))
+                            .unwrap_or((2, 1));
                         if let Some(dst) = next_slots.get_mut(adj_target) {
+                            let lead = dst[0].clone();
+                            let dst_size = parse_widget_cells(&next_sizes, &lead);
+                            if dst.len() == 1 {
+                                state.pre_stack_sizes.entry(lead.clone()).or_insert(dst_size);
+                            }
+                            for wid in &moved {
+                                let s = parse_widget_cells(&next_sizes, wid);
+                                state.pre_stack_sizes.entry(wid.clone()).or_insert(s);
+                            }
+                            let merged_c = moved_size.0.max(dst_size.0).clamp(1, 4);
+                            let merged_r = moved_size.1.max(dst_size.1).clamp(1, 2);
                             let new_active = dst.len();
                             dst.extend(moved);
-                            let lead = dst[0].clone();
+                            next_sizes.insert(lead.clone(), format_widget_cells(merged_c, merged_r));
+                            sizes_changed = true;
                             state.stacks.insert(
                                 lead,
                                 StackAnim {
@@ -1540,6 +1558,18 @@ fn render_home_widgets(
         if let Some(stack) = next_slots.get_mut(slot_idx) {
             if stack.len() > 1 && item_idx < stack.len() {
                 let popped = stack.remove(item_idx);
+                let restored = state
+                    .pre_stack_sizes
+                    .remove(&popped)
+                    .unwrap_or_else(|| default_widget_cells(&popped));
+                next_sizes.insert(popped.clone(), format_widget_cells(restored.0, restored.1));
+                if stack.len() == 1 {
+                    let rem = stack[0].clone();
+                    if let Some((rc, rr)) = state.pre_stack_sizes.remove(&rem) {
+                        next_sizes.insert(rem, format_widget_cells(rc, rr));
+                    }
+                }
+                sizes_changed = true;
                 next_slots.insert((slot_idx + 1).min(next_slots.len()), vec![popped]);
                 slots_changed = true;
             }

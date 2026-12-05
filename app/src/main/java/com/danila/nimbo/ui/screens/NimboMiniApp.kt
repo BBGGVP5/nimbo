@@ -1814,7 +1814,7 @@ private fun NimboHomeScreen(
                 when (widgetId) {
                     "server" -> Column(
                         modifier = itemModifier.clip(RoundedCornerShape(18.dp)),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = if (rows >= 2) Arrangement.SpaceBetween else Arrangement.Center
                     ) {
                         if (mihomoHome) {
                             MihomoHomeSelectedServerBar(profile, preferencesManager,
@@ -1827,12 +1827,15 @@ private fun NimboHomeScreen(
                                 pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
                                 connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
                         }
-                        if (homeMapLayout && cols >= 3 && rows >= 2) mapConnectionControl()
+                        if (homeMapLayout && cols >= 3 && rows >= 2) {
+                            Spacer(Modifier.height(6.dp))
+                            mapConnectionControl()
+                        }
                         androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3 && rows >= 2,
                             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
                             ServiceStatusEntry(onClick = { showServiceStatus = true },
-                                modifier = Modifier.fillMaxWidth())
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                         }
                     }
                     "mihomo_groups" -> HomeMihomoGroupsCard(
@@ -2497,25 +2500,32 @@ internal fun NetworkSpeedChartCard(
     val colors = LocalNebulaColors.current
     val compact = widgetSize == "compact"
     val large = widgetSize == "large"
-    val pad = if (compact) 11.dp else if (large) 18.dp else 14.dp
-    val graphHeight = if (compact) 36.dp else if (large) 86.dp else 56.dp
+    val padH = if (compact) 11.dp else 14.dp
+    val padV = if (compact) 9.dp else 12.dp
     NimboPanel(modifier) {
-        Column(Modifier.padding(pad)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = padV),
+            verticalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(6.dp)
+        ) {
             Text(t("Скорость соединения", "Connection speed"), color = colors.textPrimary,
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+            if (compact) Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                 HomeChartMetric(t("↓ Загрузка", "↓ Download"), formatBytes(downloadSpeed) + t("/с", "/s"), Modifier.weight(1f), compact = compact)
                 HomeChartMetric(t("↑ Отдача", "↑ Upload"), formatBytes(uploadSpeed) + t("/с", "/s"), Modifier.weight(1f), muted = true, compact = compact)
             }
             if (!compact) {
-                Spacer(Modifier.height(10.dp))
-                SpeedChartCanvas(samples, Modifier.fillMaxWidth().height(graphHeight).testTag("home-speed-graph"))
-                HomeChartTimeAxis((samples.size - 1).coerceAtLeast(0))
-                Text(t("За сессию: ↓ ", "Session: ↓ ") + formatBytes(downloadedTotal) + " · ↑ " + formatBytes(uploadedTotal),
-                    modifier = Modifier.padding(top = 8.dp), color = colors.textSecondary, style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SpeedChartCanvas(samples, Modifier.fillMaxWidth().weight(1f).testTag("home-speed-graph"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("За сессию: ↓ ", "Session: ↓ ") + formatBytes(downloadedTotal) + " · ↑ " + formatBytes(uploadedTotal),
+                        color = colors.textSecondary, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (large) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(t("Сейчас", "Now"), color = colors.textSecondary.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }
@@ -2653,23 +2663,24 @@ private fun SessionTrafficBlock(
 internal fun MemoryUsageCard(memoryMb: Long, samples: List<Long>, modifier: Modifier = Modifier, widgetSize: String = "medium") {
     val colors = LocalNebulaColors.current
     val compact = widgetSize == "compact"
-    val large = widgetSize == "large"
-    val pad = if (compact) 11.dp else if (large) 18.dp else 14.dp
-    val graphHeight = if (compact) 28.dp else if (large) 64.dp else 40.dp
+    val padH = if (compact) 11.dp else 14.dp
+    val padV = if (compact) 9.dp else 12.dp
     NimboPanel(modifier) {
-        Column(Modifier.padding(pad)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = padV),
+            verticalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(6.dp)
+        ) {
             Text(t("Память приложения", "App memory"), color = colors.textPrimary,
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+            if (compact) Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                 HomeChartMetric(t("Используется", "Used"), "$memoryMb " + t("МБ", "MB"), Modifier.weight(1f), compact = compact)
                 HomeChartMetric(t("Пик окна", "Window peak"), "${samples.maxOrNull() ?: memoryMb} " + t("МБ", "MB"),
                     Modifier.weight(1f), muted = true, compact = compact)
             }
             if (!compact) {
-                Spacer(Modifier.height(10.dp))
-                MemoryChartCanvas(samples, Modifier.fillMaxWidth().height(graphHeight).testTag("home-memory-graph"))
+                MemoryChartCanvas(samples, Modifier.fillMaxWidth().weight(1f).testTag("home-memory-graph"))
                 HomeChartTimeAxis((samples.size - 1).coerceAtLeast(0) * 2)
             }
         }

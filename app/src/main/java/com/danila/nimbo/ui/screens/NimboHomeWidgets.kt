@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -1357,51 +1358,71 @@ internal fun HomeTimerCard(
         }
     }
     NimboPanel(modifier) {
-        Row(
-            Modifier.fillMaxWidth().padding(
-                horizontal = if (compact) 12.dp else 16.dp,
-                vertical = when {
-                    compact -> 10.dp
-                    large -> 18.dp
-                    else -> 14.dp
-                }
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = if (compact) 12.dp else 16.dp,
+                    vertical = if (compact) 8.dp else 12.dp
+                ),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
-                Text(
-                    t("ВРЕМЯ СЕССИИ", "SESSION TIME"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    formatted,
-                    style = when {
-                        compact -> MaterialTheme.typography.titleLarge
-                        large -> MaterialTheme.typography.headlineLarge
-                        else -> MaterialTheme.typography.headlineMedium
-                    },
-                    fontWeight = FontWeight.Bold,
-                    color = if (vpnState == VpnState.CONNECTED) colors.textPrimary else colors.textSecondary
-                )
-            }
-            Box(
-                Modifier
-                    .size(if (compact) 32.dp else 40.dp)
-                    .background(
-                        if (vpnState == VpnState.CONNECTED) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
-                        RoundedCornerShape(if (compact) 9.dp else 12.dp)
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    Icons.Default.Schedule,
-                    null,
-                    Modifier.size(if (compact) 16.dp else 20.dp),
-                    tint = if (vpnState == VpnState.CONNECTED) colors.accent else colors.textSecondary
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
+                ) {
+                    Text(
+                        t("ВРЕМЯ СЕССИИ", "SESSION TIME"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        formatted,
+                        style = when {
+                            compact -> MaterialTheme.typography.titleLarge
+                            large -> MaterialTheme.typography.displaySmall
+                            else -> MaterialTheme.typography.headlineMedium
+                        },
+                        fontWeight = FontWeight.Bold,
+                        color = if (vpnState == VpnState.CONNECTED) colors.textPrimary else colors.textSecondary,
+                        maxLines = 1
+                    )
+                    if (large) {
+                        Text(
+                            if (vpnState == VpnState.CONNECTED) t("Активная сессия VPN", "Active VPN session")
+                            else t("Ожидание подключения", "Waiting for connection"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (vpnState == VpnState.CONNECTED) colors.accent else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(if (compact) 30.dp else if (large) 44.dp else 36.dp)
+                        .background(
+                            if (vpnState == VpnState.CONNECTED) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
+                            RoundedCornerShape(if (compact) 9.dp else 12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Schedule,
+                        null,
+                        Modifier.size(if (compact) 15.dp else if (large) 22.dp else 18.dp),
+                        tint = if (vpnState == VpnState.CONNECTED) colors.accent else colors.textSecondary
+                    )
+                }
             }
         }
     }
@@ -1426,51 +1447,60 @@ internal fun HomeNetworkCard(
 
     NimboPanel(modifier) {
         Column(
-            Modifier.fillMaxWidth().padding(if (compact) 12.dp else if (large) 18.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 9.dp else 13.dp),
+            verticalArrangement = if (large) Arrangement.SpaceBetween else Arrangement.Center
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    t("СЕТЬ", "NETWORK"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    letterSpacing = 0.8.sp
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        Modifier.size(7.dp).background(
-                            if (active) colors.accent else colors.textSecondary.copy(alpha = 0.5f),
-                            CircleShape
-                        )
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        when {
-                            standalone -> t("Обход DPI", "DPI Bypass")
-                            active -> t("Защищено", "Protected")
-                            vpnState == VpnState.CONNECTING -> t("Подключение", "Connecting")
-                            else -> t("Ожидание", "Idle")
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (active) colors.accent else colors.textSecondary
+                        t("СЕТЬ", "NETWORK"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        letterSpacing = 0.8.sp
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(
+                            Modifier.size(6.dp).background(
+                                if (active) colors.accent else colors.textSecondary.copy(alpha = 0.5f),
+                                CircleShape
+                            )
+                        )
+                        Text(
+                            when {
+                                standalone -> t("Обход DPI", "DPI Bypass")
+                                active -> t("Защищено", "Protected")
+                                vpnState == VpnState.CONNECTING -> t("Подключение", "Connecting")
+                                else -> t("Ожидание", "Idle")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) colors.accent else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+                Text(
+                    when {
+                        standalone -> t("Локальный обход DPI (TUN)", "Local DPI Bypass (TUN)")
+                        server != null -> "${server.protocol.uppercase()} · ${server.name}"
+                        else -> t("Android TUN интерфейс", "Android TUN interface")
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                when {
-                    standalone -> t("Локальный обход DPI (TUN)", "Local DPI Bypass (TUN)")
-                    server != null -> "${server.protocol.uppercase()} · ${server.name}"
-                    else -> t("Android TUN интерфейс", "Android TUN interface")
-                },
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                NetworkTagChip(t("DNS: $dnsMode", "DNS: $dnsMode"))
-                if (adBlock) NetworkTagChip(t("AdBlock вкл", "AdBlock on"))
-                if (bypassOn) NetworkTagChip("Discord · YT")
-                NetworkTagChip(preferencesManager.vpnIpType.uppercase())
+            if (!compact) {
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NetworkTagChip(t("DNS: $dnsMode", "DNS: $dnsMode"))
+                    if (adBlock) NetworkTagChip(t("AdBlock вкл", "AdBlock on"))
+                    if (bypassOn) NetworkTagChip("Discord · YT")
+                    NetworkTagChip(preferencesManager.vpnIpType.uppercase())
+                }
             }
         }
     }
