@@ -3831,14 +3831,17 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         .filter(|_| available)
         .map(|i| i.latest_version.clone())
         .unwrap_or_else(|| version.clone());
+    let max_ver_w = (hero.width() - 46.0).max(120.0);
+    let base_ver_w = text_width(ui, &shown, display(79.6, 800), -3.58).max(1.0);
+    let ver_scale = (max_ver_w / base_ver_w).clamp(0.42, 1.0);
     text_at(
         ui,
         hero.left() + 23.0,
         hero.top() + 109.0 + 40.5,
         &shown,
-        display(79.6, 800),
+        display(79.6 * ver_scale, 800),
         p.text,
-        -3.58,
+        -3.58 * ver_scale,
     );
     let subtitle = if available {
         format!("{} {version}", lang.tr("Установлена", "Installed"))
@@ -4016,7 +4019,11 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         row(
             None,
             lang.tr("Канал обновлений", "Update channel"),
-            lang.tr("Бета и стабильные сборки", "Beta and stable builds"),
+            if channel == 0 {
+                lang.tr("Только стабильные сборки", "Stable builds only")
+            } else {
+                lang.tr("Бета и стабильные сборки", "Beta and stable builds")
+            },
             Ctl::Pills(
                 vec![
                     lang.tr("Стабильный", "Stable").to_owned(),

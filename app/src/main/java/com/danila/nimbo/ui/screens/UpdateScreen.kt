@@ -22,6 +22,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +55,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -124,6 +126,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -591,21 +594,40 @@ private fun Modifier.graphicsScale(scale: Float): Modifier = this.scale(scale)
 private fun RollingVersion(version: String, color: Color, modifier: Modifier = Modifier) {
     val base = MaterialTheme.typography.displayLarge.copy(
         color = color,
-        fontSize = 56.sp,
-        lineHeight = 62.sp,
+        fontSize = 54.sp,
+        lineHeight = 60.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-2.4).sp
+        letterSpacing = 0.sp
     )
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val available = with(density) { maxWidth.toPx() }
-        val measured = remember(version, base) {
-            runCatching { measurer.measure(version, base, softWrap = false).size.width }.getOrDefault(0)
+        val style = remember(version, base, available) {
+            fun rowWidth(candidate: androidx.compose.ui.text.TextStyle): Float =
+                version.sumOf { ch ->
+                    runCatching {
+                        measurer.measure(ch.toString(), candidate, softWrap = false).size.width
+                    }.getOrDefault(0)
+                }.toFloat()
+
+            var scale = 1f
+            val target = (available * 0.96f).coerceAtLeast(1f)
+            repeat(2) {
+                val candidate = base.copy(
+                    fontSize = base.fontSize * scale,
+                    lineHeight = base.lineHeight * scale
+                )
+                val width = rowWidth(candidate)
+                if (width > target && width > 0f) {
+                    scale = (scale * (target / width)).coerceIn(0.35f, 1f)
+                }
+            }
+            base.copy(
+                fontSize = base.fontSize * scale,
+                lineHeight = base.lineHeight * scale
+            )
         }
-        // Long beta tags shrink to the card instead of pushing past its edge.
-        val fit = if (measured > available && measured > 0) (available / measured).coerceAtMost(1f) else 1f
-        val style = base.copy(fontSize = base.fontSize * fit, lineHeight = base.lineHeight * fit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             version.forEach { char ->
                 val numeric = char.isDigit()
@@ -619,11 +641,11 @@ private fun RollingVersion(version: String, color: Color, modifier: Modifier = M
                             },
                             label = "version-digit-$char"
                         ) { digit ->
-                            Text(digit.toString(), style = style, maxLines = 1)
+                            Text(digit.toString(), style = style, maxLines = 1, softWrap = false)
                         }
                     }
                 } else {
-                    Text(char.toString(), style = style, maxLines = 1)
+                    Text(char.toString(), style = style, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -966,6 +988,7 @@ private fun UpdateOptionsCard(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
                 )
             }
+            Spacer(Modifier.width(12.dp))
             UpdateChannelPicker(
                 value = channel,
                 onValueChange = onChannel
@@ -1037,61 +1060,106 @@ private fun UpdateChannelPicker(
     val colors = LocalNebulaColors.current
     var expanded by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200, easing = FastOutSlowInEasing),
+        label = "channel-picker-arrow"
+    )
     val label: @Composable (UpdateChannel) -> String = { channel ->
         when (channel) {
             UpdateChannel.STABLE -> t("Стабильный", "Stable")
             UpdateChannel.BETA -> t("Бета", "Beta")
         }
     }
+    val subtitle: @Composable (UpdateChannel) -> String = { channel ->
+        when (channel) {
+            UpdateChannel.STABLE -> t("Только стабильные сборки", "Stable builds only")
+            UpdateChannel.BETA -> t("Бета и стабильные сборки", "Beta and stable builds")
+        }
+    }
     Box {
         Row(
             modifier = Modifier
+                .widthIn(min = 104.dp)
                 .heightIn(min = 40.dp)
                 .clip(shape)
                 .background(colors.controlFill)
-                .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), shape)
+                .border(
+                    width = 1.dp,
+                    color = if (expanded) colors.accent.copy(alpha = 0.55f) else colors.textPrimary.copy(alpha = 0.10f),
+                    shape = shape
+                )
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = label(value),
                 color = colors.textPrimary,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 contentDescription = t("Выбрать канал", "Choose channel"),
-                tint = colors.textSecondary,
-                modifier = Modifier.size(17.dp).rotate(if (expanded) 180f else 0f)
+                tint = if (expanded) colors.accent else colors.textSecondary,
+                modifier = Modifier.size(18.dp).rotate(arrowRotation)
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colors.surface,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.widthIn(min = 190.dp)
+            offset = DpOffset(0.dp, 6.dp),
+            containerColor = colors.panelFill,
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.14f)),
+            modifier = Modifier.widthIn(min = 228.dp)
         ) {
             UpdateChannel.entries.forEach { channel ->
                 val selected = channel == value
                 DropdownMenuItem(
                     text = {
-                        Text(
-                            text = label(channel),
-                            color = if (selected) colors.accent else colors.textPrimary,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = label(channel),
+                                color = if (selected) colors.accent else colors.textPrimary,
+                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = subtitle(channel),
+                                color = colors.textTertiary,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                maxLines = 1
+                            )
+                        }
                     },
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else null,
                     onClick = {
                         expanded = false
                         onValueChange(channel)
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .heightIn(min = 50.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
         }

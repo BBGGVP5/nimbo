@@ -428,20 +428,40 @@ private fun NimboSealGlyph(kind: NimboSealGlyphKind, color: Color) {
 private fun NimboRollingVersion(version: String, color: Color) {
     val base = NimboTitleStyle.copy(
         color = color,
-        fontSize = 54.sp,
-        lineHeight = 60.sp,
+        fontSize = 52.sp,
+        lineHeight = 58.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-2.2).sp
+        letterSpacing = 0.sp
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val available = with(density) { maxWidth.toPx() }
-        val measured = remember(version, base) {
-            runCatching { measurer.measure(version, base, softWrap = false).size.width }.getOrDefault(0)
+        val style = remember(version, base, available) {
+            fun rowWidth(candidate: androidx.compose.ui.text.TextStyle): Float =
+                version.sumOf { ch ->
+                    runCatching {
+                        measurer.measure(ch.toString(), candidate, softWrap = false).size.width
+                    }.getOrDefault(0)
+                }.toFloat()
+
+            var scale = 1f
+            val target = (available * 0.96f).coerceAtLeast(1f)
+            repeat(2) {
+                val candidate = base.copy(
+                    fontSize = base.fontSize * scale,
+                    lineHeight = base.lineHeight * scale
+                )
+                val width = rowWidth(candidate)
+                if (width > target && width > 0f) {
+                    scale = (scale * (target / width)).coerceIn(0.35f, 1f)
+                }
+            }
+            base.copy(
+                fontSize = base.fontSize * scale,
+                lineHeight = base.lineHeight * scale
+            )
         }
-        val fit = if (measured > available && measured > 0) (available / measured).coerceAtMost(1f) else 1f
-        val style = base.copy(fontSize = base.fontSize * fit, lineHeight = base.lineHeight * fit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             version.forEach { char ->
                 if (char.isDigit()) {
@@ -457,11 +477,11 @@ private fun NimboRollingVersion(version: String, color: Color) {
                             },
                             label = "update-digit-$char"
                         ) { digit ->
-                            BasicText(digit.toString(), style = style, maxLines = 1)
+                            BasicText(digit.toString(), style = style, maxLines = 1, softWrap = false)
                         }
                     }
                 } else {
-                    BasicText(char.toString(), style = style, maxLines = 1)
+                    BasicText(char.toString(), style = style, maxLines = 1, softWrap = false)
                 }
             }
         }
