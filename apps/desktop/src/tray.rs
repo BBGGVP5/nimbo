@@ -74,20 +74,10 @@ mod imp {
         menu
     }
 
-    fn build_icon(theme: &Theme) -> Option<Icon> {
+    fn build_icon(_theme: &Theme) -> Option<Icon> {
         static PNG: &[u8] = include_bytes!("../../ui/src-tauri/icons/32x32.png");
         let data = decode_png(PNG)?;
-        let mut rgba = data.rgba;
-        // Tint the monochrome tray glyph with the live accent.
-        for pixel in rgba.as_chunks_mut::<4>().0.iter_mut() {
-            if pixel[3] > 8 {
-                let alpha = pixel[3] as f32 / 255.0;
-                pixel[0] = (theme.palette.accent.r() as f32 * alpha) as u8;
-                pixel[1] = (theme.palette.accent.g() as f32 * alpha) as u8;
-                pixel[2] = (theme.palette.accent.b() as f32 * alpha) as u8;
-            }
-        }
-        Icon::from_rgba(rgba, data.width, data.height).ok()
+        Icon::from_rgba(data.rgba, data.width, data.height).ok()
     }
 
     pub fn poll_events() -> Vec<TrayEvent> {

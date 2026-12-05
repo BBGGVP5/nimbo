@@ -35,7 +35,12 @@ class NimboBrandingTest {
         assertTrue(files.size >= 26)
         files.forEach { file ->
             val xml = file.readText()
-            assertTrue(file.name, xml.contains("<foreground android:drawable=\"@drawable/nimbo_cloud_adaptive"))
+            val expectedFg = file.name == "ic_launcher.xml" || file.name == "ic_launcher_round.xml"
+            assertTrue(
+                file.name,
+                xml.contains("<foreground android:drawable=\"@drawable/nimbo_cloud_adaptive") ||
+                    (expectedFg && xml.contains("<foreground android:drawable=\"@drawable/ic_launcher_newyear_foreground\""))
+            )
             assertTrue(file.name, xml.contains("<monochrome android:drawable=\"@drawable/nimbo_cloud_adaptive\""))
             assertFalse(xml.contains("badge"))
         }
