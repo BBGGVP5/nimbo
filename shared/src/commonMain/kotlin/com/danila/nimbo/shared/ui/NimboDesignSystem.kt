@@ -60,7 +60,16 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Public
@@ -344,7 +353,7 @@ internal enum class NimboIconName {
     HOME, PROFILES, APPS, SETTINGS, ADD, SEARCH, REFRESH, MORE, LIST,
     CLOUD, POWER, ROUTE, CONNECTION, NOTIFICATIONS, STATS, SYNC, LOGS,
     SUPPORT, SITE, SECURITY, INFO, DELETE, DOWNLOAD, FAVORITE, FAVORITE_OFF,
-    PING, BACK, PALETTE, SAVE, COPY, SHARE, EDIT
+    PING, BACK, PALETTE, SAVE, COPY, SHARE, EDIT, WIDGETS, LAYERS, TIMER, NETWORK, MEMORY, RESTART, CLOSE, DRAG, OPEN_OUT
 }
 
 private fun iconVector(name: NimboIconName, selected: Boolean): ImageVector = when (name) {
@@ -381,6 +390,15 @@ private fun iconVector(name: NimboIconName, selected: Boolean): ImageVector = wh
     NimboIconName.PING -> Icons.Filled.Speed
     NimboIconName.BACK -> Icons.AutoMirrored.Filled.ArrowBack
     NimboIconName.PALETTE -> Icons.Filled.Palette
+    NimboIconName.WIDGETS -> Icons.Filled.GridView
+    NimboIconName.LAYERS -> Icons.Filled.Layers
+    NimboIconName.TIMER -> Icons.Filled.Schedule
+    NimboIconName.NETWORK -> Icons.Filled.Wifi
+    NimboIconName.MEMORY -> Icons.Filled.Memory
+    NimboIconName.RESTART -> Icons.Filled.RestartAlt
+    NimboIconName.CLOSE -> Icons.Filled.Close
+    NimboIconName.DRAG -> Icons.Filled.DragIndicator
+    NimboIconName.OPEN_OUT -> Icons.AutoMirrored.Filled.OpenInNew
 }
 
 @Composable

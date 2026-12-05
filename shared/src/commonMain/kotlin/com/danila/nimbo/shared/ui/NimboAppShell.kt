@@ -161,6 +161,16 @@ data class NimboUiState(
     val connectStyle: String = "classic",
     /** Вид главного экрана: «button» — кнопка подключения, «map» — карта серверов (iOS). */
     val homeLayout: String = "button",
+    /** Порядок и умные стопки виджетов на Главной ("a+b" = стопка). */
+    val homeWidgets: List<String> = DEFAULT_SHARED_HOME_WIDGETS,
+    /** Размеры виджетов в 4-клеточной сетке: widgetId -> "colsxrows" (напр. "4x2", "2x1"). */
+    val homeWidgetSizes: Map<String, String> = emptyMap(),
+    /** Компоновка виджетов: "grid" (4-клеточная сетка) или "stack" (1 колонка). */
+    val homeWidgetLayoutMode: String = "grid",
+    /** Плотность отступов виджетов: "comfortable" или "compact". */
+    val homeWidgetDensity: String = "comfortable",
+    /** Предпочтение 3D-шара на экране карты Главной. */
+    val homeMapGlobe: Boolean = false,
     /** История уведомлений и сообщение, которое показывается сейчас. */
     val notifications: List<NimboNotification> = emptyList(),
     val toast: NimboNotification? = null,

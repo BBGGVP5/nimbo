@@ -21,10 +21,21 @@ struct NimboHomeMapSnapshot: Decodable, Equatable {
     var activeServerId: String?
     var activeServerName: String
     var pingInProgress: Bool
+    var connectionDuration: String?
+    var downloadSpeed: Int64?
+    var uploadSpeed: Int64?
+    var downloadTotal: Int64?
+    var uploadTotal: Int64?
+    var memoryMb: Int?
+    var adBlockingEnabled: Bool?
+    var routingDns: String?
     var servers: [Server]
 
     static let empty = NimboHomeMapSnapshot(vpnState: "idle", activeServerId: nil,
-                                            activeServerName: "", pingInProgress: false, servers: [])
+                                            activeServerName: "", pingInProgress: false,
+                                            connectionDuration: nil, downloadSpeed: nil, uploadSpeed: nil,
+                                            downloadTotal: nil, uploadTotal: nil, memoryMb: nil,
+                                            adBlockingEnabled: nil, routingDns: nil, servers: [])
 
     static func current() -> NimboHomeMapSnapshot {
         let json = IosComposeControllerKt.NimboIosHomeMapJson()
@@ -78,6 +89,7 @@ struct NimboMapHomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("com.nimbo.appearance.accentHex") private var accentHex = "E8E8E8"
+    @AppStorage("com.nimbo.appearance.homeMapGlobe") private var isGlobe = false
     @State private var snapshot = NimboHomeMapSnapshot.empty
 
     /// Страна выхода по cloudflare trace; nil — не знаем, используем страну сервера.
@@ -90,6 +102,13 @@ struct NimboMapHomeView: View {
     @State private var dragOffset: CGSize?
     @State private var viewportTween: NimboTween<NimboMapViewport>?
     @State private var settledViewport: NimboMapViewport?
+
+    /// Углы вращения 3D-глобуса и анти-дребезг переключения Карта ↔ 3D-шар.
+    @State private var globeLon: Double = 32
+    @State private var globeLat: Double = 34
+    @State private var globeDragBase: (lon: Double, lat: Double)?
+    @State private var globeTween: NimboTween<NimboGeoPoint>?
+    @State private var lastModeSwitchAt = Date.distantPast
 
     /// Конец дуги перетекает к новой точке, а не перерисовывается с нуля.
     @State private var endTween: NimboTween<NimboGeoPoint>?
@@ -107,6 +126,7 @@ struct NimboMapHomeView: View {
             header
             mapCard.layoutPriority(1)
             serverCard
+            liveTelemetryRow
             if case let .failed(_, message) = vpn.state {
                 Text(NimboRedactor.redact(message))
                     .nimboFont(13, relativeTo: .footnote)
@@ -127,6 +147,7 @@ struct NimboMapHomeView: View {
             reload()
             lastPhase = routePhase
             settledEnd = routeTarget
+            centerGlobeOnRoute(animated: false)
         }
         // Стабильный издатель без операторов, как у остальных уведомлений в RootView.
         .onReceive(NotificationCenter.default.publisher(for: .nimboHomeMapChanged)) { _ in
@@ -273,11 +294,85 @@ struct NimboMapHomeView: View {
     private func isAnimatingTransition(at date: Date) -> Bool {
         if let tween = viewportTween, date.timeIntervalSince(tween.start) < tween.duration { return true }
         if let tween = endTween, date.timeIntervalSince(tween.start) < tween.duration { return true }
+        if let tween = globeTween, date.timeIntervalSince(tween.start) < tween.duration { return true }
         if let retractStart, date.timeIntervalSince(retractStart) < 1.4 { return true }
         return false
     }
 
-    // MARK: - Карта
+    private func displayedGlobeAngles(at date: Date) -> (lon: Double, lat: Double) {
+        guard let tween = globeTween else { return (globeLon, globeLat) }
+        let p = tween.from.interpolated(to: tween.to, fraction: tween.fraction(at: date))
+        return (p.lon, p.lat)
+    }
+
+    private func centerGlobeOnRoute(animated: Bool) {
+        let target: NimboGeoPoint
+        if let end = routeTarget {
+            target = NimboGeoPoint(lat: (here.lat + end.lat) / 2, lon: (here.lon + end.lon) / 2)
+        } else {
+            target = here
+        }
+        let clampedLat = min(max(target.lat, -65), 65)
+        let goal = NimboGeoPoint(lat: clampedLat, lon: target.lon)
+        if animated && !reduceMotion {
+            let now = Date()
+            let cur = displayedGlobeAngles(at: now)
+            globeTween = NimboTween(from: NimboGeoPoint(lat: cur.lat, lon: cur.lon), to: goal, start: now, duration: 0.55)
+        } else {
+            globeTween = nil
+        }
+        globeLon = goal.lon
+        globeLat = goal.lat
+    }
+
+    private func switchGlobeMode(_ nextGlobe: Bool, focus: NimboGeoPoint? = nil, enforceCooldown: Bool = true) {
+        let now = Date()
+        if enforceCooldown && now.timeIntervalSince(lastModeSwitchAt) < 0.45 { return }
+        guard isGlobe != nextGlobe else { return }
+        lastModeSwitchAt = now
+        gestureBase = nil
+        pinchScale = nil
+        dragOffset = nil
+        globeDragBase = nil
+        if nextGlobe {
+            if let anchor = focus ?? userViewport?.center ?? settledViewport?.center {
+                globeLon = anchor.lon
+                globeLat = min(max(anchor.lat, -65), 65)
+                globeTween = nil
+            } else {
+                centerGlobeOnRoute(animated: false)
+            }
+        } else {
+            if let anchor = focus {
+                userViewport = .centered(anchor, lonSpan: 95, latSpan: 58)
+            } else {
+                let angles = displayedGlobeAngles(at: now)
+                userViewport = .centered(NimboGeoPoint(lat: angles.lat, lon: angles.lon), lonSpan: 115, latSpan: 68)
+            }
+        }
+        if reduceMotion {
+            isGlobe = nextGlobe
+        } else {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                isGlobe = nextGlobe
+            }
+        }
+    }
+
+    private func zoomMapByButton(zoomIn: Bool, base: NimboMapViewport) {
+        if isGlobe {
+            if zoomIn { switchGlobeMode(false, enforceCooldown: false) }
+            return
+        }
+        let current = displayedViewport(base: base, at: Date())
+        if !zoomIn && (current.lonSpan >= 285 || current.latSpan >= 112) {
+            switchGlobeMode(true, focus: current.center, enforceCooldown: false)
+            return
+        }
+        userViewport = current.zoomed(by: zoomIn ? 1.65 : 0.60)
+    }
+
+    // MARK: - Карта и 3D-шар
 
     private var mapCard: some View {
         GeometryReader { geometry in
@@ -285,60 +380,123 @@ struct NimboMapHomeView: View {
             let base = userViewport ?? autoViewport(size: size)
             let pins = markers
             let phase = routePhase
-            let animatedIdle = phase == .idle && !isAnimatingTransition(at: Date())
-            TimelineView(.animation(minimumInterval: animatedIdle ? 1.0 / 15 : 1.0 / 30,
+            let needsFullRefresh = phase != .idle || isAnimatingTransition(at: Date()) || globeDragBase != nil || gestureBase != nil
+            TimelineView(.animation(minimumInterval: needsFullRefresh ? nil : (1.0 / 30.0),
                                     paused: reduceMotion || scenePhase != .active)) { timeline in
                 let now = timeline.date
-                let viewport = displayedViewport(base: base, at: now)
-                let scene = NimboMapScene(markers: pins, here: here, end: displayedEnd(at: now),
-                                          viewport: viewport, size: size)
-                ZStack {
-                    NimboMapDots(land: NimboWorldMap.shared?.land ?? [], step: NimboWorldMap.shared?.step ?? 1,
-                                 viewport: viewport, size: size, route: scene.routePolyline,
-                                 color: colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.14),
-                                 routeColor: accent.opacity(phase == .connected ? 0.6 : 0.32),
-                                 vignette: NimboNative.panel)
-                        .equatable()
-                    Canvas { context, _ in
-                        NimboMapPainter(scene: scene, phase: phase, now: now, motion: !reduceMotion,
-                                        drawInStart: drawInStart, retractStart: retractStart,
-                                        accent: accent, onAccent: accentInk, panel: NimboNative.panel,
-                                        border: NimboNative.border, ink: NimboNative.ink,
-                                        secondary: NimboNative.secondary)
-                            .draw(in: &context)
+                if isGlobe {
+                    let angles = displayedGlobeAngles(at: now)
+                    Canvas { context, canvasSize in
+                        NimboGlobePainter(
+                            globeLand: NimboWorldMap.shared?.globeLand ?? [],
+                            markers: pins,
+                            here: here,
+                            end: displayedEnd(at: now),
+                            rotLon: angles.lon,
+                            rotLat: angles.lat,
+                            phase: phase,
+                            now: now,
+                            motion: !reduceMotion,
+                            drawInStart: drawInStart,
+                            retractStart: retractStart,
+                            dark: colorScheme == .dark,
+                            accent: accent,
+                            onAccent: accentInk,
+                            panel: NimboNative.panel,
+                            border: NimboNative.border,
+                            ink: NimboNative.ink,
+                            secondary: NimboNative.secondary
+                        ).draw(in: &context, size: canvasSize)
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                } else {
+                    let viewport = displayedViewport(base: base, at: now)
+                    let scene = NimboMapScene(markers: pins, here: here, end: displayedEnd(at: now),
+                                              viewport: viewport, size: size)
+                    ZStack {
+                        NimboMapDots(land: NimboWorldMap.shared?.land ?? [], step: NimboWorldMap.shared?.step ?? 1,
+                                     viewport: viewport, size: size, route: scene.routePolyline,
+                                     color: colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.14),
+                                     routeColor: accent.opacity(phase == .connected ? 0.6 : 0.32),
+                                     vignette: NimboNative.panel)
+                            .equatable()
+                        Canvas { context, _ in
+                            NimboMapPainter(scene: scene, phase: phase, now: now, motion: !reduceMotion,
+                                            drawInStart: drawInStart, retractStart: retractStart,
+                                            accent: accent, onAccent: accentInk, panel: NimboNative.panel,
+                                            border: NimboNative.border, ink: NimboNative.ink,
+                                            secondary: NimboNative.secondary)
+                                .draw(in: &context)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
                 }
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
             .gesture(SimultaneousGesture(pinchGesture(size: size, base: base), dragGesture(size: size, base: base)))
             .simultaneousGesture(
-                SpatialTapGesture(count: 2).onEnded { _ in userViewport = nil }
-                    .exclusively(before: SpatialTapGesture().onEnded { value in
+                SpatialTapGesture(count: 2).onEnded { _ in
+                    if isGlobe {
+                        centerGlobeOnRoute(animated: true)
+                    } else {
+                        userViewport = nil
+                    }
+                }
+                .exclusively(before: SpatialTapGesture().onEnded { value in
+                    if isGlobe {
+                        handleGlobeTap(at: value.location, size: size, pins: pins)
+                    } else {
                         handleTap(at: value.location, size: size, base: base, pins: pins)
-                    })
+                    }
+                })
             )
             .onAppear { settledViewport = base }
             .onChange(of: base) { handleViewportChange($0) }
-        }
-        .frame(minHeight: 320, maxHeight: .infinity)
-        .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
-        .overlay(alignment: .bottomTrailing) {
-            if userViewport != nil {
-                Button { userViewport = nil } label: {
-                    Image(systemName: "scope")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .background(NimboNative.panel.opacity(0.92), in: Circle())
-                        .overlay(Circle().strokeBorder(NimboNative.border, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    switchGlobeMode(!isGlobe, focus: isGlobe ? nil : base.center, enforceCooldown: false)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: isGlobe ? "map" : "globe")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(isGlobe ? "Карта" : "3D-шар")
+                            .nimboFont(12, relativeTo: .caption, weight: .semibold)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(NimboNative.panel.opacity(0.92), in: Capsule())
+                    .overlay(Capsule().strokeBorder(NimboNative.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .padding(10)
-                .accessibilityLabel("Вернуть карту к маршруту")
+                .accessibilityLabel(isGlobe ? "Переключить на плоскую карту" : "Переключить на 3D-шар")
+            }
+            .overlay(alignment: .bottomTrailing) {
+                VStack(spacing: 6) {
+                    mapControlButton(systemImage: "plus", label: isGlobe ? "Раскрыть плоскую карту" : "Приблизить карту") {
+                        zoomMapByButton(zoomIn: true, base: base)
+                    }
+                    mapControlButton(systemImage: "minus", label: isGlobe ? "Режим 3D-шара" : "Отдалить карту") {
+                        zoomMapByButton(zoomIn: false, base: base)
+                    }
+                    if userViewport != nil || isGlobe {
+                        mapControlButton(systemImage: "scope", label: "Вернуть к маршруту") {
+                            if isGlobe {
+                                centerGlobeOnRoute(animated: true)
+                            } else {
+                                userViewport = nil
+                            }
+                        }
+                    }
+                }
+                .padding(10)
             }
         }
+        .frame(minHeight: 280, maxHeight: .infinity)
+        .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(mapAccessibilityLabel))
         .accessibilityActions {
@@ -350,14 +508,40 @@ struct NimboMapHomeView: View {
         }
     }
 
+    private func mapControlButton(systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 34, height: 34)
+                .background(NimboNative.panel.opacity(0.92), in: Circle())
+                .overlay(Circle().strokeBorder(NimboNative.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private func pinchGesture(size: CGSize, base: NimboMapViewport) -> some Gesture {
         MagnificationGesture()
             .onChanged { value in
+                if isGlobe {
+                    if value > 1.24 {
+                        switchGlobeMode(false, enforceCooldown: true)
+                    }
+                    return
+                }
                 if gestureBase == nil { gestureBase = displayedViewport(base: base, at: Date()) }
                 pinchScale = Double(value)
+                if let start = gestureBase {
+                    let preview = start.zoomed(by: Double(value))
+                    if value < 0.84 && (preview.lonSpan >= 300 || preview.latSpan >= 116) {
+                        switchGlobeMode(true, focus: preview.center, enforceCooldown: true)
+                        return
+                    }
+                }
                 applyGesture(size: size)
             }
             .onEnded { value in
+                if isGlobe { return }
                 if let start = gestureBase { gestureBase = start.zoomed(by: Double(value)) }
                 pinchScale = nil
                 finishGestureIfIdle(size: size)
@@ -365,13 +549,29 @@ struct NimboMapHomeView: View {
     }
 
     private func dragGesture(size: CGSize, base: NimboMapViewport) -> some Gesture {
-        DragGesture(minimumDistance: 6)
+        DragGesture(minimumDistance: 5)
             .onChanged { value in
+                if isGlobe {
+                    globeTween = nil
+                    if globeDragBase == nil { globeDragBase = (globeLon, globeLat) }
+                    if let start = globeDragBase {
+                        let scale = max(min(size.width, size.height), 120)
+                        let dLon = -Double(value.translation.width / scale) * 145.0
+                        let dLat = Double(value.translation.height / scale) * 120.0
+                        globeLon = (start.lon + dLon).truncatingRemainder(dividingBy: 360)
+                        globeLat = min(max(start.lat + dLat, -75), 75)
+                    }
+                    return
+                }
                 if gestureBase == nil { gestureBase = displayedViewport(base: base, at: Date()) }
                 dragOffset = value.translation
                 applyGesture(size: size)
             }
             .onEnded { value in
+                if isGlobe {
+                    globeDragBase = nil
+                    return
+                }
                 if let start = gestureBase {
                     // Сдвиг делался поверх зума: переводим его в масштаб исходного окна.
                     let scale = pinchScale ?? 1
@@ -381,6 +581,34 @@ struct NimboMapHomeView: View {
                 dragOffset = nil
                 finishGestureIfIdle(size: size)
             }
+    }
+
+    private func handleGlobeTap(at location: CGPoint, size: CGSize, pins: [NimboMapMarker]) {
+        let angles = displayedGlobeAngles(at: Date())
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height) * 0.43
+        let lonR = angles.lon * .pi / 180.0
+        let latR = angles.lat * .pi / 180.0
+        let cosLon = cos(lonR), sinLon = sin(lonR)
+        let cosLat = cos(latR), sinLat = sin(latR)
+        var best: (NimboMapMarker, CGFloat)?
+        for marker in pins {
+            guard let proj = NimboGlobeMath.project(
+                NimboGlobeMath.unitVec(marker.point),
+                cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat,
+                center: center, radius: radius
+            ), proj.depth > 0.05 else { continue }
+            let dist = NimboMapScene.distance(proj.point, location)
+            if dist <= 28, (best == nil || dist < best!.1) {
+                best = (marker, dist)
+            }
+        }
+        guard let picked = best?.0 else { return }
+        if !picked.isActive {
+            NotificationCenter.default.post(name: .nimboSelectServer, object: picked.preferredServerID)
+        } else {
+            switchGlobeMode(false, focus: picked.point, enforceCooldown: false)
+        }
     }
 
     private func applyGesture(size: CGSize) {
@@ -535,6 +763,83 @@ struct NimboMapHomeView: View {
         guard let ping else { return NimboNative.secondary }
         if ping < 0 { return NimboNative.error }
         return ping <= 150 ? NimboNative.success : NimboNative.ink
+    }
+
+    private var liveTelemetryRow: some View {
+        let connected = routePhase == .connected
+        let duration = (snapshot.connectionDuration?.isEmpty == false ? snapshot.connectionDuration : nil) ?? "00:00:00"
+        let down = formatMapRate(connected ? (snapshot.downloadSpeed ?? 0) : 0)
+        let up = formatMapRate(connected ? (snapshot.uploadSpeed ?? 0) : 0)
+        let dnsTitle: String = switch (snapshot.routingDns ?? "cloudflare").lowercased() {
+        case "google": "Google DNS"
+        case "adguard": "AdGuard"
+        case "system": "Системный"
+        default: "Cloudflare"
+        }
+        let protectionSummary = (snapshot.adBlockingEnabled == true) ? "\(dnsTitle) · AdBlock" : dnsTitle
+
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(connected ? NimboNative.success : NimboNative.secondary.opacity(0.6))
+                        .frame(width: 6, height: 6)
+                    Text("ВРЕМЯ СЕССИИ")
+                        .nimboFont(10, relativeTo: .caption2, weight: .semibold)
+                        .foregroundStyle(NimboNative.secondary)
+                        .lineLimit(1)
+                }
+                Text(duration)
+                    .nimboFont(17, relativeTo: .headline, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(connected ? NimboNative.ink : NimboNative.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(connected ? "СКОРОСТЬ" : "СЕТЬ И ЗАЩИТА")
+                    .nimboFont(10, relativeTo: .caption2, weight: .semibold)
+                    .foregroundStyle(NimboNative.secondary)
+                    .lineLimit(1)
+                if connected {
+                    Text("↓ \(down) · ↑ \(up)")
+                        .nimboFont(13, relativeTo: .footnote, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(NimboNative.ink)
+                        .lineLimit(1)
+                } else {
+                    Text(protectionSummary)
+                        .nimboFont(13, relativeTo: .footnote, weight: .semibold)
+                        .foregroundStyle(NimboNative.ink)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
+        }
+    }
+
+    private func formatMapRate(_ bytesPerSecond: Int64) -> String {
+        if bytesPerSecond <= 0 { return "0 Б/с" }
+        let units = ["Б/с", "КБ/с", "МБ/с", "ГБ/с"]
+        var value = Double(bytesPerSecond)
+        var idx = 0
+        while value >= 1024 && idx < units.count - 1 {
+            value /= 1024
+            idx += 1
+        }
+        if value >= 100 || idx == 0 {
+            return "\(Int(value)) \(units[idx])"
+        }
+        return String(format: "%.1f %@", value, units[idx])
     }
 
     private var connectButton: some View {
@@ -956,5 +1261,278 @@ private struct NimboMapDots: View, Equatable {
         guard lengthSquared > 0 else { return NimboMapScene.distance(p, a) }
         let t = min(max(((p.x - a.x) * abx + (p.y - a.y) * aby) / lengthSquared, 0), 1)
         return NimboMapScene.distance(p, CGPoint(x: a.x + abx * t, y: a.y + aby * t))
+    }
+}
+
+// MARK: - 3D-глобус
+
+/// Ортографический 3D-глобус Nimbo с предвычисленными векторами суши, дугой большого круга и флагами.
+private struct NimboGlobePainter {
+    let globeLand: [NimboGlobeVec]
+    let markers: [NimboMapMarker]
+    let here: NimboGeoPoint
+    let end: NimboGeoPoint?
+    let rotLon: Double
+    let rotLat: Double
+    let phase: NimboRoutePhase
+    let now: Date
+    let motion: Bool
+    let drawInStart: Date
+    let retractStart: Date?
+    let dark: Bool
+    let accent: Color
+    let onAccent: Color
+    let panel: Color
+    let border: Color
+    let ink: Color
+    let secondary: Color
+
+    private var time: Double { now.timeIntervalSinceReferenceDate }
+    private func elapsed(since date: Date) -> Double { now.timeIntervalSince(date) }
+
+    func draw(in context: inout GraphicsContext, size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height) * 0.43
+        guard radius > 24 else { return }
+
+        let lonR = rotLon * .pi / 180.0
+        let latR = rotLat * .pi / 180.0
+        let cosLon = cos(lonR)
+        let sinLon = sin(lonR)
+        let cosLat = cos(latR)
+        let sinLat = sin(latR)
+
+        // 1. Атмосферное свечение и тело сферы
+        let sphereRect = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+        let haloRect = sphereRect.insetBy(dx: -radius * 0.16, dy: -radius * 0.16)
+        context.fill(
+            Path(ellipseIn: haloRect),
+            with: .radialGradient(
+                Gradient(stops: [
+                    .init(color: accent.opacity(dark ? 0.12 : 0.08), location: 0.72),
+                    .init(color: accent.opacity(0), location: 1.0)
+                ]),
+                center: center,
+                startRadius: radius * 0.72,
+                endRadius: radius * 1.16
+            )
+        )
+        let spherePath = Path(ellipseIn: sphereRect)
+        let highlightCenter = CGPoint(x: center.x - radius * 0.28, y: center.y - radius * 0.28)
+        context.fill(
+            spherePath,
+            with: .radialGradient(
+                Gradient(stops: [
+                    .init(color: dark ? Color.white.opacity(0.065) : Color.black.opacity(0.03), location: 0.0),
+                    .init(color: panel.opacity(0.95), location: 0.75),
+                    .init(color: dark ? Color.black.opacity(0.45) : Color.black.opacity(0.08), location: 1.0)
+                ]),
+                center: highlightCenter,
+                startRadius: radius * 0.06,
+                endRadius: radius * 1.15
+            )
+        )
+        context.stroke(spherePath, with: .color(border.opacity(0.9)), lineWidth: 1.1)
+
+        // 2. Тонкая широтная сетка (параллели -60°, -30°, 0°, +30°, +60°)
+        let gridColor = dark ? Color.white.opacity(0.055) : Color.black.opacity(0.055)
+        for latDeg in [-60.0, -30.0, 0.0, 30.0, 60.0] {
+            var line = Path()
+            var penDown = false
+            for step in 0...72 {
+                let lonDeg = -180.0 + Double(step) * 5.0
+                let v = NimboGlobeMath.unitVec(NimboGeoPoint(lat: latDeg, lon: lonDeg))
+                if let p = NimboGlobeMath.project(v, cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat, center: center, radius: radius), p.depth > 0 {
+                    if !penDown {
+                        line.move(to: p.point)
+                        penDown = true
+                    } else {
+                        line.addLine(to: p.point)
+                    }
+                } else {
+                    penDown = false
+                }
+            }
+            context.stroke(line, with: .color(gridColor), lineWidth: 0.7)
+        }
+
+        // 3. Точечные материки с глубинным затенением (3 бакета прозрачности без лишних вызовов draw)
+        var nearDots = Path()
+        var midDots = Path()
+        var farDots = Path()
+        let baseDotR = max(1.15, min(radius * 0.0115, 2.2))
+        for vec in globeLand {
+            guard let proj = NimboGlobeMath.project(vec, cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat, center: center, radius: radius),
+                  proj.depth > 0.03 else { continue }
+            let r = baseDotR * CGFloat(0.65 + 0.45 * proj.depth)
+            let rect = CGRect(x: proj.point.x - r, y: proj.point.y - r, width: r * 2, height: r * 2)
+            if proj.depth > 0.65 {
+                nearDots.addEllipse(in: rect)
+            } else if proj.depth > 0.30 {
+                midDots.addEllipse(in: rect)
+            } else {
+                farDots.addEllipse(in: rect)
+            }
+        }
+        let dotBase = dark ? Color.white : Color.black
+        context.fill(farDots, with: .color(dotBase.opacity(dark ? 0.10 : 0.08)))
+        context.fill(midDots, with: .color(dotBase.opacity(dark ? 0.22 : 0.16)))
+        context.fill(nearDots, with: .color(dotBase.opacity(dark ? 0.36 : 0.26)))
+
+        // 4. 3D-дуга маршрута от «Вы здесь» к стране выхода
+        if let end {
+            drawGlobeRoute(from: here, to: end, cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat, center: center, radius: radius, in: &context)
+        }
+
+        // 5. Кластеры флагов на видимом полушарии
+        let ordered = markers.sorted { lhs, rhs in
+            if lhs.isActive != rhs.isActive { return lhs.isActive }
+            return lhs.serverIDs.count > rhs.serverIDs.count
+        }
+        var clusters: [NimboMapCluster] = []
+        for marker in ordered {
+            guard let proj = NimboGlobeMath.project(
+                NimboGlobeMath.unitVec(marker.point),
+                cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat,
+                center: center, radius: radius
+            ), proj.depth > 0.08 else { continue }
+            let r: CGFloat = marker.isActive ? 19 : 14
+            if !marker.isActive,
+               let idx = clusters.firstIndex(where: { NimboMapScene.distance($0.center, proj.point) < $0.radius + r - 1 }) {
+                clusters[idx].members.append(marker)
+            } else {
+                clusters.append(NimboMapCluster(center: proj.point, radius: r, members: [marker], isActive: marker.isActive, edgeDirection: nil))
+            }
+        }
+        for cluster in clusters where !cluster.isActive { drawGlobeCluster(cluster, in: &context) }
+        for cluster in clusters where cluster.isActive { drawGlobeCluster(cluster, in: &context) }
+
+        // 6. Точка «Вы здесь» на видимом полушарии
+        if let hereProj = NimboGlobeMath.project(
+            NimboGlobeMath.unitVec(here),
+            cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat,
+            center: center, radius: radius
+        ), hereProj.depth > 0.05 {
+            let breath = motion && phase == .idle ? (sin(time * 2.2) + 1) / 2 : 0.5
+            fillDot(at: hereProj.point, radius: 9 + 3.5 * breath, color: accent.opacity(0.16 + 0.12 * breath), in: &context)
+            fillDot(at: hereProj.point, radius: 5.5, color: panel, in: &context)
+            fillDot(at: hereProj.point, radius: 3.8, color: accent, in: &context)
+        }
+    }
+
+    private func drawGlobeRoute(
+        from startGeo: NimboGeoPoint,
+        to endGeo: NimboGeoPoint,
+        cosLon: Double, sinLon: Double, cosLat: Double, sinLat: Double,
+        center: CGPoint, radius: CGFloat,
+        in context: inout GraphicsContext
+    ) {
+        let arcVecs = NimboGlobeMath.greatCircleArc(from: startGeo, to: endGeo, steps: 28, lift: 0.18)
+        let projected: [CGPoint?] = arcVecs.map { vec in
+            let len = (vec.x * vec.x + vec.y * vec.y + vec.z * vec.z).squareRoot()
+            let unit = NimboGlobeVec(x: vec.x / len, y: vec.y / len, z: vec.z / len)
+            guard let p = NimboGlobeMath.project(unit, cosLon: cosLon, sinLon: sinLon, cosLat: cosLat, sinLat: sinLat,
+                                                 center: center, radius: radius, altitude: len),
+                  p.depth > -0.10 else { return nil }
+            return p.point
+        }
+        var fullPath = Path()
+        var started = false
+        for pt in projected {
+            if let pt {
+                if !started {
+                    fullPath.move(to: pt)
+                    started = true
+                } else {
+                    fullPath.addLine(to: pt)
+                }
+            } else {
+                started = false
+            }
+        }
+        guard !fullPath.isEmpty else { return }
+
+        let round = StrokeStyle(lineWidth: 2.3, lineCap: .round)
+        switch phase {
+        case .idle, .disconnecting:
+            if motion, let retractStart, elapsed(since: retractStart) < 0.8 {
+                let keep = 1 - nimboSmoothstep(elapsed(since: retractStart) / 0.8)
+                if keep > 0.01 {
+                    let part = fullPath.trimmedPath(from: 0, to: keep)
+                    context.stroke(part, with: .color(accent.opacity(0.18 * keep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    context.stroke(part, with: .color(accent.opacity(0.9 * keep)), style: round)
+                }
+            } else {
+                let fadeIn = motion ? retractStart.map { nimboClamp01((elapsed(since: $0) - 0.8) / 0.5) } ?? 1 : 1
+                context.stroke(fullPath, with: .color(secondary.opacity(0.55 * fadeIn)),
+                               style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 5]))
+            }
+        case .connecting:
+            let p = motion ? nimboSmoothstep(elapsed(since: drawInStart) / 1.0) : 1
+            context.stroke(fullPath, with: .color(accent.opacity(0.24)),
+                           style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
+            let drawn = fullPath.trimmedPath(from: 0, to: p)
+            context.stroke(drawn, with: .color(accent.opacity(0.16)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            context.stroke(drawn, with: .color(accent.opacity(0.85)), style: round)
+        case .connected:
+            let p = motion ? nimboSmoothstep(elapsed(since: drawInStart) / 1.0) : 1
+            let drawn = fullPath.trimmedPath(from: 0, to: p)
+            context.stroke(drawn, with: .color(accent.opacity(0.20)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            context.stroke(drawn, with: .color(accent.opacity(0.92)), style: round)
+            guard motion else { return }
+            let count = 10
+            let maxIdx = projected.count - 1
+            for index in 0..<count {
+                let q = (time / 2.6 + Double(index) / Double(count)).truncatingRemainder(dividingBy: 1)
+                guard q <= p else { continue }
+                let idx = min(max(Int(q * Double(maxIdx)), 0), maxIdx)
+                if let pt = projected[idx] {
+                    let strength = sin(Double.pi * q)
+                    fillDot(at: pt, radius: 4.5 + 2.5 * strength, color: accent.opacity(0.14 * strength), in: &context)
+                    fillDot(at: pt, radius: 1.8 + 1.0 * strength, color: accent.opacity(0.45 + 0.5 * strength), in: &context)
+                }
+            }
+            if let endPt = projected.last ?? nil {
+                for ring in 0..<2 {
+                    let r = (time / 2.8 + Double(ring) / 2.0).truncatingRemainder(dividingBy: 1)
+                    let rr = 14 + 26 * r
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: endPt.x - rr, y: endPt.y - rr, width: rr * 2, height: rr * 2)),
+                        with: .color(accent.opacity(0.42 * (1 - r))),
+                        lineWidth: 1.6
+                    )
+                }
+            }
+        }
+    }
+
+    private func drawGlobeCluster(_ cluster: NimboMapCluster, in context: inout GraphicsContext) {
+        let center = cluster.center
+        let radius = cluster.radius
+        let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        var shadow = context
+        shadow.addFilter(.shadow(color: .black.opacity(0.26), radius: 4, y: 2))
+        shadow.fill(circle, with: .color(panel))
+        context.stroke(circle, with: .color(cluster.isActive ? accent : border), lineWidth: cluster.isActive ? 2.2 : 1)
+
+        let flag = context.resolve(Text(NimboServerCountry.flag(for: cluster.main.code))
+            .font(.system(size: cluster.isActive ? 19 : 15)))
+        context.draw(flag, at: center, anchor: .center)
+
+        if cluster.members.count > 1 {
+            let badge = context.resolve(Text("+\(cluster.members.count - 1)")
+                .font(.system(size: 9.5, weight: .bold)).foregroundColor(onAccent))
+            let textSize = badge.measure(in: CGSize(width: 54, height: 18))
+            let badgeCenter = CGPoint(x: center.x + radius * 0.75, y: center.y - radius * 0.75)
+            let rect = CGRect(x: badgeCenter.x - max(textSize.width / 2 + 4, 8), y: badgeCenter.y - 7.5,
+                              width: max(textSize.width + 8, 16), height: 15)
+            context.fill(Path(roundedRect: rect, cornerRadius: 7.5), with: .color(accent))
+            context.draw(badge, at: badgeCenter, anchor: .center)
+        }
+    }
+
+    private func fillDot(at point: CGPoint, radius: CGFloat, color: Color, in context: inout GraphicsContext) {
+        context.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)),
+                     with: .color(color))
     }
 }

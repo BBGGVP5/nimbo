@@ -37,6 +37,7 @@ import kotlin.math.roundToInt
 private enum class SettingsTab(val title: String, val icon: NimboIconName) {
     GENERAL("Общие", NimboIconName.SETTINGS),
     APPEARANCE("Внешний вид", NimboIconName.PALETTE),
+    WIDGETS("Виджеты", NimboIconName.WIDGETS),
     SUBSCRIPTION("Подписка", NimboIconName.CLOUD),
     LATENCY("Пинг серверов", NimboIconName.PING),
     BACKUP("Резервная копия", NimboIconName.DOWNLOAD),
@@ -106,15 +107,17 @@ internal fun NimboSettingsScreen(state: NimboUiState, actions: NimboUiActions) {
                         "Сайты, правила и блокировка рекламы", "DNS домены", false) { actions.onOpenScreen(NimboScreen.ROUTING.wireName) })
                     add(SettingsDestination("Подключение", "Подписка", NimboIconName.CLOUD,
                         "Обновление и серверы", "сортировка избранное", false) { tab = SettingsTab.SUBSCRIPTION })
-                    listOf(SettingsTab.GENERAL, SettingsTab.APPEARANCE, SettingsTab.BACKUP, SettingsTab.UPDATES, SettingsTab.ABOUT).forEach { entry ->
+                    listOf(SettingsTab.GENERAL, SettingsTab.APPEARANCE, SettingsTab.WIDGETS, SettingsTab.BACKUP, SettingsTab.UPDATES, SettingsTab.ABOUT).forEach { entry ->
                         val keywords = when (entry) {
                             SettingsTab.GENERAL -> "виброотклик память синхронизация график VPN"
                             SettingsTab.APPEARANCE -> "тема цвет текст анимация"
+                            SettingsTab.WIDGETS -> "виджеты главная сетка стопка карта глобус сброс"
                             SettingsTab.BACKUP -> "импорт экспорт восстановление"
                             SettingsTab.UPDATES -> "версия бета beta"
                             else -> "версия устройство"
                         }
-                        add(SettingsDestination("Приложение", entry.title, entry.icon, null, keywords, false) { tab = entry })
+                        val subtitle = if (entry == SettingsTab.WIDGETS) "Карточки Главной, 3D-шар и стопки" else null
+                        add(SettingsDestination("Приложение", entry.title, entry.icon, subtitle, keywords, false) { tab = entry })
                     }
                     add(SettingsDestination("Помощь", "Проверка сети", NimboIconName.PING,
                         "Белые списки, пинг и скорость", "бс белые списки whitelist пинг ping скорость speed", false,
@@ -136,6 +139,7 @@ internal fun NimboSettingsScreen(state: NimboUiState, actions: NimboUiActions) {
                 when (selected) {
                     SettingsTab.GENERAL -> GeneralPage(state, actions)
                     SettingsTab.APPEARANCE -> AppearancePage(state, actions)
+                    SettingsTab.WIDGETS -> WidgetsSettingsPage(state, actions)
                     SettingsTab.SUBSCRIPTION -> SubscriptionPage(state, actions)
                     SettingsTab.LATENCY -> LatencyPage(state, actions)
                     SettingsTab.BACKUP -> BackupPage(actions)

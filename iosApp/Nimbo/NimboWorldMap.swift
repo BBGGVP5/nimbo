@@ -7,6 +7,65 @@ struct NimboGeoPoint: Equatable, Sendable {
     var lon: Double
 }
 
+/// Единичный 3D-вектор на сфере глобуса (предвычисляется один раз при загрузке карты).
+struct NimboGlobeVec: Equatable, Sendable {
+    let x: Double
+    let y: Double
+    let z: Double
+}
+
+/// Чистая 3D-математика ортографического глобуса для рендера на 120 Гц без лишней тригонометрии.
+enum NimboGlobeMath {
+    static func unitVec(_ point: NimboGeoPoint) -> NimboGlobeVec {
+        let latR = point.lat * .pi / 180.0
+        let lonR = point.lon * .pi / 180.0
+        let cosLat = cos(latR)
+        return NimboGlobeVec(x: cosLat * sin(lonR), y: sin(latR), z: cosLat * cos(lonR))
+    }
+
+    static func project(
+        _ vec: NimboGlobeVec,
+        cosLon: Double,
+        sinLon: Double,
+        cosLat: Double,
+        sinLat: Double,
+        center: CGPoint,
+        radius: CGFloat,
+        altitude: Double = 1.0
+    ) -> (point: CGPoint, depth: Double)? {
+        let rx = vec.x * cosLon - vec.z * sinLon
+        let rz0 = vec.x * sinLon + vec.z * cosLon
+        let ry = vec.y * cosLat - rz0 * sinLat
+        let rz = vec.y * sinLat + rz0 * cosLat
+        guard rz > -0.04 else { return nil }
+        let scale = CGFloat(altitude) * radius
+        return (CGPoint(x: center.x + CGFloat(rx) * scale, y: center.y - CGFloat(ry) * scale), rz)
+    }
+
+    /// 3D-дуга большого круга, слегка приподнятая над поверхностью сферы.
+    static func greatCircleArc(from a: NimboGeoPoint, to b: NimboGeoPoint, steps: Int = 28, lift: Double = 0.18) -> [NimboGlobeVec] {
+        let va = unitVec(a)
+        let vb = unitVec(b)
+        let count = max(steps, 2)
+        var result: [NimboGlobeVec] = []
+        result.reserveCapacity(count + 1)
+        for index in 0...count {
+            let t = Double(index) / Double(count)
+            var x = va.x + (vb.x - va.x) * t
+            var y = va.y + (vb.y - va.y) * t
+            var z = va.z + (vb.z - va.z) * t
+            var length = (x * x + y * y + z * z).squareRoot()
+            if length < 0.001 {
+                y += 0.1
+                length = (x * x + y * y + z * z).squareRoot()
+            }
+            let alt = 1.0 + sin(.pi * t) * lift
+            result.append(NimboGlobeVec(x: (x / length) * alt, y: (y / length) * alt, z: (z / length) * alt))
+        }
+        return result
+    }
+}
+
 /// Общая карта Нимбо: сетка суши 1° и координаты стран/часовых поясов.
 ///
 /// Источник — `assets/geo/nimbo-world-map.json` (формат описан в
@@ -21,6 +80,8 @@ struct NimboWorldMap: Sendable {
     let step: Double
     /// Центры клеток суши.
     let land: [NimboGeoPoint]
+    /// Предвычисленные 3D-векторы суши для плавного вращения глобуса на 120 Гц.
+    let globeLand: [NimboGlobeVec]
     /// ISO 3166-1 alpha-2 → город дата-центра страны.
     let countries: [String: NimboGeoPoint]
     /// IANA-зона → точка «вы здесь».
@@ -57,6 +118,12 @@ struct NimboWorldMap: Sendable {
         }
         self.step = step
         self.land = land
+        var globeLand: [NimboGlobeVec] = []
+        globeLand.reserveCapacity(land.count / 2 + 1)
+        for index in stride(from: 0, to: land.count, by: 2) {
+            globeLand.append(NimboGlobeMath.unitVec(land[index]))
+        }
+        self.globeLand = globeLand
         self.countries = Self.points(root["countries"])
         self.timezones = Self.points(root["timezones"])
     }

@@ -110,6 +110,24 @@ private fun motionAllowed(): Boolean = !UIAccessibilityIsReduceMotionEnabled()
 private fun loadHomeLayout(): String =
     appearanceText("homeLayout", "button").takeIf { it in setOf("button", "map") } ?: "button"
 
+private fun loadHomeWidgets(): List<String> {
+    val raw = NSUserDefaults.standardUserDefaults.stringForKey(AppearanceDefaultsPrefix + "homeWidgets")
+    return if (raw.isNullOrBlank()) DEFAULT_SHARED_HOME_WIDGETS else decodeSharedHomeWidgets(raw)
+}
+
+private fun loadHomeWidgetSizes(): Map<String, String> {
+    val raw = NSUserDefaults.standardUserDefaults.stringForKey(AppearanceDefaultsPrefix + "homeWidgetSizes")
+    return decodeSharedHomeWidgetSizes(raw)
+}
+
+private fun loadHomeWidgetLayoutMode(): String =
+    appearanceText("homeWidgetLayoutMode", "grid").takeIf { it in setOf("grid", "stack") } ?: "grid"
+
+private fun loadHomeWidgetDensity(): String =
+    appearanceText("homeWidgetDensity", "comfortable").takeIf { it in setOf("comfortable", "compact") } ?: "comfortable"
+
+private fun loadHomeMapGlobe(): Boolean = appearanceFlag("homeMapGlobe", false)
+
 /** Имя уведомления: снимок для нативной карты на главной устарел. */
 private const val HomeMapChangedNotification = "com.nimbo.home-map.changed"
 
@@ -138,6 +156,14 @@ fun NimboIosHomeMapJson(): String {
         "activeServerId" to (state.activeServerId?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull),
         "activeServerName" to JsonPrimitive(state.activeServerName),
         "pingInProgress" to JsonPrimitive(state.pingInProgress),
+        "connectionDuration" to JsonPrimitive(state.connectionDuration),
+        "downloadSpeed" to JsonPrimitive(state.downloadSpeed),
+        "uploadSpeed" to JsonPrimitive(state.uploadSpeed),
+        "downloadTotal" to JsonPrimitive(state.downloadTotal),
+        "uploadTotal" to JsonPrimitive(state.uploadTotal),
+        "memoryMb" to JsonPrimitive(state.memoryMb),
+        "adBlockingEnabled" to JsonPrimitive(state.adBlockingEnabled),
+        "routingDns" to JsonPrimitive(state.routingDns),
         "servers" to JsonArray(servers)
     )).toString()
 }
@@ -199,7 +225,9 @@ private fun applyUpdateChange(key: String, value: String) {
 private fun applyAppearanceChange(key: String, value: String) {
     if (key !in setOf("themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
             "showSpeedWidget", "showMemoryWidget", "settingsAdvanced", "serverSort", "favoritesFirst",
-            "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout")) return
+            "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout",
+            "homeWidgets", "homeWidgetSizes", "homeWidgetLayoutMode", "homeWidgetDensity",
+            "homeMapGlobe", "resetHomeWidgets")) return
     val defaults = NSUserDefaults.standardUserDefaults
     when (key) {
         "textScale" -> {
@@ -223,6 +251,33 @@ private fun applyAppearanceChange(key: String, value: String) {
             if (value !in setOf("button", "map")) return
             defaults.setObject(value, AppearanceDefaultsPrefix + key)
         }
+        "homeWidgets" -> {
+            val normalized = encodeSharedHomeWidgets(decodeSharedHomeWidgets(value))
+            defaults.setObject(normalized, AppearanceDefaultsPrefix + key)
+        }
+        "homeWidgetSizes" -> {
+            val normalized = encodeSharedHomeWidgetSizes(decodeSharedHomeWidgetSizes(value))
+            defaults.setObject(normalized, AppearanceDefaultsPrefix + key)
+        }
+        "homeWidgetLayoutMode" -> {
+            if (value !in setOf("grid", "stack")) return
+            defaults.setObject(value, AppearanceDefaultsPrefix + key)
+        }
+        "homeWidgetDensity" -> {
+            if (value !in setOf("comfortable", "compact")) return
+            defaults.setObject(value, AppearanceDefaultsPrefix + key)
+        }
+        "homeMapGlobe" -> {
+            defaults.setBool(value == "true", AppearanceDefaultsPrefix + key)
+        }
+        "resetHomeWidgets" -> {
+            defaults.removeObjectForKey(AppearanceDefaultsPrefix + "homeWidgets")
+            defaults.removeObjectForKey(AppearanceDefaultsPrefix + "homeWidgetSizes")
+            defaults.setObject("grid", AppearanceDefaultsPrefix + "homeWidgetLayoutMode")
+            defaults.setObject("comfortable", AppearanceDefaultsPrefix + "homeWidgetDensity")
+            defaults.setBool(true, AppearanceDefaultsPrefix + "showSpeedWidget")
+            defaults.setBool(true, AppearanceDefaultsPrefix + "showMemoryWidget")
+        }
         else -> defaults.setBool(value == "true", AppearanceDefaultsPrefix + key)
     }
     iosUiState.value = iosUiState.value.copy(
@@ -243,6 +298,11 @@ private fun applyAppearanceChange(key: String, value: String) {
         favoritesFirst = appearanceFlag("favoritesFirst", true),
         connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
         homeLayout = loadHomeLayout(),
+        homeWidgets = loadHomeWidgets(),
+        homeWidgetSizes = loadHomeWidgetSizes(),
+        homeWidgetLayoutMode = loadHomeWidgetLayoutMode(),
+        homeWidgetDensity = loadHomeWidgetDensity(),
+        homeMapGlobe = loadHomeMapGlobe(),
         statusParticles = false
     )
 
@@ -742,6 +802,7 @@ fun NimboUpdateIosSubscriptionDetails(usedTraffic: Long, totalTraffic: Long, sup
 
 fun NimboUpdateIosConnectionDuration(label: String) {
     iosUiState.value = iosUiState.value.copy(connectionDuration = label)
+    notifyIosHomeMap()
 }
 
 /**
@@ -774,6 +835,7 @@ fun NimboUpdateIosMetrics(
         memorySamples = memorySamples,
         connectionDuration = durationLabel ?: current.connectionDuration
     )
+    notifyIosHomeMap()
 }
 
 
@@ -888,6 +950,11 @@ fun NimboUpdateIosUiState(
         favoritesFirst = appearanceFlag("favoritesFirst", true),
         connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
         homeLayout = loadHomeLayout(),
+        homeWidgets = loadHomeWidgets(),
+        homeWidgetSizes = loadHomeWidgetSizes(),
+        homeWidgetLayoutMode = loadHomeWidgetLayoutMode(),
+        homeWidgetDensity = loadHomeWidgetDensity(),
+        homeMapGlobe = loadHomeMapGlobe(),
         statusParticles = false,
         pingProtocol = normalizePingProtocol(pingText("protocol", "nimbo")),
         pingDisplay = normalizePingDisplay(pingText("display", "numeric")),
