@@ -1247,4 +1247,10 @@ fn render_polish_previews() {
         f.view.settings.prefs.home_widget_sizes.insert("subscriptions".into(), "4x1".into());
         save("07_home_stack_4cell", f);
     }
+
+    // 8. Settings — Widgets moved out of sidebar into Settings → Application
+    {
+        let f = shell_fixture(Screen::Settings, true);
+        save("08_settings_widgets_ny", f);
+    }
 }

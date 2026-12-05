@@ -46,9 +46,8 @@ impl Screen {
         Screen::Mihomo,
     ];
 
-    pub const NAV: [Screen; 10] = [
+    pub const NAV: [Screen; 9] = [
         Screen::Home,
-        Screen::Widgets,
         Screen::Profiles,
         Screen::Statistics,
         Screen::Routing,
@@ -83,7 +82,7 @@ impl Screen {
             Screen::Servers => Screen::Profiles,
             // React highlights no sidebar entry on /mihomo.
             Screen::Mihomo => Screen::Mihomo,
-            Screen::About => Screen::Settings,
+            Screen::About | Screen::Widgets => Screen::Settings,
             other => other,
         }
     }

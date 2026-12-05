@@ -31,16 +31,28 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 "Customize your Home screen: pick the hero block, presets and card order",
             ),
             |ui| {
-                if widgets::primary_button(
-                    ui,
-                    &theme,
-                    lang.tr("Открыть главную →", "Open Home →"),
-                    true,
-                )
-                .clicked()
-                {
-                    actions.push(Action::Navigate(Screen::Home));
-                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    if widgets::primary_button(
+                        ui,
+                        &theme,
+                        lang.tr("Открыть главную →", "Open Home →"),
+                        true,
+                    )
+                    .clicked()
+                    {
+                        actions.push(Action::Navigate(Screen::Home));
+                    }
+                    if widgets::secondary_button(
+                        ui,
+                        &theme,
+                        lang.tr("← Настройки", "← Settings"),
+                    )
+                    .clicked()
+                    {
+                        actions.push(Action::Navigate(Screen::Settings));
+                    }
+                });
             },
         );
         ui.add_space(18.0);

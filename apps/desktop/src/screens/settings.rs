@@ -454,6 +454,16 @@ fn hub(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     Target::Page(SettingsPage::Appearance),
                 ),
                 entry(
+                    lang.tr("Виджеты", "Widgets"),
+                    lang.tr(
+                        "Карта, 3D-шар, пресеты и стопки Главной",
+                        "Map, 3D globe, presets and Home stacks",
+                    ),
+                    "4fdd22d8",
+                    Target::Screen(Screen::Widgets),
+                )
+                .keywords("виджеты главная стопки карта глобус widgets home stack globe"),
+                entry(
                     lang.tr("Общие", "General"),
                     lang.tr("Запуск и поведение", "Startup and behaviour"),
                     "8ad2e1c9",

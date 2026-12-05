@@ -3,9 +3,17 @@ package com.danila.nimbo.ui.screens
 import android.content.Context
 import android.graphics.Paint
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -113,6 +121,8 @@ import kotlin.math.sin
 internal class NimboWorldMapData(
     /** Пары lon, lat центров клеток суши. */
     val land: FloatArray,
+    /** Предвычисленные единичные 3D-векторы [x, y, z] суши для быстрого 120 Гц рендера глобуса без тригонометрии. */
+    val globeLand: FloatArray,
     val step: Float,
     val countries: Map<String, GeoPoint>,
     val timezones: Map<String, GeoPoint>
@@ -158,7 +168,21 @@ internal object NimboWorldMap {
                 GeoPoint(a.getDouble(0).toFloat(), a.getDouble(1).toFloat())
             }
         }
-        return NimboWorldMapData(out.toFloatArray(), step, points("countries"), points("timezones"))
+        val landArr = out.toFloatArray()
+        val globeOut = ArrayList<Float>(landArr.size)
+        var gi = 0
+        while (gi < landArr.size) {
+            val lon = landArr[gi]
+            val lat = landArr[gi + 1]
+            val latRad = lat * PI.toFloat() / 180f
+            val lonRad = lon * PI.toFloat() / 180f
+            val cl = cos(latRad)
+            globeOut += cl * cos(lonRad)
+            globeOut += sin(latRad)
+            globeOut += cl * sin(lonRad)
+            gi += 4
+        }
+        return NimboWorldMapData(landArr, globeOut.toFloatArray(), step, points("countries"), points("timezones"))
     }
 
     /** «Вы здесь»: часовой пояс устройства → страна региона/локали → Москва. Сеть не используется. */
@@ -240,6 +264,22 @@ private class EdgePointer(val pos: Offset, val angleDeg: Float, val flag: MapFla
 
 private const val MIN_SPAN_LAT = 5f
 private const val MAX_SPAN_LAT = 140f
+
+/** Жёсткое удержание камеры внутри границ карты, чтобы свайп никогда не уводил карту в пустоту. */
+private fun clampMapWindow(lonC: Float, latC: Float, spanLat: Float, w: Float, h: Float): MapWindow {
+    val safeSpan = spanLat.coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
+    val halfLat = safeSpan * 0.5f
+    val minLat = -56f + halfLat
+    val maxLat = 80f - halfLat
+    val clampedLat = if (minLat >= maxLat) 12f else latC.coerceIn(minLat, maxLat)
+    val kx = cos(clampedLat * PI / 180).toFloat().coerceIn(0.25f, 1f)
+    val scale = h / safeSpan
+    val halfLon = w / (2f * kx * scale).coerceAtLeast(0.001f)
+    val minLon = -176f + halfLon
+    val maxLon = 176f - halfLon
+    val clampedLon = if (minLon >= maxLon) 0f else lonC.coerceIn(minLon, maxLon)
+    return MapWindow(clampedLon, clampedLat, safeSpan)
+}
 
 /** Окно по умолчанию: «вы здесь» + активный сервер, минимум ~25° по долготе. */
 private fun autoWindow(points: List<GeoPoint>, w: Float, h: Float): MapWindow {
@@ -460,31 +500,91 @@ internal fun NimboHomeMap(
             val vignette = colors.panelFill
             val traffic = rememberUpdatedState(trafficBytesPerSecond)
 
-            if (isGlobe) {
-                NimboGlobeContent(
-                    map = map,
-                    home = home,
-                    dest = dest,
-                    destCode = destCode,
-                    targetServer = targetServer,
-                    flags = flags,
-                    connected = connected,
-                    connecting = connecting,
-                    statusText = statusText,
-                    reduced = reduced,
-                    visible = visible,
-                    trafficBytesPerSecond = trafficBytesPerSecond,
-                    onSelectServer = onSelectServer,
-                    onExpandToMap = { camLat, camLon ->
-                        lonC.floatValue = camLon.coerceIn(-180f, 180f)
-                        latC.floatValue = camLat.coerceIn(-60f, 82f)
-                        span.floatValue = 68f
-                        manual = true
-                        onGlobeModeChange?.invoke(false)
-                    },
-                )
-                return@BoxWithConstraints
+            // Instant local mode + smooth transition + 450ms cooldown so pinch inertia never bounces Map ↔ Globe.
+            var localGlobe by remember { mutableStateOf(isGlobe) }
+            LaunchedEffect(isGlobe) { localGlobe = isGlobe }
+            var switchCooldownUntilMs by remember { mutableStateOf(0L) }
+            var globeSeedLat by remember { mutableStateOf<Float?>(null) }
+            var globeSeedLon by remember { mutableStateOf<Float?>(null) }
+
+            fun triggerGlobeSwitch(wantGlobe: Boolean, seedLat: Float? = null, seedLon: Float? = null) {
+                val nowMs = android.os.SystemClock.uptimeMillis()
+                if (nowMs < switchCooldownUntilMs) return
+                switchCooldownUntilMs = nowMs + 450L
+                if (wantGlobe) {
+                    globeSeedLat = seedLat ?: latC.floatValue.coerceIn(-60f, 60f)
+                    globeSeedLon = seedLon ?: lonC.floatValue
+                } else {
+                    val clamped = clampMapWindow(
+                        seedLon ?: lonC.floatValue,
+                        seedLat ?: latC.floatValue,
+                        68f,
+                        widthPx,
+                        heightPx
+                    )
+                    lonC.floatValue = clamped.lonC
+                    latC.floatValue = clamped.latC
+                    span.floatValue = clamped.spanLat
+                    manual = true
+                }
+                localGlobe = wantGlobe
+                onGlobeModeChange?.invoke(wantGlobe)
             }
+
+            AnimatedContent(
+                targetState = localGlobe,
+                transitionSpec = {
+                    if (reduced) {
+                        fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                    } else if (targetState) {
+                        // Map → 3D Globe: smooth shrink-in + crossfade
+                        (fadeIn(tween(240)) + scaleIn(
+                            initialScale = 1.12f,
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f)
+                        )) togetherWith (fadeOut(tween(180)) + scaleOut(
+                            targetScale = 0.86f,
+                            animationSpec = tween(200, easing = FastOutSlowInEasing)
+                        ))
+                    } else {
+                        // 3D Globe → Map: smooth expand-in + crossfade
+                        (fadeIn(tween(240)) + scaleIn(
+                            initialScale = 0.88f,
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f)
+                        )) togetherWith (fadeOut(tween(180)) + scaleOut(
+                            targetScale = 1.14f,
+                            animationSpec = tween(200, easing = FastOutSlowInEasing)
+                        ))
+                    }
+                },
+                label = "nimbo_map_globe_morph",
+                modifier = Modifier.fillMaxSize()
+            ) { showGlobe ->
+                Box(Modifier.fillMaxSize()) {
+                    if (showGlobe) {
+                        NimboGlobeContent(
+                            map = map,
+                            home = home,
+                            dest = dest,
+                            destCode = destCode,
+                            targetServer = targetServer,
+                            flags = flags,
+                            connected = connected,
+                            connecting = connecting,
+                            statusText = statusText,
+                            reduced = reduced,
+                            visible = visible,
+                            widthPx = widthPx,
+                            heightPx = heightPx,
+                            initialLat = globeSeedLat,
+                            initialLon = globeSeedLon,
+                            trafficBytesPerSecond = trafficBytesPerSecond,
+                            onSelectServer = onSelectServer,
+                            onExpandToMap = { camLat, camLon ->
+                                triggerGlobeSwitch(false, camLat, camLon)
+                            },
+                        )
+                        return@Box
+                    }
 
             Canvas(Modifier.fillMaxSize()
                 .pointerInput(Unit) {
@@ -493,20 +593,23 @@ internal fun NimboHomeMap(
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         flight[0]?.cancel()
-                        if (onGlobeModeChange != null && span.floatValue >= MAX_SPAN_LAT * 0.94f && zoom < 0.97f) {
-                            onGlobeModeChange(true)
+                        if (onGlobeModeChange != null && span.floatValue >= MAX_SPAN_LAT * 0.94f && zoom < 0.96f) {
+                            triggerGlobeSwitch(true, latC.floatValue, lonC.floatValue)
                             return@detectTransformGestures
                         }
                         manual = true
                         val v = viewState.value
                         val anchor = v.unproject(centroid)
                         val newSpan = (span.floatValue / zoom).coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
-                        // Точка под пальцами остаётся под пальцами, затем — сдвиг.
+                        // Точка под пальцами остаётся под пальцами, затем — сдвиг с жёстким clamp к границам мира.
                         val zoomed = MapView(v.lonC, v.latC, newSpan, v.w, v.h)
                         val drift = zoomed.project(anchor) - centroid
-                        lonC.floatValue = (v.lonC + (drift.x - pan.x) / (zoomed.kx * zoomed.scale)).coerceIn(-180f, 180f)
-                        latC.floatValue = (v.latC - (drift.y - pan.y) / zoomed.scale).coerceIn(-60f, 82f)
-                        span.floatValue = newSpan
+                        val rawLon = v.lonC + (drift.x - pan.x) / (zoomed.kx * zoomed.scale)
+                        val rawLat = v.latC - (drift.y - pan.y) / zoomed.scale
+                        val clamped = clampMapWindow(rawLon, rawLat, newSpan, v.w, v.h)
+                        lonC.floatValue = clamped.lonC
+                        latC.floatValue = clamped.latC
+                        span.floatValue = clamped.spanLat
                     }
                 }) {
                 val t = phase.value
@@ -673,15 +776,15 @@ internal fun NimboHomeMap(
                 onZoomIn = {
                     val targetSpan = (span.floatValue / 1.45f).coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
                     manual = true
-                    flyTo(MapWindow(lonC.floatValue, latC.floatValue, targetSpan), animated = !reduced)
+                    flyTo(clampMapWindow(lonC.floatValue, latC.floatValue, targetSpan, widthPx, heightPx), animated = !reduced)
                 },
                 onZoomOut = {
                     if (onGlobeModeChange != null && span.floatValue >= MAX_SPAN_LAT * 0.92f) {
-                        onGlobeModeChange(true)
+                        triggerGlobeSwitch(true, latC.floatValue, lonC.floatValue)
                     } else {
                         val targetSpan = (span.floatValue * 1.45f).coerceIn(MIN_SPAN_LAT, MAX_SPAN_LAT)
                         manual = true
-                        flyTo(MapWindow(lonC.floatValue, latC.floatValue, targetSpan), animated = !reduced)
+                        flyTo(clampMapWindow(lonC.floatValue, latC.floatValue, targetSpan, widthPx, heightPx), animated = !reduced)
                     }
                 },
                 onReset = {
@@ -690,6 +793,8 @@ internal fun NimboHomeMap(
                 },
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
             )
+                }
+            }
         }
     }
 }
@@ -952,7 +1057,7 @@ private fun vecProject(v: FloatArray, camLatDeg: Float, camLonDeg: Float, center
 }
 
 @Composable
-private fun BoxWithConstraintsScope.NimboGlobeContent(
+private fun androidx.compose.foundation.layout.BoxScope.NimboGlobeContent(
     map: NimboWorldMapData,
     home: GeoPoint,
     dest: GeoPoint?,
@@ -964,6 +1069,10 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
     statusText: String,
     reduced: Boolean,
     visible: Boolean,
+    widthPx: Float,
+    heightPx: Float,
+    initialLat: Float?,
+    initialLon: Float?,
     trafficBytesPerSecond: () -> Long,
     onSelectServer: (Server) -> Unit,
     onExpandToMap: (camLat: Float, camLon: Float) -> Unit
@@ -972,8 +1081,6 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
     val isLight = colors.background.luminance() > 0.5f
     val accent = colors.accent
     val density = LocalDensity.current
-    val widthPx = with(density) { maxWidth.toPx() }
-    val heightPx = with(density) { maxHeight.toPx() }
     val center = Offset(widthPx / 2f, heightPx / 2f)
 
     val autoLon = remember(home, dest) {
@@ -987,35 +1094,48 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
     val autoLat = remember(home, dest) {
         ((home.lat + (dest?.lat ?: home.lat)) * 0.5f).coerceIn(-55f, 55f)
     }
-    var yaw by remember(destCode) { mutableStateOf<Float?>(null) }
-    var pitch by remember(destCode) { mutableStateOf<Float?>(null) }
-    var globeZoom by remember { mutableFloatStateOf(1f) }
-    val radius = (min(widthPx, heightPx) * 0.42f * globeZoom).coerceIn(
-        min(widthPx, heightPx) * 0.30f,
-        min(widthPx, heightPx) * 0.50f
+    var yaw by remember(destCode) { mutableStateOf(initialLon) }
+    var pitch by remember(destCode) { mutableStateOf(initialLat?.coerceIn(-68f, 68f)) }
+    var globeZoomTarget by remember { mutableFloatStateOf(1f) }
+    val globeZoom by animateFloatAsState(
+        targetValue = globeZoomTarget,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+        label = "globe_zoom_smooth"
+    )
+    val flagClearancePx = with(density) { 22.dp.toPx() }
+    val maxSafeRadius = (min(widthPx, heightPx) * 0.5f - flagClearancePx).coerceAtLeast(60f)
+    val radius = (min(widthPx, heightPx) * 0.39f * globeZoom).coerceIn(
+        min(widthPx, heightPx) * 0.28f,
+        maxSafeRadius
     )
     val phase = rememberMapPhase(!reduced && visible)
     val idleSpin = if (yaw == null && !reduced && (connected || connecting)) sin(phase.value * 0.35f) * 6f else 0f
     val camLon = (yaw ?: autoLon) + idleSpin
     val camLat = pitch ?: autoLat
     val dotPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND } }
+    // Pre-allocated 3 depth buckets so we draw the entire 3D globe in 3 native batch calls instead of 4000 JNI calls!
+    val globeLand = map.globeLand
+    val maxPts = (globeLand.size / 3) * 2
+    val farBuf = remember(map) { FloatArray(maxPts) }
+    val midBuf = remember(map) { FloatArray(maxPts) }
+    val nearBuf = remember(map) { FloatArray(maxPts) }
     val traffic = rememberUpdatedState(trafficBytesPerSecond)
 
     Canvas(Modifier.fillMaxSize()
         .pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { yaw = null; pitch = null; globeZoom = 1f })
+            detectTapGestures(onDoubleTap = { yaw = null; pitch = null; globeZoomTarget = 1f })
         }
         .pointerInput(Unit) {
             detectTransformGestures { _, pan, zoom, _ ->
-                yaw = (yaw ?: autoLon) - pan.x * 0.32f
-                pitch = ((pitch ?: autoLat) + pan.y * 0.28f).coerceIn(-75f, 75f)
+                yaw = (yaw ?: autoLon) - pan.x * 0.30f
+                pitch = ((pitch ?: autoLat) + pan.y * 0.26f).coerceIn(-68f, 68f)
                 if (zoom != 1f) {
-                    val nextZoom = (globeZoom * zoom).coerceIn(0.75f, 1.30f)
-                    if (nextZoom >= 1.16f) {
-                        globeZoom = 1f
+                    val nextZoom = (globeZoomTarget * zoom).coerceIn(0.76f, 1.24f)
+                    if (nextZoom >= 1.15f) {
+                        globeZoomTarget = 1f
                         onExpandToMap(camLat, camLon)
                     } else {
-                        globeZoom = nextZoom
+                        globeZoomTarget = nextZoom
                     }
                 }
             }
@@ -1045,18 +1165,46 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
         )
         drawCircle(colors.panelBorder.copy(alpha = 0.85f), radius, center, style = Stroke(1.2.dp.toPx()))
 
-        val dotSize = with(density) { 1.4.dp.toPx() }
-        dotPaint.strokeWidth = dotSize
+        // Fast zero-trig, 3-batch native drawPoints 3D globe renderer (locked 120/144 FPS!)
+        val camLonRad = camLon * PI.toFloat() / 180f
+        val camLatRad = camLat * PI.toFloat() / 180f
+        val slon = sin(camLonRad); val clon = cos(camLonRad)
+        val sc = sin(camLatRad); val cc = cos(camLatRad)
+        var nFar = 0; var nMid = 0; var nNear = 0
+        var gi = 0
+        while (gi + 2 < globeLand.size) {
+            val vx = globeLand[gi]
+            val vy = globeLand[gi + 1]
+            val vz = globeLand[gi + 2]
+            gi += 3
+            val rx = vx * clon + vz * slon
+            val z = cc * rx + sc * vy
+            if (z < -0.02f) continue
+            val px = center.x + (-vx * slon + vz * clon) * radius
+            val py = center.y - (cc * vy - sc * rx) * radius
+            when {
+                z < 0.32f -> { farBuf[nFar++] = px; farBuf[nFar++] = py }
+                z < 0.68f -> { midBuf[nMid++] = px; midBuf[nMid++] = py }
+                else -> { nearBuf[nNear++] = px; nearBuf[nNear++] = py }
+            }
+        }
+        val dotSize = with(density) { 1.45.dp.toPx() }
         val baseText = colors.textPrimary
         drawIntoCanvas { canvas ->
-            var i = 0
-            while (i < map.land.size) {
-                val lon = map.land[i]; val lat = map.land[i + 1]
-                i += 4
-                val proj = globeProject(lat, lon, camLat, camLon, center, radius) ?: continue
-                val z = proj.second.coerceIn(0f, 1f)
-                dotPaint.color = baseText.copy(alpha = (0.10f + 0.40f * z).coerceAtMost(0.58f)).toArgb()
-                canvas.nativeCanvas.drawPoint(proj.first.x, proj.first.y, dotPaint)
+            if (nFar > 0) {
+                dotPaint.strokeWidth = dotSize * 0.82f
+                dotPaint.color = baseText.copy(alpha = 0.16f).toArgb()
+                canvas.nativeCanvas.drawPoints(farBuf, 0, nFar, dotPaint)
+            }
+            if (nMid > 0) {
+                dotPaint.strokeWidth = dotSize * 0.96f
+                dotPaint.color = baseText.copy(alpha = 0.34f).toArgb()
+                canvas.nativeCanvas.drawPoints(midBuf, 0, nMid, dotPaint)
+            }
+            if (nNear > 0) {
+                dotPaint.strokeWidth = dotSize * 1.12f
+                dotPaint.color = baseText.copy(alpha = 0.54f).toArgb()
+                canvas.nativeCanvas.drawPoints(nearBuf, 0, nNear, dotPaint)
             }
         }
 
@@ -1182,22 +1330,22 @@ private fun BoxWithConstraintsScope.NimboGlobeContent(
     }
 
     MapZoomControls(
-        showReset = yaw != null || pitch != null || abs(globeZoom - 1f) > 0.02f,
+        showReset = yaw != null || pitch != null || abs(globeZoomTarget - 1f) > 0.02f,
         onZoomIn = {
-            if (globeZoom >= 1.04f) {
-                globeZoom = 1f
+            if (globeZoomTarget >= 1.04f) {
+                globeZoomTarget = 1f
                 onExpandToMap(camLat, camLon)
             } else {
-                globeZoom = (globeZoom + 0.14f).coerceAtMost(1.18f)
+                globeZoomTarget = (globeZoomTarget + 0.14f).coerceAtMost(1.16f)
             }
         },
         onZoomOut = {
-            globeZoom = (globeZoom - 0.12f).coerceAtLeast(0.75f)
+            globeZoomTarget = (globeZoomTarget - 0.12f).coerceAtLeast(0.76f)
         },
         onReset = {
             yaw = null
             pitch = null
-            globeZoom = 1f
+            globeZoomTarget = 1f
         },
         modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
     )

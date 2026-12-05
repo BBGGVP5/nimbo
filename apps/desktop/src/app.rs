@@ -3131,7 +3131,8 @@ impl NimboApp {
         if let Some(id) = dismiss_id {
             self.view.dismiss_toast(id);
         }
-        ctx.request_repaint_after(Duration::from_millis(60));
+        // Drive toast fade/slide at full native monitor refresh rate (120/144/240+ Hz)
+        ctx.request_repaint();
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -3215,10 +3216,16 @@ impl eframe::App for NimboApp {
         self.overlays(&ctx);
         self.process_actions(&ctx);
 
-        if self.view.theme.seasonal {
-            ctx.request_repaint_after(Duration::from_millis(33));
+        // Native high-refresh-rate pacing (60/120/144/165/240+ Hz):
+        // Request continuous VSync frames whenever visual animations are active instead of
+        // throttling to an artificial 30 FPS timer (33ms) that causes micro-stutter on high-Hz panels.
+        let animating = self.view.theme.seasonal
+            || matches!(self.view.status.state, ConnState::Connecting)
+            || !self.view.toasts.is_empty();
+        if animating {
+            ctx.request_repaint();
         } else if self.view.about.loading {
-            ctx.request_repaint_after(Duration::from_millis(200));
+            ctx.request_repaint_after(Duration::from_millis(120));
         } else {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
@@ -3982,14 +3989,12 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
     );
     let owner = match view.screen {
         Screen::Home => Screen::Home,
-        Screen::Widgets => Screen::Widgets,
         Screen::Profiles | Screen::Servers | Screen::Mihomo => Screen::Profiles,
         Screen::Statistics => Screen::Statistics,
         _ => Screen::Settings,
     };
     let items = [
         Screen::Home,
-        Screen::Widgets,
         Screen::Profiles,
         Screen::Statistics,
         Screen::Settings,

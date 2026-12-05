@@ -140,8 +140,10 @@ pub fn run(uninstall_mode: bool, _single_instance: crate::SingleInstanceGuard) -
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(title)
-            .with_inner_size([640.0, 584.0])
-            .with_min_inner_size([360.0, 500.0])
+            .with_inner_size([548.0, 496.0])
+            .with_min_inner_size([360.0, 460.0])
+            .with_resizable(false)
+            .with_maximize_button(false)
             .with_decorations(true)
             .with_icon(Arc::new(decode_app_icon())),
         centered: true,
@@ -1012,51 +1014,23 @@ impl SetupApp {
         if p.seasonal {
             paint_seasonal_backdrop(ui, full, &p);
             if self.ctx.is_some() {
-                ui.ctx().request_repaint_after(Duration::from_millis(16));
+                ui.ctx().request_repaint();
             }
         } else {
             paint_clean_backdrop(ui, full, &p, self.uninstall_mode);
         }
 
-        let wide_canvas = full.width() > 700.0;
-        let narrow = full.width() < 440.0;
-        let top_pad = if p.seasonal { 32.0 } else { 22.0 };
-        let bottom_pad = 20.0;
-        let side_pad = if narrow { 16.0 } else { 28.0 };
-        let stage_w = (full.width() - side_pad * 2.0).clamp(280.0, 584.0);
+        let narrow = full.width() < 420.0;
+        let top_pad = if p.seasonal { 26.0 } else { 18.0 };
+        let bottom_pad = 16.0;
+        let side_pad = if narrow { 16.0 } else { 24.0 };
+        let stage_w = (full.width() - side_pad * 2.0).clamp(280.0, 548.0);
         let stage_left = full.center().x - stage_w * 0.5;
 
-        // On oversized windows (e.g. maximized / 1080x680), frame the centered stage in a subtle
-        // frosted container so content never floats awkwardly in empty space.
-        let stage_rect = if wide_canvas {
-            let max_h = (full.height() - top_pad - bottom_pad).clamp(460.0, 584.0);
-            let top = (full.center().y - max_h * 0.5).max(full.top() + top_pad);
-            let card_rect = Rect::from_min_size(
-                Pos2::new(stage_left - 24.0, top),
-                Vec2::new(stage_w + 48.0, max_h),
-            );
-            let card_fill = if p.dark {
-                with_alpha(p.bg, 228)
-            } else {
-                with_alpha(p.surface, 238)
-            };
-            ui.painter().rect(
-                card_rect,
-                CornerRadius::same(22),
-                card_fill,
-                Stroke::new(1.0, p.border),
-                StrokeKind::Inside,
-            );
-            Rect::from_min_max(
-                Pos2::new(card_rect.left() + 24.0, card_rect.top() + 22.0),
-                Pos2::new(card_rect.right() - 24.0, card_rect.bottom() - 20.0),
-            )
-        } else {
-            Rect::from_min_max(
-                Pos2::new(stage_left, full.top() + top_pad),
-                Pos2::new(stage_left + stage_w, full.bottom() - bottom_pad),
-            )
-        };
+        let stage_rect = Rect::from_min_max(
+            Pos2::new(stage_left, full.top() + top_pad),
+            Pos2::new(stage_left + stage_w, full.bottom() - bottom_pad),
+        );
 
         let mut stage_ui = ui.new_child(
             egui::UiBuilder::new()
@@ -1064,12 +1038,12 @@ impl SetupApp {
                 .layout(Layout::top_down(Align::Min)),
         );
         stage_ui.set_width(stage_rect.width());
-        stage_ui.spacing_mut().item_spacing = Vec2::new(10.0, 12.0);
+        stage_ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
 
         self.render_top_bar(&mut stage_ui, &p, narrow);
-        stage_ui.add_space(4.0);
+        stage_ui.add_space(2.0);
 
-        // Reserve space for pinned footer if current screen uses one, and scroll body only when needed.
+        // Reserve space for pinned footer and scroll body only if viewport is smaller than content.
         let footer_h = self.footer_height();
         let body_h = (stage_ui.available_height() - footer_h).max(120.0);
         let body_rect = Rect::from_min_size(
@@ -1087,7 +1061,7 @@ impl SetupApp {
             .auto_shrink([false, false])
             .show(&mut body_ui, |ui| {
                 ui.set_width(body_rect.width());
-                ui.spacing_mut().item_spacing = Vec2::new(10.0, 12.0);
+                ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
 
                 if self.permission_recovery {
                     self.render_permission_recovery_body(ui, &p);
@@ -1102,7 +1076,7 @@ impl SetupApp {
                 }
             });
 
-        // Position footer at the bottom of the stage cleanly.
+        // Position footer cleanly at the bottom of the stage.
         let footer_rect = Rect::from_min_max(
             Pos2::new(stage_rect.left(), stage_rect.bottom() - footer_h),
             stage_rect.right_bottom(),
@@ -1125,27 +1099,15 @@ impl SetupApp {
 
         if self.phase == Phase::Busy || self.repairing {
             self.wake();
-            ui.ctx().request_repaint_after(Duration::from_millis(33));
+            ui.ctx().request_repaint();
         }
     }
 
     fn footer_height(&self) -> f32 {
-        56.0
+        54.0
     }
 
     fn render_top_bar(&self, ui: &mut Ui, p: &SetupPalette, narrow: bool) {
-        let existing = self
-            .install_probe
-            .as_ref()
-            .is_some_and(|pr| pr.existing_install);
-        let (mode_label, mode_tint) = if self.uninstall_mode {
-            ("Удаление", p.danger)
-        } else if existing {
-            ("Обновление", p.primary)
-        } else {
-            ("Установка", p.primary)
-        };
-
         let (version, arch) = if self.uninstall_mode {
             let pr = self.uninstall_probe.as_ref();
             (
@@ -1167,20 +1129,21 @@ impl SetupApp {
             )
         };
 
-        let bar_h = 38.0;
+        let bar_h = 34.0;
         let (bar_rect, _) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), bar_h), Sense::hover());
 
-        // Left: Brand icon + wordmark + mode badge.
+        // Left: Crisp Nimbo icon badge + wordmark
         let icon_rect = Rect::from_min_size(
-            Pos2::new(bar_rect.left(), bar_rect.center().y - 18.0),
-            Vec2::splat(36.0),
+            Pos2::new(bar_rect.left(), bar_rect.center().y - 16.0),
+            Vec2::splat(32.0),
         );
+        let accent = if self.uninstall_mode { p.danger } else { p.primary };
         ui.painter().rect(
             icon_rect,
-            CornerRadius::same(10),
+            CornerRadius::same(9),
             p.surface_elev,
-            Stroke::new(1.0, p.border_strong),
+            Stroke::new(1.0, with_alpha(accent, 70)),
             StrokeKind::Inside,
         );
         static CLOUD_WHITE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
@@ -1191,7 +1154,7 @@ impl SetupApp {
             .tint(p.text);
         image.paint_at(
             ui,
-            Rect::from_center_size(icon_rect.center(), Vec2::splat(21.0)),
+            Rect::from_center_size(icon_rect.center(), Vec2::splat(19.0)),
         );
         if p.seasonal {
             paint_santa_hat_mark(ui, icon_rect);
@@ -1199,62 +1162,28 @@ impl SetupApp {
 
         let word_galley =
             ui.painter()
-                .layout_no_wrap("nimbo".to_owned(), display(20.0, 700), p.text);
-        let word_x = icon_rect.right() + 12.0;
+                .layout_no_wrap("nimbo".to_owned(), display(18.0, 700), p.text);
+        let word_x = icon_rect.right() + 10.0;
         let word_y = bar_rect.center().y - word_galley.size().y * 0.5 - 1.0;
         ui.painter()
             .galley(Pos2::new(word_x, word_y), word_galley.clone(), p.text);
 
-        // Mode pill next to wordmark.
-        let badge_galley =
-            ui.painter()
-                .layout_no_wrap(mode_label.to_owned(), sans(11.0, 600), mode_tint);
-        let badge_w = badge_galley.size().x + 16.0;
-        let badge_h = 22.0;
-        let badge_x = word_x + word_galley.size().x + 10.0;
-        let badge_rect = Rect::from_min_size(
-            Pos2::new(badge_x, bar_rect.center().y - badge_h * 0.5),
-            Vec2::new(badge_w, badge_h),
-        );
-        ui.painter().rect(
-            badge_rect,
-            CornerRadius::same(11),
-            with_alpha(mode_tint, 24),
-            Stroke::new(1.0, with_alpha(mode_tint, 75)),
-            StrokeKind::Inside,
-        );
-        ui.painter().galley(
-            badge_rect.center() - badge_galley.size() * 0.5,
-            badge_galley,
-            mode_tint,
-        );
-
-        // Right: Version · Arch pill (when space permits).
-        if !narrow {
-            let meta = format!("{version}  ·  {arch}");
-            let meta_galley = ui
-                .painter()
-                .layout_no_wrap(meta, sans(11.5, 500), p.muted);
-            let pill_w = meta_galley.size().x + 20.0;
-            let pill_h = 26.0;
-            if bar_rect.right() - pill_w > badge_rect.right() + 12.0 {
-                let pill_rect = Rect::from_min_size(
-                    Pos2::new(bar_rect.right() - pill_w, bar_rect.center().y - pill_h * 0.5),
-                    Vec2::new(pill_w, pill_h),
-                );
-                ui.painter().rect(
-                    pill_rect,
-                    CornerRadius::same(13),
-                    p.surface,
-                    Stroke::new(1.0, p.border),
-                    StrokeKind::Inside,
-                );
-                ui.painter().galley(
-                    pill_rect.center() - meta_galley.size() * 0.5,
-                    meta_galley,
-                    p.muted,
-                );
-            }
+        // Right: Quiet single-line version · platform label (zero clutter pills)
+        let meta = if narrow {
+            version
+        } else {
+            format!("{version}  ·  {arch}")
+        };
+        let meta_galley = ui
+            .painter()
+            .layout_no_wrap(meta, sans(11.5, 500), with_alpha(p.muted, 210));
+        let meta_x = bar_rect.right() - meta_galley.size().x;
+        if meta_x > word_x + word_galley.size().x + 12.0 {
+            ui.painter().galley(
+                Pos2::new(meta_x, bar_rect.center().y - meta_galley.size().y * 0.5),
+                meta_galley,
+                with_alpha(p.muted, 210),
+            );
         }
     }
 
@@ -1263,17 +1192,34 @@ impl SetupApp {
         let existing = probe.is_some_and(|pr| pr.existing_install);
         let is_linux = probe.is_some_and(|pr| pr.platform == "linux");
 
-        // Hero heading
+        let (helper_label, helper_color) = if is_linux {
+            ("Интеграция Linux", p.primary)
+        } else if probe.is_some_and(|pr| pr.helper_running) {
+            ("Хелпер активен", p.success)
+        } else if probe.is_some_and(|pr| pr.helper_installed) {
+            ("Хелпер установлен", p.success)
+        } else {
+            ("Хелпер установится", p.primary)
+        };
+
+        // Hero heading + inline status dot
         ui.add_space(2.0);
-        ui.label(
-            RichText::new(if existing {
-                "Обновить Nimbo"
-            } else {
-                "Установить Nimbo"
-            })
-            .font(display(25.0, 700))
-            .color(p.text),
-        );
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(if existing {
+                    "Обновить Nimbo"
+                } else {
+                    "Установить Nimbo"
+                })
+                .font(display(22.0, 700))
+                .color(p.text),
+            );
+            if ui.available_width() > 140.0 {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    paint_status_inline(ui, p, helper_label, helper_color);
+                });
+            }
+        });
         let subtitle = if existing {
             "Подписки, серверы и настройки сохранятся — обновим клиент до новой версии."
         } else if is_linux {
@@ -1282,95 +1228,27 @@ impl SetupApp {
             "Установим нативный клиент, сетевой хелпер TUN и ярлыки запуска."
         };
         ui.add(
-            egui::Label::new(RichText::new(subtitle).font(sans(13.0, 400)).color(p.muted)).wrap(),
+            egui::Label::new(RichText::new(subtitle).font(sans(12.5, 400)).color(p.muted)).wrap(),
         );
-        ui.add_space(4.0);
+        ui.add_space(6.0);
 
-        // Card 1: Install directory + helper status
-        let (helper_label, helper_color) = if is_linux {
-            ("Интеграция Linux", p.primary)
-        } else if probe.is_some_and(|pr| pr.helper_running) {
-            ("Хелпер запущен", p.success)
-        } else if probe.is_some_and(|pr| pr.helper_installed) {
-            ("Хелпер установлен", p.success)
-        } else {
-            ("Хелпер установится", p.primary)
-        };
-
+        // Single unified config card — ZERO nested input boxes!
+        // Row 1: Seamless inline Install Path row aligned to the exact same icon axis as toggles.
+        // Rows 2-4: Shortcut & launch switches.
         let busy = self.phase == Phase::Busy;
-        surface_card(ui, p, Margin::symmetric(16, 14), |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("ПАПКА УСТАНОВКИ")
-                        .font(sans(10.5, 600))
-                        .color(p.muted),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    paint_status_pill(ui, p, helper_label, helper_color);
-                });
-            });
-            ui.add_space(10.0);
-
-            // Crisp single-line path bar with mathematically centered input and button.
-            let bar_w = ui.available_width();
-            let bar_h = 42.0;
-            let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(bar_w, bar_h), Sense::hover());
-            ui.painter().rect(
-                bar_rect,
-                CornerRadius::same(11),
-                p.surface_elev,
-                Stroke::new(1.0, p.border),
-                StrokeKind::Inside,
-            );
-
-            // Folder vector icon on left
-            let icon_center = Pos2::new(bar_rect.left() + 20.0, bar_rect.center().y);
-            paint_folder_icon(ui.painter(), icon_center, p.muted);
-
-            // Inline pick button on right (strictly centered vertically: 5px inset top/bottom/right)
-            let btn_w = 88.0;
-            let btn_h = 32.0;
-            let btn_rect = Rect::from_min_size(
-                Pos2::new(bar_rect.right() - btn_w - 5.0, bar_rect.center().y - btn_h * 0.5),
-                Vec2::new(btn_w, btn_h),
-            );
-            if inline_action_button(ui, p, btn_rect, "Изменить", !busy).clicked() {
-                self.begin_folder_pick();
-            }
-
-            // Vertically centered TextEdit between icon and button
-            let text_left = bar_rect.left() + 36.0;
-            let text_right = (btn_rect.left() - 10.0).max(text_left + 40.0);
-            let edit_h = 20.0;
-            let edit_rect = Rect::from_min_max(
-                Pos2::new(text_left, bar_rect.center().y - edit_h * 0.5),
-                Pos2::new(text_right, bar_rect.center().y + edit_h * 0.5),
-            );
-            let mut edit_ui = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(edit_rect)
-                    .layout(Layout::left_to_right(Align::Center)),
-            );
-            edit_ui.add_enabled_ui(!busy, |ui| {
-                ui.add_sized(
-                    edit_rect.size(),
-                    egui::TextEdit::singleline(&mut self.install_dir)
-                        .frame(egui::Frame::NONE)
-                        .margin(Margin::ZERO)
-                        .font(sans(13.0, 400))
-                        .text_color(p.text),
-                );
-            });
-        });
-
-        // Card 2: Unified Options List
         let menu_label = if is_linux {
             "Ярлык в меню приложений"
         } else {
             "Ярлык в меню «Пуск»"
         };
+        let mut pick_folder = false;
         surface_card(ui, p, Margin::symmetric(0, 4), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+
+            if install_path_row(ui, p, &mut self.install_dir, !busy) {
+                pick_folder = true;
+            }
+            card_hairline(ui, p);
             option_switch_row(
                 ui,
                 p,
@@ -1407,6 +1285,9 @@ impl SetupApp {
                 false,
             );
         });
+        if pick_folder {
+            self.begin_folder_pick();
+        }
 
         if let Some(error) = &self.error {
             render_error_box(ui, p, error);
@@ -1415,121 +1296,49 @@ impl SetupApp {
 
     fn render_uninstall_body(&mut self, ui: &mut Ui, p: &SetupPalette) {
         let probe = self.uninstall_probe.as_ref();
+        let (helper_label, helper_color) = if probe.is_some_and(|pr| pr.helper_running) {
+            ("Хелпер активен", p.danger)
+        } else if probe.is_some_and(|pr| pr.helper_installed) {
+            ("Хелпер будет удалён", p.muted)
+        } else {
+            ("Хелпер не найден", p.muted)
+        };
 
         ui.add_space(2.0);
-        ui.label(
-            RichText::new("Удалить Nimbo")
-                .font(display(25.0, 700))
-                .color(p.text),
-        );
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Удалить Nimbo")
+                    .font(display(22.0, 700))
+                    .color(p.text),
+            );
+            if ui.available_width() > 140.0 {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    paint_status_inline(ui, p, helper_label, helper_color);
+                });
+            }
+        });
         ui.add(
             egui::Label::new(
                 RichText::new(
                     "Остановим хелпер, уберём ярлыки и файлы приложения. Подписки и настройки можно сохранить.",
                 )
-                .font(sans(13.0, 400))
+                .font(sans(12.5, 400))
                 .color(p.muted),
             )
             .wrap(),
         );
-        ui.add_space(4.0);
+        ui.add_space(6.0);
 
-        // Card 1: What will be removed + installed folder
-        let (helper_label, helper_color) = if probe.is_some_and(|pr| pr.helper_running) {
-            ("Хелпер будет остановлен", p.danger)
-        } else if probe.is_some_and(|pr| pr.helper_installed) {
-            ("Хелпер будет удалён", p.muted)
-        } else {
-            ("Хелпер не установлен", p.muted)
-        };
         let dir_display = probe
             .map(|pr| pr.install_dir.as_str())
             .filter(|s| !s.is_empty())
             .unwrap_or("Папка установки определяется…")
             .to_owned();
 
-        surface_card(ui, p, Margin::symmetric(16, 13), |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
-            if ui.available_width() < 360.0 {
-                ui.label(
-                    RichText::new("ЧТО БУДЕТ УДАЛЕНО")
-                        .font(sans(10.5, 600))
-                        .color(p.muted),
-                );
-                paint_status_pill(ui, p, helper_label, helper_color);
-            } else {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("ЧТО БУДЕТ УДАЛЕНО")
-                            .font(sans(10.5, 600))
-                            .color(p.muted),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        paint_status_pill(ui, p, helper_label, helper_color);
-                    });
-                });
-            }
-            ui.add_space(4.0);
-
-            // Path bar
-            egui::Frame::new()
-                .fill(p.surface_elev)
-                .stroke(Stroke::new(1.0, p.border))
-                .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::symmetric(12, 8))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
-                        let (icon_r, _) =
-                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                        paint_folder_icon(ui.painter(), icon_r.center(), p.muted);
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(&dir_display)
-                                    .font(sans(12.5, 400))
-                                    .color(p.text),
-                            )
-                            .truncate(),
-                        );
-                    });
-                });
-
-            ui.add_space(4.0);
-            for item in [
-                "Файлы приложения Nimbo и компоненты TUN",
-                "Системный хелпер и сетевая служба",
-                "Ярлыки и обработчик ссылок nimbo://",
-            ] {
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    let (dot_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 16.0), Sense::hover());
-                    ui.painter()
-                        .circle_filled(dot_r.center(), 2.5, with_alpha(p.danger, 190));
-                    ui.add(
-                        egui::Label::new(RichText::new(item).font(sans(12.5, 400)).color(p.muted))
-                            .wrap(),
-                    );
-                });
-            }
-        });
-
-        // Card 2: User Data toggle with clear visual warning when armed
         let busy = self.phase == Phase::Busy;
         let data_absent = probe.is_some_and(|pr| !pr.user_data_present);
         let enabled = !busy && !data_absent;
         let armed = enabled && self.remove_user_data;
-
-        let card_fill = if armed {
-            with_alpha(p.danger, 18)
-        } else {
-            p.surface
-        };
-        let card_border = if armed {
-            with_alpha(p.danger, 120)
-        } else {
-            p.border
-        };
 
         let sub_text = if data_absent {
             "Сохранённых данных в AppData не найдено".to_owned()
@@ -1541,25 +1350,87 @@ impl SetupApp {
             "Подписки и настройки останутся на компьютере".to_owned()
         };
 
-        egui::Frame::new()
-            .fill(card_fill)
-            .stroke(Stroke::new(1.0, card_border))
-            .corner_radius(CornerRadius::same(16))
-            .inner_margin(Margin::symmetric(0, 6))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
+        // Single unified removal card — zero nested boxes!
+        surface_card(ui, p, Margin::symmetric(0, 4), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+
+            // Row 1: Target directory (matches exact icon/text axis of install_path_row)
+            readonly_path_row(ui, p, "Папка установки", &dir_display, true);
+            card_hairline(ui, p);
+
+            // Row 2: Compact list of removed components
+            let list_pad = Margin::symmetric(16, 10);
+            egui::Frame::new()
+                .inner_margin(list_pad)
+                .show(ui, |ui| {
+                    ui.set_width((ui.available_width()).max(120.0));
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    for item in [
+                        "Файлы приложения Nimbo и компоненты TUN",
+                        "Системный хелпер и сетевая служба",
+                        "Ярлыки и обработчик ссылок nimbo://",
+                    ] {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            let (dot_r, _) =
+                                ui.allocate_exact_size(Vec2::new(28.0, 16.0), Sense::hover());
+                            ui.painter()
+                                .circle_filled(dot_r.center(), 2.6, with_alpha(p.danger, 200));
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(item).font(sans(12.5, 400)).color(p.muted),
+                                )
+                                .wrap(),
+                            );
+                        });
+                    }
+                });
+
+            card_hairline(ui, p);
+
+            // Row 3: User data toggle (highlights softly with crimson tint when armed)
+            if armed {
+                let before_y = ui.cursor().top();
+                let resp = option_switch_row(
+                    ui,
+                    p,
+                    "opt_remove_data",
+                    OptionIcon::Data,
+                    "Удалить подписки, настройки и журналы",
+                    Some((&sub_text, p.danger)),
+                    &mut self.remove_user_data,
+                    enabled,
+                    true,
+                );
+                let tint_rect = Rect::from_min_max(
+                    Pos2::new(resp.rect.left() + 6.0, before_y + 3.0),
+                    Pos2::new(resp.rect.right() - 6.0, resp.rect.bottom() - 3.0),
+                );
+                ui.painter().rect_filled(
+                    tint_rect,
+                    CornerRadius::same(11),
+                    with_alpha(p.danger, if p.dark { 22 } else { 14 }),
+                );
+                ui.painter().rect_stroke(
+                    tint_rect,
+                    CornerRadius::same(11),
+                    Stroke::new(1.0, with_alpha(p.danger, 95)),
+                    StrokeKind::Inside,
+                );
+            } else {
                 option_switch_row(
                     ui,
                     p,
                     "opt_remove_data",
                     OptionIcon::Data,
                     "Удалить подписки, настройки и журналы",
-                    Some((&sub_text, if armed { p.danger } else { p.muted })),
+                    Some((&sub_text, p.muted)),
                     &mut self.remove_user_data,
                     enabled,
                     true,
                 );
-            });
+            }
+        });
 
         if let Some(error) = &self.error {
             render_error_box(ui, p, error);
@@ -2147,26 +2018,140 @@ fn card_hairline(ui: &mut Ui, p: &SetupPalette) {
     );
 }
 
-fn paint_status_pill(ui: &mut Ui, p: &SetupPalette, text: &str, dot_color: Color32) {
+fn paint_status_inline(ui: &mut Ui, p: &SetupPalette, text: &str, dot_color: Color32) {
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), sans(11.0, 500), p.muted);
-    let pill_w = galley.size().x + 24.0;
-    let pill_h = 22.0;
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(pill_w, pill_h), Sense::hover());
-    ui.painter().rect(
-        rect,
-        CornerRadius::same(11),
-        p.surface_elev,
-        Stroke::new(1.0, p.border),
-        StrokeKind::Inside,
-    );
+    let w = galley.size().x + 14.0;
+    let h = 22.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     ui.painter()
-        .circle_filled(Pos2::new(rect.left() + 10.0, rect.center().y), 3.0, dot_color);
+        .circle_filled(Pos2::new(rect.left() + 4.0, rect.center().y), 3.0, dot_color);
     ui.painter().galley(
-        Pos2::new(rect.left() + 18.0, rect.center().y - galley.size().y * 0.5),
+        Pos2::new(rect.left() + 12.0, rect.center().y - galley.size().y * 0.5),
         galley,
         p.muted,
+    );
+}
+
+fn install_path_row(ui: &mut Ui, p: &SetupPalette, install_dir: &mut String, enabled: bool) -> bool {
+    let w = ui.available_width().max(180.0);
+    let h = 62.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+
+    // Left 28x28 folder tile aligned to the exact same vertical axis as option_switch_row icons.
+    let icon_rect = Rect::from_center_size(
+        Pos2::new(rect.left() + 30.0, rect.center().y),
+        Vec2::splat(28.0),
+    );
+    ui.painter()
+        .rect_filled(icon_rect, CornerRadius::same(8), p.surface_elev);
+    paint_folder_icon(ui.painter(), icon_rect.center(), p.primary);
+
+    // Right soft browse pill aligned cleanly with right edge of toggle switches (rect.right() - 16.0).
+    let btn_w = 76.0;
+    let btn_h = 30.0;
+    let btn_rect = Rect::from_min_size(
+        Pos2::new(rect.right() - 16.0 - btn_w, rect.center().y - btn_h * 0.5),
+        Vec2::new(btn_w, btn_h),
+    );
+    let browse_clicked = inline_action_button(ui, p, btn_rect, "Обзор…", enabled).clicked();
+
+    // Middle: Micro-label above a seamless borderless path input (subtle bottom underline on focus/hover).
+    let text_left = icon_rect.right() + 12.0;
+    let text_right = (btn_rect.left() - 12.0).max(text_left + 40.0);
+    let label_galley = ui.painter().layout_no_wrap(
+        "Папка установки".to_owned(),
+        sans(10.5, 500),
+        p.muted,
+    );
+    let label_y = rect.top() + 11.0;
+    ui.painter()
+        .galley(Pos2::new(text_left, label_y), label_galley.clone(), p.muted);
+
+    let edit_top = label_y + label_galley.size().y + 3.0;
+    let edit_h = 20.0;
+    let edit_rect = Rect::from_min_max(
+        Pos2::new(text_left, edit_top),
+        Pos2::new(text_right, edit_top + edit_h),
+    );
+    let mut edit_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(edit_rect)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    let edit_resp = edit_ui
+        .add_enabled_ui(enabled, |ui| {
+            ui.add_sized(
+                edit_rect.size(),
+                egui::TextEdit::singleline(install_dir)
+                    .frame(egui::Frame::NONE)
+                    .margin(Margin::ZERO)
+                    .font(sans(12.5, 500))
+                    .text_color(p.text),
+            )
+        })
+        .inner;
+
+    let underline_y = (edit_rect.bottom() + 2.0).min(rect.bottom() - 6.0);
+    let underline_color = if edit_resp.has_focus() {
+        p.primary
+    } else if edit_resp.hovered() {
+        p.border_strong
+    } else {
+        with_alpha(p.border, 120)
+    };
+    let underline_w = if edit_resp.has_focus() { 1.5 } else { 1.0 };
+    ui.painter().line_segment(
+        [
+            Pos2::new(text_left, underline_y),
+            Pos2::new(text_right, underline_y),
+        ],
+        Stroke::new(underline_w, underline_color),
+    );
+
+    browse_clicked
+}
+
+fn readonly_path_row(ui: &mut Ui, p: &SetupPalette, label: &str, path: &str, danger_tint: bool) {
+    let w = ui.available_width().max(180.0);
+    let h = 58.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+
+    let icon_rect = Rect::from_center_size(
+        Pos2::new(rect.left() + 30.0, rect.center().y),
+        Vec2::splat(28.0),
+    );
+    let icon_bg = if danger_tint {
+        with_alpha(p.danger, 24)
+    } else {
+        p.surface_elev
+    };
+    let icon_fg = if danger_tint { p.danger } else { p.primary };
+    ui.painter()
+        .rect_filled(icon_rect, CornerRadius::same(8), icon_bg);
+    paint_folder_icon(ui.painter(), icon_rect.center(), icon_fg);
+
+    let text_left = icon_rect.right() + 12.0;
+    let text_right = (rect.right() - 16.0).max(text_left + 40.0);
+    let label_galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), sans(10.5, 500), p.muted);
+    let label_y = rect.top() + 10.0;
+    ui.painter()
+        .galley(Pos2::new(text_left, label_y), label_galley.clone(), p.muted);
+
+    let clip = Rect::from_min_max(
+        Pos2::new(text_left, label_y + label_galley.size().y + 2.0),
+        Pos2::new(text_right, rect.bottom() - 8.0),
+    );
+    let path_galley = ui
+        .painter()
+        .layout_no_wrap(path.to_owned(), sans(12.5, 500), p.text);
+    ui.painter().with_clip_rect(clip).galley(
+        Pos2::new(text_left, clip.top() + 1.0),
+        path_galley,
+        p.text,
     );
 }
 
@@ -2385,25 +2370,34 @@ fn inline_action_button(
     enabled: bool,
 ) -> egui::Response {
     let resp = ui.interact(rect, ui.make_persistent_id(text), Sense::click());
-    let fill = if enabled && resp.hovered() {
-        p.border
+    let hovered = enabled && resp.hovered();
+    let fill = if hovered {
+        with_alpha(p.primary, if p.dark { 34 } else { 22 })
     } else {
-        p.surface
+        p.surface_elev
     };
-    ui.painter().rect(
-        rect,
-        CornerRadius::same(8),
-        fill,
-        Stroke::new(1.0, if enabled && resp.hovered() { p.border_strong } else { p.border }),
-        StrokeKind::Inside,
-    );
-    let fg = if enabled { p.text } else { p.muted };
+    ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+    if hovered {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(9),
+            Stroke::new(1.0, with_alpha(p.primary, 95)),
+            StrokeKind::Inside,
+        );
+    }
+    let fg = if !enabled {
+        p.muted
+    } else if hovered {
+        p.primary
+    } else {
+        p.text
+    };
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), sans(12.0, 500), fg);
     ui.painter()
         .galley(rect.center() - galley.size() * 0.5, galley, fg);
-    if enabled && resp.hovered() {
+    if hovered {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     resp
@@ -3080,7 +3074,7 @@ mod tests {
                 .expect("save preview png");
         };
 
-        // 1. Installer Update (New Year Dark, default 640x584)
+        // 1. Installer Update (New Year Dark, native 520x496)
         {
             let mut app = SetupApp::new_headless(false);
             app.theme.theme_mode = Some("dark".into());
@@ -3088,29 +3082,29 @@ mod tests {
             let p = sample_install_probe(true);
             app.install_dir = p.default_install_dir.clone();
             app.install_probe = Some(p);
-            save("01_install_update_ny_dark", Vec2::new(640.0, 584.0), app);
+            save("01_install_update_ny_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 5. Uninstaller Ready (New Year Dark, 640x584)
+        // 5. Uninstaller Ready (New Year Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(true);
             app.theme.theme_mode = Some("dark".into());
             app.theme.seasonal_theme = Some("new_year".into());
             app.uninstall_probe = Some(sample_uninstall_probe(true));
-            save("05_uninstall_ready_ny_dark", Vec2::new(640.0, 584.0), app);
+            save("05_uninstall_ready_ny_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 6. Uninstaller Armed Delete Data (Light theme, 640x584)
+        // 6. Uninstaller Armed Delete Data (Light theme, 548x496)
         {
             let mut app = SetupApp::new_headless(true);
             app.theme.theme_mode = Some("light".into());
             app.theme.seasonal_theme = Some("none".into());
             app.uninstall_probe = Some(sample_uninstall_probe(true));
             app.remove_user_data = true;
-            save("06_uninstall_armed_light", Vec2::new(640.0, 584.0), app);
+            save("06_uninstall_armed_light", Vec2::new(548.0, 496.0), app);
         }
 
-        // 9. Permission Recovery (Dark, 640x584)
+        // 9. Permission Recovery (Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(false);
             app.theme.theme_mode = Some("dark".into());
@@ -3120,19 +3114,19 @@ mod tests {
             app.install_probe = Some(p);
             app.permission_recovery = true;
             app.repair_consent = true;
-            save("09_permission_recovery", Vec2::new(640.0, 584.0), app);
+            save("09_permission_recovery", Vec2::new(548.0, 496.0), app);
         }
 
-        // 10. Narrow 360x520 check
+        // 10. Narrow 360x496 check
         {
             let mut app = SetupApp::new_headless(true);
             app.theme.theme_mode = Some("dark".into());
             app.theme.seasonal_theme = Some("new_year".into());
             app.uninstall_probe = Some(sample_uninstall_probe(true));
-            save("10_uninstall_narrow_360", Vec2::new(360.0, 520.0), app);
+            save("10_uninstall_narrow_360", Vec2::new(360.0, 496.0), app);
         }
 
-        // 2. Installer Fresh (Default Dark, 640x584)
+        // 2. Installer Fresh (Default Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(false);
             app.theme.theme_mode = Some("dark".into());
@@ -3140,10 +3134,10 @@ mod tests {
             let p = sample_install_probe(false);
             app.install_dir = p.default_install_dir.clone();
             app.install_probe = Some(p);
-            save("02_install_fresh_dark", Vec2::new(640.0, 584.0), app);
+            save("02_install_fresh_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 3. Installer Running (New Year Dark, 640x584)
+        // 3. Installer Running (New Year Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(false);
             app.theme.theme_mode = Some("dark".into());
@@ -3157,10 +3151,10 @@ mod tests {
             app.steps[1].state = StepState::Done;
             app.steps[2].state = StepState::Running;
             app.steps[2].detail = "Настройка драйвера Wintun…".into();
-            save("03_install_busy_ny_dark", Vec2::new(640.0, 584.0), app);
+            save("03_install_busy_ny_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 4. Installer Done (New Year Dark, 640x584)
+        // 4. Installer Done (New Year Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(false);
             app.theme.theme_mode = Some("dark".into());
@@ -3170,10 +3164,10 @@ mod tests {
             app.install_probe = Some(p);
             app.phase = Phase::Done;
             app.progress = 100;
-            save("04_install_done_ny_dark", Vec2::new(640.0, 584.0), app);
+            save("04_install_done_ny_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 7. Uninstaller Running (Dark, 640x584)
+        // 7. Uninstaller Running (Dark, 548x496)
         {
             let mut app = SetupApp::new_headless(true);
             app.theme.theme_mode = Some("dark".into());
@@ -3184,18 +3178,18 @@ mod tests {
             app.steps[0].state = StepState::Done;
             app.steps[1].state = StepState::Done;
             app.steps[2].state = StepState::Running;
-            save("07_uninstall_busy_ny_dark", Vec2::new(640.0, 584.0), app);
+            save("07_uninstall_busy_ny_dark", Vec2::new(548.0, 496.0), app);
         }
 
-        // 8. Wide window (1080x680) check
+        // 8. Installer Light Theme (548x496)
         {
             let mut app = SetupApp::new_headless(false);
-            app.theme.theme_mode = Some("dark".into());
-            app.theme.seasonal_theme = Some("new_year".into());
+            app.theme.theme_mode = Some("light".into());
+            app.theme.seasonal_theme = Some("none".into());
             let p = sample_install_probe(true);
             app.install_dir = p.default_install_dir.clone();
             app.install_probe = Some(p);
-            save("08_install_wide_1080", Vec2::new(1080.0, 680.0), app);
+            save("08_install_update_light", Vec2::new(548.0, 496.0), app);
         }
     }
 }

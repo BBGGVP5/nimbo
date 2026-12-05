@@ -390,6 +390,13 @@ struct HomeGridState {
     resize_slot: Option<usize>,
     resize_orig_rect: Option<Rect>,
     resize_preview: Option<(u8, u8)>,
+    /// Floating stack popup menu opened by holding / right-clicking a stack (or clicking its dot bar in edit mode)
+    stack_popup_slot: Option<usize>,
+    /// Active drag of an item from inside the stack popup menu: `(slot_idx, item_idx, start_pos)`
+    popup_drag: Option<(usize, usize, Pos2)>,
+    /// Smoothly animated visual rects keyed by leading widget id for springy move & resize transitions
+    anim_rects: HashMap<String, Rect>,
+    last_anim_time: f64,
     /// Per-slot stack state keyed by leading widget id: (active_idx, prev_idx, anim_t, dir, swipe_dy, last_time)
     stacks: HashMap<String, StackAnim>,
 }
@@ -723,7 +730,15 @@ fn render_home_widgets(
     let mut unstack_from_slot: Option<(usize, usize)> = None;
     let total_widgets_count: usize = next_slots.iter().map(|s| s.len()).sum();
 
-    // Render every placed slot
+    let anim_dt = if state.last_anim_time > 0.0 {
+        (now_sec - state.last_anim_time).clamp(0.0, 0.05) as f32
+    } else {
+        0.016
+    };
+    state.last_anim_time = now_sec;
+    let smooth_alpha = 1.0 - (-anim_dt * 18.0).exp();
+
+    // Render every placed slot with smooth spring-interpolated bounds
     for item in &placed {
         let slot_idx = item.slot_idx;
         let stack = &next_slots[slot_idx];
@@ -731,6 +746,35 @@ fn render_home_widgets(
         let is_stack = stack.len() > 1;
         let is_dragged = state.drag_slot == Some(slot_idx);
         let is_stack_target = drop_intent == Some(DropIntent::Stack(slot_idx));
+
+        let target_rect = item.rect;
+        let cur_rect = state
+            .anim_rects
+            .get(lead_id)
+            .copied()
+            .unwrap_or(target_rect);
+        let delta_max = (target_rect.left() - cur_rect.left())
+            .abs()
+            .max((target_rect.top() - cur_rect.top()).abs())
+            .max((target_rect.right() - cur_rect.right()).abs())
+            .max((target_rect.bottom() - cur_rect.bottom()).abs());
+        let visual_rect = if delta_max > 0.6 {
+            let lerped = Rect::from_min_max(
+                Pos2::new(
+                    cur_rect.left() + (target_rect.left() - cur_rect.left()) * smooth_alpha,
+                    cur_rect.top() + (target_rect.top() - cur_rect.top()) * smooth_alpha,
+                ),
+                Pos2::new(
+                    cur_rect.right() + (target_rect.right() - cur_rect.right()) * smooth_alpha,
+                    cur_rect.bottom() + (target_rect.bottom() - cur_rect.bottom()) * smooth_alpha,
+                ),
+            );
+            ui.ctx().request_repaint();
+            lerped
+        } else {
+            target_rect
+        };
+        state.anim_rects.insert(lead_id.clone(), visual_rect);
 
         let anim_entry = state.stacks.entry(lead_id.clone()).or_default();
         if anim_entry.active >= stack.len() {
@@ -759,8 +803,8 @@ fn render_home_widgets(
         let card_rect = if is_stack {
             let deck_space = 8.0;
             let main_rect = Rect::from_min_max(
-                item.rect.min,
-                Pos2::new(item.rect.right(), item.rect.bottom() - deck_space),
+                visual_rect.min,
+                Pos2::new(visual_rect.right(), visual_rect.bottom() - deck_space),
             );
             let layers = (stack.len() - 1).min(2);
             for layer in (1..=layers).rev() {
@@ -781,18 +825,22 @@ fn render_home_widgets(
             }
             main_rect
         } else {
-            item.rect
+            visual_rect
         };
 
-        // Right-click in normal mode quickly enters edit mode
-        if !state.edit_mode {
+        // Right-click: on a stack opens its floating popup menu; on a single card enters edit mode
+        {
             let rclick = ui.interact(
                 card_rect,
                 ui.scope_id().with(("slot-rclick", slot_idx)),
                 Sense::click(),
             );
             if rclick.secondary_clicked() {
-                state.edit_mode = true;
+                if is_stack {
+                    state.stack_popup_slot = Some(slot_idx);
+                } else if !state.edit_mode {
+                    state.edit_mode = true;
+                }
             }
         }
 
@@ -886,7 +934,7 @@ fn render_home_widgets(
             );
         }
 
-        // Right-edge vertical Nimbo Stack dot indicator (HyperOS 4 / Smart Stack style)
+        // Right-edge vertical Nimbo Stack dot indicator (normal: cycles; edit mode: opens stack popup menu)
         if is_stack {
             let dot_count = stack.len();
             let pill_h = (dot_count as f32 * 11.0 + 14.0).clamp(32.0, 84.0);
@@ -901,10 +949,17 @@ fn render_home_widgets(
                     Sense::click(),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(ctx.tr(
-                    "Нажмите или потяните вверх/вниз для переключения стопки",
-                    "Click or swipe up/down to flip stack",
-                ));
+                .on_hover_text(if state.edit_mode {
+                    ctx.tr(
+                        "Нажмите чтобы открыть список стопки и вынести виджет",
+                        "Click to open stack menu and drag widgets out",
+                    )
+                } else {
+                    ctx.tr(
+                        "Нажмите или потяните вверх/вниз · ПКМ — список стопки",
+                        "Click or swipe up/down · Right-click for stack menu",
+                    )
+                });
             ui.painter().rect(
                 ind_rect,
                 CornerRadius::same(6),
@@ -912,7 +967,14 @@ fn render_home_widgets(
                     palette.background_deep,
                     if ind_hit.hovered() { 0.88 } else { 0.65 },
                 ),
-                Stroke::new(1.0, fade(palette.border, 0.85)),
+                Stroke::new(
+                    1.0,
+                    if state.edit_mode || ind_hit.hovered() {
+                        palette.accent.gamma_multiply(0.75)
+                    } else {
+                        fade(palette.border, 0.85)
+                    },
+                ),
                 StrokeKind::Inside,
             );
             let step_y = (pill_h - 14.0) / dot_count.max(1) as f32;
@@ -931,7 +993,11 @@ fn render_home_widgets(
                 }
             }
             if ind_hit.clicked() {
-                trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
+                if state.edit_mode {
+                    state.stack_popup_slot = Some(slot_idx);
+                } else {
+                    trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
+                }
             }
         }
 
@@ -946,11 +1012,11 @@ fn render_home_widgets(
             }
         }
 
-        // ── Edit Mode Overlays: drag handle, size pill, unstack, delete, corner resize handle ──
+        // ── Clean Edit Mode Overlays (NO badges covering titles, NO "Pop" button!) ──
         if state.edit_mode {
             let border_col = if is_stack_target {
                 palette.accent
-            } else if is_dragged {
+            } else if is_dragged || state.resize_slot == Some(slot_idx) {
                 palette.accent.gamma_multiply(0.90)
             } else {
                 palette.accent.gamma_multiply(0.45)
@@ -958,16 +1024,18 @@ fn render_home_widgets(
             ui.painter().rect_stroke(
                 card_rect,
                 CornerRadius::same(18),
-                Stroke::new(if is_stack_target || is_dragged { 2.0 } else { 1.25 }, border_col),
+                Stroke::new(
+                    if is_stack_target || is_dragged || state.resize_slot == Some(slot_idx) {
+                        2.0
+                    } else {
+                        1.25
+                    },
+                    border_col,
+                ),
                 StrokeKind::Inside,
             );
 
-            // Top floating toolbar inside the card
-            let bar_r = Rect::from_min_size(
-                Pos2::new(card_rect.left() + 8.0, card_rect.top() + 8.0),
-                Vec2::new((card_rect.width() - 16.0).max(60.0), 24.0),
-            );
-            // Drag area covers whole card except bottom-right resize corner & top buttons
+            // Drag area covers whole card except bottom-right resize corner
             let drag_rect = Rect::from_min_max(
                 card_rect.min,
                 Pos2::new(card_rect.right() - 28.0, card_rect.bottom() - 28.0),
@@ -985,44 +1053,12 @@ fn render_home_widgets(
                 state.drag_origin = pointer_pos.unwrap_or(card_rect.center());
             }
 
-            // Left pill on top bar: 6-dot grip + "2×1" cell badge
-            let badge_txt = if is_stack {
-                format!("{}×{} · {}/{}", item.cols, item.rows, active_idx + 1, stack.len())
-            } else {
-                format!("{}×{}", item.cols, item.rows)
-            };
-            let bg_galley = layout(ui, &badge_txt, sans(10.0, 700), palette.text, 0.2, f32::INFINITY);
-            let pill_w = 20.0 + bg_galley.size().x + 10.0;
-            let pill_r = Rect::from_min_size(bar_r.min, Vec2::new(pill_w, 22.0));
-            ui.painter().rect(
-                pill_r,
-                CornerRadius::same(11),
-                fade(palette.background_deep, 0.92),
-                Stroke::new(1.0, palette.border),
-                StrokeKind::Inside,
-            );
-            for r in 0..3 {
-                for c in 0..2 {
-                    ui.painter().circle_filled(
-                        Pos2::new(
-                            pill_r.left() + 8.0 + c as f32 * 4.0,
-                            pill_r.center().y + (r as f32 - 1.0) * 3.8,
-                        ),
-                        1.1,
-                        palette.accent,
-                    );
-                }
-            }
-            ui.painter().galley(
-                Pos2::new(pill_r.left() + 18.0, pill_r.center().y - bg_galley.size().y * 0.5),
-                bg_galley,
-                palette.text,
-            );
-
-            // Top-right mini actions: Remove (×) & Unstack (if stacked)
-            let mut rx = bar_r.right();
+            // Outer top-right corner delete button (sits cleanly on corner, never covers title text)
             if total_widgets_count > 1 {
-                let del_r = Rect::from_min_size(Pos2::new(rx - 22.0, bar_r.top()), Vec2::splat(22.0));
+                let del_r = Rect::from_center_size(
+                    Pos2::new(card_rect.right() - 6.0, card_rect.top() + 6.0),
+                    Vec2::splat(22.0),
+                );
                 let del_hit = ui
                     .interact(del_r, ui.scope_id().with(("slot-del", slot_idx)), Sense::click())
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1033,7 +1069,7 @@ fn render_home_widgets(
                     if del_hit.hovered() {
                         fade(palette.red, 0.28)
                     } else {
-                        fade(palette.background_deep, 0.92)
+                        palette.surface
                     },
                     Stroke::new(1.0, if del_hit.hovered() { palette.red } else { palette.border }),
                     StrokeKind::Inside,
@@ -1045,30 +1081,6 @@ fn render_home_widgets(
                 ui.painter().line_segment([Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)], Stroke::new(1.6, xcol));
                 if del_hit.clicked() {
                     remove_widget_from_slot = Some((slot_idx, active_idx));
-                }
-                rx -= 28.0;
-            }
-            if is_stack {
-                let un_lbl = ctx.tr("Вынести", "Pop");
-                let ug = layout(ui, un_lbl, sans(10.0, 600), palette.text, 0.0, f32::INFINITY);
-                let uw = ug.size().x + 14.0;
-                if rx - uw > pill_r.right() + 6.0 {
-                    let un_r = Rect::from_min_size(Pos2::new(rx - uw, bar_r.top()), Vec2::new(uw, 22.0));
-                    let un_hit = ui
-                        .interact(un_r, ui.scope_id().with(("slot-unstack", slot_idx)), Sense::click())
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(ctx.tr("Вынести текущий виджет из стопки", "Pop active widget out of stack"));
-                    ui.painter().rect(
-                        un_r,
-                        CornerRadius::same(11),
-                        if un_hit.hovered() { palette.surface_strong } else { fade(palette.background_deep, 0.92) },
-                        Stroke::new(1.0, palette.border),
-                        StrokeKind::Inside,
-                    );
-                    ui.painter().galley(un_r.center() - ug.size() * 0.5, ug, palette.text);
-                    if un_hit.clicked() {
-                        unstack_from_slot = Some((slot_idx, active_idx));
-                    }
                 }
             }
 
@@ -1125,7 +1137,7 @@ fn render_home_widgets(
                         );
                         sizes_changed = true;
                     }
-                    // Floating target size pill near resize corner
+                    // Floating target size pill near resize corner ONLY while actively resizing
                     let sz_g = layout(
                         ui,
                         &format!("{desired_cols} × {desired_rows}"),
@@ -1185,6 +1197,249 @@ fn render_home_widgets(
                     palette.accent,
                 );
             }
+        }
+    }
+
+    // ── Floating Stack Popup Menu (drag any widget out onto Home!) ──
+    if let Some(pop_slot) = state.stack_popup_slot {
+        if let Some(stack_ref) = next_slots.get(pop_slot).cloned() {
+            if stack_ref.len() > 1 {
+                let lead_id = stack_ref[0].clone();
+                let active_idx = state
+                    .stacks
+                    .get(&lead_id)
+                    .map_or(0, |s| s.active)
+                    .min(stack_ref.len() - 1);
+                let screen = ui.ctx().content_rect();
+                let mut close_popup = false;
+                let mut select_idx: Option<usize> = None;
+
+                egui::Area::new(ui.scope_id().with("home-stack-popup"))
+                    .order(egui::Order::Foreground)
+                    .fixed_pos(screen.min)
+                    .show(ui.ctx(), |ui| {
+                        let (_, bg_resp) = ui.allocate_exact_size(screen.size(), Sense::click());
+                        ui.painter()
+                            .rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(130));
+
+                        let card_w = 340.0_f32.min(screen.width() - 32.0);
+                        let card_h = (84.0 + stack_ref.len() as f32 * 56.0).min(screen.height() - 48.0);
+                        let card_rect = Rect::from_center_size(screen.center(), Vec2::new(card_w, card_h));
+
+                        let dragging_out = state
+                            .popup_drag
+                            .zip(pointer_pos)
+                            .is_some_and(|((_, _, _), p)| !card_rect.expand(14.0).contains(p));
+
+                        ui.painter().rect(
+                            card_rect,
+                            CornerRadius::same(20),
+                            fade(palette.surface, if dragging_out { 0.72 } else { 0.98 }),
+                            Stroke::new(
+                                1.0,
+                                if dragging_out {
+                                    palette.accent
+                                } else {
+                                    palette.border
+                                },
+                            ),
+                            StrokeKind::Inside,
+                        );
+
+                        let title = format!(
+                            "{} ({})",
+                            ctx.tr("Виджеты в стопке", "Stack widgets"),
+                            stack_ref.len()
+                        );
+                        let tg = layout(ui, &title, sans(14.0, 700), palette.text, 0.0, card_w - 60.0);
+                        ui.painter().galley(
+                            Pos2::new(card_rect.left() + 18.0, card_rect.top() + 16.0),
+                            tg,
+                            palette.text,
+                        );
+                        let sub = ctx.tr(
+                            "Потяните за карточку наружу, чтобы вынести на Главную",
+                            "Drag any widget outside to pull it onto Home",
+                        );
+                        let sg = layout(ui, sub, sans(11.0, 400), palette.text_secondary, 0.0, card_w - 60.0);
+                        ui.painter().galley(
+                            Pos2::new(card_rect.left() + 18.0, card_rect.top() + 36.0),
+                            sg,
+                            palette.text_secondary,
+                        );
+
+                        let close_r = Rect::from_min_size(
+                            Pos2::new(card_rect.right() - 40.0, card_rect.top() + 14.0),
+                            Vec2::splat(26.0),
+                        );
+                        let close_hit = ui
+                            .interact(close_r, ui.scope_id().with("stack-pop-close"), Sense::click())
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        ui.painter().rect_filled(
+                            close_r,
+                            CornerRadius::same(13),
+                            if close_hit.hovered() {
+                                palette.surface_strong
+                            } else {
+                                palette.background_deep
+                            },
+                        );
+                        let cc = close_r.center();
+                        ui.painter().line_segment(
+                            [Pos2::new(cc.x - 4.0, cc.y - 4.0), Pos2::new(cc.x + 4.0, cc.y + 4.0)],
+                            Stroke::new(1.5, palette.text_secondary),
+                        );
+                        ui.painter().line_segment(
+                            [Pos2::new(cc.x + 4.0, cc.y - 4.0), Pos2::new(cc.x - 4.0, cc.y + 4.0)],
+                            Stroke::new(1.5, palette.text_secondary),
+                        );
+                        if close_hit.clicked() {
+                            close_popup = true;
+                        }
+
+                        for (idx, wid) in stack_ref.iter().enumerate() {
+                            let row_r = Rect::from_min_size(
+                                Pos2::new(card_rect.left() + 14.0, card_rect.top() + 66.0 + idx as f32 * 54.0),
+                                Vec2::new(card_w - 28.0, 46.0),
+                            );
+                            let is_active = idx == active_idx;
+                            let is_this_dragged = state
+                                .popup_drag
+                                .is_some_and(|(s, i, _)| s == pop_slot && i == idx);
+                            let row_resp = ui
+                                .interact(
+                                    row_r,
+                                    ui.scope_id().with(("stack-pop-item", idx)),
+                                    Sense::click_and_drag(),
+                                )
+                                .on_hover_cursor(if is_this_dragged {
+                                    egui::CursorIcon::Grabbing
+                                } else {
+                                    egui::CursorIcon::Grab
+                                });
+                            if row_resp.drag_started() {
+                                state.popup_drag = Some((
+                                    pop_slot,
+                                    idx,
+                                    pointer_pos.unwrap_or(row_r.center()),
+                                ));
+                            } else if row_resp.clicked() && state.popup_drag.is_none() {
+                                select_idx = Some(idx);
+                            }
+
+                            let draw_r = if let (true, Some(pos), Some((_, _, start))) =
+                                (is_this_dragged, pointer_pos, state.popup_drag)
+                            {
+                                row_r.translate(pos - start)
+                            } else {
+                                row_r
+                            };
+                            ui.painter().rect(
+                                draw_r,
+                                CornerRadius::same(12),
+                                if is_this_dragged {
+                                    palette.surface_strong
+                                } else if is_active {
+                                    fade(palette.accent, 0.14)
+                                } else if row_resp.hovered() {
+                                    palette.surface_strong
+                                } else {
+                                    palette.background_deep
+                                },
+                                Stroke::new(
+                                    if is_this_dragged || is_active { 1.4 } else { 1.0 },
+                                    if is_this_dragged || is_active {
+                                        palette.accent
+                                    } else {
+                                        palette.border
+                                    },
+                                ),
+                                StrokeKind::Inside,
+                            );
+
+                            let name = HOME_WIDGET_IDS
+                                .iter()
+                                .find(|(k, _, _)| k == wid)
+                                .map(|(_, ru, en)| if ctx.ru { *ru } else { *en })
+                                .unwrap_or(wid.as_str());
+                            let ng = layout(ui, name, sans(13.0, 600), palette.text, 0.0, draw_r.width() - 120.0);
+                            ui.painter().galley(
+                                Pos2::new(draw_r.left() + 14.0, draw_r.center().y - ng.size().y * 0.5),
+                                ng,
+                                palette.text,
+                            );
+                            if is_this_dragged && dragging_out {
+                                let badge_g = layout(
+                                    ui,
+                                    ctx.tr("На Главную", "To Home"),
+                                    sans(10.5, 700),
+                                    palette.on_accent(),
+                                    0.0,
+                                    f32::INFINITY,
+                                );
+                                let br = Rect::from_min_size(
+                                    Pos2::new(
+                                        draw_r.right() - badge_g.size().x - 24.0,
+                                        draw_r.center().y - 11.0,
+                                    ),
+                                    Vec2::new(badge_g.size().x + 14.0, 22.0),
+                                );
+                                ui.painter().rect_filled(br, CornerRadius::same(11), palette.accent);
+                                ui.painter().galley(
+                                    br.center() - badge_g.size() * 0.5,
+                                    badge_g,
+                                    palette.on_accent(),
+                                );
+                            } else if is_active {
+                                ui.painter().circle_filled(
+                                    Pos2::new(draw_r.right() - 16.0, draw_r.center().y),
+                                    4.0,
+                                    palette.accent,
+                                );
+                            }
+                        }
+
+                        if !ui.input(|i| i.pointer.any_down()) {
+                            if let Some((s_idx, i_idx, _)) = state.popup_drag.take() {
+                                if let Some(pos) = pointer_pos {
+                                    if !card_rect.expand(14.0).contains(pos) {
+                                        unstack_from_slot = Some((s_idx, i_idx));
+                                        close_popup = true;
+                                    }
+                                }
+                            }
+                        }
+
+                        if bg_resp.clicked() && state.popup_drag.is_none() {
+                            if let Some(pos) = pointer_pos {
+                                if !card_rect.contains(pos) {
+                                    close_popup = true;
+                                }
+                            }
+                        }
+                    });
+
+                if let Some(chosen) = select_idx {
+                    if let Some(st) = state.stacks.get_mut(&lead_id) {
+                        st.prev = st.active;
+                        st.active = chosen;
+                        st.t = 0.0;
+                        st.dir = 1.0;
+                        st.last_time = now_sec;
+                    }
+                    close_popup = true;
+                }
+                if close_popup || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    state.stack_popup_slot = None;
+                    state.popup_drag = None;
+                }
+            } else {
+                state.stack_popup_slot = None;
+                state.popup_drag = None;
+            }
+        } else {
+            state.stack_popup_slot = None;
+            state.popup_drag = None;
         }
     }
 
@@ -3746,6 +4001,8 @@ struct World {
     land: Vec<(f32, f32)>,
     /// Precomputed 3D unit-sphere vectors for fast zero-trig 3D globe rendering.
     globe_land: Vec<[f32; 3]>,
+    /// Precomputed 3D latitude grid rings so globe graticule does zero trig per frame.
+    globe_grid_rings: Vec<Vec<[f32; 3]>>,
     /// ISO2 → (lat, lon).
     countries: HashMap<String, (f32, f32)>,
     timezones: HashMap<String, (f32, f32)>,
@@ -3797,10 +4054,19 @@ fn world() -> &'static World {
             .filter(|(idx, &(_, lat))| (*idx % 2 == 0) && ((lat.round() as i32) & 1 == 0))
             .map(|(_, &(lon, lat))| ll_to_vec3(lat, lon))
             .collect();
+        let globe_grid_rings: Vec<Vec<[f32; 3]>> = [-30.0_f32, 0.0, 30.0, 60.0]
+            .into_iter()
+            .map(|lat| {
+                (0..=72)
+                    .map(|step| ll_to_vec3(lat, -180.0 + step as f32 * 5.0))
+                    .collect()
+            })
+            .collect();
         World {
             step,
             land,
             globe_land,
+            globe_grid_rings,
             countries: points("countries"),
             timezones: points("timezones"),
         }
@@ -4070,11 +4336,15 @@ fn round_flag(ui: &Ui, center: Pos2, radius: f32, name: &str, ring: Color32) {
 #[derive(Clone, Copy)]
 struct MapMemory {
     manual: Option<MapView>,
+    local_globe: Option<bool>,
+    last_pref_globe: bool,
+    pending_persist: Option<(bool, f64)>,
     globe_yaw: Option<f32>,
     globe_pitch: Option<f32>,
     globe_vel_yaw: f32,
     globe_vel_pitch: f32,
     globe_zoom: f32,
+    globe_target_zoom: f32,
     globe_morph: f32,
     switch_cooldown_until: f64,
     last_time: f64,
@@ -4084,16 +4354,26 @@ impl Default for MapMemory {
     fn default() -> Self {
         Self {
             manual: None,
+            local_globe: None,
+            last_pref_globe: false,
+            pending_persist: None,
             globe_yaw: None,
             globe_pitch: None,
             globe_vel_yaw: 0.0,
             globe_vel_pitch: 0.0,
             globe_zoom: 1.0,
+            globe_target_zoom: 1.0,
             globe_morph: 0.0,
             switch_cooldown_until: 0.0,
             last_time: 0.0,
         }
     }
+}
+
+#[inline]
+fn smoothstep(t: f32) -> f32 {
+    let x = t.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
 }
 
 /// Append a tiny crisp dot to a single batched `egui::Mesh` (4-vertex quad or 6-gon)
@@ -4483,9 +4763,18 @@ fn paint_globe_scene(
     let cam_lat = memory.globe_pitch.unwrap_or(auto_lat);
 
     let center = frame.center();
+    // Smooth high-Hz zoom interpolation on the 3D globe
+    let z_diff = memory.globe_target_zoom - memory.globe_zoom;
+    if z_diff.abs() > 0.001 {
+        memory.globe_zoom += z_diff * (1.0 - (-dt * 18.0).exp());
+        ui.ctx().request_repaint();
+    } else {
+        memory.globe_zoom = memory.globe_target_zoom;
+    }
     let zoom_scale = memory.globe_zoom.clamp(0.76, 1.24);
-    let morph_scale = 0.90 + 0.10 * memory.globe_morph;
-    let radius = (frame.height().min(frame.width()) * 0.42 * zoom_scale * morph_scale).clamp(84.0, 185.0);
+    let eased_morph = smoothstep(memory.globe_morph);
+    let morph_scale = 0.84 + 0.16 * eased_morph;
+    let radius = (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(80.0, 180.0);
 
     // Outer sphere atmospheric glow & shaded orb.
     for ring in 0..3 {
@@ -4521,14 +4810,19 @@ fn paint_globe_scene(
     }
     painter.circle_stroke(center, radius, Stroke::new(1.0, fade(palette.border, 0.9)));
 
-    // Subtle latitude grid lines on front hemisphere.
+    // Fast zero-trig latitude grid lines from precomputed 3D unit-sphere rings.
+    let (slon, clon) = cam_lon.to_radians().sin_cos();
+    let (sc, cc) = cam_lat.to_radians().sin_cos();
     let grid_color = fade(palette.text, if theme.dark { 0.06 } else { 0.08 });
-    for &lat in &[-30.0_f32, 0.0, 30.0, 60.0] {
-        let mut pts = Vec::new();
-        for step in 0..=72 {
-            let lon = -180.0 + step as f32 * 5.0;
-            if let Some((p, _)) = project_sphere(lat, lon, cam_lat, cam_lon, center, radius) {
-                pts.push(p);
+    for ring in &world.globe_grid_rings {
+        let mut pts = Vec::with_capacity(48);
+        for &v in ring {
+            let rx = v[0] * clon + v[2] * slon;
+            let z = cc * rx + sc * v[1];
+            if z >= -0.02 {
+                let x = -v[0] * slon + v[2] * clon;
+                let y = cc * v[1] - sc * rx;
+                pts.push(Pos2::new(center.x + x * radius, center.y - y * radius));
             } else if pts.len() >= 2 {
                 painter.add(Shape::line(std::mem::take(&mut pts), Stroke::new(0.8, grid_color)));
             } else {
@@ -4541,8 +4835,6 @@ fn paint_globe_scene(
     }
 
     // Fast zero-trig batched-Mesh 3D dotted continents (1 draw call instead of thousands).
-    let (slon, clon) = cam_lon.to_radians().sin_cos();
-    let (sc, cc) = cam_lat.to_radians().sin_cos();
     let dot_base = if theme.dark { 0.42 } else { 0.36 };
     let mut land_mesh = egui::Mesh::default();
     land_mesh.vertices.reserve(world.globe_land.len() * 2);
@@ -4765,19 +5057,21 @@ fn paint_globe_scene(
 
     let has_override = memory.globe_yaw.is_some()
         || memory.globe_pitch.is_some()
-        || (memory.globe_zoom - 1.0).abs() > 0.02;
+        || (memory.globe_target_zoom - 1.0).abs() > 0.02;
     let can_switch = now_sec >= memory.switch_cooldown_until;
-    let mut new_zoom = memory.globe_zoom * (zoom_delta * 0.0018).exp();
+    // Ignore residual wheel inertia while cooldown is active so Map ↔ Globe never bounces
+    let effective_zoom_delta = if can_switch { zoom_delta } else { 0.0 };
+    let mut new_zoom = memory.globe_target_zoom * (effective_zoom_delta * 0.0018).exp();
     let mut want_map = switch_to_map;
     match paint_zoom_tools(ui, ctx, &painter, frame, has_override, true, "home-globe-zoom") {
         Some(ZoomControlClick::ZoomIn) => {
-            if memory.globe_zoom >= 1.12 {
+            if memory.globe_target_zoom >= 1.12 {
                 want_map = true;
             } else {
-                new_zoom = (memory.globe_zoom + 0.18).min(1.22);
+                new_zoom = (memory.globe_target_zoom + 0.16).min(1.22);
             }
         }
-        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_zoom - 0.12).max(0.76),
+        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_target_zoom - 0.12).max(0.76),
         Some(ZoomControlClick::Reset) => {
             memory.globe_yaw = None;
             memory.globe_pitch = None;
@@ -4793,9 +5087,10 @@ fn paint_globe_scene(
             .max(frame.height() / ((LAT_MAX - LAT_MIN) + 24.0))
             * 0.98;
         memory.globe_zoom = 1.0;
+        memory.globe_target_zoom = 1.0;
         memory.globe_vel_yaw = 0.0;
         memory.globe_vel_pitch = 0.0;
-        memory.switch_cooldown_until = now_sec + 0.35;
+        memory.switch_cooldown_until = now_sec + 0.48;
         memory.manual = Some(clamp_view(
             MapView {
                 cx: cam_lon.rem_euclid(360.0).let_wrap_lon(),
@@ -4806,11 +5101,17 @@ fn paint_globe_scene(
             frame.width(),
             frame.height(),
         ));
-        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-            PrefField::HomeMapGlobe(false),
-        )));
+        memory.local_globe = Some(false);
+        memory.pending_persist = Some((false, now_sec + 0.36));
+        ui.ctx().request_repaint();
     } else {
-        memory.globe_zoom = new_zoom.clamp(0.76, 1.22);
+        memory.globe_target_zoom = new_zoom.clamp(0.76, 1.22);
+    }
+
+    // Soft crossfade veil during morph-in so Map → 3D Globe never snaps abruptly
+    if eased_morph < 0.98 {
+        let veil = (1.0 - eased_morph) * 0.42;
+        painter.rect_filled(frame, CornerRadius::ZERO, fade(palette.surface, veil));
     }
 }
 
@@ -4829,11 +5130,32 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let palette = &theme.palette;
     let world = world();
     let width = ui.available_width();
-    let is_globe = ctx.app.settings.prefs.home_map_globe;
+    let pref_globe = ctx.app.settings.prefs.home_map_globe;
     let window_h = ui.ctx().content_rect().height();
     let memory_id = ui.scope_id().with("home-map-view");
     let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
     let now_sec = ui.input(|i| i.time);
+
+    // Sync local instant mode with persisted preference only when preference changed externally
+    // (e.g. from Settings/Widgets page), avoiding synchronous disk-write stutters mid-morph.
+    if memory.local_globe.is_none() || pref_globe != memory.last_pref_globe {
+        memory.local_globe = Some(pref_globe);
+        memory.last_pref_globe = pref_globe;
+    }
+    if let Some((want_persist, due_at)) = memory.pending_persist {
+        if now_sec >= due_at {
+            memory.pending_persist = None;
+            if want_persist != pref_globe {
+                memory.last_pref_globe = want_persist;
+                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                    PrefField::HomeMapGlobe(want_persist),
+                )));
+            }
+        } else {
+            ui.ctx().request_repaint();
+        }
+    }
+    let is_globe = memory.local_globe.unwrap_or(pref_globe);
     let target_morph = if is_globe { 1.0_f32 } else { 0.0_f32 };
     let dt = if memory.last_time == 0.0 {
         memory.globe_morph = target_morph;
@@ -4842,7 +5164,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         let dt = (now_sec - memory.last_time).clamp(0.0, 0.05) as f32;
         let diff = target_morph - memory.globe_morph;
         if diff.abs() > 0.002 {
-            let step = (dt * 5.0).min(diff.abs());
+            let step = (dt * 3.9).min(diff.abs());
             memory.globe_morph += diff.signum() * step;
             ui.ctx().request_repaint();
         } else {
@@ -5021,12 +5343,15 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
                 memory.globe_vel_yaw = 0.0;
                 memory.globe_vel_pitch = 0.0;
                 memory.globe_zoom = 1.0;
-                memory.switch_cooldown_until = now_sec + 0.35;
-                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                    PrefField::HomeMapGlobe(true),
-                )));
-            } else if let Some(pointer) = ui.ctx().pointer_latest_pos() {
-                next = Some(zoom_at(cur, factor, pointer - frame.min));
+                memory.globe_target_zoom = 1.0;
+                memory.switch_cooldown_until = now_sec + 0.48;
+                memory.local_globe = Some(true);
+                memory.pending_persist = Some((true, now_sec + 0.36));
+                ui.ctx().request_repaint();
+            } else if can_switch {
+                if let Some(pointer) = ui.ctx().pointer_latest_pos() {
+                    next = Some(zoom_at(cur, factor, pointer - frame.min));
+                }
             }
             ui.input_mut(|input| {
                 input.smooth_scroll_delta = Vec2::ZERO;
@@ -5114,10 +5439,16 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             Pos2::new(max_x + 36.0, max_y + 36.0),
         )
     });
+    // Adaptive stride when zoomed far out slashes vertex count 4× and eliminates dot moiré.
+    let stride = if cell < 2.8 { 2 } else { 1 };
+    let draw_radius = if stride > 1 { (radius * 1.25).min(2.6) } else { radius };
     let mut land_mesh = egui::Mesh::default();
     land_mesh.vertices.reserve(4096);
     land_mesh.indices.reserve(6144);
-    for &(lon, lat) in &world.land {
+    for (idx, &(lon, lat)) in world.land.iter().enumerate() {
+        if stride > 1 && ((idx & 1) != 0 || ((lat.round() as i32) & 1) != 0) {
+            continue;
+        }
         let p = vp.project(lat, lon);
         if p.x < -6.0 || p.y < -6.0 || p.x > fw + 6.0 || p.y > fh + 6.0 {
             continue;
@@ -5133,7 +5464,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
                 }
             }
         }
-        push_mesh_dot(&mut land_mesh, to_screen(p), radius, fills[bucket], use_hex);
+        push_mesh_dot(&mut land_mesh, to_screen(p), draw_radius, fills[bucket], use_hex);
     }
     if !land_mesh.is_empty() {
         painter.add(Shape::mesh(land_mesh));
@@ -5488,10 +5819,11 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         memory.globe_vel_yaw = 0.0;
         memory.globe_vel_pitch = 0.0;
         memory.globe_zoom = 1.0;
-        memory.switch_cooldown_until = now_sec + 0.35;
-        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-            PrefField::HomeMapGlobe(true),
-        )));
+        memory.globe_target_zoom = 1.0;
+        memory.switch_cooldown_until = now_sec + 0.48;
+        memory.local_globe = Some(true);
+        memory.pending_persist = Some((true, now_sec + 0.36));
+        ui.ctx().request_repaint();
     }
 
     match paint_zoom_tools(
@@ -5519,10 +5851,11 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
                 memory.globe_vel_yaw = 0.0;
                 memory.globe_vel_pitch = 0.0;
                 memory.globe_zoom = 1.0;
-                memory.switch_cooldown_until = now_sec + 0.35;
-                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                    PrefField::HomeMapGlobe(true),
-                )));
+                memory.globe_target_zoom = 1.0;
+                memory.switch_cooldown_until = now_sec + 0.48;
+                memory.local_globe = Some(true);
+                memory.pending_persist = Some((true, now_sec + 0.36));
+                ui.ctx().request_repaint();
             } else {
                 next = Some(zoom_at(cur, 1.0 / 1.5, Vec2::new(fw / 2.0, fh / 2.0)));
             }
@@ -5531,6 +5864,12 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             next = None;
         }
         None => {}
+    }
+
+    // Smooth crossfade veil during 3D Globe → Map morph so the transition never pops harshly
+    let eased_out = smoothstep(memory.globe_morph);
+    if eased_out > 0.02 {
+        painter.rect_filled(frame, CornerRadius::ZERO, fade(palette.surface, eased_out * 0.42));
     }
     memory.manual = next;
     ui.data_mut(|data| data.insert_temp(memory_id, memory));

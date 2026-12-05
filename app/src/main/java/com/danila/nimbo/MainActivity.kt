@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
         }
+        enableHighRefreshRate()
 
         preferencesManager = PreferencesManager(this)
         ensureNimboDefaults()
@@ -405,5 +406,45 @@ class MainActivity : ComponentActivity() {
             ?: return null
 
         return if (decoded.startsWith("http://") || decoded.startsWith("https://")) decoded else null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableHighRefreshRate()
+    }
+
+    /**
+     * Requests the highest refresh-rate display mode matching the active physical resolution
+     * (e.g. 90 / 120 / 144 / 165 Hz) so animations, map/globe rendering, and widget stacks run
+     * at full native smoothness on high-refresh-rate panels (Xiaomi HyperOS, Samsung, Pixel, etc.).
+     */
+    private fun enableHighRefreshRate() {
+        runCatching {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: activeDisplay.supportedModes.maxByOrNull { it.refreshRate }
+                ?: return
+
+            val attrs = window.attributes
+            if (attrs.preferredDisplayModeId != bestMode.modeId ||
+                attrs.preferredRefreshRate != bestMode.refreshRate
+            ) {
+                attrs.preferredDisplayModeId = bestMode.modeId
+                attrs.preferredRefreshRate = bestMode.refreshRate
+                window.attributes = attrs
+            }
+        }
     }
 }
