@@ -52,6 +52,7 @@ import com.danila.nimbo.ui.theme.LocalNebulaColors
 import com.danila.nimbo.ui.theme.LocalBackgroundAnimationEnabled
 import com.danila.nimbo.ui.theme.LocalReducedTransparencyEnabled
 import com.danila.nimbo.shared.ui.NimboConnectionHalo
+import com.danila.nimbo.shared.ui.nimboBrushableSnowCap
 import com.danila.nimbo.shared.ui.rememberNimboConnectionMotion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -65,7 +66,7 @@ val LocalFloatingNavHeight = compositionLocalOf { 132.dp }
 @Composable
 fun NimboPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = LocalNebulaColors.current
-    Surface(modifier, shape = RoundedCornerShape(15.dp), color = colors.panelFill,
+    Surface(modifier.nimboBrushableSnowCap(15.dp), shape = RoundedCornerShape(15.dp), color = colors.panelFill,
         contentColor = colors.textPrimary, border = BorderStroke(1.dp, colors.panelBorder),
         tonalElevation = 0.dp, content = content)
 }
@@ -76,7 +77,7 @@ fun contrastingLabel(fill: Color): Color = if (fill.luminance() > 0.179f) Color.
 fun NimboAction(icon: ImageVector, label: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, busy: Boolean = false) {
     val colors = LocalNebulaColors.current
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled = !busy,
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).nimboBrushableSnowCap(9.dp), enabled = !busy,
         shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, colors.panelBorder),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary,
             containerColor = colors.controlFill)) {
@@ -141,7 +142,7 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
     }
     if (compact) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).then(controlSemantics)
+        OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).then(controlSemantics).nimboBrushableSnowCap(12.dp)
             .graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value },
             enabled = !disconnecting, shape = RoundedCornerShape(12.dp),
             interactionSource = interactionSource,

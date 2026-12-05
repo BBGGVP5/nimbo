@@ -1,4 +1,0 @@
-error: package ID specification `nimbo-service` did not match any packages
-
-help: a package with a similar name exists: `nimbo-device`
-EXIT 101

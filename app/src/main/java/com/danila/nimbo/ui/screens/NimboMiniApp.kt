@@ -1992,19 +1992,6 @@ private fun SubscriptionOverviewPanel(
             }.getOrDefault(0)
         }
     }
-    val context = LocalContext.current
-    val nativeChoice = if (native) profile.rawConfig?.takeIf(String::isNotBlank)
-        ?.let(com.danila.nimbo.mihomo.MihomoProtocol::sourceHash)
-        ?.let { com.danila.nimbo.mihomo.MihomoGroupChoices.last(context, it) } else null
-    val pingUrl by preferencesManager.pingUrlState
-    val nativePing = nativeChoice?.let { choice ->
-        choice.fingerprint?.let { fingerprint ->
-            com.danila.nimbo.network.MihomoPingCache.read(context, profile.url, pingUrl.trim(),
-                mapOf(choice.name to fingerprint))[choice.name]
-        }
-    }
-    val autoProgress by VpnManager.autoSelection
-    val autoProfileUrl by VpnManager.autoProfileUrl
     var expanded by rememberSaveable(profile.url) { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val colors = LocalNebulaColors.current

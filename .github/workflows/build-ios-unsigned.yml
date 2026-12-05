@@ -148,6 +148,12 @@ jobs:
       - name: Verify native first-frame and explicit lazy gate in simulator
         run: |
           python3 scripts/ios/test_native_launch_ui_contracts.py
+          # Pre-boot the target iPhone simulator so xcodebuild test doesn't spend its 600s budget cold-booting.
+          SIM_UDID="$(python3 -c "import json,subprocess; d=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','--json'],timeout=120))['devices']; c=[r for rt,rows in d.items() if 'iOS' in rt for r in rows if r.get('isAvailable') and r['name'].startswith('iPhone')]; c.sort(key=lambda r:(r.get('state')!='Booted',r['name'])); print(c[0]['udid'] if c else '')")"
+          if [ -n "$SIM_UDID" ]; then
+            xcrun simctl boot "$SIM_UDID" || true
+            xcrun simctl bootstatus "$SIM_UDID" -b || true
+          fi
           python3 scripts/ios/test_native_launch_ui.py
 
       - name: Keep native simulator smoke evidence (not full app acceptance)

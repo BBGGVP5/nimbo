@@ -611,7 +611,9 @@ fun NebulaGuardTheme(
         LocalGlobalCornerRadius provides
             1f,
         LocalLiquidRefractionEnabled provides refractionEffectsEnabled,
-        LocalLiquidGlassTilt provides liquidGlassTilt
+        LocalLiquidGlassTilt provides liquidGlassTilt,
+        com.danila.nimbo.shared.ui.LocalNimboSeasonalSnow provides (seasonalTheme == NimboSeasonalTheme.NEW_YEAR),
+        com.danila.nimbo.shared.ui.LocalNimboSeasonalDark provides darkTheme
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

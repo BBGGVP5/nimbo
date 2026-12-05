@@ -2335,68 +2335,6 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
     }
 }
 
-#[allow(dead_code)]
-fn subscriptions_only_block(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
-    let width = ui.available_width();
-    let subs = &ctx.app.subscriptions;
-    let heights: Vec<f32> = subs
-        .iter()
-        .map(|s| subscription_height_with_meta(s, ctx.app.extras.sub_meta.get(&s.url)))
-        .collect();
-    let subs_height = if subs.is_empty() {
-        EMPTY_HEIGHT
-    } else {
-        heights.iter().sum::<f32>() + 16.0 * (heights.len() as f32 - 1.0)
-    };
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADING + subs_height), Sense::hover());
-    let link = format!("{} ↗", ctx.tr("Профили", "Profiles"));
-    if section_heading(
-        ui,
-        ctx,
-        rect.left_top(),
-        width,
-        ctx.tr("Мои подписки", "My subscriptions"),
-        &link,
-        Some("home-profiles-only-link"),
-    ) {
-        actions.push(Action::Navigate(Screen::Profiles));
-    }
-    let mut y = rect.top() + HEADING;
-    if subs.is_empty() {
-        empty_subscriptions(
-            ui,
-            ctx,
-            actions,
-            Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(width, EMPTY_HEIGHT)),
-        );
-        return;
-    }
-    for (index, (row, height)) in subs.iter().zip(heights).enumerate() {
-        let card = Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(width, height));
-        subscription_card(ui, ctx, actions, card, row, index);
-        y += height + 16.0;
-    }
-}
-
-#[allow(dead_code)]
-fn timer_and_network_pair(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
-    let width = ui.available_width();
-    let two = ui.ctx().content_rect().width() >= 900.0;
-    if two {
-        let col = (width - 20.0) / 2.0;
-        let h = 138.0;
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, h), Sense::hover());
-        let left = Rect::from_min_size(rect.min, Vec2::new(col, h));
-        let right = Rect::from_min_size(Pos2::new(rect.left() + col + 20.0, rect.top()), Vec2::new(col, h));
-        timer_card(ui, ctx, Some(left));
-        network_card(ui, ctx, actions, Some(right));
-    } else {
-        timer_card(ui, ctx, None);
-        ui.add_space(14.0);
-        network_card(ui, ctx, actions, None);
-    }
-}
-
 fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
     let palette = &ctx.theme.palette;
     let rect = fixed_rect.unwrap_or_else(|| {
@@ -2618,161 +2556,6 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
             }
         }
         bx += bw + 6.0;
-    }
-}
-
-#[allow(dead_code)]
-fn mihomo_groups_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
-    let palette = &ctx.theme.palette;
-    let width = ui.available_width();
-    let groups = &ctx.app.mihomo.groups;
-
-    if groups.is_empty() {
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 96.0), Sense::hover());
-        surface(ui, ctx.theme, rect, 18);
-        let x = rect.left() + 18.0;
-        put(
-            ui,
-            layout(ui, ctx.tr("Группы Mihomo", "Mihomo groups"), display(15.0, 600), palette.text, -0.2, width - 180.0),
-            x,
-            rect.top() + 18.0,
-            22.0,
-        );
-        put(
-            ui,
-            layout(
-                ui,
-                ctx.tr("Импортируйте или выберите профиль Mihomo, чтобы переключать группы прямо с Главной.", "Import or pick a Mihomo profile to switch groups directly from Home."),
-                sans(12.0, 400),
-                palette.text_secondary,
-                0.0,
-                width - 190.0,
-            ),
-            x,
-            rect.top() + 46.0,
-            18.0,
-        );
-        let btn = Rect::from_min_size(Pos2::new(rect.right() - 148.0, rect.center().y - 18.0), Vec2::new(130.0, 36.0));
-        let resp = ui.interact(btn, ui.scope_id().with("home-mihomo-open"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        ui.painter().rect(btn, CornerRadius::same(10), palette.surface_strong, Stroke::new(1.0, palette.border), StrokeKind::Inside);
-        let t = layout(ui, ctx.tr("Открыть Mihomo →", "Open Mihomo →"), sans(11.5, 600), palette.text, 0.0, 120.0);
-        ui.painter().galley(btn.center() - t.size() * 0.5, t, palette.text);
-        if resp.clicked() {
-            actions.push(Action::Navigate(Screen::Mihomo));
-        }
-        return;
-    }
-
-    let idx = ctx.app.mihomo.active_group_index.min(groups.len() - 1);
-    let grp = &groups[idx];
-    let nodes_to_show = grp.choices.len().min(12);
-    let cols = if width >= 720.0 { 4 } else { 2 };
-    let rows = nodes_to_show.max(1).div_ceil(cols);
-    let height = 74.0 + rows as f32 * 40.0 + 18.0;
-
-    let (rect, drag_resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click_and_drag());
-    // Horizontal swipe switching between Mihomo groups!
-    let drag_acc_id = ui.scope_id().with("mihomo-swipe-dx");
-    let mut acc: f32 = ui.data(|d| d.get_temp(drag_acc_id).unwrap_or(0.0));
-    if drag_resp.dragged() {
-        acc += drag_resp.drag_delta().x;
-        ui.data_mut(|d| d.insert_temp(drag_acc_id, acc));
-    }
-    if drag_resp.drag_stopped() {
-        if acc <= -40.0 {
-            actions.push(Action::SwitchHomeMihomoGroup(1));
-        } else if acc >= 40.0 {
-            actions.push(Action::SwitchHomeMihomoGroup(-1));
-        }
-        ui.data_mut(|d| d.insert_temp(drag_acc_id, 0.0_f32));
-    }
-
-    surface(ui, ctx.theme, rect, 18);
-    let x = rect.left() + 18.0;
-    let right = rect.right() - 18.0;
-    let top = rect.top() + 16.0;
-
-    let title_str = format!("{} · {}/{}", grp.group, idx + 1, groups.len());
-    put(
-        ui,
-        layout(ui, &title_str, display(16.0, 600), palette.text, -0.3, right - x - 110.0),
-        x,
-        top,
-        22.0,
-    );
-    let sub_str = format!(
-        "{} · {}",
-        grp.kind,
-        grp.current.as_deref().unwrap_or("—")
-    );
-    put(
-        ui,
-        layout(ui, &sub_str, sans(11.5, 400), palette.text_secondary, 0.0, right - x - 110.0),
-        x,
-        top + 24.0,
-        16.0,
-    );
-
-    // Arrow controls for switching group
-    for (slot, (sym, delta)) in [("◀", -1_i32), ("▶", 1_i32)].into_iter().enumerate() {
-        let ar = Rect::from_min_size(
-            Pos2::new(right - 72.0 + slot as f32 * 38.0, top + 4.0),
-            Vec2::splat(32.0),
-        );
-        let hit = ui
-            .interact(ar, ui.scope_id().with(("home-mihomo-arrow", slot)), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        ui.painter().rect(
-            ar,
-            CornerRadius::same(10),
-            if hit.hovered() { palette.soft } else { palette.surface_strong },
-            Stroke::new(1.0, palette.border),
-            StrokeKind::Inside,
-        );
-        let t = layout(ui, sym, sans(11.0, 700), palette.text, 0.0, 30.0);
-        ui.painter().galley(ar.center() - t.size() * 0.5, t, palette.text);
-        if hit.clicked() {
-            actions.push(Action::SwitchHomeMihomoGroup(delta));
-        }
-    }
-
-    let grid_top = top + 52.0;
-    let cell_w = ((right - x) - 8.0 * (cols - 1) as f32) / cols as f32;
-    for (ni, node_name) in grp.choices.iter().take(nodes_to_show).enumerate() {
-        let c = ni % cols;
-        let r = ni / cols;
-        let nr = Rect::from_min_size(
-            Pos2::new(x + c as f32 * (cell_w + 8.0), grid_top + r as f32 * 40.0),
-            Vec2::new(cell_w, 32.0),
-        );
-        let selected = grp.current.as_deref() == Some(node_name.as_str());
-        let hit = ui
-            .interact(nr, ui.scope_id().with(("home-mihomo-node", idx, ni)), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let fill = if selected {
-            palette.accent
-        } else if hit.hovered() {
-            palette.soft
-        } else {
-            palette.surface_strong
-        };
-        let ink = if selected { palette.on_accent() } else { palette.text };
-        ui.painter().rect(
-            nr,
-            CornerRadius::same(10),
-            fill,
-            Stroke::new(1.0, if selected { palette.accent } else { palette.border }),
-            StrokeKind::Inside,
-        );
-        let g = layout(ui, node_name, sans(11.5, if selected { 700 } else { 500 }), ink, 0.0, cell_w - 16.0);
-        ui.painter().galley(Pos2::new(nr.left() + 8.0, nr.center().y - g.size().y * 0.5), g, ink);
-        if hit.clicked() {
-            actions.push(Action::SelectMihomoGroupNode {
-                profile_id: grp.profile_id.clone(),
-                group: grp.group.clone(),
-                name: node_name.clone(),
-            });
-        }
     }
 }
 
@@ -3142,136 +2925,7 @@ fn state_icon(ui: &Ui, ctx: &Ctx, rect: Rect, color: Color32) {
     }
 }
 
-// ── Grid: «Соединение» + «Мои подписки» ─────────────────────────────────────
-
-const CONNECTION_HEIGHT: f32 = 300.0;
-const HEADING: f32 = 44.0; // 32 px heading + 12 px margin
-
-#[allow(dead_code)]
-fn home_grid(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
-    let width = ui.available_width();
-    let two = ui.ctx().content_rect().width() >= 1000.0;
-    let column = if two { (width - 20.0) / 2.0 } else { width };
-    let subs = &ctx.app.subscriptions;
-    let heights: Vec<f32> = subs
-        .iter()
-        .map(|s| subscription_height_with_meta(s, ctx.app.extras.sub_meta.get(&s.url)))
-        .collect();
-    let mut subs_height = if subs.is_empty() {
-        EMPTY_HEIGHT
-    } else {
-        heights.iter().sum::<f32>() + 16.0 * (heights.len() as f32 - 1.0)
-    };
-    // One collapsed subscription: both cards stretch to the same bottom line.
-    let stretch = two && subs.len() == 1;
-    let mut connection_height = CONNECTION_HEIGHT;
-    if stretch {
-        let tallest = connection_height.max(subs_height);
-        connection_height = tallest;
-        subs_height = tallest;
-    }
-    let total = if two {
-        HEADING + connection_height.max(subs_height)
-    } else {
-        HEADING * 2.0 + connection_height + 20.0 + subs_height
-    };
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, total), Sense::hover());
-    let left = Rect::from_min_size(rect.min, Vec2::new(column, HEADING + connection_height));
-    let right_top = if two {
-        Pos2::new(rect.left() + column + 20.0, rect.top())
-    } else {
-        Pos2::new(rect.left(), left.bottom() + 20.0)
-    };
-
-    section_heading(
-        ui,
-        ctx,
-        left.left_top(),
-        column,
-        ctx.tr("Соединение", "Connection"),
-        &ctx.profile_title,
-        None,
-    );
-    connection_card(
-        ui,
-        ctx,
-        actions,
-        Rect::from_min_size(
-            left.left_top() + Vec2::new(0.0, HEADING),
-            Vec2::new(column, connection_height),
-        ),
-    );
-
-    let link = format!("{} ↗", ctx.tr("Профили", "Profiles"));
-    if section_heading(
-        ui,
-        ctx,
-        right_top,
-        column,
-        ctx.tr("Мои подписки", "My subscriptions"),
-        &link,
-        Some("home-profiles-link"),
-    ) {
-        actions.push(Action::Navigate(Screen::Profiles));
-    }
-    let mut y = right_top.y + HEADING;
-    if subs.is_empty() {
-        empty_subscriptions(
-            ui,
-            ctx,
-            actions,
-            Rect::from_min_size(Pos2::new(right_top.x, y), Vec2::new(column, EMPTY_HEIGHT)),
-        );
-        return;
-    }
-    for (index, (row, height)) in subs.iter().zip(heights).enumerate() {
-        let height = if stretch { subs_height } else { height };
-        let card = Rect::from_min_size(Pos2::new(right_top.x, y), Vec2::new(column, height));
-        subscription_card(ui, ctx, actions, card, row, index);
-        y += height + 16.0;
-    }
-}
-
-/// `.universal-section-heading`: Manrope 13/550 title, 11 px dim note on the right.
-/// Returns true when the right-hand note is a link and was clicked.
-fn section_heading(
-    ui: &Ui,
-    ctx: &Ctx,
-    at: Pos2,
-    width: f32,
-    title: &str,
-    note: &str,
-    link: Option<&str>,
-) -> bool {
-    let palette = &ctx.theme.palette;
-    let title = layout(
-        ui,
-        title,
-        display(13.0, 550),
-        palette.text,
-        -0.286,
-        f32::INFINITY,
-    );
-    let title_width = title.size().x;
-    put(ui, title, at.x, at.y + 6.5, 18.85);
-    let note = layout(
-        ui,
-        note,
-        sans(11.0, 400),
-        palette.text_secondary,
-        0.0,
-        (width - title_width - 12.0).max(0.0),
-    );
-    let x = at.x + width - note.size().x;
-    let rect = put(ui, note, x, at.y + 8.0, 15.95);
-    match link {
-        Some(id) => ui
-            .interact(rect.expand(2.0), ui.scope_id().with(id), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked(),
-        None => false,
-    }
-}
+// ── Connection & Subscription cards ─────────────────────────────────────────
 
 fn surface(ui: &Ui, theme: &Theme, rect: Rect, radius: u8) {
     let painter = ui.painter();
@@ -3281,6 +2935,13 @@ fn surface(ui: &Ui, theme: &Theme, rect: Rect, radius: u8) {
         CornerRadius::same(radius),
         Stroke::new(1.0, theme.palette.border),
         StrokeKind::Inside,
+    );
+    widgets::paint_brushable_snow_cap(
+        ui,
+        theme,
+        ui.scope_id().with(("surf-snow", rect.left().round() as i32, rect.top().round() as i32)),
+        rect,
+        f32::from(radius),
     );
 }
 
@@ -3646,25 +3307,12 @@ fn route_tiles(ctx: &Ctx) -> String {
 
 // ── Subscription cards (`SignalProfileCard`, collapsed) ──────────────────────
 
-const EMPTY_HEIGHT: f32 = 128.0;
-
 fn has_info(row: &SubscriptionRow) -> bool {
     row.used_bytes.is_some() || row.total_bytes.is_some() || row.expire.is_some()
 }
 
 fn has_quota(row: &SubscriptionRow) -> bool {
     row.total_bytes.is_some_and(|total| total > 0)
-}
-
-/// 1 + 16 + head 48 + 14 + summary 16 + (desc? 22) + (quota? 42 | 14) + footer 40 + 16 + 1.
-fn subscription_height_with_meta(
-    row: &SubscriptionRow,
-    meta: Option<&crate::model::SubMeta>,
-) -> f32 {
-    let has_desc = meta.is_some_and(|m| !m.description.trim().is_empty());
-    let desc_h = if has_desc { 22.0 } else { 0.0 };
-    let middle = if has_quota(row) { 42.0 } else { 14.0 };
-    1.0 + 16.0 + 48.0 + 14.0 + 16.0 + desc_h + middle + 40.0 + 16.0 + 1.0
 }
 
 fn subscription_card(
@@ -4266,130 +3914,6 @@ fn windows_zone_to_iana(name: &str) -> Option<&'static str> {
         "E. South America Standard Time" => "America/Sao_Paulo",
         _ => return None,
     })
-}
-
-// ── Speed card (connected only) ─────────────────────────────────────────────
-
-#[allow(dead_code)]
-fn speed_card(ui: &mut Ui, ctx: &Ctx) {
-    let palette = &ctx.theme.palette;
-    let stats = &ctx.app.stats;
-    let width = ui.available_width();
-    let two = ui.ctx().content_rect().width() >= 1000.0;
-    let column = if two { (width - 20.0) / 2.0 } else { width };
-    let telemetry = stats.connected;
-    let height = if telemetry {
-        20.0 + 18.85 + 20.0 + 16.0 + 4.0 + 34.0 + 4.0 + 16.0 + 20.0 + 2.0
-    } else {
-        20.0 + 18.85 + 8.0 + 18.85 + 20.0 + 2.0
-    };
-    let (row, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-    let rect = Rect::from_min_size(row.min, Vec2::new(column, height));
-    surface(ui, ctx.theme, rect, 18);
-    let x = rect.left() + 21.0;
-    let top = rect.top() + 21.0;
-    put(
-        ui,
-        layout(
-            ui,
-            ctx.tr("Скорость соединения", "Connection speed"),
-            sans(13.0, 600),
-            palette.text,
-            0.0,
-            f32::INFINITY,
-        ),
-        x,
-        top,
-        18.85,
-    );
-    if !telemetry {
-        put(
-            ui,
-            layout(
-                ui,
-                ctx.tr("Ожидаем данные от ядра", "Waiting for core measurements"),
-                sans(12.0, 400),
-                palette.text_secondary,
-                0.0,
-                column - 42.0,
-            ),
-            x,
-            top + 18.85 + 8.0,
-            18.85,
-        );
-        return;
-    }
-    let half = (column - 42.0 - 30.0) / 2.0;
-    let cells = [
-        (
-            format!("↓ {}", ctx.tr("Приём", "Download")),
-            stats.down_bps,
-            stats.session_down,
-        ),
-        (
-            format!("↑ {}", ctx.tr("Отдача", "Upload")),
-            stats.up_bps,
-            stats.session_up,
-        ),
-    ];
-    for (index, (label, rate, total)) in cells.into_iter().enumerate() {
-        let cx = x + index as f32 * (half + 30.0);
-        let mut y = top + 18.85 + 20.0;
-        put(
-            ui,
-            layout(
-                ui,
-                &label,
-                sans(11.0, 400),
-                palette.text_secondary,
-                0.0,
-                half,
-            ),
-            cx,
-            y,
-            16.0,
-        );
-        y += 20.0;
-        let text = format_bytes(rate.max(0.0));
-        let (value, unit) = text.split_once(' ').unwrap_or((text.as_str(), "B"));
-        let value = layout(ui, value, sans(28.0, 600), palette.text, -0.84, half);
-        let vw = value.size().x;
-        put(ui, value, cx, y, 34.0);
-        put(
-            ui,
-            layout(
-                ui,
-                &format!("{unit}/s"),
-                mono(12.0),
-                palette.text_secondary,
-                0.0,
-                half,
-            ),
-            cx + vw + 4.0,
-            y + 9.0,
-            18.0,
-        );
-        y += 38.0;
-        let session = if ctx.ru {
-            format!("за сессию {}", format_bytes(total as f64))
-        } else {
-            format!("{} this session", format_bytes(total as f64))
-        };
-        put(
-            ui,
-            layout(
-                ui,
-                &session,
-                sans(10.0, 400),
-                palette.text_secondary,
-                0.0,
-                half,
-            ),
-            cx,
-            y,
-            16.0,
-        );
-    }
 }
 
 // ── Map view (`HomeMap.tsx`) ────────────────────────────────────────────────
@@ -5566,12 +5090,10 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             memory.last_pref_globe = pref_globe;
         }
     }
-    if memory.local_globe.is_none() {
-        memory.local_globe = Some(pref_globe);
-        memory.last_pref_globe = pref_globe;
-    } else if memory.awaiting_pref.is_none()
-        && memory.pending_persist.is_none()
-        && pref_globe != memory.last_pref_globe
+    if memory.local_globe.is_none()
+        || (memory.awaiting_pref.is_none()
+            && memory.pending_persist.is_none()
+            && pref_globe != memory.last_pref_globe)
     {
         memory.local_globe = Some(pref_globe);
         memory.last_pref_globe = pref_globe;
@@ -6335,6 +5857,13 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         Stroke::new(1.0, palette.border),
         StrokeKind::Inside,
     );
+    widgets::paint_brushable_snow_cap(
+        ui,
+        theme,
+        ui.scope_id().with("home-map-card-snow"),
+        section,
+        22.0,
+    );
 
     map_dock(
         ui,
@@ -6418,6 +5947,13 @@ fn map_dock(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect, target_is
         fade(ink, alpha),
     );
     put(ui, text, start + 27.0, mid - 9.425, 18.85);
+    widgets::paint_brushable_snow_cap(
+        ui,
+        ctx.theme,
+        ui.scope_id().with("map-dock-connect-snow"),
+        button,
+        12.0,
+    );
     if hit.clicked() && enabled {
         ctx.toggle(actions);
     }

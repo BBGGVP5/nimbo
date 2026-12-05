@@ -2025,7 +2025,7 @@ fn footer_button_widths(avail_w: f32, narrow: bool, left_pref: f32, right_pref: 
 
 fn surface_card(ui: &mut Ui, p: &SetupPalette, margin: Margin, add: impl FnOnce(&mut Ui)) {
     let target_w = ui.available_width();
-    egui::Frame::new()
+    let resp = egui::Frame::new()
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(16))
@@ -2036,6 +2036,7 @@ fn surface_card(ui: &mut Ui, p: &SetupPalette, margin: Margin, add: impl FnOnce(
             ui.set_max_width(inner);
             add(ui);
         });
+    paint_installer_snow_cap(ui, p, resp.response.id, resp.response.rect, 16.0);
 }
 
 fn card_hairline(ui: &mut Ui, p: &SetupPalette) {
@@ -2488,6 +2489,7 @@ fn primary_button(
         .layout_no_wrap(text.to_owned(), sans(13.0, 700), fg);
     ui.painter()
         .galley(rect.center() - galley.size() * 0.5, galley, fg);
+    paint_installer_snow_cap(ui, p, resp.id, rect, 11.0);
     if enabled && resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -2527,6 +2529,7 @@ fn ghost_button(
         .layout_no_wrap(text.to_owned(), sans(13.0, 500), fg);
     ui.painter()
         .galley(rect.center() - galley.size() * 0.5, galley, fg);
+    paint_installer_snow_cap(ui, p, resp.id, rect, 11.0);
     if enabled && resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -2826,32 +2829,42 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
         painter.circle_filled(star, 1.8, p.garland_gold.gamma_multiply(0.85));
     }
 
-    let count = ((rect.width() * rect.height()) / 18_000.0)
+    let count = ((rect.width() * rect.height()) / 7_500.0)
         .round()
-        .clamp(18.0, 34.0) as usize;
+        .clamp(44.0, 84.0) as usize;
+    let pointer = ui.ctx().pointer_latest_pos();
     for index in 0..count {
         let base_x = seasonal_noise(index, 11);
         let base_y = seasonal_noise(index, 22);
         let depth = seasonal_noise(index, 77);
-        let speed = 0.020 + seasonal_noise(index, 33) * 0.032;
+        let speed = 0.048 + seasonal_noise(index, 33) * 0.068;
         let y_norm = (base_y + time * speed).rem_euclid(1.0);
-        let sway_speed = 0.42 + seasonal_noise(index, 44) * 0.45;
+        let sway_speed = 0.62 + seasonal_noise(index, 44) * 0.65;
         let sway_phase = seasonal_noise(index, 55) * std::f32::consts::TAU;
-        let sway_amp = 4.0 + seasonal_noise(index, 66) * 8.0;
-        let x = rect.left()
+        let sway_amp = 5.0 + seasonal_noise(index, 66) * 10.0;
+        let mut x = rect.left()
             + base_x * rect.width()
             + (time * sway_speed + sway_phase).sin() * sway_amp;
-        let y = rect.top() + y_norm * rect.height();
-        let radius = 0.8 + depth * 1.1;
+        let mut y = rect.top() + y_norm * rect.height();
+        if let Some(pt) = pointer {
+            let d = Vec2::new(x - pt.x, y - pt.y);
+            let dist = d.length();
+            if dist > 1.0 && dist < 68.0 {
+                let push = (1.0 - dist / 68.0).powi(2) * 16.0;
+                x += (d.x / dist) * push;
+                y += (d.y / dist) * push * 0.5;
+            }
+        }
+        let radius = 0.9 + depth * 1.25;
         let alpha = if p.dark {
-            0.18 + seasonal_noise(index, 88) * 0.28
+            0.22 + seasonal_noise(index, 88) * 0.34
         } else {
-            0.14 + seasonal_noise(index, 88) * 0.20
+            0.18 + seasonal_noise(index, 88) * 0.24
         };
-        if depth > 0.55 {
+        if depth > 0.52 {
             painter.circle_filled(
                 Pos2::new(x, y),
-                radius * 2.0,
+                radius * 2.1,
                 snow_color.gamma_multiply(alpha * 0.26),
             );
         }
@@ -2859,19 +2872,19 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
     }
 
     // Foreground 6-point crystal snowflakes.
-    for idx in 0..8usize {
+    for idx in 0..18usize {
         let base_x = seasonal_noise(idx + 100, 13);
-        let speed = 0.022 + seasonal_noise(idx + 100, 29) * 0.028;
+        let speed = 0.055 + seasonal_noise(idx + 100, 29) * 0.065;
         let y_norm = (seasonal_noise(idx + 100, 19) + time * speed).rem_euclid(1.0);
         let sway =
-            (time * 0.60 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 11.0;
+            (time * 0.85 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 13.0;
         let center = Pos2::new(
             rect.left() + base_x * rect.width() + sway,
             rect.top() + y_norm * rect.height(),
         );
-        let r = 3.4 + seasonal_noise(idx + 100, 53) * 2.6;
-        let spin = time * 0.32 + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
-        let c = snow_color.gamma_multiply(if p.dark { 0.28 } else { 0.20 });
+        let r = 3.6 + seasonal_noise(idx + 100, 53) * 2.8;
+        let spin = time * 0.48 + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
+        let c = snow_color.gamma_multiply(if p.dark { 0.34 } else { 0.24 });
         let st = Stroke::new(1.0, c);
         for arm in 0..6 {
             let a = spin + arm as f32 * (std::f32::consts::PI / 3.0);
@@ -2890,6 +2903,158 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
                     ],
                     st,
                 );
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct InstallerSnowCap {
+    amount: f32,
+    last_time: f64,
+    last_pointer: Option<Pos2>,
+    puff_origin: Option<Pos2>,
+    puff_start: f64,
+    puff_dir_x: f32,
+}
+
+impl Default for InstallerSnowCap {
+    fn default() -> Self {
+        Self {
+            amount: 1.0,
+            last_time: 0.0,
+            last_pointer: None,
+            puff_origin: None,
+            puff_start: -10.0,
+            puff_dir_x: 0.0,
+        }
+    }
+}
+
+fn paint_installer_snow_cap(
+    ui: &Ui,
+    p: &SetupPalette,
+    id: egui::Id,
+    rect: Rect,
+    corner_radius: f32,
+) {
+    if !p.seasonal || rect.width() < 56.0 || rect.height() < 24.0 {
+        return;
+    }
+    let state_id = id.with("installer-snow-cap");
+    let now = ui.input(|i| i.time);
+    let pointer = ui.ctx().pointer_latest_pos();
+    let clicked_here = pointer.is_some_and(|pt| rect.contains(pt))
+        && ui.input(|i| i.pointer.primary_pressed());
+
+    let mut st: InstallerSnowCap = ui.data(|d| d.get_temp(state_id)).unwrap_or_default();
+    let dt = if st.last_time > 0.0 {
+        (now - st.last_time).clamp(0.0, 0.1) as f32
+    } else {
+        0.0
+    };
+    st.last_time = now;
+
+    let brush_zone = Rect::from_min_max(
+        Pos2::new(rect.left() - 2.0, rect.top() - 8.0),
+        Pos2::new(rect.right() + 2.0, (rect.top() + 18.0).min(rect.bottom())),
+    );
+    let mut brushed = false;
+    if clicked_here && st.amount > 0.12 {
+        st.amount = 0.0;
+        st.puff_origin = pointer;
+        st.puff_start = now;
+        st.puff_dir_x = 0.0;
+        brushed = true;
+    } else if let Some(pt) = pointer {
+        if brush_zone.contains(pt) {
+            if let Some(prev) = st.last_pointer {
+                let delta = pt - prev;
+                let dist = delta.length();
+                if dist > 3.0 && st.amount > 0.05 {
+                    st.amount = (st.amount - (dist / 36.0).clamp(0.22, 0.75)).max(0.0);
+                    st.puff_origin = Some(pt);
+                    st.puff_start = now;
+                    st.puff_dir_x = delta.x.clamp(-24.0, 24.0);
+                    brushed = true;
+                }
+            }
+            st.last_pointer = Some(pt);
+        } else {
+            st.last_pointer = None;
+        }
+    } else {
+        st.last_pointer = None;
+    }
+
+    let puff_age = (now - st.puff_start) as f32;
+    if !brushed && puff_age > 1.8 && st.amount < 1.0 && dt > 0.0 {
+        st.amount = (st.amount + dt * 0.072).min(1.0);
+        ui.ctx().request_repaint();
+    }
+    if (0.0..0.72).contains(&puff_age) {
+        ui.ctx().request_repaint();
+    }
+    ui.data_mut(|d| d.insert_temp(state_id, st));
+
+    let painter = ui.painter();
+    let inset = (corner_radius * 0.55).clamp(5.0, 14.0);
+    let x0 = rect.left() + inset;
+    let x1 = rect.right() - inset;
+    if x1 <= x0 + 16.0 {
+        return;
+    }
+    let snow_fill = if p.dark {
+        Color32::from_rgba_unmultiplied(0xf7, 0xfa, 0xff, 224)
+    } else {
+        Color32::from_rgba_unmultiplied(0xdf, 0xec, 0xfc, 232)
+    };
+    let snow_edge = if p.dark {
+        Color32::from_rgba_unmultiplied(0xc9, 0xdf, 0xf8, 120)
+    } else {
+        Color32::from_rgba_unmultiplied(0x9b, 0xbd, 0xe4, 155)
+    };
+
+    if st.amount > 0.03 {
+        let span = x1 - x0;
+        let segs = 28usize;
+        let seed = (rect.left().round() as usize).wrapping_mul(31) ^ (rect.top().round() as usize);
+        let phase = seasonal_noise(seed, 5) * std::f32::consts::TAU;
+        let top_col = snow_fill.gamma_multiply(st.amount);
+        let bot_col = snow_edge.gamma_multiply(st.amount);
+        let mut mesh = egui::Mesh::default();
+        for i in 0..=segs {
+            let t = i as f32 / segs as f32;
+            let x = x0 + span * t;
+            let taper = (t * std::f32::consts::PI).sin().max(0.0).powf(0.42);
+            let mound = 0.56 + 0.44 * (t * std::f32::consts::PI * 3.0 + phase).sin().abs();
+            let drip = 0.42 + 0.58 * (t * std::f32::consts::PI * 5.0 + phase * 1.3).cos().abs();
+            let top_y = rect.top() + 0.5 - (5.4 * st.amount * taper * mound);
+            let bot_y = rect.top() + 0.8 + (2.4 * st.amount * taper * drip);
+            mesh.colored_vertex(Pos2::new(x, top_y), top_col);
+            mesh.colored_vertex(Pos2::new(x, bot_y), bot_col);
+        }
+        for i in 0..segs as u32 {
+            let v = i * 2;
+            mesh.add_triangle(v, v + 2, v + 1);
+            mesh.add_triangle(v + 1, v + 2, v + 3);
+        }
+        painter.add(Shape::mesh(mesh));
+    }
+
+    if let Some(origin) = st.puff_origin {
+        if (0.0..0.72).contains(&puff_age) {
+            let frac = puff_age / 0.72;
+            let fade_a = (1.0 - frac).powf(1.4);
+            for k in 0..12usize {
+                let ang = (seasonal_noise(k, 17) - 0.5) * 2.4 - std::f32::consts::FRAC_PI_2;
+                let spd = 22.0 + seasonal_noise(k, 23) * 44.0;
+                let vx = ang.cos() * spd + st.puff_dir_x * 2.6;
+                let vy = ang.sin() * spd * 0.55;
+                let px = origin.x + vx * puff_age;
+                let py = origin.y + vy * puff_age + 95.0 * puff_age * puff_age;
+                let pr = (1.4 + seasonal_noise(k, 31) * 1.8) * (1.0 - frac * 0.45);
+                painter.circle_filled(Pos2::new(px, py), pr, snow_fill.gamma_multiply(fade_a));
             }
         }
     }

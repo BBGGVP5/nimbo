@@ -1,7 +1,0 @@
-govulncheck: loading packages: 
-There are errors with the provided package patterns:
-
-C:\Users\Danila\AndroidStudioProjects\Nimbo\.build\release-1.3.0\tools\native\mihomo-core\desktop_runtime.go:118:4: o.NimboWindowsExclusive undefined (type "github.com/metacubex/mihomo/listener/config".Tun has no field or method NimboWindowsExclusive)
-
-For details on package patterns, see https://pkg.go.dev/cmd/go#hdr-Package_lists_and_patterns.
-

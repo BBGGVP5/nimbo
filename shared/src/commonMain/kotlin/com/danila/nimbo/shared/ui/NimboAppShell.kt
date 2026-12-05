@@ -353,6 +353,8 @@ fun NimboAppShell(
         LocalNimboElementStyle provides NimboElementStyle.NIMBO_GLASS,
         LocalNimboAppearance provides appearance,
         LocalNimboDark provides dark,
+        LocalNimboSeasonalSnow provides (appearance.seasonalTheme == NimboSeasonalTheme.NEW_YEAR),
+        LocalNimboSeasonalDark provides dark,
         LocalNimboColors provides nimboColors(appearance, systemDark),
         LocalDensity provides Density(density.density, density.fontScale * appearance.textScale)
     ) {

@@ -90,6 +90,7 @@ struct NimboMapHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("com.nimbo.appearance.accentHex") private var accentHex = "E8E8E8"
     @AppStorage("com.nimbo.appearance.homeMapGlobe") private var isGlobe = false
+    @AppStorage("com.nimbo.appearance.seasonalTheme") private var seasonalTheme = "default"
     @State private var snapshot = NimboHomeMapSnapshot.empty
 
     /// Страна выхода по cloudflare trace; nil — не знаем, используем страну сервера.
@@ -142,7 +143,16 @@ struct NimboMapHomeView: View {
         .frame(maxWidth: 680)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(NimboNative.ink)
-        .background(NimboNative.canvas.ignoresSafeArea())
+        .background {
+            ZStack {
+                NimboNative.canvas.ignoresSafeArea()
+                if seasonalTheme == "new_year" {
+                    NimboSwiftSnowOverlay(dark: colorScheme == .dark, reduceMotion: reduceMotion)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
+            }
+        }
         .onAppear {
             reload()
             lastPhase = routePhase
@@ -851,6 +861,11 @@ struct NimboMapHomeView: View {
                   systemImage: "power")
         }
         .buttonStyle(NimboActionStyle(prominent: !active))
+        .overlay(alignment: .top) {
+            if seasonalTheme == "new_year" {
+                NimboSwiftSnowCap(dark: colorScheme == .dark, cornerRadius: 14)
+            }
+        }
         .disabled(vpn.state == .disconnecting || (!active && snapshot.servers.isEmpty))
     }
 
@@ -1534,5 +1549,127 @@ private struct NimboGlobePainter {
     private func fillDot(at point: CGPoint, radius: CGFloat, color: Color, in context: inout GraphicsContext) {
         context.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)),
                      with: .color(color))
+    }
+}
+
+/// Brisk festive snowfall backdrop for the native SwiftUI Map/Globe Home screen.
+private struct NimboSwiftSnowOverlay: View {
+    let dark: Bool
+    let reduceMotion: Bool
+
+    private func noise(_ i: Int, _ salt: Int) -> Double {
+        let raw = sin(Double(i + 1) * 12.9898 + Double(salt) * 78.233) * 43758.5453
+        return raw - floor(raw)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { timeline in
+            let t = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                guard size.width > 0, size.height > 0 else { return }
+                let snowColor = dark ? Color(red: 0.97, green: 0.98, blue: 1.0) : Color(red: 0.35, green: 0.48, blue: 0.65)
+                for idx in 0..<72 {
+                    let depth = noise(idx, 39)
+                    let speed = 0.055 + depth * 0.095
+                    let yNorm = (noise(idx, 44) + t * speed).truncatingRemainder(dividingBy: 1.0)
+                    let sway = sin(t * (0.95 + depth * 0.55) + noise(idx, 43) * .pi * 2) * size.width * (0.014 + depth * 0.014)
+                    let x = noise(idx, 42) * size.width + sway
+                    let y = yNorm * size.height
+                    let r = 1.0 + depth * 2.1
+                    let alpha = (dark ? 0.24 : 0.16) + 0.36 * depth
+                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    context.fill(Path(ellipseIn: rect), with: .color(snowColor.opacity(alpha)))
+                }
+            }
+        }
+    }
+}
+
+/// Interactive brushable snow cap along the top rim of native SwiftUI controls (swipe or tap to brush off!).
+private struct NimboSwiftSnowCap: View {
+    let dark: Bool
+    let cornerRadius: CGFloat
+
+    @State private var amount: Double = 1.0
+    @State private var brushedAt: Date = .distantPast
+    @State private var puffOrigin: CGPoint?
+    @State private var puffDirX: Double = 0
+
+    private func noise(_ i: Int, _ salt: Int) -> Double {
+        let raw = sin(Double(i + 1) * 12.9898 + Double(salt) * 78.233) * 43758.5453
+        return raw - floor(raw)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: amount >= 1.0 && Date().timeIntervalSince(brushedAt) > 0.75)) { timeline in
+            let now = timeline.date
+            let age = now.timeIntervalSince(brushedAt)
+            let effectiveAmount: Double = {
+                if age < 2.0 { return amount }
+                return min(1.0, amount + (age - 2.0) * 0.078)
+            }()
+            Canvas { context, size in
+                guard size.width > 46 else { return }
+                let inset = min(max(cornerRadius * 0.55, 5), 14)
+                let x0 = inset
+                let x1 = size.width - inset
+                guard x1 > x0 + 16 else { return }
+                let fill = dark ? Color(red: 0.97, green: 0.98, blue: 1.0).opacity(0.88)
+                                : Color(red: 0.87, green: 0.93, blue: 0.99).opacity(0.90)
+                if effectiveAmount > 0.03 {
+                    let span = x1 - x0
+                    let segs = 28
+                    var path = Path()
+                    for i in 0...segs {
+                        let frac = Double(i) / Double(segs)
+                        let x = x0 + span * frac
+                        let taper = pow(max(0, sin(frac * .pi)), 0.42)
+                        let mound = 0.56 + 0.44 * abs(sin(frac * .pi * 3.0))
+                        let topY = 0.5 - (5.2 * effectiveAmount * taper * mound)
+                        if i == 0 { path.move(to: CGPoint(x: x, y: topY)) }
+                        else { path.addLine(to: CGPoint(x: x, y: topY)) }
+                    }
+                    for i in stride(from: segs, through: 0, by: -1) {
+                        let frac = Double(i) / Double(segs)
+                        let x = x0 + span * frac
+                        let taper = pow(max(0, sin(frac * .pi)), 0.42)
+                        let drip = 0.42 + 0.58 * abs(cos(frac * .pi * 5.0))
+                        let botY = 0.8 + (2.4 * effectiveAmount * taper * drip)
+                        path.addLine(to: CGPoint(x: x, y: botY))
+                    }
+                    path.closeSubpath()
+                    context.fill(path, with: .color(fill.opacity(effectiveAmount)))
+                }
+                if let origin = puffOrigin, age >= 0, age < 0.68 {
+                    let frac = age / 0.68
+                    let fade = pow(1.0 - frac, 1.4)
+                    for k in 0..<12 {
+                        let ang = (noise(k, 17) - 0.5) * 2.4 - .pi / 2
+                        let spd = 24.0 + noise(k, 23) * 44.0
+                        let vx = cos(ang) * spd + puffDirX * 2.6
+                        let vy = sin(ang) * spd * 0.55
+                        let px = origin.x + vx * age
+                        let py = origin.y + vy * age + 95.0 * age * age
+                        let pr = (1.5 + noise(k, 31) * 1.8) * (1.0 - frac * 0.45)
+                        let rect = CGRect(x: px - pr, y: py - pr, width: pr * 2, height: pr * 2)
+                        context.fill(Path(ellipseIn: rect), with: .color(fill.opacity(fade)))
+                    }
+                }
+            }
+            .frame(height: 18)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        let dist = hypot(value.translation.width, value.translation.height)
+                        if dist > 4 {
+                            amount = max(0, amount - min(max(dist / 42.0, 0.28), 0.85))
+                            puffOrigin = value.location
+                            puffDirX = min(max(value.translation.width, -26), 26)
+                            brushedAt = Date()
+                        }
+                    }
+            )
+        }
     }
 }

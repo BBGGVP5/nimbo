@@ -230,6 +230,7 @@ internal fun NimboSurface(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .nimboBrushableSnowCap(cornerRadius)
             // Тот же стеклянный материал, что и на Android, а не самодельная
             // карточка с градиентом: он лежит в общем модуле.
             .then(
