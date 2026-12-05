@@ -237,13 +237,20 @@ def main():
         subprocess.run(['xcodegen','generate','--spec',str(generated/'project.json'),'--project',str(generated)],check=True,timeout=60)
         command = ['xcodebuild','-project',str(generated/'NativeLaunchSmoke.xcodeproj'),
             '-scheme','NativeLaunchSmoke','-sdk','iphonesimulator','-destination','platform=iOS Simulator,id='+device['udid'],
-            '-destination-timeout','30','-parallel-testing-enabled','NO',
+            '-destination-timeout','120','-parallel-testing-enabled','NO',
             '-test-timeouts-enabled','YES','-default-test-execution-time-allowance','120',
             '-maximum-test-execution-time-allowance','180',
             '-derivedDataPath',str(generated/'DerivedData'),'-resultBundlePath',str(args.output/'NativeLaunchSmoke.xcresult'),
             'CODE_SIGNING_ALLOWED=NO','test']
-        with (args.output/'xcodebuild.log').open('w',encoding='utf-8') as log:
-            subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
+        log_path = args.output/'xcodebuild.log'
+        try:
+            with log_path.open('w',encoding='utf-8') as log:
+                subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if log_path.is_file():
+                tail = log_path.read_text(encoding='utf-8', errors='replace').splitlines()[-120:]
+                print('--- xcodebuild.log (tail) ---\n' + '\n'.join(tail), flush=True)
+            raise
     (args.output/'scope.json').write_text(json.dumps(dict(actualComponents=COMPONENTS,
         rootAndFontFactories='synthetic test doubles; coordinator handoff acknowledgements simulated',
         tabBarAndModelSources='actual; presentation-only color/brand/system-font doubles',

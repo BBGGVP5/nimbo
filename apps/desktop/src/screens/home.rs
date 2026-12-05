@@ -455,7 +455,8 @@ fn render_home_widgets(
 
     let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
     let gap = if compact_density { 8.0 } else { 12.0 };
-    let total_w = ui.available_width();
+    // Reserve a clean 10px gutter on the right so ScrollArea's scrollbar never clips edit handles or '×'
+    let total_w = (ui.available_width() - 10.0).max(200.0);
     let max_cols: u8 = if total_w < 540.0 { 2 } else { 4 };
     let cell_w = ((total_w - gap * (max_cols as f32 - 1.0)) / max_cols as f32).max(96.0);
     let row_unit = if compact_density { 124.0 } else { 140.0 };
@@ -1101,10 +1102,10 @@ fn render_home_widgets(
                 state.drag_origin = pointer_pos.unwrap_or(card_rect.center());
             }
 
-            // Outer top-right corner delete button (sits cleanly on corner, never covers title text)
+            // Top-right corner delete button inset cleanly inside card corner (never clipped by scrollbar)
             if total_widgets_count > 1 {
                 let del_r = Rect::from_center_size(
-                    Pos2::new(card_rect.right() - 6.0, card_rect.top() + 6.0),
+                    Pos2::new(card_rect.right() - 15.0, card_rect.top() + 15.0),
                     Vec2::splat(22.0),
                 );
                 let del_hit = ui
@@ -1688,7 +1689,7 @@ fn render_widget_in_rect(
         }
         "timer" => timer_card(ui, ctx, Some(rect)),
         "network" => network_card(ui, ctx, actions, Some(rect)),
-        "speed" => speed_card_in_rect(ui, ctx, rect, cols),
+        "speed" => speed_card_in_rect(ui, ctx, rect, cols, rows),
         "mihomo_groups" => mihomo_groups_in_rect(ui, ctx, actions, rect),
         _ => {}
     }
@@ -1731,15 +1732,20 @@ fn compact_connection_card(
         top,
         15.0,
     );
+    let name_sz = match cols {
+        0 | 1 => 14.0,
+        2 => 18.0,
+        _ => 24.0,
+    };
     let name_g = layout(
         ui,
         &ctx.server_name(),
-        display(if cols <= 1 { 14.0 } else { 17.0 }, 600),
+        display(name_sz, 600),
         palette.text,
         -0.3,
         (right - x).max(60.0),
     );
-    put(ui, name_g, x, top + 26.0, 22.0);
+    put(ui, name_g, x, top + 24.0, name_sz + 6.0);
     let proto = ctx
         .server
         .map(|s| s.protocol.as_str())
@@ -1751,10 +1757,10 @@ fn compact_connection_card(
     };
     put(
         ui,
-        layout(ui, &meta, sans(11.0, 400), palette.text_secondary, 0.0, (right - x).max(60.0)),
+        layout(ui, &meta, sans(if cols >= 3 { 12.5 } else { 11.0 }, 400), palette.text_secondary, 0.0, (right - x).max(60.0)),
         x,
-        top + 52.0,
-        16.0,
+        top + 26.0 + name_sz + 6.0,
+        18.0,
     );
     let btn_r = Rect::from_min_max(
         Pos2::new(x, rect.bottom() - 42.0),
@@ -1827,12 +1833,14 @@ fn compact_subscriptions_card(
         );
         return;
     };
+    let wide = rect.width() >= 440.0;
+    let name_sz = if wide { 22.0 } else if rect.width() < 210.0 { 14.0 } else { 17.0 };
     put(
         ui,
-        layout(ui, &row.name, display(16.0, 600), palette.text, -0.3, (right - x).max(50.0)),
+        layout(ui, &row.name, display(name_sz, 600), palette.text, -0.3, (right - x).max(50.0)),
         x,
         top + 22.0,
-        22.0,
+        name_sz + 6.0,
     );
     let sub_info = if let Some(total) = row.total_bytes.filter(|&t| t > 0) {
         let used = row.used_bytes.unwrap_or(0);
@@ -1842,10 +1850,10 @@ fn compact_subscriptions_card(
     };
     put(
         ui,
-        layout(ui, &sub_info, sans(11.5, 500), palette.text_secondary, 0.0, right - x),
+        layout(ui, &sub_info, sans(if wide { 13.0 } else { 11.5 }, 500), palette.text_secondary, 0.0, right - x),
         x,
-        top + 50.0,
-        16.0,
+        top + 26.0 + name_sz + 4.0,
+        18.0,
     );
     let bar = Rect::from_min_max(
         Pos2::new(x, rect.bottom() - 22.0),
@@ -1869,40 +1877,64 @@ fn compact_subscriptions_card(
     }
 }
 
-fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8) {
+fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
     let palette = &ctx.theme.palette;
     let stats = &ctx.app.stats;
     surface(ui, ctx.theme, rect, 18);
-    let x = rect.left() + 18.0;
-    let right = rect.right() - 18.0;
-    let top = rect.top() + 15.0;
+    let pad = if cols >= 3 || rows >= 2 { 20.0 } else { 16.0 };
+    let x = rect.left() + pad;
+    let right = rect.right() - pad;
+    let top = rect.top() + if rows >= 2 { 18.0 } else { 14.0 };
     let inner_w = (right - x).max(60.0);
 
+    let title_sz = if rows >= 2 && cols >= 3 {
+        12.0
+    } else if cols >= 3 || rows >= 2 {
+        11.0
+    } else {
+        10.0
+    };
     put(
         ui,
         layout(
             ui,
             ctx.tr("СКОРОСТЬ", "SPEED"),
-            sans(10.0, 700),
+            sans(title_sz, 700),
             palette.text_secondary,
-            0.8,
+            0.9,
             inner_w,
         ),
         x,
         top,
-        14.0,
+        title_sz + 4.0,
     );
     let dl = format_bytes(stats.down_bps.max(0.0));
     let ul = format_bytes(stats.up_bps.max(0.0));
     if cols <= 1 {
         let (dv, du) = dl.split_once(' ').unwrap_or((dl.as_str(), "B"));
-        put(ui, layout(ui, &format!("↓ {dv}"), display(20.0, 700), palette.text, -0.5, inner_w), x, top + 24.0, 26.0);
-        put(ui, layout(ui, &format!("{du}/s"), mono(11.0), palette.text_secondary, 0.0, inner_w), x, top + 52.0, 15.0);
-        put(ui, layout(ui, &format!("↑ {ul}/s"), mono(10.5), palette.text_secondary, 0.0, inner_w), x, rect.bottom() - 28.0, 15.0);
+        let val_sz = if rows >= 2 { 24.0 } else { 19.0 };
+        put(ui, layout(ui, &format!("↓ {dv}"), display(val_sz, 700), palette.text, -0.5, inner_w), x, top + 24.0, val_sz + 6.0);
+        put(ui, layout(ui, &format!("{du}/s"), mono(11.0), palette.text_secondary, 0.0, inner_w), x, top + 24.0 + val_sz + 4.0, 15.0);
+        put(ui, layout(ui, &format!("↑ {ul}/s"), mono(10.5), palette.text_secondary, 0.0, inner_w), x, rect.bottom() - 26.0, 15.0);
         return;
     }
 
-    let half = (inner_w - 16.0) * 0.5;
+    // Scale typography proportionally to widget cell span & height
+    let wide_1row = cols >= 3 && rows <= 1 && rect.width() >= 480.0;
+    let val_font: f32 = match (cols, rows) {
+        (4, 2) | (3, 2) => 36.0,
+        (4, _) | (3, _) => 30.0,
+        (_, 2) => 28.0,
+        _ => 23.0,
+    };
+    let unit_font = (val_font * 0.44).clamp(11.0, 15.5);
+    let lbl_font = if rows >= 2 || cols >= 3 { 12.5 } else { 11.0 };
+    let sess_font = if rows >= 2 || cols >= 3 { 11.5 } else { 10.5 };
+
+    let metrics_w = if wide_1row { inner_w * 0.56 } else { inner_w };
+    let half = ((metrics_w - 16.0) * 0.5).max(80.0);
+    let metric_top = top + title_sz + if rows >= 2 { 14.0 } else { 10.0 };
+
     for (idx, (lbl, rate, total)) in [
         (format!("↓ {}", ctx.tr("Приём", "Download")), stats.down_bps, stats.session_down),
         (format!("↑ {}", ctx.tr("Отдача", "Upload")), stats.up_bps, stats.session_up),
@@ -1911,39 +1943,115 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8) {
     .enumerate()
     {
         let cx = x + idx as f32 * (half + 16.0);
-        put(ui, layout(ui, &lbl, sans(11.0, 400), palette.text_secondary, 0.0, half), cx, top + 22.0, 15.0);
+        put(ui, layout(ui, &lbl, sans(lbl_font, 500), palette.text_secondary, 0.0, half), cx, metric_top, lbl_font + 4.0);
         let text = format_bytes(rate.max(0.0));
         let (val, unit) = text.split_once(' ').unwrap_or((text.as_str(), "B"));
-        let vg = layout(ui, val, sans(24.0, 600), palette.text, -0.6, half);
+        let vg = layout(ui, val, display(val_font, 700), palette.text, -0.7, half);
         let vw = vg.size().x;
-        put(ui, vg, cx, top + 40.0, 30.0);
-        if vw + 36.0 <= half {
-            put(ui, layout(ui, &format!("{unit}/s"), mono(11.0), palette.text_secondary, 0.0, half - vw), cx + vw + 4.0, top + 49.0, 16.0);
+        let vy = metric_top + lbl_font + 6.0;
+        put(ui, vg, cx, vy, val_font + 6.0);
+        if vw + 38.0 <= half {
+            put(
+                ui,
+                layout(ui, &format!("{unit}/s"), mono(unit_font), palette.text_secondary, 0.0, half - vw),
+                cx + vw + 5.0,
+                vy + (val_font - unit_font) * 0.72,
+                unit_font + 4.0,
+            );
         }
         let sess = format!("{} {}", ctx.tr("сессия", "session"), format_bytes(total as f64));
-        put(ui, layout(ui, &sess, sans(10.5, 400), palette.text_secondary, 0.0, half), cx, top + 74.0, 15.0);
+        put(
+            ui,
+            layout(ui, &sess, sans(sess_font, 400), palette.text_secondary, 0.0, half),
+            cx,
+            vy + val_font + 8.0,
+            sess_font + 4.0,
+        );
     }
 
-    // Subtle sparkline bar along the bottom when card has extra vertical room
-    if rect.height() >= 132.0 {
-        let chart = Rect::from_min_max(
-            Pos2::new(x, rect.bottom() - 34.0),
+    // Live chart area: on 4×1 sits cleanly on the right 40%; on 2-row cards fills the lower half!
+    let chart_rect = if wide_1row {
+        Some(Rect::from_min_max(
+            Pos2::new(x + metrics_w + 18.0, top + 6.0),
+            Pos2::new(right, rect.bottom() - 16.0),
+        ))
+    } else if rect.height() >= 190.0 {
+        let chart_top = (metric_top + lbl_font + val_font + sess_font + 30.0)
+            .min(rect.bottom() - 64.0);
+        Some(Rect::from_min_max(
+            Pos2::new(x, chart_top),
+            Pos2::new(right, rect.bottom() - 18.0),
+        ))
+    } else if rect.height() >= 132.0 {
+        Some(Rect::from_min_max(
+            Pos2::new(x, rect.bottom() - 32.0),
             Pos2::new(right, rect.bottom() - 12.0),
-        );
-        let samples = [0.18_f32, 0.30, 0.25, 0.48, 0.42, 0.65, 0.58, 0.80, 0.72, 0.88];
-        let scale = if stats.connected && stats.down_bps > 1024.0 { 1.0 } else { 0.22 };
-        let pts: Vec<Pos2> = samples
-            .iter()
-            .enumerate()
-            .map(|(i, &v)| {
-                let t = i as f32 / (samples.len() - 1) as f32;
-                Pos2::new(
-                    egui::lerp(chart.left()..=chart.right(), t),
-                    egui::lerp(chart.bottom()..=chart.top(), (v * scale).clamp(0.06, 0.96)),
-                )
-            })
-            .collect();
-        ui.painter().add(Shape::line(pts, Stroke::new(1.8, fade(palette.accent, if stats.connected { 0.85 } else { 0.32 }))));
+        ))
+    } else {
+        None
+    };
+
+    if let Some(chart) = chart_rect {
+        if chart.height() >= 18.0 && chart.width() >= 48.0 {
+            let p = ui.painter();
+            // Subtle horizontal grid lines for tall/wide charts
+            if chart.height() >= 44.0 {
+                for f in [0.0_f32, 0.5, 1.0] {
+                    let gy = egui::lerp(chart.top()..=chart.bottom(), f);
+                    p.line_segment(
+                        [Pos2::new(chart.left(), gy), Pos2::new(chart.right(), gy)],
+                        Stroke::new(1.0, fade(palette.border, 0.55)),
+                    );
+                }
+            }
+            let values: Vec<f32> = if stats.speed_history.len() >= 2 {
+                let peak = stats
+                    .speed_history
+                    .iter()
+                    .map(|s| s.download.max(s.upload))
+                    .fold(1024.0_f64, f64::max) as f32;
+                stats
+                    .speed_history
+                    .iter()
+                    .map(|s| ((s.download as f32) / peak).clamp(0.04, 0.96))
+                    .collect()
+            } else {
+                let base = if stats.connected && stats.down_bps > 1024.0 { 0.55 } else { 0.14 };
+                vec![base * 0.4, base * 0.65, base * 0.52, base * 0.85, base * 0.72, base]
+            };
+            let n = values.len().max(2);
+            let pts: Vec<Pos2> = values
+                .iter()
+                .enumerate()
+                .map(|(i, &v)| {
+                    let t = i as f32 / (n - 1) as f32;
+                    Pos2::new(
+                        egui::lerp(chart.left()..=chart.right(), t),
+                        egui::lerp(chart.bottom()..=chart.top(), v.clamp(0.04, 0.96)),
+                    )
+                })
+                .collect();
+            if chart.height() >= 36.0 && pts.len() >= 2 {
+                let mut fill_mesh = egui::Mesh::default();
+                let top_col = fade(palette.accent, if stats.connected { 0.22 } else { 0.08 });
+                let bot_col = Color32::TRANSPARENT;
+                for &pt in &pts {
+                    fill_mesh.colored_vertex(pt, top_col);
+                    fill_mesh.colored_vertex(Pos2::new(pt.x, chart.bottom()), bot_col);
+                }
+                for i in 0..(pts.len() - 1) {
+                    let k = (i * 2) as u32;
+                    fill_mesh.add_triangle(k, k + 1, k + 2);
+                    fill_mesh.add_triangle(k + 1, k + 3, k + 2);
+                }
+                p.add(Shape::mesh(fill_mesh));
+            }
+            let stroke_w = if chart.height() >= 44.0 { 2.2 } else { 1.8 };
+            p.add(Shape::line(
+                pts,
+                Stroke::new(stroke_w, fade(palette.accent, if stats.connected { 0.92 } else { 0.42 })),
+            ));
+        }
     }
 }
 
@@ -2118,23 +2226,28 @@ fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
         r
     });
     surface(ui, ctx.theme, rect, 18);
-    let x = rect.left() + 18.0;
-    let right = rect.right() - 18.0;
-    let top = rect.top() + 16.0;
+    let tall = rect.height() >= 200.0;
+    let wide = rect.width() >= 440.0;
+    let narrow = rect.width() < 210.0;
+    let pad = if wide || tall { 22.0 } else { 16.0 };
+    let x = rect.left() + pad;
+    let right = rect.right() - pad;
+    let top = rect.top() + if tall { 20.0 } else { 15.0 };
 
+    let label_sz = if tall && wide { 12.5 } else if wide || tall { 11.5 } else { 10.5 };
     put(
         ui,
         layout(
             ui,
             ctx.tr("ВРЕМЯ СЕССИИ", "SESSION TIME"),
-            sans(10.5, 600),
+            sans(label_sz, 600),
             palette.text_secondary,
             0.9,
-            right - x,
+            (right - x).max(60.0),
         ),
         x,
         top,
-        15.0,
+        label_sz + 4.0,
     );
     let secs = ctx.app.status.uptime_secs.unwrap_or(0);
     let formatted = if ctx.state == HomeState::Connected {
@@ -2142,38 +2255,53 @@ fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
     } else {
         "00:00:00".to_owned()
     };
+    let clock_sz = if tall && wide {
+        48.0
+    } else if tall || wide {
+        38.0
+    } else if narrow {
+        22.0
+    } else {
+        30.0
+    };
+    let clock_y = if tall {
+        rect.center().y - clock_sz * 0.56
+    } else {
+        top + label_sz + 12.0
+    };
     put(
         ui,
         layout(
             ui,
             &formatted,
-            display(30.0, 700),
+            display(clock_sz, 700),
             palette.text,
             -0.6,
-            right - x,
+            (right - x).max(60.0),
         ),
         x,
-        top + 24.0,
-        38.0,
+        clock_y,
+        clock_sz + 8.0,
     );
     let subline = if let Some(ping) = ctx.ping_label() {
         format!("{} · {ping}", ctx.server_name())
     } else {
         ctx.server_name()
     };
+    let sub_sz = if tall || wide { 13.0 } else { 11.5 };
     put(
         ui,
         layout(
             ui,
             &subline,
-            sans(11.5, 400),
+            sans(sub_sz, 400),
             palette.text_secondary,
             0.0,
-            right - x,
+            (right - x).max(60.0),
         ),
         x,
-        rect.bottom() - 32.0,
-        16.0,
+        rect.bottom() - if tall { 36.0 } else { 30.0 },
+        sub_sz + 4.0,
     );
 }
 
@@ -2184,16 +2312,21 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
         r
     });
     surface(ui, ctx.theme, rect, 18);
-    let x = rect.left() + 18.0;
-    let right = rect.right() - 18.0;
-    let top = rect.top() + 16.0;
+    let tall = rect.height() >= 200.0;
+    let wide = rect.width() >= 440.0;
+    let narrow = rect.width() < 210.0;
+    let pad = if wide || tall { 22.0 } else { 16.0 };
+    let x = rect.left() + pad;
+    let right = rect.right() - pad;
+    let top = rect.top() + if tall { 20.0 } else { 15.0 };
 
+    let lbl_sz = if tall || wide { 11.5 } else { 10.5 };
     put(
         ui,
-        layout(ui, ctx.tr("СЕТЬ", "NETWORK"), sans(10.5, 600), palette.text_secondary, 0.9, 120.0),
+        layout(ui, ctx.tr("СЕТЬ", "NETWORK"), sans(lbl_sz, 600), palette.text_secondary, 0.9, 120.0),
         x,
         top,
-        15.0,
+        lbl_sz + 4.0,
     );
     let status_text = if ctx.state == HomeState::Connected {
         ctx.tr("Защищено", "Protected")
@@ -2205,32 +2338,42 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     } else {
         palette.text_secondary
     };
-    let st_galley = layout(ui, status_text, sans(11.0, 600), status_color, 0.0, 120.0);
+    let st_galley = layout(ui, status_text, sans(lbl_sz + 0.5, 600), status_color, 0.0, 120.0);
     let st_w = st_galley.size().x;
-    put(ui, st_galley, right - st_w, top, 15.0);
+    put(ui, st_galley, right - st_w, top, lbl_sz + 4.0);
 
     let mode_title = match ctx.app.settings.connection_mode {
         nimbo_desktop_core::state::ConnectionMode::SystemProxy => ctx.tr("Системный прокси", "System proxy"),
         nimbo_desktop_core::state::ConnectionMode::Tun => ctx.tr("Системный TUN", "System TUN"),
         nimbo_desktop_core::state::ConnectionMode::Both => "TUN + Proxy",
     };
+    let mode_sz = if tall && wide {
+        28.0
+    } else if tall || wide {
+        23.0
+    } else if narrow {
+        15.0
+    } else {
+        18.0
+    };
     put(
         ui,
-        layout(ui, mode_title, display(18.0, 600), palette.text, -0.3, right - x),
+        layout(ui, mode_title, display(mode_sz, 600), palette.text, -0.3, (right - x).max(60.0)),
         x,
-        top + 22.0,
-        24.0,
+        top + lbl_sz + if tall { 16.0 } else { 10.0 },
+        mode_sz + 6.0,
     );
     let ports_text = format!(
         "HTTP {} · SOCKS {}",
         ctx.app.extras.proxy.http_port, ctx.app.extras.proxy.socks_port
     );
+    let ports_sz = if tall || wide { 12.5 } else { 11.0 };
     put(
         ui,
-        layout(ui, &ports_text, mono(11.0), palette.text_secondary, 0.0, right - x),
+        layout(ui, &ports_text, mono(ports_sz), palette.text_secondary, 0.0, (right - x).max(60.0)),
         x,
-        top + 52.0,
-        16.0,
+        top + lbl_sz + mode_sz + if tall { 28.0 } else { 18.0 },
+        ports_sz + 5.0,
     );
 
     // Quick status badges: DNS / Kill Switch / AdBlock
@@ -2252,20 +2395,23 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
             Some(Action::PatchPreferences(PrefsPatch::AdBlocking(!ctx.app.settings.ad_blocking))),
         ),
     ];
+    let badge_font = if tall || wide { 11.5 } else { 10.5 };
+    let badge_h = if tall || wide { 26.0 } else { 24.0 };
+    let badge_y = rect.bottom() - if tall { 40.0 } else { 36.0 };
     for (idx, (label, on, action)) in badges.into_iter().enumerate() {
         let g = layout(
             ui,
             label,
-            sans(10.5, 600),
+            sans(badge_font, 600),
             if on { palette.text } else { palette.text_secondary },
             0.0,
             f32::INFINITY,
         );
-        let bw = g.size().x + 16.0;
+        let bw = g.size().x + if tall || wide { 20.0 } else { 16.0 };
         if bx + bw > right {
             break;
         }
-        let br = Rect::from_min_size(Pos2::new(bx, rect.bottom() - 36.0), Vec2::new(bw, 24.0));
+        let br = Rect::from_min_size(Pos2::new(bx, badge_y), Vec2::new(bw, badge_h));
         let fill = if on {
             widgets::lerp_color(palette.surface_strong, palette.accent, 0.16)
         } else {
@@ -2273,12 +2419,18 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
         };
         ui.painter().rect(
             br,
-            CornerRadius::same(12),
+            CornerRadius::same((badge_h * 0.5) as u8),
             fill,
             Stroke::new(1.0, if on { palette.accent.gamma_multiply(0.55) } else { palette.border }),
             StrokeKind::Inside,
         );
-        put(ui, g, br.left() + 8.0, br.top() + 4.0, 16.0);
+        put(
+            ui,
+            g,
+            br.left() + if tall || wide { 10.0 } else { 8.0 },
+            br.center().y - (badge_font * 0.62),
+            badge_font + 4.0,
+        );
         if let Some(act) = action {
             let hit = ui
                 .interact(br, ui.scope_id().with(("net-badge", idx)), Sense::click())
@@ -4415,6 +4567,8 @@ struct MapMemory {
     local_globe: Option<bool>,
     last_pref_globe: bool,
     pending_persist: Option<(bool, f64)>,
+    /// While an async `PatchPreferences(HomeMapGlobe)` is in flight, ignore stale `pref_globe` snapshots.
+    awaiting_pref: Option<(bool, f64)>,
     globe_yaw: Option<f32>,
     globe_pitch: Option<f32>,
     globe_vel_yaw: f32,
@@ -4433,6 +4587,7 @@ impl Default for MapMemory {
             local_globe: None,
             last_pref_globe: false,
             pending_persist: None,
+            awaiting_pref: None,
             globe_yaw: None,
             globe_pitch: None,
             globe_vel_yaw: 0.0,
@@ -4776,25 +4931,42 @@ fn paint_globe_scene(
         ui.scope_id().with("home-globe-frame"),
         Sense::click_and_drag(),
     );
+    let time = now_sec as f32;
+    let connected = ctx.state == HomeState::Connected;
+    let connecting = ctx.state == HomeState::Connecting;
+    let idle_drift = if memory.globe_yaw.is_none() && (connected || connecting) {
+        ui.ctx().request_repaint();
+        (time * 0.35).sin() * 6.0
+    } else {
+        0.0
+    };
     if response.dragged() {
         let delta = response.drag_delta();
         let dyaw = -delta.x * 0.34;
         let dpitch = delta.y * 0.28;
-        let yaw = memory.globe_yaw.unwrap_or(auto_lon) + dyaw;
+        // Seed yaw from current visual angle (including idle_drift) so drag start never jumps
+        let yaw = memory.globe_yaw.unwrap_or(auto_lon + idle_drift) + dyaw;
         let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + dpitch).clamp(-75.0, 75.0);
         memory.globe_yaw = Some(yaw);
         memory.globe_pitch = Some(pitch);
-        if dt > 0.0005 {
-            memory.globe_vel_yaw = (dyaw / dt).clamp(-220.0, 220.0);
-            memory.globe_vel_pitch = (dpitch / dt).clamp(-160.0, 160.0);
+        if dt > 0.001 && delta.length_sq() > 0.04 {
+            let inst_yaw = (dyaw / dt).clamp(-180.0, 180.0);
+            let inst_pitch = (dpitch / dt).clamp(-130.0, 130.0);
+            // Smooth inertia velocity so 120–240Hz frame gaps never cause velocity spikes
+            memory.globe_vel_yaw = memory.globe_vel_yaw * 0.62 + inst_yaw * 0.38;
+            memory.globe_vel_pitch = memory.globe_vel_pitch * 0.62 + inst_pitch * 0.38;
+        } else {
+            memory.globe_vel_yaw *= 0.72;
+            memory.globe_vel_pitch *= 0.72;
         }
-    } else if memory.globe_vel_yaw.abs() > 0.5 || memory.globe_vel_pitch.abs() > 0.5 {
+        ui.ctx().request_repaint();
+    } else if memory.globe_vel_yaw.abs() > 0.4 || memory.globe_vel_pitch.abs() > 0.4 {
         let yaw = memory.globe_yaw.unwrap_or(auto_lon) + memory.globe_vel_yaw * dt;
         let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + memory.globe_vel_pitch * dt)
             .clamp(-75.0, 75.0);
         memory.globe_yaw = Some(yaw);
         memory.globe_pitch = Some(pitch);
-        let decay = (-dt * 5.8).exp();
+        let decay = (-dt * 6.2).exp();
         memory.globe_vel_yaw *= decay;
         memory.globe_vel_pitch *= decay;
         ui.ctx().request_repaint();
@@ -4808,10 +4980,11 @@ fn paint_globe_scene(
         memory.globe_vel_yaw = 0.0;
         memory.globe_vel_pitch = 0.0;
         memory.globe_zoom = 1.0;
+        memory.globe_target_zoom = 1.0;
     }
 
-    // Intercept wheel scroll anywhere inside `frame` (including over flags/controls)
-    // so the outer page ScrollArea never fights map zooming.
+    // Intercept wheel scroll anywhere inside `frame`
+    // so the outer page ScrollArea NEVER fights map/globe zooming.
     let mut zoom_delta = 0.0_f32;
     if ui.rect_contains_pointer(frame) {
         let scroll = ui.input(|input| input.smooth_scroll_delta.y);
@@ -4826,16 +4999,10 @@ fn paint_globe_scene(
         }
     }
 
-    let time = now_sec as f32;
-    let connected = ctx.state == HomeState::Connected;
-    let connecting = ctx.state == HomeState::Connecting;
-    let idle_drift = if memory.globe_yaw.is_none() && (connected || connecting) {
-        ui.ctx().request_repaint();
-        (time * 0.35).sin() * 6.0
-    } else {
-        0.0
+    let cam_lon = match memory.globe_yaw {
+        Some(yaw) => yaw,
+        None => auto_lon + idle_drift,
     };
-    let cam_lon = memory.globe_yaw.unwrap_or(auto_lon) + idle_drift;
     let cam_lat = memory.globe_pitch.unwrap_or(auto_lat);
 
     let center = frame.center();
@@ -5205,16 +5372,29 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let theme = ctx.theme;
     let palette = &theme.palette;
     let world = world();
-    let width = ui.available_width();
+    // Match widget grid's 10px right scrollbar gutter so map & widgets share the exact same right edge
+    let width = (ui.available_width() - 10.0).max(200.0);
     let pref_globe = ctx.app.settings.prefs.home_map_globe;
     let window_h = ui.ctx().content_rect().height();
     let memory_id = ui.scope_id().with("home-map-view");
     let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
     let now_sec = ui.input(|i| i.time);
 
-    // Sync local instant mode with persisted preference only when preference changed externally
-    // (e.g. from Settings/Widgets page), avoiding synchronous disk-write stutters mid-morph.
-    if memory.local_globe.is_none() || pref_globe != memory.last_pref_globe {
+    // Sync local instant mode with persisted preference ONLY when preference changed externally
+    // (e.g. from Settings → Widgets), NEVER snapping back while an async save is in flight!
+    if let Some((expected, expires_at)) = memory.awaiting_pref {
+        if pref_globe == expected || now_sec >= expires_at {
+            memory.awaiting_pref = None;
+            memory.last_pref_globe = pref_globe;
+        }
+    }
+    if memory.local_globe.is_none() {
+        memory.local_globe = Some(pref_globe);
+        memory.last_pref_globe = pref_globe;
+    } else if memory.awaiting_pref.is_none()
+        && memory.pending_persist.is_none()
+        && pref_globe != memory.last_pref_globe
+    {
         memory.local_globe = Some(pref_globe);
         memory.last_pref_globe = pref_globe;
     }
@@ -5222,10 +5402,12 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         if now_sec >= due_at {
             memory.pending_persist = None;
             if want_persist != pref_globe {
-                memory.last_pref_globe = want_persist;
+                memory.awaiting_pref = Some((want_persist, now_sec + 2.0));
                 actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                     PrefField::HomeMapGlobe(want_persist),
                 )));
+            } else {
+                memory.last_pref_globe = pref_globe;
             }
         } else {
             ui.ctx().request_repaint();
@@ -5420,7 +5602,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
                 memory.globe_vel_pitch = 0.0;
                 memory.globe_zoom = 1.0;
                 memory.globe_target_zoom = 1.0;
-                memory.switch_cooldown_until = now_sec + 0.48;
+                memory.switch_cooldown_until = now_sec + 0.55;
                 memory.local_globe = Some(true);
                 memory.pending_persist = Some((true, now_sec + 0.36));
                 ui.ctx().request_repaint();
@@ -5515,16 +5697,11 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             Pos2::new(max_x + 36.0, max_y + 36.0),
         )
     });
-    // Adaptive stride when zoomed far out slashes vertex count 4× and eliminates dot moiré.
-    let stride = if cell < 2.8 { 2 } else { 1 };
-    let draw_radius = if stride > 1 { (radius * 1.25).min(2.6) } else { radius };
+    // Batched into ONE mesh (no jarring stride threshold pops during zoom).
     let mut land_mesh = egui::Mesh::default();
-    land_mesh.vertices.reserve(4096);
-    land_mesh.indices.reserve(6144);
-    for (idx, &(lon, lat)) in world.land.iter().enumerate() {
-        if stride > 1 && ((idx & 1) != 0 || ((lat.round() as i32) & 1) != 0) {
-            continue;
-        }
+    land_mesh.vertices.reserve(world.land.len() * 2);
+    land_mesh.indices.reserve(world.land.len() * 3);
+    for &(lon, lat) in &world.land {
         let p = vp.project(lat, lon);
         if p.x < -6.0 || p.y < -6.0 || p.x > fw + 6.0 || p.y > fh + 6.0 {
             continue;
@@ -5540,7 +5717,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
                 }
             }
         }
-        push_mesh_dot(&mut land_mesh, to_screen(p), draw_radius, fills[bucket], use_hex);
+        push_mesh_dot(&mut land_mesh, to_screen(p), radius, fills[bucket], use_hex);
     }
     if !land_mesh.is_empty() {
         painter.add(Shape::mesh(land_mesh));

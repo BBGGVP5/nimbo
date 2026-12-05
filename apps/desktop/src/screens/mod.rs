@@ -142,6 +142,10 @@ pub fn scroll_page<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> 
     egui::ScrollArea::vertical()
         .id_salt(id)
         .auto_shrink([false, false])
+        .scroll_source(
+            egui::scroll_area::ScrollSource::SCROLL_BAR
+                | egui::scroll_area::ScrollSource::MOUSE_WHEEL,
+        )
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)

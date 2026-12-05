@@ -140,8 +140,9 @@ pub fn run(uninstall_mode: bool, _single_instance: crate::SingleInstanceGuard) -
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(title)
-            .with_inner_size([548.0, 496.0])
-            .with_min_inner_size([360.0, 460.0])
+            .with_inner_size([548.0, 456.0])
+            .with_min_inner_size([548.0, 456.0])
+            .with_max_inner_size([548.0, 456.0])
             .with_resizable(false)
             .with_maximize_button(false)
             .with_decorations(true)
@@ -638,6 +639,7 @@ pub(crate) struct SetupApp {
 
     pub test_repair_calls: usize,
     pub close_requested: bool,
+    enforced_window_size: bool,
 }
 
 impl SetupApp {
@@ -687,6 +689,7 @@ impl SetupApp {
             worker_rx,
             test_repair_calls: 0,
             close_requested: false,
+            enforced_window_size: false,
         }
     }
 
@@ -1011,6 +1014,14 @@ impl SetupApp {
         visuals.selection.stroke = Stroke::new(1.0, p.on_primary);
 
         let full = ui.max_rect();
+        if self.ctx.is_some()
+            && !self.enforced_window_size
+            && (full.width() > 580.0 || full.height() > 490.0)
+        {
+            self.enforced_window_size = true;
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(548.0, 456.0)));
+        }
         if p.seasonal {
             paint_seasonal_backdrop(ui, full, &p);
             if self.ctx.is_some() {
@@ -1021,16 +1032,39 @@ impl SetupApp {
         }
 
         let narrow = full.width() < 420.0;
-        let top_pad = if p.seasonal { 26.0 } else { 18.0 };
+        let top_pad = if p.seasonal { 24.0 } else { 16.0 };
         let bottom_pad = 16.0;
-        let side_pad = if narrow { 16.0 } else { 24.0 };
-        let stage_w = (full.width() - side_pad * 2.0).clamp(280.0, 548.0);
-        let stage_left = full.center().x - stage_w * 0.5;
+        let side_pad = if narrow { 16.0 } else { 22.0 };
+        let stage_w = (full.width() - side_pad * 2.0).clamp(280.0, 504.0);
+        let max_stage_h = 428.0;
+        let avail_h = (full.height() - top_pad - bottom_pad).max(260.0);
+        let stage_h = avail_h.min(max_stage_h);
+        let framed_dialog = full.width() > stage_w + 90.0 || full.height() > stage_h + 72.0;
 
-        let stage_rect = Rect::from_min_max(
-            Pos2::new(stage_left, full.top() + top_pad),
-            Pos2::new(stage_left + stage_w, full.bottom() - bottom_pad),
+        let stage_left = full.center().x - stage_w * 0.5;
+        let stage_top = if framed_dialog {
+            (full.top() + top_pad + (avail_h - stage_h) * 0.5).max(full.top() + top_pad)
+        } else {
+            full.top() + top_pad
+        };
+
+        let stage_rect = Rect::from_min_size(
+            Pos2::new(stage_left, stage_top),
+            Vec2::new(stage_w, stage_h),
         );
+
+        // If the OS opened an oversized window (e.g. high-DPI quirk), wrap the compact stage
+        // in a centered elevated modal frame so there is never an awkward black void.
+        if framed_dialog {
+            let shell = stage_rect.expand2(Vec2::new(22.0, 18.0));
+            ui.painter().rect(
+                shell,
+                CornerRadius::same(22),
+                with_alpha(p.bg, 238),
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+        }
 
         let mut stage_ui = ui.new_child(
             egui::UiBuilder::new()
@@ -2036,55 +2070,78 @@ fn paint_status_inline(ui: &mut Ui, p: &SetupPalette, text: &str, dot_color: Col
 
 fn install_path_row(ui: &mut Ui, p: &SetupPalette, install_dir: &mut String, enabled: bool) -> bool {
     let w = ui.available_width().max(180.0);
-    let h = 62.0;
+    let h = 70.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
 
-    // Left 28x28 folder tile aligned to the exact same vertical axis as option_switch_row icons.
-    let icon_rect = Rect::from_center_size(
-        Pos2::new(rect.left() + 30.0, rect.center().y),
-        Vec2::splat(28.0),
-    );
-    ui.painter()
-        .rect_filled(icon_rect, CornerRadius::same(8), p.surface_elev);
-    paint_folder_icon(ui.painter(), icon_rect.center(), p.primary);
-
-    // Right soft browse pill aligned cleanly with right edge of toggle switches (rect.right() - 16.0).
-    let btn_w = 76.0;
-    let btn_h = 30.0;
-    let btn_rect = Rect::from_min_size(
-        Pos2::new(rect.right() - 16.0 - btn_w, rect.center().y - btn_h * 0.5),
-        Vec2::new(btn_w, btn_h),
-    );
-    let browse_clicked = inline_action_button(ui, p, btn_rect, "Обзор…", enabled).clicked();
-
-    // Middle: Micro-label above a seamless borderless path input (subtle bottom underline on focus/hover).
-    let text_left = icon_rect.right() + 12.0;
-    let text_right = (btn_rect.left() - 12.0).max(text_left + 40.0);
+    // Top micro-label aligned with card content
+    let inner_left = rect.left() + 16.0;
+    let inner_right = rect.right() - 16.0;
     let label_galley = ui.painter().layout_no_wrap(
         "Папка установки".to_owned(),
-        sans(10.5, 500),
+        sans(11.0, 600),
         p.muted,
     );
-    let label_y = rect.top() + 11.0;
+    let label_y = rect.top() + 8.0;
     ui.painter()
-        .galley(Pos2::new(text_left, label_y), label_galley.clone(), p.muted);
+        .galley(Pos2::new(inner_left, label_y), label_galley.clone(), p.muted);
 
-    let edit_top = label_y + label_galley.size().y + 3.0;
-    let edit_h = 20.0;
-    let edit_rect = Rect::from_min_max(
-        Pos2::new(text_left, edit_top),
-        Pos2::new(text_right, edit_top + edit_h),
+    // Single clean unified pill input (folder icon + editable path + inline Browse button) — zero underline clutter!
+    let field_top = label_y + label_galley.size().y + 6.0;
+    let field_h = 34.0;
+    let field_rect = Rect::from_min_max(
+        Pos2::new(inner_left, field_top),
+        Pos2::new(inner_right, field_top + field_h),
     );
+
+    let btn_w = 78.0;
+    let btn_h = 26.0;
+    let btn_rect = Rect::from_min_size(
+        Pos2::new(field_rect.right() - 4.0 - btn_w, field_rect.center().y - btn_h * 0.5),
+        Vec2::new(btn_w, btn_h),
+    );
+    let edit_left = field_rect.left() + 34.0;
+    let edit_right = (btn_rect.left() - 8.0).max(edit_left + 40.0);
+    let edit_h = 18.0;
+    let edit_rect = Rect::from_min_max(
+        Pos2::new(edit_left, field_rect.center().y - edit_h * 0.5 + 1.0),
+        Pos2::new(edit_right, field_rect.center().y + edit_h * 0.5 + 1.0),
+    );
+
+    // Paint input container first; highlight border cleanly when focused
+    let field_hovered = ui.rect_contains_pointer(field_rect);
+    let edit_id = ui.make_persistent_id("nimbo_install_path_edit");
+    let focused = ui.memory(|m| m.has_focus(edit_id));
+    let field_stroke = if focused {
+        Stroke::new(1.5, p.primary)
+    } else if field_hovered {
+        Stroke::new(1.0, p.border_strong)
+    } else {
+        Stroke::new(1.0, p.border)
+    };
+    ui.painter().rect(
+        field_rect,
+        CornerRadius::same(10),
+        p.surface_elev,
+        field_stroke,
+        StrokeKind::Inside,
+    );
+    paint_folder_icon(
+        ui.painter(),
+        Pos2::new(field_rect.left() + 17.0, field_rect.center().y),
+        p.primary,
+    );
+
     let mut edit_ui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(edit_rect)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    let edit_resp = edit_ui
+    let _edit_resp = edit_ui
         .add_enabled_ui(enabled, |ui| {
             ui.add_sized(
                 edit_rect.size(),
                 egui::TextEdit::singleline(install_dir)
+                    .id(edit_id)
                     .frame(egui::Frame::NONE)
                     .margin(Margin::ZERO)
                     .font(sans(12.5, 500))
@@ -2093,24 +2150,7 @@ fn install_path_row(ui: &mut Ui, p: &SetupPalette, install_dir: &mut String, ena
         })
         .inner;
 
-    let underline_y = (edit_rect.bottom() + 2.0).min(rect.bottom() - 6.0);
-    let underline_color = if edit_resp.has_focus() {
-        p.primary
-    } else if edit_resp.hovered() {
-        p.border_strong
-    } else {
-        with_alpha(p.border, 120)
-    };
-    let underline_w = if edit_resp.has_focus() { 1.5 } else { 1.0 };
-    ui.painter().line_segment(
-        [
-            Pos2::new(text_left, underline_y),
-            Pos2::new(text_right, underline_y),
-        ],
-        Stroke::new(underline_w, underline_color),
-    );
-
-    browse_clicked
+    inline_action_button(ui, p, btn_rect, "Обзор…", enabled).clicked()
 }
 
 fn readonly_path_row(ui: &mut Ui, p: &SetupPalette, label: &str, path: &str, danger_tint: bool) {
