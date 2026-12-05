@@ -403,32 +403,81 @@ pub fn paint_snow(ui: &Ui, rect: Rect, color: Color32, time: f32) {
     }
 }
 
+const SNOW_CAP_SEGS: usize = 28;
+const SNOW_CAP_COLS: usize = SNOW_CAP_SEGS + 1;
+const SNOW_PUFF_SLOTS: usize = 20;
+
+#[derive(Clone, Copy, Default)]
+struct SnowPuffParticle {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    age: f32,
+    life: f32,
+    radius: f32,
+}
+
 #[derive(Clone, Copy)]
 struct SnowCapState {
-    amount: f32,
+    buckets: [f32; SNOW_CAP_COLS],
     last_time: f64,
+    last_brush_time: f64,
     last_pointer: Option<egui::Pos2>,
-    puff_origin: Option<egui::Pos2>,
-    puff_start: f64,
-    puff_dir_x: f32,
+    particles: [SnowPuffParticle; SNOW_PUFF_SLOTS],
+    next_particle: usize,
 }
 
 impl Default for SnowCapState {
     fn default() -> Self {
         Self {
-            amount: 1.0,
+            buckets: [1.0; SNOW_CAP_COLS],
             last_time: 0.0,
+            last_brush_time: -10.0,
             last_pointer: None,
-            puff_origin: None,
-            puff_start: -10.0,
-            puff_dir_x: 0.0,
+            particles: [SnowPuffParticle::default(); SNOW_PUFF_SLOTS],
+            next_particle: 0,
         }
     }
 }
 
+/// Locally wipes snow buckets swept by `[from_x, to_x]` within `radius_px`, returning
+/// the total amount of snow removed (so particles only spawn where snow actually existed).
+fn brush_snow_buckets(
+    buckets: &mut [f32; SNOW_CAP_COLS],
+    x0: f32,
+    x1: f32,
+    from_x: f32,
+    to_x: f32,
+    radius_px: f32,
+    strength: f32,
+) -> f32 {
+    let span = (x1 - x0).max(1.0);
+    let seg_min = from_x.min(to_x);
+    let seg_max = from_x.max(to_x);
+    let mut cleared_total = 0.0_f32;
+    for (i, slot) in buckets.iter_mut().enumerate() {
+        let vx = x0 + span * (i as f32 / SNOW_CAP_SEGS as f32);
+        let dist = if vx < seg_min {
+            seg_min - vx
+        } else if vx > seg_max {
+            vx - seg_max
+        } else {
+            0.0
+        };
+        if dist < radius_px && *slot > 0.001 {
+            let falloff = (1.0 - dist / radius_px).powf(1.45);
+            let drop = (*slot * falloff * strength).min(*slot);
+            *slot = (*slot - drop).max(0.0);
+            cleared_total += drop;
+        }
+    }
+    cleared_total
+}
+
 /// Interactive snow drift cap along the top rim of buttons & cards in New Year theme.
-/// Moving the cursor across the top rim or clicking brushes the snow off with a sparkling
-/// particle puff, and fresh snow gently re-accumulates over ~14 seconds.
+/// Moving the cursor across the top rim gradually brushes away only the snow along the
+/// cursor path with localized sparkling flakes, and cleared spots slowly refill over ~18s.
 pub fn paint_brushable_snow_cap(
     ui: &Ui,
     theme: &Theme,
@@ -439,7 +488,14 @@ pub fn paint_brushable_snow_cap(
     if !theme.seasonal || rect.width() < 46.0 || rect.height() < 22.0 {
         return;
     }
-    let state_id = id.with("nimbo-snow-cap");
+    let inset = (corner_radius * 0.55).clamp(5.0, 14.0);
+    let x0 = rect.left() + inset;
+    let x1 = rect.right() - inset;
+    if x1 <= x0 + 16.0 {
+        return;
+    }
+
+    let state_id = id.with("nimbo-snow-cap-v2");
     let now = ui.input(|i| i.time);
     let pointer = ui.ctx().pointer_latest_pos();
     let clicked_here = pointer.is_some_and(|p| rect.contains(p))
@@ -453,30 +509,85 @@ pub fn paint_brushable_snow_cap(
     };
     st.last_time = now;
 
-    // Top snow rim hit zone (does not intercept clicks — purely observes pointer motion/press)
+    // Advance active particles
+    let mut has_active_particles = false;
+    if dt > 0.0 {
+        for pt in &mut st.particles {
+            if pt.life > 0.0 {
+                pt.age += dt;
+                if pt.age >= pt.life {
+                    pt.life = 0.0;
+                } else {
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vy += 170.0 * dt;
+                    pt.vx *= (1.0 - 1.4 * dt).max(0.0);
+                    has_active_particles = true;
+                }
+            }
+        }
+    } else {
+        has_active_particles = st.particles.iter().any(|pt| pt.life > 0.0);
+    }
+
+    let spawn_flakes = |st: &mut SnowCapState, origin_x: f32, origin_y: f32, dir_x: f32, count: usize| {
+        for k in 0..count {
+            let slot = st.next_particle % SNOW_PUFF_SLOTS;
+            st.next_particle = st.next_particle.wrapping_add(1);
+            let n1 = seasonal_noise(slot + k * 7, 17);
+            let n2 = seasonal_noise(slot + k * 11, 23);
+            let n3 = seasonal_noise(slot + k * 13, 31);
+            let ang = (n1 - 0.5) * 2.2 - std::f32::consts::FRAC_PI_2;
+            let spd = 22.0 + n2 * 40.0;
+            st.particles[slot] = SnowPuffParticle {
+                x: origin_x + (n3 - 0.5) * 10.0,
+                y: origin_y,
+                vx: ang.cos() * spd + dir_x * 4.2,
+                vy: ang.sin() * spd * 0.65 - 10.0,
+                age: 0.0,
+                life: 0.45 + n2 * 0.30,
+                radius: 1.3 + n3 * 1.7,
+            };
+        }
+    };
+
+    // Top snow rim hit zone (purely passive — never intercepts clicks or drags)
     let brush_zone = Rect::from_min_max(
-        egui::pos2(rect.left() - 2.0, rect.top() - 8.0),
-        egui::pos2(rect.right() + 2.0, (rect.top() + 18.0).min(rect.bottom())),
+        egui::pos2(rect.left() - 4.0, rect.top() - 9.0),
+        egui::pos2(rect.right() + 4.0, (rect.top() + 20.0).min(rect.bottom())),
     );
     let mut brushed = false;
-    if clicked_here && st.amount > 0.12 {
-        st.amount = 0.0;
-        st.puff_origin = pointer;
-        st.puff_start = now;
-        st.puff_dir_x = 0.0;
-        brushed = true;
-    } else if let Some(p) = pointer {
+    if let Some(p) = pointer {
+        if clicked_here {
+            let cleared = brush_snow_buckets(&mut st.buckets, x0, x1, p.x, p.x, 22.0, 0.78);
+            if cleared > 0.06 {
+                spawn_flakes(&mut st, p.x.clamp(x0, x1), rect.top() + 1.0, 0.0, 5);
+                st.last_brush_time = now;
+                brushed = true;
+                has_active_particles = true;
+            }
+        }
         if brush_zone.contains(p) {
             if let Some(prev) = st.last_pointer {
                 let delta = p - prev;
                 let dist = delta.length();
-                if dist > 3.0 && st.amount > 0.05 {
-                    let drop = (dist / 36.0).clamp(0.22, 0.75);
-                    st.amount = (st.amount - drop).max(0.0);
-                    st.puff_origin = Some(p);
-                    st.puff_start = now;
-                    st.puff_dir_x = delta.x.clamp(-24.0, 24.0);
-                    brushed = true;
+                if dist > 1.5 {
+                    let strength = (dist / 14.0).clamp(0.30, 0.92);
+                    let cleared =
+                        brush_snow_buckets(&mut st.buckets, x0, x1, prev.x, p.x, 22.0, strength);
+                    if cleared > 0.04 {
+                        let count = (2 + (cleared * 2.5) as usize).min(5);
+                        spawn_flakes(
+                            &mut st,
+                            p.x.clamp(x0, x1),
+                            rect.top() + 1.0,
+                            delta.x.clamp(-24.0, 24.0),
+                            count,
+                        );
+                        st.last_brush_time = now;
+                        brushed = true;
+                        has_active_particles = true;
+                    }
                 }
             }
             st.last_pointer = Some(p);
@@ -487,25 +598,28 @@ pub fn paint_brushable_snow_cap(
         st.last_pointer = None;
     }
 
-    // Gently re-accumulate snow while untouched (stays clean for ~14s after brushing)
-    let puff_age = (now - st.puff_start) as f32;
-    if !brushed && puff_age > 1.8 && st.amount < 1.0 && dt > 0.0 {
-        st.amount = (st.amount + dt * 0.072).min(1.0);
-        ui.ctx().request_repaint();
+    // Gently re-accumulate only cleared buckets after a brief pause
+    let idle_age = (now - st.last_brush_time) as f32;
+    let mut any_depleted = false;
+    if !brushed && idle_age > 2.4 && dt > 0.0 {
+        for slot in &mut st.buckets {
+            if *slot < 1.0 {
+                *slot = (*slot + dt * 0.056).min(1.0);
+                if *slot < 1.0 {
+                    any_depleted = true;
+                }
+            }
+        }
+    } else {
+        any_depleted = st.buckets.iter().any(|&v| v < 0.999);
     }
-    if (0.0..0.72).contains(&puff_age) {
+
+    if brushed || any_depleted || has_active_particles {
         ui.ctx().request_repaint();
     }
     ui.data_mut(|d| d.insert_temp(state_id, st));
 
     let painter = ui.painter();
-    let inset = (corner_radius * 0.55).clamp(5.0, 14.0);
-    let x0 = rect.left() + inset;
-    let x1 = rect.right() - inset;
-    if x1 <= x0 + 16.0 {
-        return;
-    }
-
     let snow_fill = if theme.dark {
         Color32::from_rgba_unmultiplied(0xf7, 0xfa, 0xff, 224)
     } else {
@@ -517,26 +631,29 @@ pub fn paint_brushable_snow_cap(
         Color32::from_rgba_unmultiplied(0x9b, 0xbd, 0xe4, 155)
     };
 
-    if st.amount > 0.03 {
+    if st.buckets.iter().any(|&v| v > 0.02) {
         let span = x1 - x0;
-        let segs = 28usize;
         let seed = (rect.left().round() as usize).wrapping_mul(31) ^ (rect.top().round() as usize);
         let phase = seasonal_noise(seed, 5) * std::f32::consts::TAU;
-        let top_col = snow_fill.gamma_multiply(st.amount);
-        let bot_col = snow_edge.gamma_multiply(st.amount);
         let mut mesh = egui::Mesh::default();
-        for i in 0..=segs {
-            let t = i as f32 / segs as f32;
+        for i in 0..SNOW_CAP_COLS {
+            let t = i as f32 / SNOW_CAP_SEGS as f32;
             let x = x0 + span * t;
+            // Light 3-tap smoothing so wiped transitions stay soft and pillowy
+            let left = st.buckets[i.saturating_sub(1)];
+            let mid = st.buckets[i];
+            let right = st.buckets[(i + 1).min(SNOW_CAP_SEGS)];
+            let local_amt = (left * 0.2 + mid * 0.6 + right * 0.2).clamp(0.0, 1.0);
+            let alpha = local_amt.sqrt().clamp(0.0, 1.0);
             let taper = (t * std::f32::consts::PI).sin().max(0.0).powf(0.42);
             let mound = 0.56 + 0.44 * (t * std::f32::consts::PI * 3.0 + phase).sin().abs();
             let drip = 0.42 + 0.58 * (t * std::f32::consts::PI * 5.0 + phase * 1.3).cos().abs();
-            let top_y = rect.top() + 0.5 - (5.6 * st.amount * taper * mound);
-            let bot_y = rect.top() + 0.8 + (2.6 * st.amount * taper * drip);
-            mesh.colored_vertex(egui::pos2(x, top_y), top_col);
-            mesh.colored_vertex(egui::pos2(x, bot_y), bot_col);
+            let top_y = rect.top() + 0.5 - (5.6 * local_amt * taper * mound);
+            let bot_y = rect.top() + 0.8 + (2.6 * local_amt * taper * drip);
+            mesh.colored_vertex(egui::pos2(x, top_y), snow_fill.gamma_multiply(alpha));
+            mesh.colored_vertex(egui::pos2(x, bot_y), snow_edge.gamma_multiply(alpha));
         }
-        for i in 0..segs as u32 {
+        for i in 0..SNOW_CAP_SEGS as u32 {
             let v = i * 2;
             mesh.add_triangle(v, v + 2, v + 1);
             mesh.add_triangle(v + 1, v + 2, v + 3);
@@ -544,21 +661,13 @@ pub fn paint_brushable_snow_cap(
         painter.add(egui::Shape::mesh(mesh));
     }
 
-    // Sparkling scatter burst when brushed off!
-    if let Some(origin) = st.puff_origin {
-        if (0.0..0.72).contains(&puff_age) {
-            let p = puff_age / 0.72;
-            let fade_a = (1.0 - p).powf(1.4);
-            for k in 0..12usize {
-                let ang = (seasonal_noise(k, 17) - 0.5) * 2.4 - std::f32::consts::FRAC_PI_2;
-                let spd = 22.0 + seasonal_noise(k, 23) * 44.0;
-                let vx = ang.cos() * spd + st.puff_dir_x * 2.6;
-                let vy = ang.sin() * spd * 0.55;
-                let px = origin.x + vx * puff_age;
-                let py = origin.y + vy * puff_age + 95.0 * puff_age * puff_age;
-                let pr = (1.4 + seasonal_noise(k, 31) * 1.8) * (1.0 - p * 0.45);
-                painter.circle_filled(egui::pos2(px, py), pr, snow_fill.gamma_multiply(fade_a));
-            }
+    // Sparkling scatter particles flying off the brushed spots
+    for pt in &st.particles {
+        if pt.life > 0.0 {
+            let frac = (pt.age / pt.life).clamp(0.0, 1.0);
+            let fade = (1.0 - frac).powf(1.4);
+            let pr = pt.radius * (1.0 - frac * 0.45);
+            painter.circle_filled(egui::pos2(pt.x, pt.y), pr, snow_fill.gamma_multiply(fade));
         }
     }
 }
@@ -759,7 +868,7 @@ pub fn paint_garland(ui: &Ui, rect: Rect, gold: Color32, crimson: Color32, time:
 
 #[cfg(test)]
 mod tests {
-    use super::snow_y_norm;
+    use super::{brush_snow_buckets, snow_y_norm, SNOW_CAP_COLS};
 
     #[test]
     fn snow_drifts_slowly_without_frame_teleporting() {
@@ -773,5 +882,21 @@ mod tests {
                 "flake {index} jumped by {delta} screen heights in {dt}s"
             );
         }
+    }
+
+    #[test]
+    fn brushing_snow_cap_clears_only_local_path() {
+        let mut buckets = [1.0_f32; SNOW_CAP_COLS];
+        let cleared = brush_snow_buckets(&mut buckets, 0.0, 280.0, 20.0, 50.0, 22.0, 0.85);
+        assert!(cleared > 0.5, "expected snow cleared along swept segment");
+        assert!(buckets[3] < 0.25, "swept region should be cleared");
+        assert!(
+            (buckets[SNOW_CAP_COLS - 1] - 1.0).abs() < 1e-5,
+            "untouched right side must keep its full snowdrift"
+        );
+        assert!(
+            (buckets[SNOW_CAP_COLS / 2] - 1.0).abs() < 1e-5,
+            "untouched center must keep its full snowdrift"
+        );
     }
 }

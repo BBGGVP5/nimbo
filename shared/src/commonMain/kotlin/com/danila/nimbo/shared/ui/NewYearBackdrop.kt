@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -290,35 +291,104 @@ private fun newYearNoise(index: Int, salt: Int): Float {
     return x - floor(x)
 }
 
+private const val SNOW_CAP_SEGS = 28
+private const val SNOW_CAP_COLS = SNOW_CAP_SEGS + 1
+private const val SNOW_CAP_PARTICLES = 20
+
+private class SnowCapParticle(
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var vx: Float = 0f,
+    var vy: Float = 0f,
+    var age: Float = 0f,
+    var life: Float = 0f,
+    var radius: Float = 0f
+)
+
+private fun brushSnowBuckets(
+    buckets: FloatArray,
+    x0: Float,
+    x1: Float,
+    fromX: Float,
+    toX: Float,
+    radiusPx: Float,
+    strength: Float
+): Float {
+    val span = (x1 - x0).coerceAtLeast(1f)
+    val segMin = minOf(fromX, toX)
+    val segMax = maxOf(fromX, toX)
+    var cleared = 0f
+    for (i in 0 until SNOW_CAP_COLS) {
+        val vx = x0 + span * (i / SNOW_CAP_SEGS.toFloat())
+        val dist = when {
+            vx < segMin -> segMin - vx
+            vx > segMax -> vx - segMax
+            else -> 0f
+        }
+        val cur = buckets[i]
+        if (dist < radiusPx && cur > 0.001f) {
+            val falloff = (1f - dist / radiusPx).pow(1.45f)
+            val drop = (cur * falloff * strength).coerceAtMost(cur)
+            buckets[i] = (cur - drop).coerceAtLeast(0f)
+            cleared += drop
+        }
+    }
+    return cleared
+}
+
 /**
  * Interactive brushable snow drift resting on top of buttons and cards in New Year theme.
  * Observes pointer input passively on [PointerEventPass.Initial] so clicks, scrolls and drags
- * pass straight through untouched: swiping across the top rim or tapping brushes the snow off
- * with a burst of scattering flakes, and fresh snow gently re-accumulates over ~13 seconds.
+ * pass straight through untouched: dragging/sweeping across the top rim gradually brushes away
+ * only the snow under the finger/cursor with directional sparks, and cleared spots refill slowly.
  */
 fun Modifier.nimboBrushableSnowCap(cornerRadius: Dp = 15.dp): Modifier = composed {
     if (!LocalNimboSeasonalSnow.current) return@composed this
     val dark = LocalNimboSeasonalDark.current
-    var amount by remember { mutableFloatStateOf(1f) }
-    var puffOrigin by remember { mutableStateOf<Offset?>(null) }
-    var puffDirX by remember { mutableFloatStateOf(0f) }
-    var puffProgress by remember { mutableFloatStateOf(1f) }
+    val buckets = remember { FloatArray(SNOW_CAP_COLS) { 1f } }
+    val particles = remember { Array(SNOW_CAP_PARTICLES) { SnowCapParticle() } }
+    var nextParticle by remember { mutableIntStateOf(0) }
     var idleDelaySec by remember { mutableFloatStateOf(0f) }
+    var active by remember { mutableStateOf(false) }
+    var frameTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(amount < 1f || puffProgress < 1f) {
-        if (amount >= 1f && puffProgress >= 1f) return@LaunchedEffect
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
         var lastNs = 0L
-        while (amount < 1f || puffProgress < 1f) {
+        while (active) {
             withFrameNanos { ns ->
                 val dt = if (lastNs == 0L) 0.016f else ((ns - lastNs) / 1_000_000_000f).coerceIn(0f, 0.08f)
                 lastNs = ns
-                if (puffProgress < 1f) {
-                    puffProgress = (puffProgress + dt / 0.68f).coerceAtMost(1f)
+                var hasParticles = false
+                for (pt in particles) {
+                    if (pt.life > 0f) {
+                        pt.age += dt
+                        if (pt.age >= pt.life) {
+                            pt.life = 0f
+                        } else {
+                            pt.x += pt.vx * dt
+                            pt.y += pt.vy * dt
+                            pt.vy += 260f * dt
+                            pt.vx *= (1f - 1.4f * dt).coerceAtLeast(0f)
+                            hasParticles = true
+                        }
+                    }
                 }
+                var anyDepleted = false
                 if (idleDelaySec > 0f) {
                     idleDelaySec = (idleDelaySec - dt).coerceAtLeast(0f)
-                } else if (amount < 1f) {
-                    amount = (amount + dt * 0.078f).coerceAtMost(1f)
+                    anyDepleted = buckets.any { it < 0.999f }
+                } else {
+                    for (i in 0 until SNOW_CAP_COLS) {
+                        if (buckets[i] < 1f) {
+                            buckets[i] = (buckets[i] + dt * 0.056f).coerceAtMost(1f)
+                            if (buckets[i] < 0.999f) anyDepleted = true
+                        }
+                    }
+                }
+                frameTick++
+                if (!hasParticles && !anyDepleted) {
+                    active = false
                 }
             }
         }
@@ -328,36 +398,92 @@ fun Modifier.nimboBrushableSnowCap(cornerRadius: Dp = 15.dp): Modifier = compose
     val snowEdge = if (dark) Color(0xFFC9DFF8).copy(alpha = 0.45f) else Color(0xFF9BBDE4).copy(alpha = 0.58f)
 
     this
-        .pointerInput(Unit) {
+        .pointerInput(cornerRadius) {
             awaitPointerEventScope {
                 var prevPos: Offset? = null
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull()
-                    if (change == null || !change.pressed) {
+                    if (change == null) {
                         prevPos = null
                         continue
                     }
                     val pos = change.position
+                    val inset = (cornerRadius.toPx() * 0.55f).coerceIn(5.dp.toPx(), 14.dp.toPx())
+                    val x0 = inset
+                    val x1 = (size.width - inset).coerceAtLeast(x0 + 1f)
                     val inTopRim = pos.y in (-12f)..(26.dp.toPx().coerceAtMost(size.height.toFloat()))
+                    val brushRadius = 24.dp.toPx()
+
+                    fun spawnFlakes(originX: Float, dirX: Float, count: Int) {
+                        val dpScale = 1.dp.toPx()
+                        repeat(count) { k ->
+                            val slot = nextParticle % SNOW_CAP_PARTICLES
+                            nextParticle++
+                            val n1 = newYearNoise(slot + k * 7, 17)
+                            val n2 = newYearNoise(slot + k * 11, 23)
+                            val n3 = newYearNoise(slot + k * 13, 31)
+                            val ang = (n1 - 0.5f) * 2.2f - (PI / 2.0).toFloat()
+                            val spd = (24f + n2 * 40f) * dpScale
+                            val pt = particles[slot]
+                            pt.x = originX + (n3 - 0.5f) * 10f * dpScale
+                            pt.y = 2f * dpScale
+                            pt.vx = cos(ang) * spd + dirX * 4.2f
+                            pt.vy = sin(ang) * spd * 0.65f - 10f * dpScale
+                            pt.age = 0f
+                            pt.life = 0.45f + n2 * 0.30f
+                            pt.radius = (1.4f + n3 * 1.7f) * dpScale
+                        }
+                    }
+
+                    if (!change.pressed) {
+                        // Support mouse hover sweeping on tablets/WSA/Desktop Compose too
+                        if (inTopRim && pos.x in (-6f)..(size.width + 6f)) {
+                            val prev = prevPos
+                            if (prev != null) {
+                                val dx = pos.x - prev.x
+                                val dy = pos.y - prev.y
+                                val dist = hypot(dx, dy)
+                                if (dist > 2f) {
+                                    val strength = (dist / 16.dp.toPx()).coerceIn(0.30f, 0.92f)
+                                    val cleared = brushSnowBuckets(buckets, x0, x1, prev.x, pos.x, brushRadius, strength)
+                                    if (cleared > 0.04f) {
+                                        spawnFlakes(pos.x.coerceIn(x0, x1), dx.coerceIn(-26f, 26f), (2 + (cleared * 2.4f).toInt()).coerceAtMost(5))
+                                        idleDelaySec = 2.4f
+                                        active = true
+                                        frameTick++
+                                    }
+                                }
+                            }
+                            prevPos = pos
+                        } else {
+                            prevPos = null
+                        }
+                        continue
+                    }
+
                     if (prevPos == null) {
-                        if (amount > 0.14f) {
-                            amount = 0f
-                            puffOrigin = Offset(pos.x.coerceIn(12f, (size.width - 12f).coerceAtLeast(12f)), 4f)
-                            puffDirX = 0f
-                            puffProgress = 0f
-                            idleDelaySec = 2.0f
+                        // Localized tap brush right where finger touched
+                        val cleared = brushSnowBuckets(buckets, x0, x1, pos.x, pos.x, brushRadius * 0.92f, 0.74f)
+                        if (cleared > 0.05f) {
+                            spawnFlakes(pos.x.coerceIn(x0, x1), 0f, 5)
+                            idleDelaySec = 2.4f
+                            active = true
+                            frameTick++
                         }
                     } else if (inTopRim) {
                         val dx = pos.x - prevPos.x
                         val dy = pos.y - prevPos.y
                         val dist = hypot(dx, dy)
-                        if (dist > 4f && amount > 0.05f) {
-                            amount = (amount - (dist / 42f).coerceIn(0.24f, 0.78f)).coerceAtLeast(0f)
-                            puffOrigin = pos
-                            puffDirX = dx.coerceIn(-28f, 28f)
-                            puffProgress = 0f
-                            idleDelaySec = 2.0f
+                        if (dist > 2f) {
+                            val strength = (dist / 16.dp.toPx()).coerceIn(0.32f, 0.92f)
+                            val cleared = brushSnowBuckets(buckets, x0, x1, prevPos.x, pos.x, brushRadius, strength)
+                            if (cleared > 0.04f) {
+                                spawnFlakes(pos.x.coerceIn(x0, x1), dx.coerceIn(-26f, 26f), (2 + (cleared * 2.5f).toInt()).coerceAtMost(5))
+                                idleDelaySec = 2.4f
+                                active = true
+                                frameTick++
+                            }
                         }
                     }
                     prevPos = pos
@@ -365,62 +491,81 @@ fun Modifier.nimboBrushableSnowCap(cornerRadius: Dp = 15.dp): Modifier = compose
             }
         }
         .drawWithContent {
+            // Observe frameTick so draw invalidates smoothly while brushing/refilling
+            val ignoredTick = frameTick
             drawContent()
-            if (size.width < 46.dp.toPx() || size.height < 22.dp.toPx()) return@drawWithContent
+            if (ignoredTick < 0 || size.width < 46.dp.toPx() || size.height < 22.dp.toPx()) return@drawWithContent
             val inset = (cornerRadius.toPx() * 0.55f).coerceIn(5.dp.toPx(), 14.dp.toPx())
             val x0 = inset
             val x1 = size.width - inset
             if (x1 <= x0 + 16f) return@drawWithContent
 
-            if (amount > 0.03f) {
-                val span = x1 - x0
-                val segs = 28
-                val seed = (size.width.roundToInt() * 31) xor size.height.roundToInt()
-                val phase = newYearNoise(seed, 5) * (PI * 2.0).toFloat()
-                val path = Path()
-                for (i in 0..segs) {
-                    val t = i / segs.toFloat()
-                    val x = x0 + span * t
-                    val taper = sin(t * PI.toFloat()).coerceAtLeast(0f).pow(0.42f)
-                    val mound = 0.56f + 0.44f * kotlin.math.abs(sin(t * PI.toFloat() * 3f + phase))
-                    val topY = 0.5f - (5.2.dp.toPx() * amount * taper * mound)
-                    if (i == 0) path.moveTo(x, topY) else path.lineTo(x, topY)
-                }
-                for (i in segs downTo 0) {
-                    val t = i / segs.toFloat()
-                    val x = x0 + span * t
-                    val taper = sin(t * PI.toFloat()).coerceAtLeast(0f).pow(0.42f)
-                    val drip = 0.42f + 0.58f * kotlin.math.abs(cos(t * PI.toFloat() * 5f + phase * 1.3f))
-                    val botY = 0.8f + (2.5.dp.toPx() * amount * taper * drip)
-                    path.lineTo(x, botY)
-                }
-                path.close()
-                drawPath(
-                    path = path,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            snowFill.copy(alpha = snowFill.alpha * amount),
-                            snowEdge.copy(alpha = snowEdge.alpha * amount)
-                        ),
-                        startY = -6.dp.toPx(),
-                        endY = 4.dp.toPx()
-                    )
-                )
+            val span = x1 - x0
+            val seed = (size.width.roundToInt() * 31) xor size.height.roundToInt()
+            val phase = newYearNoise(seed, 5) * (PI * 2.0).toFloat()
+            val smooth = FloatArray(SNOW_CAP_COLS) { i ->
+                val l = buckets[(i - 1).coerceAtLeast(0)]
+                val m = buckets[i]
+                val r = buckets[(i + 1).coerceAtMost(SNOW_CAP_SEGS)]
+                (l * 0.2f + m * 0.6f + r * 0.2f).coerceIn(0f, 1f)
             }
 
-            val origin = puffOrigin
-            if (origin != null && puffProgress < 1f) {
-                val age = puffProgress * 0.68f
-                val fadeA = (1f - puffProgress).pow(1.4f)
-                for (k in 0 until 12) {
-                    val ang = (newYearNoise(k, 17) - 0.5f) * 2.4f - (PI / 2.0).toFloat()
-                    val spd = (24.dp.toPx() + newYearNoise(k, 23) * 44.dp.toPx())
-                    val vx = cos(ang) * spd + puffDirX * 2.8f
-                    val vy = sin(ang) * spd * 0.55f
-                    val px = origin.x + vx * age
-                    val py = origin.y + vy * age + 100.dp.toPx() * age * age
-                    val pr = (1.5.dp.toPx() + newYearNoise(k, 31) * 1.8.dp.toPx()) * (1f - puffProgress * 0.45f)
-                    drawCircle(snowFill.copy(alpha = snowFill.alpha * fadeA), pr, Offset(px, py))
+            // Render each contiguous remaining snowdrift island separately so wiped gaps are cleanly bare
+            var idx = 0
+            while (idx < SNOW_CAP_COLS) {
+                if (smooth[idx] <= 0.025f) {
+                    idx++
+                    continue
+                }
+                val runStart = (idx - 1).coerceAtLeast(0)
+                while (idx < SNOW_CAP_COLS && smooth[idx] > 0.025f) {
+                    idx++
+                }
+                val runEnd = idx.coerceAtMost(SNOW_CAP_SEGS)
+                if (runEnd > runStart) {
+                    var peakAmt = 0f
+                    val path = Path()
+                    for (i in runStart..runEnd) {
+                        val a = if ((i == runStart && smooth[i] <= 0.025f) || (i == runEnd && smooth[i] <= 0.025f)) 0f else smooth[i]
+                        if (a > peakAmt) peakAmt = a
+                        val t = i / SNOW_CAP_SEGS.toFloat()
+                        val x = x0 + span * t
+                        val taper = sin(t * PI.toFloat()).coerceAtLeast(0f).pow(0.42f)
+                        val mound = 0.56f + 0.44f * kotlin.math.abs(sin(t * PI.toFloat() * 3f + phase))
+                        val topY = 0.5f - (5.2.dp.toPx() * a * taper * mound)
+                        if (i == runStart) path.moveTo(x, topY) else path.lineTo(x, topY)
+                    }
+                    for (i in runEnd downTo runStart) {
+                        val a = if ((i == runStart && smooth[i] <= 0.025f) || (i == runEnd && smooth[i] <= 0.025f)) 0f else smooth[i]
+                        val t = i / SNOW_CAP_SEGS.toFloat()
+                        val x = x0 + span * t
+                        val taper = sin(t * PI.toFloat()).coerceAtLeast(0f).pow(0.42f)
+                        val drip = 0.42f + 0.58f * kotlin.math.abs(cos(t * PI.toFloat() * 5f + phase * 1.3f))
+                        val botY = 0.8f + (2.5.dp.toPx() * a * taper * drip)
+                        path.lineTo(x, botY)
+                    }
+                    path.close()
+                    val alphaScale = kotlin.math.sqrt(peakAmt).coerceIn(0f, 1f)
+                    drawPath(
+                        path = path,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                snowFill.copy(alpha = snowFill.alpha * alphaScale),
+                                snowEdge.copy(alpha = snowEdge.alpha * alphaScale)
+                            ),
+                            startY = -6.dp.toPx(),
+                            endY = 4.dp.toPx()
+                        )
+                    )
+                }
+            }
+
+            for (pt in particles) {
+                if (pt.life > 0f) {
+                    val frac = (pt.age / pt.life).coerceIn(0f, 1f)
+                    val fadeA = (1f - frac).pow(1.4f)
+                    val pr = pt.radius * (1f - frac * 0.45f)
+                    drawCircle(snowFill.copy(alpha = snowFill.alpha * fadeA), pr, Offset(pt.x, pt.y))
                 }
             }
         }

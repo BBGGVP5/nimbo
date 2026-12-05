@@ -1585,91 +1585,186 @@ private struct NimboSwiftSnowOverlay: View {
     }
 }
 
-/// Interactive brushable snow cap along the top rim of native SwiftUI controls (swipe or tap to brush off!).
+/// Interactive localized brushable snow cap along the top rim of native SwiftUI controls:
+/// sweeping across the rim gradually clears only the snow along the finger path with sparks.
 private struct NimboSwiftSnowCap: View {
+    private static let segs = 28
+    private static let cols = segs + 1
+
+    private struct FlakeParticle {
+        var x: Double
+        var y: Double
+        var vx: Double
+        var vy: Double
+        var born: TimeInterval
+        var life: Double
+        var radius: Double
+    }
+
     let dark: Bool
     let cornerRadius: CGFloat
 
-    @State private var amount: Double = 1.0
-    @State private var brushedAt: Date = .distantPast
-    @State private var puffOrigin: CGPoint?
-    @State private var puffDirX: Double = 0
+    @State private var buckets: [Double] = Array(repeating: 1.0, count: cols)
+    @State private var brushedAt: [TimeInterval] = Array(repeating: -100.0, count: cols)
+    @State private var particles: [FlakeParticle] = []
+    @State private var lastBrushX: CGFloat?
+    @State private var lastAnyBrush: TimeInterval = -100.0
+    @State private var particleSeed: Int = 0
 
     private func noise(_ i: Int, _ salt: Int) -> Double {
         let raw = sin(Double(i + 1) * 12.9898 + Double(salt) * 78.233) * 43758.5453
         return raw - floor(raw)
     }
 
+    private func effectiveBucket(_ index: Int, now: TimeInterval) -> Double {
+        let base = buckets[index]
+        if base >= 1.0 { return 1.0 }
+        let idle = now - brushedAt[index]
+        if idle <= 2.4 { return base }
+        return min(1.0, base + (idle - 2.4) * 0.056)
+    }
+
+    private func brush(from fromX: CGFloat, to toX: CGFloat, width: CGFloat, dirX: Double) {
+        guard width > 46 else { return }
+        let inset = min(max(cornerRadius * 0.55, 5), 14)
+        let x0 = inset
+        let x1 = width - inset
+        let span = max(x1 - x0, 1)
+        let segMin = Double(min(fromX, toX))
+        let segMax = Double(max(fromX, toX))
+        let radius = 24.0
+        let distMoved = abs(Double(toX - fromX))
+        let strength = distMoved < 1.0 ? 0.74 : min(max(distMoved / 16.0, 0.32), 0.92)
+        let now = Date().timeIntervalSinceReferenceDate
+        var cleared = 0.0
+        for i in 0..<Self.cols {
+            let vx = Double(x0) + Double(span) * (Double(i) / Double(Self.segs))
+            let dist = vx < segMin ? (segMin - vx) : (vx > segMax ? (vx - segMax) : 0.0)
+            let cur = effectiveBucket(i, now: now)
+            if dist < radius && cur > 0.001 {
+                let falloff = pow(1.0 - dist / radius, 1.45)
+                let drop = min(cur, cur * falloff * strength)
+                buckets[i] = max(0.0, cur - drop)
+                brushedAt[i] = now
+                cleared += drop
+            }
+        }
+        if cleared > 0.04 {
+            lastAnyBrush = now
+            let spawnCount = min(5, max(2, Int(2.0 + cleared * 2.5)))
+            let clampedX = Double(min(max(toX, x0), x1))
+            particles.removeAll { now - $0.born >= $0.life }
+            for k in 0..<spawnCount {
+                particleSeed &+= 1
+                let n1 = noise(particleSeed + k * 7, 17)
+                let n2 = noise(particleSeed + k * 11, 23)
+                let n3 = noise(particleSeed + k * 13, 31)
+                let ang = (n1 - 0.5) * 2.2 - .pi / 2
+                let spd = 24.0 + n2 * 40.0
+                particles.append(FlakeParticle(
+                    x: clampedX + (n3 - 0.5) * 10.0,
+                    y: 2.0,
+                    vx: cos(ang) * spd + dirX * 4.0,
+                    vy: sin(ang) * spd * 0.65 - 10.0,
+                    born: now,
+                    life: 0.45 + n2 * 0.30,
+                    radius: 1.4 + n3 * 1.7
+                ))
+            }
+            if particles.count > 24 {
+                particles.removeFirst(particles.count - 24)
+            }
+        }
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: amount >= 1.0 && Date().timeIntervalSince(brushedAt) > 0.75)) { timeline in
-            let now = timeline.date
-            let age = now.timeIntervalSince(brushedAt)
-            let effectiveAmount: Double = {
-                if age < 2.0 { return amount }
-                return min(1.0, amount + (age - 2.0) * 0.078)
-            }()
-            Canvas { context, size in
-                guard size.width > 46 else { return }
-                let inset = min(max(cornerRadius * 0.55, 5), 14)
-                let x0 = inset
-                let x1 = size.width - inset
-                guard x1 > x0 + 16 else { return }
-                let fill = dark ? Color(red: 0.97, green: 0.98, blue: 1.0).opacity(0.88)
-                                : Color(red: 0.87, green: 0.93, blue: 0.99).opacity(0.90)
-                if effectiveAmount > 0.03 {
+        GeometryReader { geo in
+            let nowRef = Date().timeIntervalSinceReferenceDate
+            let needsAnimation = (nowRef - lastAnyBrush) < 22.0
+            TimelineView(.animation(minimumInterval: nil, paused: !needsAnimation)) { timeline in
+                let now = timeline.date.timeIntervalSinceReferenceDate
+                Canvas { context, size in
+                    guard size.width > 46 else { return }
+                    let inset = min(max(cornerRadius * 0.55, 5), 14)
+                    let x0 = inset
+                    let x1 = size.width - inset
+                    guard x1 > x0 + 16 else { return }
+                    let fill = dark ? Color(red: 0.97, green: 0.98, blue: 1.0).opacity(0.88)
+                                    : Color(red: 0.87, green: 0.93, blue: 0.99).opacity(0.90)
+                    let eff = (0..<Self.cols).map { effectiveBucket($0, now: now) }
+                    let smooth = (0..<Self.cols).map { i -> Double in
+                        let l = eff[max(0, i - 1)]
+                        let m = eff[i]
+                        let r = eff[min(Self.segs, i + 1)]
+                        return min(max(l * 0.2 + m * 0.6 + r * 0.2, 0.0), 1.0)
+                    }
                     let span = x1 - x0
-                    let segs = 28
-                    var path = Path()
-                    for i in 0...segs {
-                        let frac = Double(i) / Double(segs)
-                        let x = x0 + span * frac
-                        let taper = pow(max(0, sin(frac * .pi)), 0.42)
-                        let mound = 0.56 + 0.44 * abs(sin(frac * .pi * 3.0))
-                        let topY = 0.5 - (5.2 * effectiveAmount * taper * mound)
-                        if i == 0 { path.move(to: CGPoint(x: x, y: topY)) }
-                        else { path.addLine(to: CGPoint(x: x, y: topY)) }
+                    var idx = 0
+                    while idx < Self.cols {
+                        if smooth[idx] <= 0.025 {
+                            idx += 1
+                            continue
+                        }
+                        let runStart = max(0, idx - 1)
+                        while idx < Self.cols && smooth[idx] > 0.025 {
+                            idx += 1
+                        }
+                        let runEnd = min(Self.segs, idx)
+                        if runEnd > runStart {
+                            var peak = 0.0
+                            var path = Path()
+                            for i in runStart...runEnd {
+                                let a = ((i == runStart || i == runEnd) && smooth[i] <= 0.025) ? 0.0 : smooth[i]
+                                if a > peak { peak = a }
+                                let frac = Double(i) / Double(Self.segs)
+                                let x = x0 + span * frac
+                                let taper = pow(max(0, sin(frac * .pi)), 0.42)
+                                let mound = 0.56 + 0.44 * abs(sin(frac * .pi * 3.0))
+                                let topY = 0.5 - (5.2 * a * taper * mound)
+                                if i == runStart { path.move(to: CGPoint(x: x, y: topY)) }
+                                else { path.addLine(to: CGPoint(x: x, y: topY)) }
+                            }
+                            for i in stride(from: runEnd, through: runStart, by: -1) {
+                                let a = ((i == runStart || i == runEnd) && smooth[i] <= 0.025) ? 0.0 : smooth[i]
+                                let frac = Double(i) / Double(Self.segs)
+                                let x = x0 + span * frac
+                                let taper = pow(max(0, sin(frac * .pi)), 0.42)
+                                let drip = 0.42 + 0.58 * abs(cos(frac * .pi * 5.0))
+                                let botY = 0.8 + (2.4 * a * taper * drip)
+                                path.addLine(to: CGPoint(x: x, y: botY))
+                            }
+                            path.closeSubpath()
+                            context.fill(path, with: .color(fill.opacity(sqrt(peak))))
+                        }
                     }
-                    for i in stride(from: segs, through: 0, by: -1) {
-                        let frac = Double(i) / Double(segs)
-                        let x = x0 + span * frac
-                        let taper = pow(max(0, sin(frac * .pi)), 0.42)
-                        let drip = 0.42 + 0.58 * abs(cos(frac * .pi * 5.0))
-                        let botY = 0.8 + (2.4 * effectiveAmount * taper * drip)
-                        path.addLine(to: CGPoint(x: x, y: botY))
-                    }
-                    path.closeSubpath()
-                    context.fill(path, with: .color(fill.opacity(effectiveAmount)))
-                }
-                if let origin = puffOrigin, age >= 0, age < 0.68 {
-                    let frac = age / 0.68
-                    let fade = pow(1.0 - frac, 1.4)
-                    for k in 0..<12 {
-                        let ang = (noise(k, 17) - 0.5) * 2.4 - .pi / 2
-                        let spd = 24.0 + noise(k, 23) * 44.0
-                        let vx = cos(ang) * spd + puffDirX * 2.6
-                        let vy = sin(ang) * spd * 0.55
-                        let px = origin.x + vx * age
-                        let py = origin.y + vy * age + 95.0 * age * age
-                        let pr = (1.5 + noise(k, 31) * 1.8) * (1.0 - frac * 0.45)
+
+                    for pt in particles {
+                        let age = now - pt.born
+                        guard age >= 0, age < pt.life else { continue }
+                        let frac = age / pt.life
+                        let fade = pow(1.0 - frac, 1.4)
+                        let px = pt.x + pt.vx * age
+                        let py = pt.y + pt.vy * age + 120.0 * age * age
+                        let pr = pt.radius * (1.0 - frac * 0.45)
                         let rect = CGRect(x: px - pr, y: py - pr, width: pr * 2, height: pr * 2)
                         context.fill(Path(ellipseIn: rect), with: .color(fill.opacity(fade)))
                     }
                 }
-            }
-            .frame(height: 18)
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { value in
-                        let dist = hypot(value.translation.width, value.translation.height)
-                        if dist > 4 {
-                            amount = max(0, amount - min(max(dist / 42.0, 0.28), 0.85))
-                            puffOrigin = value.location
-                            puffDirX = min(max(value.translation.width, -26), 26)
-                            brushedAt = Date()
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let prev = lastBrushX ?? value.location.x
+                            let dx = min(max(Double(value.location.x - prev), -24.0), 24.0)
+                            brush(from: prev, to: value.location.x, width: geo.size.width, dirX: dx)
+                            lastBrushX = value.location.x
                         }
-                    }
-            )
+                        .onEnded { _ in
+                            lastBrushX = nil
+                        }
+                )
+            }
         }
+        .frame(height: 18)
     }
 }

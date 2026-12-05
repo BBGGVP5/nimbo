@@ -2908,27 +2908,74 @@ fn paint_seasonal_backdrop(ui: &Ui, rect: Rect, p: &SetupPalette) {
     }
 }
 
+const INSTALLER_SNOW_SEGS: usize = 28;
+const INSTALLER_SNOW_COLS: usize = INSTALLER_SNOW_SEGS + 1;
+const INSTALLER_SNOW_PUFFS: usize = 20;
+
+#[derive(Clone, Copy, Default)]
+struct InstallerSnowParticle {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    age: f32,
+    life: f32,
+    radius: f32,
+}
+
 #[derive(Clone, Copy)]
 struct InstallerSnowCap {
-    amount: f32,
+    buckets: [f32; INSTALLER_SNOW_COLS],
     last_time: f64,
+    last_brush_time: f64,
     last_pointer: Option<Pos2>,
-    puff_origin: Option<Pos2>,
-    puff_start: f64,
-    puff_dir_x: f32,
+    particles: [InstallerSnowParticle; INSTALLER_SNOW_PUFFS],
+    next_particle: usize,
 }
 
 impl Default for InstallerSnowCap {
     fn default() -> Self {
         Self {
-            amount: 1.0,
+            buckets: [1.0; INSTALLER_SNOW_COLS],
             last_time: 0.0,
+            last_brush_time: -10.0,
             last_pointer: None,
-            puff_origin: None,
-            puff_start: -10.0,
-            puff_dir_x: 0.0,
+            particles: [InstallerSnowParticle::default(); INSTALLER_SNOW_PUFFS],
+            next_particle: 0,
         }
     }
+}
+
+fn brush_installer_snow_buckets(
+    buckets: &mut [f32; INSTALLER_SNOW_COLS],
+    x0: f32,
+    x1: f32,
+    from_x: f32,
+    to_x: f32,
+    radius_px: f32,
+    strength: f32,
+) -> f32 {
+    let span = (x1 - x0).max(1.0);
+    let seg_min = from_x.min(to_x);
+    let seg_max = from_x.max(to_x);
+    let mut cleared = 0.0_f32;
+    for (i, slot) in buckets.iter_mut().enumerate() {
+        let vx = x0 + span * (i as f32 / INSTALLER_SNOW_SEGS as f32);
+        let dist = if vx < seg_min {
+            seg_min - vx
+        } else if vx > seg_max {
+            vx - seg_max
+        } else {
+            0.0
+        };
+        if dist < radius_px && *slot > 0.001 {
+            let falloff = (1.0 - dist / radius_px).powf(1.45);
+            let drop = (*slot * falloff * strength).min(*slot);
+            *slot = (*slot - drop).max(0.0);
+            cleared += drop;
+        }
+    }
+    cleared
 }
 
 fn paint_installer_snow_cap(
@@ -2941,7 +2988,14 @@ fn paint_installer_snow_cap(
     if !p.seasonal || rect.width() < 56.0 || rect.height() < 24.0 {
         return;
     }
-    let state_id = id.with("installer-snow-cap");
+    let inset = (corner_radius * 0.55).clamp(5.0, 14.0);
+    let x0 = rect.left() + inset;
+    let x1 = rect.right() - inset;
+    if x1 <= x0 + 16.0 {
+        return;
+    }
+
+    let state_id = id.with("installer-snow-cap-v2");
     let now = ui.input(|i| i.time);
     let pointer = ui.ctx().pointer_latest_pos();
     let clicked_here = pointer.is_some_and(|pt| rect.contains(pt))
@@ -2955,28 +3009,92 @@ fn paint_installer_snow_cap(
     };
     st.last_time = now;
 
+    let mut has_active_particles = false;
+    if dt > 0.0 {
+        for pt in &mut st.particles {
+            if pt.life > 0.0 {
+                pt.age += dt;
+                if pt.age >= pt.life {
+                    pt.life = 0.0;
+                } else {
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vy += 170.0 * dt;
+                    pt.vx *= (1.0 - 1.4 * dt).max(0.0);
+                    has_active_particles = true;
+                }
+            }
+        }
+    } else {
+        has_active_particles = st.particles.iter().any(|pt| pt.life > 0.0);
+    }
+
+    let spawn_flakes =
+        |st: &mut InstallerSnowCap, origin_x: f32, origin_y: f32, dir_x: f32, count: usize| {
+            for k in 0..count {
+                let slot = st.next_particle % INSTALLER_SNOW_PUFFS;
+                st.next_particle = st.next_particle.wrapping_add(1);
+                let n1 = seasonal_noise(slot + k * 7, 17);
+                let n2 = seasonal_noise(slot + k * 11, 23);
+                let n3 = seasonal_noise(slot + k * 13, 31);
+                let ang = (n1 - 0.5) * 2.2 - std::f32::consts::FRAC_PI_2;
+                let spd = 22.0 + n2 * 40.0;
+                st.particles[slot] = InstallerSnowParticle {
+                    x: origin_x + (n3 - 0.5) * 10.0,
+                    y: origin_y,
+                    vx: ang.cos() * spd + dir_x * 4.2,
+                    vy: ang.sin() * spd * 0.65 - 10.0,
+                    age: 0.0,
+                    life: 0.45 + n2 * 0.30,
+                    radius: 1.3 + n3 * 1.7,
+                };
+            }
+        };
+
     let brush_zone = Rect::from_min_max(
-        Pos2::new(rect.left() - 2.0, rect.top() - 8.0),
-        Pos2::new(rect.right() + 2.0, (rect.top() + 18.0).min(rect.bottom())),
+        Pos2::new(rect.left() - 4.0, rect.top() - 9.0),
+        Pos2::new(rect.right() + 4.0, (rect.top() + 20.0).min(rect.bottom())),
     );
     let mut brushed = false;
-    if clicked_here && st.amount > 0.12 {
-        st.amount = 0.0;
-        st.puff_origin = pointer;
-        st.puff_start = now;
-        st.puff_dir_x = 0.0;
-        brushed = true;
-    } else if let Some(pt) = pointer {
+    if let Some(pt) = pointer {
+        if clicked_here {
+            let cleared =
+                brush_installer_snow_buckets(&mut st.buckets, x0, x1, pt.x, pt.x, 22.0, 0.78);
+            if cleared > 0.06 {
+                spawn_flakes(&mut st, pt.x.clamp(x0, x1), rect.top() + 1.0, 0.0, 5);
+                st.last_brush_time = now;
+                brushed = true;
+                has_active_particles = true;
+            }
+        }
         if brush_zone.contains(pt) {
             if let Some(prev) = st.last_pointer {
                 let delta = pt - prev;
                 let dist = delta.length();
-                if dist > 3.0 && st.amount > 0.05 {
-                    st.amount = (st.amount - (dist / 36.0).clamp(0.22, 0.75)).max(0.0);
-                    st.puff_origin = Some(pt);
-                    st.puff_start = now;
-                    st.puff_dir_x = delta.x.clamp(-24.0, 24.0);
-                    brushed = true;
+                if dist > 1.5 {
+                    let strength = (dist / 14.0).clamp(0.30, 0.92);
+                    let cleared = brush_installer_snow_buckets(
+                        &mut st.buckets,
+                        x0,
+                        x1,
+                        prev.x,
+                        pt.x,
+                        22.0,
+                        strength,
+                    );
+                    if cleared > 0.04 {
+                        let count = (2 + (cleared * 2.5) as usize).min(5);
+                        spawn_flakes(
+                            &mut st,
+                            pt.x.clamp(x0, x1),
+                            rect.top() + 1.0,
+                            delta.x.clamp(-24.0, 24.0),
+                            count,
+                        );
+                        st.last_brush_time = now;
+                        brushed = true;
+                        has_active_particles = true;
+                    }
                 }
             }
             st.last_pointer = Some(pt);
@@ -2987,23 +3105,27 @@ fn paint_installer_snow_cap(
         st.last_pointer = None;
     }
 
-    let puff_age = (now - st.puff_start) as f32;
-    if !brushed && puff_age > 1.8 && st.amount < 1.0 && dt > 0.0 {
-        st.amount = (st.amount + dt * 0.072).min(1.0);
-        ui.ctx().request_repaint();
+    let idle_age = (now - st.last_brush_time) as f32;
+    let mut any_depleted = false;
+    if !brushed && idle_age > 2.4 && dt > 0.0 {
+        for slot in &mut st.buckets {
+            if *slot < 1.0 {
+                *slot = (*slot + dt * 0.056).min(1.0);
+                if *slot < 1.0 {
+                    any_depleted = true;
+                }
+            }
+        }
+    } else {
+        any_depleted = st.buckets.iter().any(|&v| v < 0.999);
     }
-    if (0.0..0.72).contains(&puff_age) {
+
+    if brushed || any_depleted || has_active_particles {
         ui.ctx().request_repaint();
     }
     ui.data_mut(|d| d.insert_temp(state_id, st));
 
     let painter = ui.painter();
-    let inset = (corner_radius * 0.55).clamp(5.0, 14.0);
-    let x0 = rect.left() + inset;
-    let x1 = rect.right() - inset;
-    if x1 <= x0 + 16.0 {
-        return;
-    }
     let snow_fill = if p.dark {
         Color32::from_rgba_unmultiplied(0xf7, 0xfa, 0xff, 224)
     } else {
@@ -3015,26 +3137,28 @@ fn paint_installer_snow_cap(
         Color32::from_rgba_unmultiplied(0x9b, 0xbd, 0xe4, 155)
     };
 
-    if st.amount > 0.03 {
+    if st.buckets.iter().any(|&v| v > 0.02) {
         let span = x1 - x0;
-        let segs = 28usize;
         let seed = (rect.left().round() as usize).wrapping_mul(31) ^ (rect.top().round() as usize);
         let phase = seasonal_noise(seed, 5) * std::f32::consts::TAU;
-        let top_col = snow_fill.gamma_multiply(st.amount);
-        let bot_col = snow_edge.gamma_multiply(st.amount);
         let mut mesh = egui::Mesh::default();
-        for i in 0..=segs {
-            let t = i as f32 / segs as f32;
+        for i in 0..INSTALLER_SNOW_COLS {
+            let t = i as f32 / INSTALLER_SNOW_SEGS as f32;
             let x = x0 + span * t;
+            let left = st.buckets[i.saturating_sub(1)];
+            let mid = st.buckets[i];
+            let right = st.buckets[(i + 1).min(INSTALLER_SNOW_SEGS)];
+            let local_amt = (left * 0.2 + mid * 0.6 + right * 0.2).clamp(0.0, 1.0);
+            let alpha = local_amt.sqrt().clamp(0.0, 1.0);
             let taper = (t * std::f32::consts::PI).sin().max(0.0).powf(0.42);
             let mound = 0.56 + 0.44 * (t * std::f32::consts::PI * 3.0 + phase).sin().abs();
             let drip = 0.42 + 0.58 * (t * std::f32::consts::PI * 5.0 + phase * 1.3).cos().abs();
-            let top_y = rect.top() + 0.5 - (5.4 * st.amount * taper * mound);
-            let bot_y = rect.top() + 0.8 + (2.4 * st.amount * taper * drip);
-            mesh.colored_vertex(Pos2::new(x, top_y), top_col);
-            mesh.colored_vertex(Pos2::new(x, bot_y), bot_col);
+            let top_y = rect.top() + 0.5 - (5.4 * local_amt * taper * mound);
+            let bot_y = rect.top() + 0.8 + (2.4 * local_amt * taper * drip);
+            mesh.colored_vertex(Pos2::new(x, top_y), snow_fill.gamma_multiply(alpha));
+            mesh.colored_vertex(Pos2::new(x, bot_y), snow_edge.gamma_multiply(alpha));
         }
-        for i in 0..segs as u32 {
+        for i in 0..INSTALLER_SNOW_SEGS as u32 {
             let v = i * 2;
             mesh.add_triangle(v, v + 2, v + 1);
             mesh.add_triangle(v + 1, v + 2, v + 3);
@@ -3042,20 +3166,12 @@ fn paint_installer_snow_cap(
         painter.add(Shape::mesh(mesh));
     }
 
-    if let Some(origin) = st.puff_origin {
-        if (0.0..0.72).contains(&puff_age) {
-            let frac = puff_age / 0.72;
-            let fade_a = (1.0 - frac).powf(1.4);
-            for k in 0..12usize {
-                let ang = (seasonal_noise(k, 17) - 0.5) * 2.4 - std::f32::consts::FRAC_PI_2;
-                let spd = 22.0 + seasonal_noise(k, 23) * 44.0;
-                let vx = ang.cos() * spd + st.puff_dir_x * 2.6;
-                let vy = ang.sin() * spd * 0.55;
-                let px = origin.x + vx * puff_age;
-                let py = origin.y + vy * puff_age + 95.0 * puff_age * puff_age;
-                let pr = (1.4 + seasonal_noise(k, 31) * 1.8) * (1.0 - frac * 0.45);
-                painter.circle_filled(Pos2::new(px, py), pr, snow_fill.gamma_multiply(fade_a));
-            }
+    for pt in &st.particles {
+        if pt.life > 0.0 {
+            let frac = (pt.age / pt.life).clamp(0.0, 1.0);
+            let fade = (1.0 - frac).powf(1.4);
+            let pr = pt.radius * (1.0 - frac * 0.45);
+            painter.circle_filled(Pos2::new(pt.x, pt.y), pr, snow_fill.gamma_multiply(fade));
         }
     }
 }
