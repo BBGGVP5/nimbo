@@ -159,7 +159,9 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
             Spacer(Modifier.width(8.dp))
             Text(statusText ?: label, style = MaterialTheme.typography.labelLarge)
         }
-        NimboOperationPhrase(NimboOperation.Connection, connecting && !disconnecting, Modifier.padding(top = 8.dp))
+        if (connecting && !disconnecting) {
+            NimboOperationPhrase(NimboOperation.Connection, true, Modifier.padding(top = 8.dp))
+        }
         }
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -185,7 +187,9 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
             Text(statusText ?: label, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.padding(top = 15.dp))
-            NimboOperationPhrase(NimboOperation.Connection, connecting && !disconnecting, Modifier.padding(top = 8.dp))
+            if (connecting && !disconnecting) {
+            NimboOperationPhrase(NimboOperation.Connection, true, Modifier.padding(top = 8.dp))
+        }
         }
     }
 }

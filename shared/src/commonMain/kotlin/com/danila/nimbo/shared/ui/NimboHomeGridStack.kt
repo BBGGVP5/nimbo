@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -71,9 +73,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -82,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -275,6 +279,11 @@ private data class PlacedSharedSlot(
             pos.y >= yPx - 12f && pos.y <= yPx + cornerPx
 }
 
+private class SharedBoardLayoutCache {
+    var placed: List<PlacedSharedSlot> = emptyList()
+    var rowBands: List<Pair<Float, Float>> = emptyList()
+}
+
 /**
  * Interactive 4-cell Home widget board for iOS / Shared Compose Multiplatform:
  * - Compact row heights (90dp / 82dp compact) matching Android;
@@ -314,7 +323,7 @@ internal fun NimboSharedInteractiveWidgetBoard(
 
     val stackIndices = remember { mutableStateMapOf<String, Int>() }
     val preStackSizes = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
-    val measuredHeightsPx = remember { mutableStateMapOf<String, Float>() }
+    val layoutCache = remember { SharedBoardLayoutCache() }
 
     var inspectedStackSlot by remember { mutableIntStateOf(-1) }
 
@@ -383,7 +392,6 @@ internal fun NimboSharedInteractiveWidgetBoard(
                             inspectedStackSlot = -1
                             stackIndices.clear()
                             preStackSizes.clear()
-                            measuredHeightsPx.clear()
                             onResetLayout()
                         }
                     )
@@ -460,106 +468,69 @@ internal fun NimboSharedInteractiveWidgetBoard(
             }
         }
 
-        // 4-column spring-animated grid with stationary board-level pointer handler
+        // 4-column Compose Layout grid: measures every expandable & fixed widget in a single pass
+        // so rows NEVER overlap (even after Reset, disclosure expand, or stack flip!)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val totalWidthPx = with(density) { maxWidth.toPx() }
+            val totalWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
             val cellWidthPx = ((totalWidthPx - gapPx * 3f) / 4f).coerceAtLeast(48f)
+            val guideColor = NimboPalette.Border.copy(alpha = 0.55f)
+            val guideCornerPx = with(density) { 16.dp.toPx() }
+            val guideStrokePx = with(density) { 1.dp.toPx() }
 
-            val activeSnapshot = slots.associate { s -> s.first() to (stackIndices[s.first()] ?: 0).coerceIn(0, s.lastIndex) }
-            val measuredSnapshot = slots.associate { s -> s.first() to measuredHeightsPx[s.first()] }
+            data class SharedSlotSpec(
+                val slotIdx: Int,
+                val leadId: String,
+                val stack: List<String>,
+                val activeIndex: Int,
+                val cols: Int,
+                val rows: Int,
+                val isResizing: Boolean,
+                val isIntrinsic: Boolean
+            )
 
-            val (placed, rowBands, totalBoardHeightPx) = remember(
-                slots, widgetSizes, stackMode, resizingLeadId, resizePreview, activeSnapshot, measuredSnapshot,
-                totalWidthPx, gapPx, rowUnitPx
-            ) {
-                data class RawSlot(
-                    val idx: Int,
-                    val lead: String,
-                    val stack: List<String>,
-                    val cols: Int,
-                    val rows: Int,
-                    val preferredH: Float
-                )
-                val rowsGrouped = mutableListOf<List<RawSlot>>()
-                var curRow = mutableListOf<RawSlot>()
-                var usedCols = 0
-                slots.forEachIndexed { idx, stack ->
-                    val lead = stack.first()
-                    val (rawCols, rawRows) = if (resizingLeadId == lead && resizePreview != null) {
-                        resizePreview!!
-                    } else {
-                        parseSharedWidgetCells(widgetSizes, lead)
-                    }
-                    val cols = if (stackMode && resizingLeadId != lead) 4 else rawCols.coerceIn(1, 4)
-                    val rows = rawRows.coerceIn(1, 2)
-                    val gridH = rows * rowUnitPx + (rows - 1) * gapPx
-                    val activeId = stack[activeSnapshot[lead] ?: 0]
-                    val naturalH = measuredSnapshot[lead]
-                    val preferredH = if (isSharedIntrinsicHeightWidget(activeId) && resizingLeadId != lead && naturalH != null && naturalH > 20f) {
-                        if (stack.size > 1) max(gridH, naturalH) else naturalH
-                    } else {
-                        gridH
-                    }
-                    if (usedCols > 0 && usedCols + cols > 4) {
-                        rowsGrouped.add(curRow)
-                        curRow = mutableListOf()
-                        usedCols = 0
-                    }
-                    curRow.add(RawSlot(idx, lead, stack, cols, rows, preferredH))
-                    usedCols += cols
+            val slotSpecs = slots.mapIndexed { idx, stack ->
+                val leadId = stack.first()
+                val activeIndex = (stackIndices[leadId] ?: 0).coerceIn(0, stack.lastIndex)
+                val isResizing = resizingLeadId == leadId
+                val (rawCols, rawRows) = if (isResizing && resizePreview != null) {
+                    resizePreview!!
+                } else {
+                    parseSharedWidgetCells(widgetSizes, leadId)
                 }
-                if (curRow.isNotEmpty()) rowsGrouped.add(curRow)
-
-                val out = ArrayList<PlacedSharedSlot>(slots.size)
-                val bands = ArrayList<Pair<Float, Float>>(rowsGrouped.size)
-                var yCursor = 0f
-                for (group in rowsGrouped) {
-                    val rowH = group.maxOf { it.preferredH }
-                    var xCol = 0
-                    for (it in group) {
-                        val x = xCol * (cellWidthPx + gapPx)
-                        val w = it.cols * cellWidthPx + (it.cols - 1) * gapPx
-                        out.add(
-                            PlacedSharedSlot(
-                                slotIdx = it.idx,
-                                leadId = it.lead,
-                                stack = it.stack,
-                                cols = it.cols,
-                                rows = it.rows,
-                                xPx = x,
-                                yPx = yCursor,
-                                widthPx = w,
-                                heightPx = rowH
-                            )
-                        )
-                        xCol += it.cols
-                    }
-                    bands.add(yCursor to rowH)
-                    yCursor += rowH + gapPx
-                }
-                Triple(out, bands, (yCursor - gapPx).coerceAtLeast(rowUnitPx))
+                val cols = if (stackMode && !isResizing) 4 else rawCols.coerceIn(1, 4)
+                val rows = rawRows.coerceIn(1, 2)
+                val activeId = stack[activeIndex]
+                val isIntrinsic = isSharedIntrinsicHeightWidget(activeId) && !isResizing
+                SharedSlotSpec(idx, leadId, stack, activeIndex, cols, rows, isResizing, isIntrinsic)
             }
 
-            val latestPlaced = rememberUpdatedState(placed)
-            val targetBoardHeightDp = with(density) { (totalBoardHeightPx + if (editMode) 10f else 2f).toDp() }
-            val animatedBoardHeight by animateDpAsState(
-                targetValue = targetBoardHeightDp,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
-                label = "shared_board_total_height"
-            )
-            val effectiveBoardHeight = if (editMode) animatedBoardHeight else targetBoardHeightDp
-
-            Box(
+            Layout(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(effectiveBoardHeight)
+                    .drawBehind {
+                        if (!editMode) return@drawBehind
+                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                        val cr = CornerRadius(guideCornerPx)
+                        for ((bandY, bandH) in layoutCache.rowBands) {
+                            for (c in 0 until 4) {
+                                val cx = c * (cellWidthPx + gapPx)
+                                drawRoundRect(
+                                    color = guideColor,
+                                    topLeft = Offset(cx, bandY),
+                                    size = Size(cellWidthPx, bandH),
+                                    cornerRadius = cr,
+                                    style = Stroke(width = guideStrokePx, pathEffect = dashEffect)
+                                )
+                            }
+                        }
+                    }
                     .pointerInput(editMode, cellWidthPx, rowUnitPx) {
                         if (!editMode) return@pointerInput
                         val slop = viewConfig.touchSlop
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val startPos = down.position
-                            val hitSlot = latestPlaced.value.firstOrNull {
+                            val hitSlot = layoutCache.placed.firstOrNull {
                                 it.contains(startPos) || it.inResizeCorner(startPos, cornerHitPx)
                             } ?: return@awaitEachGesture
 
@@ -568,7 +539,6 @@ internal fun NimboSharedInteractiveWidgetBoard(
                             }
 
                             val leadId = hitSlot.leadId
-                            // Bottom-right corner -> live elastic resize
                             if (hitSlot.inResizeCorner(startPos, cornerHitPx)) {
                                 down.consume()
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -611,7 +581,6 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                 return@awaitEachGesture
                             }
 
-                            // Card body -> disambiguate Hold (open stack popup) vs Drag (move/stack)
                             var mode = 0
                             val holdResult = withTimeoutOrNull(360L) {
                                 while (true) {
@@ -655,7 +624,7 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                     dragDelta = pos - startPos
 
                                     var hit: SharedDropTarget? = null
-                                    for (other in latestPlaced.value) {
+                                    for (other in layoutCache.placed) {
                                         if (other.leadId == leadId) continue
                                         val rect = Rect(
                                             left = other.xPx,
@@ -729,330 +698,350 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                 onInteractionLockChange(false)
                             }
                         }
-                    }
-            ) {
-                if (editMode) {
-                    val guideColor = NimboPalette.Border.copy(alpha = 0.55f)
-                    Canvas(Modifier.fillMaxSize()) {
-                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-                        val cr = CornerRadius(16.dp.toPx())
-                        for ((bandY, bandH) in rowBands) {
-                            for (c in 0 until 4) {
-                                val cx = c * (cellWidthPx + gapPx)
-                                drawRoundRect(
-                                    color = guideColor,
-                                    topLeft = Offset(cx, bandY),
-                                    size = Size(cellWidthPx, bandH),
-                                    cornerRadius = cr,
-                                    style = Stroke(width = 1.dp.toPx(), pathEffect = dashEffect)
-                                )
-                            }
-                        }
-                    }
-                }
+                    },
+                content = {
+                    slotSpecs.forEach { spec ->
+                        key(spec.leadId) {
+                            val slotIdx = spec.slotIdx
+                            val stack = spec.stack
+                            val leadId = spec.leadId
+                            val activeIndex = spec.activeIndex
+                            val isDragged = draggedLeadId == leadId
+                            val isResizing = spec.isResizing
+                            val isIntrinsic = spec.isIntrinsic
+                            val activeDrop = dropTarget?.takeIf { it.slotIndex == slotIdx }
+                            val isStackTarget = activeDrop?.kind == SharedDropKind.STACK
+                            val isBeforeTarget = activeDrop?.kind == SharedDropKind.BEFORE
+                            val isAfterTarget = activeDrop?.kind == SharedDropKind.AFTER
 
-                placed.forEach { item ->
-                    key(item.leadId) {
-                        val slotIdx = item.slotIdx
-                        val stack = item.stack
-                        val leadId = item.leadId
-                        val activeIndex = (stackIndices[leadId] ?: 0).coerceIn(0, stack.lastIndex)
-                        val isDragged = draggedLeadId == leadId
-                        val isResizing = resizingLeadId == leadId
-                        val activeDrop = dropTarget?.takeIf { it.slotIndex == slotIdx }
-                        val isStackTarget = activeDrop?.kind == SharedDropKind.STACK
-                        val isBeforeTarget = activeDrop?.kind == SharedDropKind.BEFORE
-                        val isAfterTarget = activeDrop?.kind == SharedDropKind.AFTER
+                            val cardScale by animateFloatAsState(
+                                targetValue = when {
+                                    isDragged -> 1.03f
+                                    isResizing -> 1.01f
+                                    isStackTarget -> 1.02f
+                                    else -> 1f
+                                },
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
+                                label = "shared_slot_scale_$leadId"
+                            )
 
-                        val targetX = with(density) { item.xPx.toDp() }
-                        val targetY = with(density) { item.yPx.toDp() }
-                        val posSpec = spring<Dp>(dampingRatio = 0.84f, stiffness = 460f)
-                        val animX by animateDpAsState(
-                            targetValue = targetX,
-                            animationSpec = posSpec,
-                            label = "shared_slot_x_$leadId"
-                        )
-                        val animY by animateDpAsState(
-                            targetValue = targetY,
-                            animationSpec = posSpec,
-                            label = "shared_slot_y_$leadId"
-                        )
-                        val effectiveX = if (editMode) animX else targetX
-                        val effectiveY = if (editMode) animY else targetY
-                        val targetW = with(density) {
-                            val target = if (isResizing && resizeRawPx != null) {
-                                (item.widthPx * 0.65f + resizeRawPx!!.first * 0.35f)
-                                    .coerceIn(cellWidthPx * 0.88f, totalWidthPx)
-                            } else {
-                                item.widthPx
-                            }
-                            target.toDp()
-                        }
-                        val animW by animateDpAsState(
-                            targetValue = targetW,
-                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
-                            label = "shared_slot_w_$leadId"
-                        )
-                        val effectiveW = if (editMode) animW else targetW
-                        val activeWidgetIdNow = stack[activeIndex]
-                        val isIntrinsic = isSharedIntrinsicHeightWidget(activeWidgetIdNow) && !isResizing
-                        val targetH = with(density) {
-                            val target = if (isResizing && resizeRawPx != null) {
-                                (item.heightPx * 0.65f + resizeRawPx!!.second * 0.35f)
-                                    .coerceIn(rowUnitPx * 0.88f, rowUnitPx * 2f + gapPx + 8f)
-                            } else {
-                                item.heightPx
-                            }
-                            target.toDp()
-                        }
-                        val animH by animateDpAsState(
-                            targetValue = targetH,
-                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
-                            label = "shared_slot_h_$leadId"
-                        )
-                        val effectiveH = if (editMode) animH else targetH
-                        val cardScale by animateFloatAsState(
-                            targetValue = when {
-                                isDragged -> 1.03f
-                                isResizing -> 1.01f
-                                isStackTarget -> 1.02f
-                                else -> 1f
-                            },
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
-                            label = "shared_slot_scale_$leadId"
-                        )
-
-                        val slotSizeMod = if (isIntrinsic) {
-                            Modifier
-                                .width(effectiveW)
-                                .wrapContentHeight(unbounded = false)
-                                .then(
-                                    if (stack.size > 1) {
-                                        Modifier.heightIn(min = with(density) { (item.rows * rowUnitPx + (item.rows - 1) * gapPx).toDp() })
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .onSizeChanged { sz ->
-                                    val h = sz.height.toFloat()
-                                    if (h > 20f && abs((measuredHeightsPx[leadId] ?: 0f) - h) > 1.5f) {
-                                        measuredHeightsPx[leadId] = h
-                                    }
-                                }
-                        } else {
-                            Modifier.size(width = effectiveW, height = effectiveH)
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .offset(x = effectiveX, y = effectiveY)
-                                .then(slotSizeMod)
-                                .zIndex(
-                                    when {
-                                        isDragged -> 30f
-                                        isResizing -> 25f
-                                        isStackTarget -> 12f
-                                        isIntrinsic -> 2f
-                                        else -> 1f
-                                    }
-                                )
-                                .graphicsLayer {
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                    if (isDragged) {
-                                        translationX = dragDelta.x
-                                        translationY = dragDelta.y
-                                        alpha = 0.94f
-                                    }
-                                }
-                                .then(
-                                    if (!editMode) {
-                                        Modifier.pointerInput(leadId, stack.size) {
-                                            detectTapGestures(
-                                                onLongPress = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
-                                                    if (stack.size > 1 && curIdx >= 0) {
-                                                        inspectedStackSlot = curIdx
-                                                    } else {
-                                                        editMode = true
-                                                    }
-                                                }
-                                            )
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = cardScale
+                                        scaleY = cardScale
+                                        if (isDragged) {
+                                            translationX = dragDelta.x
+                                            translationY = dragDelta.y
+                                            alpha = 0.94f
                                         }
-                                    } else {
-                                        Modifier
                                     }
-                                )
-                        ) {
-                            NimboSharedWidgetStackCard(
-                                stack = stack,
-                                activeIndex = activeIndex,
-                                onActiveIndexChange = { next -> stackIndices[leadId] = next },
-                                editMode = editMode,
-                                isIntrinsic = isIntrinsic,
-                                onSwipeLock = onInteractionLockChange,
-                                modifier = if (isIntrinsic) Modifier.fillMaxWidth() else Modifier.fillMaxSize()
-                            ) { activeWidgetId ->
-                                val childMod = if (isSharedIntrinsicHeightWidget(activeWidgetId) && !isResizing) {
-                                    Modifier.fillMaxWidth()
-                                } else {
-                                    Modifier.fillMaxSize()
-                                }
-                                renderWidget(activeWidgetId, item.cols, item.rows, stack.size > 1, childMod)
-                            }
-
-                            if (editMode) {
-                                val borderCol = if (isStackTarget || isDragged || isResizing) accent else accent.copy(alpha = 0.42f)
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .border(
-                                            width = if (isStackTarget || isDragged || isResizing) 2.dp else 1.2.dp,
-                                            color = borderCol,
-                                            shape = RoundedCornerShape(18.dp)
-                                        )
-                                )
-
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = isResizing,
-                                    enter = fadeIn(tween(90)) + scaleIn(initialScale = 0.85f),
-                                    exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.85f),
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 30.dp, bottom = 7.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(accent)
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        BasicText(
-                                            text = "${item.cols}×${item.rows}",
-                                            style = NimboBodyStyle.copy(
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = onAccent
-                                            )
-                                        )
-                                    }
-                                }
-
-                                // Top-right remove button
-                                if (allActiveIds.size > 1) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 5.dp, y = (-5).dp)
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(NimboPalette.Surface)
-                                            .border(1.dp, NimboPalette.Border, CircleShape)
-                                            .semantics { contentDescription = "Убрать виджет" }
-                                            .clickable(role = Role.Button) {
-                                                val curList = latestSlots.value.toMutableList()
-                                                val curIdx = curList.indexOfFirst { it.firstOrNull() == leadId }
-                                                if (curIdx in curList.indices) {
-                                                    val curStack = curList[curIdx].toMutableList()
-                                                    val idxToDrop = activeIndex.coerceIn(0, curStack.lastIndex)
-                                                    curStack.removeAt(idxToDrop)
-                                                    if (curStack.isEmpty()) {
-                                                        curList.removeAt(curIdx)
-                                                    } else {
-                                                        curList[curIdx] = curStack
-                                                        stackIndices[curStack.first()] = 0
-                                                        if (curStack.size == 1) {
-                                                            preStackSizes[curStack.first()]?.let { (c, r) ->
-                                                                setSingleSize(curStack.first(), c, r)
+                                    .then(
+                                        if (!editMode) {
+                                            Modifier.pointerInput(leadId, stack.size) {
+                                                val slop = viewConfig.touchSlop
+                                                awaitEachGesture {
+                                                    val down = awaitFirstDown(
+                                                        requireUnconsumed = false,
+                                                        pass = PointerEventPass.Initial
+                                                    )
+                                                    val startPos = down.position
+                                                    val endedEarly = withTimeoutOrNull(460L) {
+                                                        while (true) {
+                                                            val event = awaitPointerEvent(PointerEventPass.Final)
+                                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                            if (!change.pressed) return@withTimeoutOrNull true
+                                                            if (hypot(change.position.x - startPos.x, change.position.y - startPos.y) > slop) {
+                                                                return@withTimeoutOrNull true
                                                             }
                                                         }
+                                                        true
                                                     }
-                                                    onSaveWidgets(encodeSharedHomeWidgetSlots(curList))
+                                                    if (endedEarly == null) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
+                                                        if (stack.size > 1 && curIdx >= 0) {
+                                                            inspectedStackSlot = curIdx
+                                                        } else {
+                                                            editMode = true
+                                                        }
+                                                    }
                                                 }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        NimboIcon(NimboIconName.CLOSE, Modifier.size(12.dp), NimboPalette.TextSecondary)
-                                    }
-                                }
-
-                                // Visual bottom-right L-arc resize handle
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .size(24.dp),
-                                    contentAlignment = Alignment.BottomEnd
-                                ) {
-                                    val handleColor = if (isResizing) accent else NimboPalette.TextSecondary
-                                    Canvas(Modifier.size(20.dp).padding(end = 5.dp, bottom = 5.dp)) {
-                                        drawArc(
-                                            color = handleColor,
-                                            startAngle = 0f,
-                                            sweepAngle = 90f,
-                                            useCenter = false,
-                                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
-                                        )
-                                    }
-                                }
-
-                                // Drop target overlays
-                                if (isStackTarget) {
-                                    val merged = activeDrop.mergedSize
-                                    val stackHint = if (merged != null && (merged.first != item.cols || merged.second != item.rows)) {
-                                        "+ В стопку (${merged.first}×${merged.second})"
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            ) {
+                                NimboSharedWidgetStackCard(
+                                    stack = stack,
+                                    activeIndex = activeIndex,
+                                    onActiveIndexChange = { next -> stackIndices[leadId] = next },
+                                    editMode = editMode,
+                                    isIntrinsic = isIntrinsic,
+                                    onSwipeLock = onInteractionLockChange,
+                                    modifier = if (isIntrinsic) Modifier.fillMaxWidth() else Modifier.fillMaxSize()
+                                ) { activeWidgetId ->
+                                    val childMod = if (isSharedIntrinsicHeightWidget(activeWidgetId) && !isResizing) {
+                                        Modifier.fillMaxWidth()
                                     } else {
-                                        "+ В стопку"
+                                        Modifier.fillMaxSize()
                                     }
+                                    renderWidget(activeWidgetId, spec.cols, spec.rows, stack.size > 1, childMod)
+                                }
+
+                                if (editMode) {
+                                    val borderCol = if (isStackTarget || isDragged || isResizing) accent else accent.copy(alpha = 0.42f)
                                     Box(
                                         modifier = Modifier
                                             .matchParentSize()
                                             .clip(RoundedCornerShape(18.dp))
-                                            .background(accent.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
+                                            .border(
+                                                width = if (isStackTarget || isDragged || isResizing) 2.dp else 1.2.dp,
+                                                color = borderCol,
+                                                shape = RoundedCornerShape(18.dp)
+                                            )
+                                    )
+
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = isResizing,
+                                        enter = fadeIn(tween(90)) + scaleIn(initialScale = 0.85f),
+                                        exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.85f),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 30.dp, bottom = 7.dp)
                                     ) {
-                                        Row(
+                                        Box(
                                             modifier = Modifier
                                                 .clip(CircleShape)
                                                 .background(accent)
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
                                         ) {
-                                            NimboIcon(NimboIconName.LAYERS, Modifier.size(14.dp), onAccent)
                                             BasicText(
-                                                text = stackHint,
+                                                text = "${spec.cols}×${spec.rows}",
                                                 style = NimboBodyStyle.copy(
-                                                    fontSize = 12.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = onAccent
                                                 )
                                             )
                                         }
                                     }
-                                } else if (isBeforeTarget) {
+
+                                    if (allActiveIds.size > 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 5.dp, y = (-5).dp)
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(NimboPalette.Surface)
+                                                .border(1.dp, NimboPalette.Border, CircleShape)
+                                                .semantics { contentDescription = "Убрать виджет" }
+                                                .clickable(role = Role.Button) {
+                                                    val curList = latestSlots.value.toMutableList()
+                                                    val curIdx = curList.indexOfFirst { it.firstOrNull() == leadId }
+                                                    if (curIdx in curList.indices) {
+                                                        val curStack = curList[curIdx].toMutableList()
+                                                        val idxToDrop = activeIndex.coerceIn(0, curStack.lastIndex)
+                                                        curStack.removeAt(idxToDrop)
+                                                        if (curStack.isEmpty()) {
+                                                            curList.removeAt(curIdx)
+                                                        } else {
+                                                            curList[curIdx] = curStack
+                                                            stackIndices[curStack.first()] = 0
+                                                            if (curStack.size == 1) {
+                                                                preStackSizes[curStack.first()]?.let { (c, r) ->
+                                                                    setSingleSize(curStack.first(), c, r)
+                                                                }
+                                                            }
+                                                        }
+                                                        onSaveWidgets(encodeSharedHomeWidgetSlots(curList))
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            NimboIcon(NimboIconName.CLOSE, Modifier.size(12.dp), NimboPalette.TextSecondary)
+                                        }
+                                    }
+
                                     Box(
                                         modifier = Modifier
-                                            .align(Alignment.CenterStart)
-                                            .offset(x = (-4).dp)
-                                            .padding(vertical = 8.dp)
-                                            .width(3.5.dp)
-                                            .height(animH * 0.72f)
-                                            .background(accent, RoundedCornerShape(2.dp))
-                                    )
-                                } else if (isAfterTarget) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .offset(x = 4.dp)
-                                            .padding(vertical = 8.dp)
-                                            .width(3.5.dp)
-                                            .height(animH * 0.72f)
-                                            .background(accent, RoundedCornerShape(2.dp))
-                                    )
+                                            .align(Alignment.BottomEnd)
+                                            .size(24.dp),
+                                        contentAlignment = Alignment.BottomEnd
+                                    ) {
+                                        val handleColor = if (isResizing) accent else NimboPalette.TextSecondary
+                                        Canvas(Modifier.size(20.dp).padding(end = 5.dp, bottom = 5.dp)) {
+                                            drawArc(
+                                                color = handleColor,
+                                                startAngle = 0f,
+                                                sweepAngle = 90f,
+                                                useCenter = false,
+                                                style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                                            )
+                                        }
+                                    }
+
+                                    if (isStackTarget) {
+                                        val merged = activeDrop.mergedSize
+                                        val stackHint = if (merged != null && (merged.first != spec.cols || merged.second != spec.rows)) {
+                                            "+ В стопку (${merged.first}×${merged.second})"
+                                        } else {
+                                            "+ В стопку"
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .matchParentSize()
+                                                .clip(RoundedCornerShape(18.dp))
+                                                .background(accent.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(accent)
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                NimboIcon(NimboIconName.LAYERS, Modifier.size(14.dp), onAccent)
+                                                BasicText(
+                                                    text = stackHint,
+                                                    style = NimboBodyStyle.copy(
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = onAccent
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    } else if (isBeforeTarget) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.CenterStart)
+                                                .offset(x = (-4).dp)
+                                                .padding(vertical = 8.dp)
+                                                .width(3.5.dp)
+                                                .fillMaxHeight(0.72f)
+                                                .background(accent, RoundedCornerShape(2.dp))
+                                        )
+                                    } else if (isAfterTarget) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.CenterEnd)
+                                                .offset(x = 4.dp)
+                                                .padding(vertical = 8.dp)
+                                                .width(3.5.dp)
+                                                .fillMaxHeight(0.72f)
+                                                .background(accent, RoundedCornerShape(2.dp))
+                                        )
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
+            ) { measurables, constraints ->
+                val boardW = constraints.maxWidth.coerceAtLeast(1)
+                val boardCellW = ((boardW - gapPx * 3f) / 4f).coerceAtLeast(48f)
+
+                data class MeasuredSlot(
+                    val spec: SharedSlotSpec,
+                    val placeable: Placeable,
+                    val xCol: Int
+                )
+
+                val rowGroups = mutableListOf<List<MeasuredSlot>>()
+                var curRow = mutableListOf<MeasuredSlot>()
+                var usedCols = 0
+
+                measurables.forEachIndexed { idx, measurable ->
+                    val spec = slotSpecs[idx]
+                    if (usedCols > 0 && usedCols + spec.cols > 4) {
+                        rowGroups.add(curRow)
+                        curRow = mutableListOf()
+                        usedCols = 0
+                    }
+                    val baseW = spec.cols * boardCellW + (spec.cols - 1) * gapPx
+                    val wPx = if (spec.isResizing && resizeRawPx != null) {
+                        (baseW * 0.65f + resizeRawPx!!.first * 0.35f)
+                            .coerceIn(boardCellW * 0.88f, boardW.toFloat())
+                            .roundToInt()
+                    } else {
+                        baseW.roundToInt()
+                    }.coerceIn(1, boardW)
+
+                    val gridH = (spec.rows * rowUnitPx + (spec.rows - 1) * gapPx).roundToInt().coerceAtLeast(1)
+                    val placeable = if (spec.isResizing && resizeRawPx != null) {
+                        val hPx = (gridH * 0.65f + resizeRawPx!!.second * 0.35f)
+                            .coerceIn(rowUnitPx * 0.88f, rowUnitPx * 2f + gapPx + 8f)
+                            .roundToInt()
+                            .coerceAtLeast(1)
+                        measurable.measure(Constraints.fixed(wPx, hPx))
+                    } else if (spec.isIntrinsic) {
+                        val minH = if (spec.stack.size > 1) gridH else 0
+                        measurable.measure(
+                            Constraints(
+                                minWidth = wPx,
+                                maxWidth = wPx,
+                                minHeight = minH,
+                                maxHeight = Constraints.Infinity
+                            )
+                        )
+                    } else {
+                        measurable.measure(Constraints.fixed(wPx, gridH))
+                    }
+                    curRow.add(MeasuredSlot(spec, placeable, usedCols))
+                    usedCols += spec.cols
+                }
+                if (curRow.isNotEmpty()) rowGroups.add(curRow)
+
+                val placedSlots = ArrayList<PlacedSharedSlot>(slotSpecs.size)
+                val bands = ArrayList<Pair<Float, Float>>(rowGroups.size)
+                var yCursor = 0f
+
+                for (group in rowGroups) {
+                    val rowH = group.maxOf { it.placeable.height }.toFloat().coerceAtLeast(1f)
+                    for (entry in group) {
+                        val xPx = entry.xCol * (boardCellW + gapPx)
+                        placedSlots.add(
+                            PlacedSharedSlot(
+                                slotIdx = entry.spec.slotIdx,
+                                leadId = entry.spec.leadId,
+                                stack = entry.spec.stack,
+                                cols = entry.spec.cols,
+                                rows = entry.spec.rows,
+                                xPx = xPx,
+                                yPx = yCursor,
+                                widthPx = entry.placeable.width.toFloat(),
+                                heightPx = entry.placeable.height.toFloat()
+                            )
+                        )
+                    }
+                    bands.add(yCursor to rowH)
+                    yCursor += rowH + gapPx
+                }
+
+                layoutCache.placed = placedSlots
+                layoutCache.rowBands = bands
+
+                val totalH = ((yCursor - gapPx).coerceAtLeast(rowUnitPx) + if (editMode) 10f else 2f).roundToInt()
+                layout(boardW, totalH) {
+                    rowGroups.forEachIndexed { rowIdx, group ->
+                        val bandY = bands[rowIdx].first.roundToInt()
+                        for (entry in group) {
+                            val xPx = (entry.xCol * (boardCellW + gapPx)).roundToInt()
+                            val leadId = entry.spec.leadId
+                            val isDragged = draggedLeadId == leadId
+                            val isStackTarget = dropTarget?.slotIndex == entry.spec.slotIdx && dropTarget?.kind == SharedDropKind.STACK
+                            val z = when {
+                                isDragged -> 30f
+                                entry.spec.isResizing -> 25f
+                                isStackTarget -> 12f
+                                else -> 1f
+                            }
+                            entry.placeable.placeRelative(x = xPx, y = bandY, zIndex = z)
                         }
                     }
                 }

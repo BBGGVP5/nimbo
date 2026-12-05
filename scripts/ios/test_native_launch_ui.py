@@ -223,7 +223,7 @@ def main():
         raise SystemExit('Simulator UI execution requires macOS/Xcode; no host emulation pass')
     args.output.mkdir(parents=True, exist_ok=True)
     devices = json.loads(subprocess.check_output(
-        ['xcrun','simctl','list','devices','available','--json'], timeout=30))['devices']
+        ['xcrun','simctl','list','devices','available','--json'], timeout=120))['devices']
     candidates = [dict(d, runtime=runtime) for runtime, rows in devices.items() if 'iOS' in runtime for d in rows
                   if d.get('isAvailable') and d['name'].startswith('iPhone')]
     if not candidates:

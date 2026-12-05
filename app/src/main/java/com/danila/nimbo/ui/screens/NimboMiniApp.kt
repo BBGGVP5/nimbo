@@ -1711,7 +1711,7 @@ private fun NimboHomeScreen(
                     style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             NimboConnectionControl(vpnState == VpnState.CONNECTED, vpnState == VpnState.CONNECTING,
                 onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = true, statusText = compactLabel)
         }
@@ -1824,12 +1824,14 @@ private fun NimboHomeScreen(
                                         onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
                                         onListClick = { onOpenServers(false) }, isPinging = targetPinging,
                                         pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
-                                        connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
+                                        connected = vpnState == VpnState.CONNECTED,
+                                        showTopDivider = false,
+                                        modifier = Modifier.fillMaxWidth())
                                 }
-                                if (homeMapLayout && cols >= 3 && rows >= 2) {
+                                if (homeMapLayout && cols >= 3) {
                                     mapConnectionControl()
                                 }
-                                androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3 && rows >= 2,
+                                androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3,
                                     enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                                     exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
                                     ServiceStatusEntry(onClick = { showServiceStatus = true },
@@ -1872,7 +1874,7 @@ private fun NimboHomeScreen(
                                         color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (cols >= 3) {
-                                        Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
+                                        Box(Modifier.alignByBaseline().padding(end = 18.dp).clip(RoundedCornerShape(10.dp))
                                             .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
                                             .padding(horizontal = 8.dp, vertical = if (dense) 4.dp else 6.dp)) {
                                             Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
@@ -2021,39 +2023,7 @@ private fun SubscriptionOverviewPanel(
                             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }
                 })
-            SubscriptionDescription(displayProfile.announce)
             SubscriptionQuotaSummary(displayProfile)
-            if (!displayProfile.websiteUrl.isNullOrBlank() || !displayProfile.supportUrl.isNullOrBlank()) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!displayProfile.websiteUrl.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = onOpenSite,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(34.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(t("Продлить", "Renew"), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    if (!displayProfile.supportUrl.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = onOpenSupport,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(34.dp)
-                        ) {
-                            Icon(Icons.Default.SupportAgent, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(t("Поддержка", "Support"), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
             SubscriptionActionsRow(preferencesManager.getLastSubscriptionUpdateTime(
                 if (native) profile.mihomoSourceUrl ?: profile.url else profile.url),
                 if (native) false else isPinging, profile.isLoading,
@@ -2062,6 +2032,38 @@ private fun SubscriptionOverviewPanel(
                     else t("Проверить пинг", "Check ping"))
             if (!profile.error.isNullOrBlank()) Text(sanitizeProfileErrorForUi(profile.error).orEmpty(), color = colors.statusError, style = MaterialTheme.typography.bodySmall)
             if (expanded) {
+                SubscriptionDescription(displayProfile.announce)
+                if (!displayProfile.websiteUrl.isNullOrBlank() || !displayProfile.supportUrl.isNullOrBlank()) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!displayProfile.websiteUrl.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = onOpenSite,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(34.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(t("Продлить", "Renew"), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (!displayProfile.supportUrl.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = onOpenSupport,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(34.dp)
+                            ) {
+                                Icon(Icons.Default.SupportAgent, null, Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(t("Поддержка", "Support"), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
                 if (profile.servers.isNotEmpty() && !com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)) NimboAutoFastestRow(autoProgress,
                     selected = autoProgress.selected && autoProfileUrl == profile.url,
                     onClick = { mainViewModel.selectAuto(profile) })
@@ -2412,14 +2414,15 @@ private fun WindowsSelectedServerBar(
     pingDisplayMode: Int = 0,
     autoSelected: Boolean = false,
     connected: Boolean = false,
+    showTopDivider: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNebulaColors.current
     Column(modifier) {
-        HorizontalDivider(color = colors.divider)
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(onClick = onServerClick, modifier = Modifier.weight(1f).heightIn(min = 56.dp), color = Color.Transparent) {
-                Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (showTopDivider) HorizontalDivider(color = colors.divider)
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(onClick = onServerClick, modifier = Modifier.weight(1f).heightIn(min = 50.dp), color = Color.Transparent) {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(32.dp).background(colors.controlFill, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                         if (autoSelected) Icon(Icons.Default.AutoAwesome, null, Modifier.size(20.dp), tint = colors.accent)
                         else com.danila.nimbo.ui.components.NimboServerFlag(server?.let { extractFlagEmoji(it.name) }.orEmpty())
