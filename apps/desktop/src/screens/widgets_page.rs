@@ -8,7 +8,10 @@ use eframe::egui::{
 };
 
 use crate::model::{Action, AppView, PrefField, PrefsPatch, Screen};
-use crate::screens::home::{resolved_home_widgets, HOME_WIDGET_IDS};
+use crate::screens::home::{
+    encode_widget_slots, parse_widget_cells, parse_widget_slots, resolved_home_widgets,
+    HOME_WIDGET_IDS,
+};
 use crate::screens::{page_header_actions, scroll_page};
 use crate::theme::{self, display, sans};
 use crate::widgets;
@@ -155,21 +158,21 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     &["connection", "subscriptions", "speed"],
                 ),
                 (
+                    lang.tr("Умная стопка (Nimbo Stack)", "Smart Stack (Nimbo Stack)"),
+                    lang.tr("Стопка из времени, сети и скорости", "Stacked timer, network & speed"),
+                    &["connection", "subscriptions", "timer+network+speed"],
+                ),
+                (
                     lang.tr("Дашборд Pro (Glory)", "Pro Dashboard (Glory)"),
                     lang.tr("Все 6 виджетов мониторинга", "All 6 monitoring widgets"),
                     &[
                         "connection",
-                        "timer",
-                        "speed",
-                        "network",
                         "subscriptions",
+                        "timer",
+                        "network",
+                        "speed",
                         "mihomo_groups",
                     ],
-                ),
-                (
-                    lang.tr("Mihomo + Сеть", "Mihomo + Network"),
-                    lang.tr("Группы, порты, время и подписки", "Groups, ports, timer & subs"),
-                    &["mihomo_groups", "network", "timer", "subscriptions"],
                 ),
                 (
                     lang.tr("Минимализм", "Minimal"),
@@ -179,12 +182,13 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ];
             let gap = 12.0;
             let card_w = ((ui.available_width() - gap) * 0.5).max(160.0);
+            let current_encoded = encode_widget_slots(&parse_widget_slots(&app.settings.prefs.home_widgets));
             for (row_idx, row) in presets.chunks(2).enumerate() {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     for (title, subtitle, ids) in row {
                         let candidate: Vec<String> = ids.iter().map(|s| (*s).to_owned()).collect();
-                        let is_current = active_widgets == candidate;
+                        let is_current = current_encoded == candidate;
                         if preset_blueprint_card(
                             ui, &theme, card_w, title, subtitle, ids, is_current,
                         ) && !is_current
@@ -213,8 +217,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(lang.tr(
-                    "Перетаскивайте за ручку слева для смены порядка и выбирайте размер карточки (S / M / L).",
-                    "Drag the grip on the left to reorder cards and pick card sizes (S / M / L).",
+                    "Перетаскивайте за ручку для порядка. Менять размер до 4 клеток и складывать виджеты в стопки можно прямо на Главной (кнопка «Настроить» или ПКМ по карточке).",
+                    "Drag the grip to reorder. Resize up to 4 cells and stack widgets directly on Home («Edit grid» or right-click any widget).",
                 ))
                 .font(sans(12.0, 400))
                 .color(p.text_secondary),
@@ -223,8 +227,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
 
             let mut current = active_widgets.clone();
             let mut changed = false;
-            let mut next_sizes = app.settings.prefs.home_widget_sizes.clone();
-            let mut sizes_changed = false;
             let mut catalog_order = current.clone();
             for (id, _, _) in HOME_WIDGET_IDS {
                 if !catalog_order.iter().any(|existing| existing == id) {
@@ -249,10 +251,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 let enabled_pos = current.iter().position(|x| x == &id);
                 let enabled = enabled_pos.is_some();
                 let is_dragged = dragging_id.as_deref() == Some(id.as_str());
-                let size_val = next_sizes
-                    .get(&id)
-                    .cloned()
-                    .unwrap_or_else(|| "medium".to_owned());
+                let (cell_c, cell_r) = parse_widget_cells(&app.settings.prefs.home_widget_sizes, &id);
 
                 let card_resp = egui::Frame::new()
                     .fill(if is_dragged {
@@ -276,9 +275,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     .inner_margin(Margin::symmetric(16, 14))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        // Header row: cleanly separated grip, vector icon, title/desc, and right controls.
                         let header_w = ui.available_width();
-                        let controls_w = if enabled { 196.0 } else { 104.0 };
+                        let controls_w = if enabled { 148.0 } else { 104.0 };
                         let left_w = (header_w - controls_w - 12.0).max(160.0);
 
                         ui.horizontal(|ui| {
@@ -396,7 +394,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                                 },
                             );
 
-                            // Right controls: compact segmented [S|M|L] + Remove / Add button
+                            // Right controls: current grid cell badge ("2×1") + Remove / Add button
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 ui.spacing_mut().item_spacing.x = 8.0;
                                 let toggle_label = if enabled {
@@ -420,12 +418,28 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                                 }
 
                                 if enabled {
-                                    if let Some(new_sz) =
-                                        size_segmented_control(ui, &theme, &id, &size_val)
-                                    {
-                                        next_sizes.insert(id.clone(), new_sz.to_owned());
-                                        sizes_changed = true;
-                                    }
+                                    let cell_lbl = format!("{cell_c}×{cell_r}");
+                                    let cg = ui.painter().layout_no_wrap(
+                                        cell_lbl,
+                                        sans(11.0, 600),
+                                        p.text_secondary,
+                                    );
+                                    let (cr, _) = ui.allocate_exact_size(
+                                        Vec2::new(cg.size().x + 14.0, 26.0),
+                                        Sense::hover(),
+                                    );
+                                    ui.painter().rect(
+                                        cr,
+                                        CornerRadius::same(8),
+                                        p.background_deep,
+                                        Stroke::new(1.0, p.border),
+                                        StrokeKind::Inside,
+                                    );
+                                    ui.painter().galley(
+                                        cr.center() - cg.size() * 0.5,
+                                        cg,
+                                        p.text_secondary,
+                                    );
                                 }
                             });
                         });
@@ -473,11 +487,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             if changed {
                 actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                     PrefField::HomeWidgets(current),
-                )));
-            }
-            if sizes_changed {
-                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                    PrefField::HomeWidgetSizes(next_sizes),
                 )));
             }
         });
@@ -557,55 +566,6 @@ fn segmented_pair(
         }
     }
     clicked
-}
-
-fn size_segmented_control(
-    ui: &mut Ui,
-    theme: &theme::Theme,
-    widget_id: &str,
-    current: &str,
-) -> Option<&'static str> {
-    let p = theme.palette;
-    let seg_w = 28.0;
-    let h = 28.0;
-    let total_w = seg_w * 3.0 + 4.0;
-    let (outer, _) = ui.allocate_exact_size(Vec2::new(total_w, h), Sense::hover());
-    ui.painter().rect(
-        outer,
-        CornerRadius::same(9),
-        p.background_deep,
-        Stroke::new(1.0, p.border),
-        StrokeKind::Inside,
-    );
-    let mut picked = None;
-    for (i, (key, label)) in [("compact", "S"), ("medium", "M"), ("large", "L")]
-        .into_iter()
-        .enumerate()
-    {
-        let active = current == key;
-        let r = Rect::from_min_size(
-            Pos2::new(outer.left() + 2.0 + i as f32 * seg_w, outer.top() + 2.0),
-            Vec2::new(seg_w, h - 4.0),
-        );
-        let resp = ui
-            .interact(r, ui.make_persistent_id(("w_sz", widget_id, key)), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        if active {
-            ui.painter().rect_filled(r, CornerRadius::same(7), p.accent);
-        } else if resp.hovered() {
-            ui.painter()
-                .rect_filled(r, CornerRadius::same(7), p.surface_strong);
-        }
-        let col = if active { p.on_accent() } else { p.text_secondary };
-        let g = ui
-            .painter()
-            .layout_no_wrap(label.to_owned(), sans(11.0, if active { 700 } else { 500 }), col);
-        ui.painter().galley(r.center() - g.size() * 0.5, g, col);
-        if resp.clicked() && !active {
-            picked = Some(key);
-        }
-    }
-    picked
 }
 
 fn compact_action_button(
@@ -768,7 +728,19 @@ fn preset_blueprint_card(
             p.text_secondary.gamma_multiply(0.55)
         };
         let muted_bar = p.border;
-        match *id {
+        let primary_id = id.split('+').next().unwrap_or(id);
+        let is_stack = id.contains('+');
+        if is_stack {
+            let back = Rect::from_min_size(cell.min + Vec2::new(3.0, 3.0), cell.size() - Vec2::new(6.0, 2.0));
+            ui.painter().rect(
+                back,
+                CornerRadius::same(5),
+                p.surface_strong,
+                Stroke::new(1.0, p.accent.gamma_multiply(0.45)),
+                StrokeKind::Inside,
+            );
+        }
+        match primary_id {
             "speed" => {
                 // Mini sparkline
                 let pts = [

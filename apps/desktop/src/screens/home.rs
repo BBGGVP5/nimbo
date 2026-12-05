@@ -114,8 +114,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
             connect_control(ui, &ctx, actions);
         }
 
-        let widget_order = resolved_home_widgets(&app.settings.prefs.home_widgets);
-        render_home_widgets(ui, &ctx, &widget_order, actions);
+        let slots = parse_widget_slots(&app.settings.prefs.home_widgets);
+        render_home_widgets(ui, &ctx, &slots, actions);
         ui.add_space(24.0);
     });
 
@@ -124,21 +124,88 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
     }
 }
 
-pub fn resolved_home_widgets(saved: &[String]) -> Vec<String> {
-    if saved.is_empty() {
-        return nimbo_desktop_core::state::default_home_widgets();
-    }
-    let mut out = Vec::new();
-    for id in saved {
-        if HOME_WIDGET_IDS.iter().any(|(known, _, _)| known == id) && !out.contains(id) {
-            out.push(id.clone());
-        }
-    }
-    if out.is_empty() {
+pub fn is_known_home_widget(id: &str) -> bool {
+    HOME_WIDGET_IDS.iter().any(|(known, _, _)| *known == id)
+}
+
+/// Parses `home_widgets` into slots where `"a+b"` is a widget stack `[a, b]`
+/// and `"a"` is a single widget `[a]`. Deduplicates across the whole board.
+pub fn parse_widget_slots(saved: &[String]) -> Vec<Vec<String>> {
+    let source: Vec<String> = if saved.is_empty() {
         nimbo_desktop_core::state::default_home_widgets()
     } else {
-        out
+        saved.to_vec()
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut slots: Vec<Vec<String>> = Vec::new();
+    for entry in source {
+        let mut stack = Vec::new();
+        for part in entry.split('+') {
+            let id = part.trim();
+            if is_known_home_widget(id) && !seen.iter().any(|x| x == id) {
+                seen.push(id.to_owned());
+                stack.push(id.to_owned());
+            }
+        }
+        if !stack.is_empty() {
+            slots.push(stack);
+        }
     }
+    if slots.is_empty() {
+        nimbo_desktop_core::state::default_home_widgets()
+            .into_iter()
+            .map(|id| vec![id])
+            .collect()
+    } else {
+        slots
+    }
+}
+
+pub fn encode_widget_slots(slots: &[Vec<String>]) -> Vec<String> {
+    slots
+        .iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| s.join("+"))
+        .collect()
+}
+
+pub fn resolved_home_widgets(saved: &[String]) -> Vec<String> {
+    parse_widget_slots(saved).into_iter().flatten().collect()
+}
+
+pub fn default_widget_cells(id: &str) -> (u8, u8) {
+    match id {
+        "connection" => (2, 2),
+        "subscriptions" => (2, 2),
+        "speed" => (2, 1),
+        "timer" => (2, 1),
+        "network" => (2, 1),
+        "mihomo_groups" => (4, 1),
+        _ => (2, 1),
+    }
+}
+
+pub fn parse_widget_cells(sizes: &std::collections::BTreeMap<String, String>, id: &str) -> (u8, u8) {
+    let Some(raw) = sizes.get(id) else {
+        return default_widget_cells(id);
+    };
+    if let Some((c_str, r_str)) = raw.split_once('x') {
+        if let (Ok(c), Ok(r)) = (c_str.trim().parse::<u8>(), r_str.trim().parse::<u8>()) {
+            return (c.clamp(1, 4), r.clamp(1, 2));
+        }
+    }
+    match raw.as_str() {
+        "compact" => match id {
+            "connection" | "subscriptions" => (2, 1),
+            _ => (1, 1),
+        },
+        "large" => (4, 2),
+        _ => default_widget_cells(id),
+    }
+}
+
+pub fn format_widget_cells(cols: u8, rows: u8) -> String {
+    format!("{}x{}", cols.clamp(1, 4), rows.clamp(1, 2))
 }
 
 struct HeaderPillsState {
@@ -314,88 +381,1344 @@ fn pill_button(
     resp
 }
 
-fn render_home_widgets(
-    ui: &mut Ui,
-    ctx: &Ctx,
-    order: &[String],
-    actions: &mut Vec<Action>,
-) {
-    let layout_mode = ctx.app.settings.prefs.home_widget_layout.as_str();
-    let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
-    let gap = if compact_density { 10.0 } else { 18.0 };
-    let allow_pairs = layout_mode != "stack";
-    let has_conn = order.iter().any(|w| w == "connection");
-    let has_subs = order.iter().any(|w| w == "subscriptions");
-    let has_timer = order.iter().any(|w| w == "timer");
-    let has_network = order.iter().any(|w| w == "network");
+#[derive(Clone, Default)]
+struct HomeGridState {
+    edit_mode: bool,
+    add_open: bool,
+    drag_slot: Option<usize>,
+    drag_origin: Pos2,
+    resize_slot: Option<usize>,
+    resize_orig_rect: Option<Rect>,
+    resize_preview: Option<(u8, u8)>,
+    /// Per-slot stack state keyed by leading widget id: (active_idx, prev_idx, anim_t, dir, swipe_dy, last_time)
+    stacks: HashMap<String, StackAnim>,
+}
 
-    let mut conn_subs_done = false;
-    let mut timer_net_done = false;
+#[derive(Clone, Copy)]
+struct StackAnim {
+    active: usize,
+    prev: usize,
+    t: f32,
+    dir: f32,
+    swipe_dy: f32,
+    last_time: f64,
+}
 
-    for (idx, widget_id) in order.iter().enumerate() {
-        match widget_id.as_str() {
-            "connection" | "subscriptions" => {
-                if allow_pairs && has_conn && has_subs {
-                    if !conn_subs_done {
-                        conn_subs_done = true;
-                        home_grid(ui, ctx, actions);
-                    }
-                } else if widget_id == "connection" {
-                    let width = ui.available_width();
-                    let (rect, _) =
-                        ui.allocate_exact_size(Vec2::new(width, HEADING + CONNECTION_HEIGHT), Sense::hover());
-                    section_heading(
-                        ui,
-                        ctx,
-                        rect.left_top(),
-                        width,
-                        ctx.tr("Соединение", "Connection"),
-                        &ctx.profile_title,
-                        None,
-                    );
-                    connection_card(
-                        ui,
-                        ctx,
-                        actions,
-                        Rect::from_min_size(
-                            rect.left_top() + Vec2::new(0.0, HEADING),
-                            Vec2::new(width, CONNECTION_HEIGHT),
-                        ),
-                    );
-                } else {
-                    subscriptions_only_block(ui, ctx, actions);
-                }
-            }
-            "timer" | "network" => {
-                if allow_pairs && has_timer && has_network {
-                    if !timer_net_done {
-                        timer_net_done = true;
-                        timer_and_network_pair(ui, ctx, actions);
-                    }
-                } else if widget_id == "timer" {
-                    timer_card(ui, ctx, None);
-                } else {
-                    network_card(ui, ctx, actions, None);
-                }
-            }
-            "speed" => {
-                if ctx.app.status.state == ConnState::Connected && ctx.app.settings.prefs.show_speed_chart {
-                    speed_card(ui, ctx);
-                } else {
-                    continue;
-                }
-            }
-            "mihomo_groups" => {
-                mihomo_groups_card(ui, ctx, actions);
-            }
-            _ => continue,
-        }
-        if idx + 1 < order.len() {
-            ui.add_space(gap);
+impl Default for StackAnim {
+    fn default() -> Self {
+        Self {
+            active: 0,
+            prev: 0,
+            t: 1.0,
+            dir: 1.0,
+            swipe_dy: 0.0,
+            last_time: 0.0,
         }
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DropIntent {
+    Stack(usize),
+    InsertBefore(usize),
+    InsertAfter(usize),
+}
+
+fn ease_out_back(t: f32) -> f32 {
+    let c1 = 1.35_f32;
+    let c3 = c1 + 1.0;
+    let x = t.clamp(0.0, 1.0) - 1.0;
+    1.0 + c3 * x * x * x + c1 * x * x
+}
+
+fn render_home_widgets(
+    ui: &mut Ui,
+    ctx: &Ctx,
+    slots: &[Vec<String>],
+    actions: &mut Vec<Action>,
+) {
+    let palette = &ctx.theme.palette;
+    let now_sec = ui.input(|i| i.time);
+    let state_id = ui.scope_id().with("home-4cell-grid-state");
+    let mut state: HomeGridState = ui
+        .data(|d| d.get_temp(state_id))
+        .unwrap_or_default();
+
+    let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
+    let gap = if compact_density { 10.0 } else { 14.0 };
+    let total_w = ui.available_width();
+    let max_cols: u8 = if total_w < 540.0 { 2 } else { 4 };
+    let cell_w = ((total_w - gap * (max_cols as f32 - 1.0)) / max_cols as f32).max(96.0);
+    let row_unit = if compact_density { 132.0 } else { 152.0 };
+
+    let mut next_slots = slots.to_vec();
+    let mut slots_changed = false;
+    let mut next_sizes = ctx.app.settings.prefs.home_widget_sizes.clone();
+    let mut sizes_changed = false;
+
+    // ── Compact grid control bar right above widgets ──
+    let bar_h = 30.0;
+    let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(total_w, bar_h), Sense::hover());
+    {
+        let mut bar_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(bar_rect)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        if state.edit_mode {
+            let hint = ctx.tr(
+                "Тяните уголок для размера (1–4 клетки) · Наложите виджет на виджет для стопки",
+                "Drag corner to resize (1–4 cells) · Drop onto a widget to stack",
+            );
+            bar_ui.label(
+                egui::RichText::new(hint)
+                    .font(sans(11.5, 500))
+                    .color(palette.accent),
+            );
+        } else {
+            bar_ui.label(
+                egui::RichText::new(ctx.tr("Виджеты", "Widgets"))
+                    .font(sans(12.0, 600))
+                    .color(palette.text_secondary),
+            );
+        }
+        bar_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let edit_label = if state.edit_mode {
+                ctx.tr("Готово", "Done")
+            } else {
+                ctx.tr("Настроить", "Edit grid")
+            };
+            let g = layout(
+                ui,
+                edit_label,
+                sans(11.5, 600),
+                if state.edit_mode {
+                    palette.on_accent()
+                } else {
+                    palette.text_secondary
+                },
+                0.0,
+                f32::INFINITY,
+            );
+            let bw = g.size().x + 22.0;
+            let (br, resp) = ui.allocate_exact_size(Vec2::new(bw, 26.0), Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let fill = if state.edit_mode {
+                palette.accent
+            } else if resp.hovered() {
+                palette.surface_strong
+            } else {
+                palette.surface
+            };
+            ui.painter().rect(
+                br,
+                CornerRadius::same(13),
+                fill,
+                Stroke::new(
+                    1.0,
+                    if state.edit_mode {
+                        palette.accent
+                    } else {
+                        palette.border
+                    },
+                ),
+                StrokeKind::Inside,
+            );
+            ui.painter().galley(br.center() - g.size() * 0.5, g, palette.text);
+            if resp.clicked() {
+                state.edit_mode = !state.edit_mode;
+                if !state.edit_mode {
+                    state.add_open = false;
+                    state.drag_slot = None;
+                    state.resize_slot = None;
+                    state.resize_preview = None;
+                }
+            }
+
+            if state.edit_mode {
+                let active_flat: Vec<String> = next_slots.iter().flatten().cloned().collect();
+                let available: Vec<(&str, &str, &str)> = HOME_WIDGET_IDS
+                    .iter()
+                    .copied()
+                    .filter(|(id, _, _)| !active_flat.iter().any(|x| x == id))
+                    .collect();
+                if !available.is_empty() {
+                    let add_lbl = ctx.tr("+ Виджет", "+ Widget");
+                    let ag = layout(ui, add_lbl, sans(11.5, 600), palette.text, 0.0, f32::INFINITY);
+                    let (ar, aresp) =
+                        ui.allocate_exact_size(Vec2::new(ag.size().x + 20.0, 26.0), Sense::click());
+                    let aresp = aresp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    ui.painter().rect(
+                        ar,
+                        CornerRadius::same(13),
+                        if state.add_open || aresp.hovered() {
+                            palette.surface_strong
+                        } else {
+                            palette.surface
+                        },
+                        Stroke::new(1.0, palette.border),
+                        StrokeKind::Inside,
+                    );
+                    ui.painter().galley(ar.center() - ag.size() * 0.5, ag, palette.text);
+                    if aresp.clicked() {
+                        state.add_open = !state.add_open;
+                    }
+                } else {
+                    state.add_open = false;
+                }
+            }
+        });
+    }
+    ui.add_space(10.0);
+
+    // Inline quick-add bar when "+ Виджет" is toggled in edit mode
+    if state.edit_mode && state.add_open {
+        let active_flat: Vec<String> = next_slots.iter().flatten().cloned().collect();
+        let available: Vec<(&str, &str, &str)> = HOME_WIDGET_IDS
+            .iter()
+            .copied()
+            .filter(|(id, _, _)| !active_flat.iter().any(|x| x == id))
+            .collect();
+        if !available.is_empty() {
+            egui::Frame::new()
+                .fill(palette.surface)
+                .stroke(Stroke::new(1.0, palette.accent.gamma_multiply(0.40)))
+                .corner_radius(CornerRadius::same(14))
+                .inner_margin(egui::Margin::symmetric(12, 10))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(8.0, 6.0);
+                        for (id, ru, en) in available {
+                            let label = format!("+ {}", if ctx.ru { ru } else { en });
+                            if widgets::secondary_button(ui, ctx.theme, &label).clicked() {
+                                next_slots.push(vec![id.to_owned()]);
+                                slots_changed = true;
+                            }
+                        }
+                    });
+                });
+            ui.add_space(12.0);
+        }
+    }
+
+    // ── Compute 4-column bin-packed rows ──
+    struct PlacedSlot {
+        slot_idx: usize,
+        cols: u8,
+        rows: u8,
+        rect: Rect,
+    }
+    let force_stack_col = ctx.app.settings.prefs.home_widget_layout == "stack";
+    let mut row_groups: Vec<Vec<(usize, u8, u8)>> = Vec::new();
+    let mut cur_row: Vec<(usize, u8, u8)> = Vec::new();
+    let mut used_cols: u8 = 0;
+
+    for (slot_idx, stack) in next_slots.iter().enumerate() {
+        let lead = &stack[0];
+        let (mut cols, mut rows) = if state.resize_slot == Some(slot_idx) {
+            state
+                .resize_preview
+                .unwrap_or_else(|| parse_widget_cells(&next_sizes, lead))
+        } else {
+            parse_widget_cells(&next_sizes, lead)
+        };
+        if force_stack_col {
+            cols = max_cols;
+        } else {
+            cols = cols.clamp(1, max_cols);
+        }
+        rows = rows.clamp(1, 2);
+        if used_cols > 0 && used_cols + cols > max_cols {
+            row_groups.push(std::mem::take(&mut cur_row));
+            used_cols = 0;
+        }
+        cur_row.push((slot_idx, cols, rows));
+        used_cols += cols;
+    }
+    if !cur_row.is_empty() {
+        row_groups.push(cur_row);
+    }
+
+    // Calculate total board height and exact rects
+    let mut y_cursor = 0.0_f32;
+    let mut row_bands: Vec<(f32, f32)> = Vec::new();
+    let mut placed: Vec<PlacedSlot> = Vec::new();
+    for group in &row_groups {
+        let max_r = group.iter().map(|(_, _, r)| *r).max().unwrap_or(1);
+        let row_h = max_r as f32 * row_unit + (max_r.saturating_sub(1)) as f32 * gap;
+        let mut x_col = 0u8;
+        for &(slot_idx, cols, rows) in group {
+            let x = x_col as f32 * (cell_w + gap);
+            let w = cols as f32 * cell_w + (cols.saturating_sub(1)) as f32 * gap;
+            let h = row_h;
+            placed.push(PlacedSlot {
+                slot_idx,
+                cols,
+                rows,
+                rect: Rect::from_min_size(Pos2::new(x, y_cursor), Vec2::new(w, h)),
+            });
+            x_col += cols;
+        }
+        row_bands.push((y_cursor, row_h));
+        y_cursor += row_h + gap;
+    }
+    let board_h = (y_cursor - gap).max(row_unit);
+    let (board_rect, _) = ui.allocate_exact_size(Vec2::new(total_w, board_h), Sense::hover());
+
+    // Shift relative placed rects into screen coordinates
+    for item in &mut placed {
+        item.rect = item.rect.translate(board_rect.min.to_vec2());
+    }
+
+    // Subtle 4-cell background grid guides in edit mode
+    if state.edit_mode {
+        let guide_stroke = Stroke::new(1.0, fade(palette.border, 0.55));
+        let guide_fill = fade(palette.surface, 0.25);
+        for &(ry, rh) in &row_bands {
+            for c in 0..max_cols {
+                let cell_r = Rect::from_min_size(
+                    Pos2::new(
+                        board_rect.left() + c as f32 * (cell_w + gap),
+                        board_rect.top() + ry,
+                    ),
+                    Vec2::new(cell_w, rh),
+                );
+                ui.painter().rect(
+                    cell_r,
+                    CornerRadius::same(16),
+                    guide_fill,
+                    guide_stroke,
+                    StrokeKind::Inside,
+                );
+            }
+        }
+    }
+
+    // Determine live drop intent if dragging a slot
+    let pointer_pos = ui.ctx().pointer_latest_pos();
+    let mut drop_intent: Option<DropIntent> = None;
+    if let (Some(drag_idx), Some(pos)) = (state.drag_slot, pointer_pos) {
+        for item in &placed {
+            if item.slot_idx == drag_idx {
+                continue;
+            }
+            if item.rect.expand(4.0).contains(pos) {
+                let rel_x = ((pos.x - item.rect.left()) / item.rect.width().max(1.0)).clamp(0.0, 1.0);
+                drop_intent = Some(if rel_x < 0.22 {
+                    DropIntent::InsertBefore(item.slot_idx)
+                } else if rel_x > 0.78 {
+                    DropIntent::InsertAfter(item.slot_idx)
+                } else {
+                    DropIntent::Stack(item.slot_idx)
+                });
+                break;
+            }
+        }
+    }
+
+    // Deferred mutations collected during slot rendering
+    let mut remove_widget_from_slot: Option<(usize, usize)> = None;
+    let mut unstack_from_slot: Option<(usize, usize)> = None;
+    let total_widgets_count: usize = next_slots.iter().map(|s| s.len()).sum();
+
+    // Render every placed slot
+    for item in &placed {
+        let slot_idx = item.slot_idx;
+        let stack = &next_slots[slot_idx];
+        let lead_id = &stack[0];
+        let is_stack = stack.len() > 1;
+        let is_dragged = state.drag_slot == Some(slot_idx);
+        let is_stack_target = drop_intent == Some(DropIntent::Stack(slot_idx));
+
+        let anim_entry = state.stacks.entry(lead_id.clone()).or_default();
+        if anim_entry.active >= stack.len() {
+            anim_entry.active = 0;
+        }
+        if anim_entry.prev >= stack.len() {
+            anim_entry.prev = anim_entry.active;
+        }
+        if anim_entry.t < 1.0 {
+            let dt = if anim_entry.last_time > 0.0 {
+                (now_sec - anim_entry.last_time).clamp(0.0, 0.05) as f32
+            } else {
+                0.016
+            };
+            anim_entry.t = (anim_entry.t + dt * 4.4).min(1.0);
+            ui.ctx().request_repaint();
+        }
+        anim_entry.last_time = now_sec;
+        let active_idx = anim_entry.active;
+        let prev_idx = anim_entry.prev;
+        let anim_t = anim_entry.t;
+        let anim_dir = anim_entry.dir;
+        let swipe_dy = anim_entry.swipe_dy;
+
+        // Draw layered physical card-deck backing under stacked widgets (Xiaomi HyperOS feel in Nimbo style)
+        let card_rect = if is_stack {
+            let deck_space = 8.0;
+            let main_rect = Rect::from_min_max(
+                item.rect.min,
+                Pos2::new(item.rect.right(), item.rect.bottom() - deck_space),
+            );
+            let layers = (stack.len() - 1).min(2);
+            for layer in (1..=layers).rev() {
+                let inset_x = layer as f32 * 8.0;
+                let shift_y = layer as f32 * 4.0;
+                let back_r = Rect::from_min_max(
+                    Pos2::new(main_rect.left() + inset_x, main_rect.top() + shift_y),
+                    Pos2::new(main_rect.right() - inset_x, main_rect.bottom() + shift_y),
+                );
+                let alpha = if layer == 1 { 0.72 } else { 0.42 };
+                ui.painter().rect(
+                    back_r,
+                    CornerRadius::same(18),
+                    fade(palette.surface_strong, alpha),
+                    Stroke::new(1.0, fade(palette.border, alpha)),
+                    StrokeKind::Inside,
+                );
+            }
+            main_rect
+        } else {
+            item.rect
+        };
+
+        // Right-click in normal mode quickly enters edit mode
+        if !state.edit_mode {
+            let rclick = ui.interact(
+                card_rect,
+                ui.scope_id().with(("slot-rclick", slot_idx)),
+                Sense::click(),
+            );
+            if rclick.secondary_clicked() {
+                state.edit_mode = true;
+            }
+        }
+
+        // Stack swipe / wheel switching in normal mode
+        let mut trigger_stack_step: Option<(usize, f32)> = None;
+        if is_stack && !state.edit_mode {
+            let swipe_resp = ui.interact(
+                card_rect,
+                ui.scope_id().with(("slot-stack-swipe", lead_id)),
+                Sense::drag(),
+            );
+            if swipe_resp.dragged() {
+                if let Some(st) = state.stacks.get_mut(lead_id) {
+                    st.swipe_dy = (st.swipe_dy + swipe_resp.drag_delta().y).clamp(-64.0, 64.0);
+                }
+            }
+            if swipe_resp.drag_stopped() {
+                let dy = state.stacks.get(lead_id).map_or(0.0, |s| s.swipe_dy);
+                if let Some(st) = state.stacks.get_mut(lead_id) {
+                    st.swipe_dy = 0.0;
+                }
+                if dy <= -22.0 {
+                    trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
+                } else if dy >= 22.0 {
+                    trigger_stack_step = Some(((active_idx + stack.len() - 1) % stack.len(), -1.0));
+                }
+            }
+            // Shift + MouseWheel over stack switches card cleanly without hijacking normal page scroll
+            if ui.rect_contains_pointer(card_rect) && ui.input(|i| i.modifiers.shift) {
+                let sy = ui.input(|i| i.smooth_scroll_delta.y);
+                if sy.abs() > 4.0 {
+                    ui.input_mut(|i| i.smooth_scroll_delta.y = 0.0);
+                    if sy < 0.0 {
+                        trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
+                    } else {
+                        trigger_stack_step = Some(((active_idx + stack.len() - 1) % stack.len(), -1.0));
+                    }
+                }
+            }
+        }
+
+        // Render card content (with HyperOS 4 spring transition if stack is animating!)
+        let content_clip = card_rect.intersect(ui.clip_rect());
+        if is_stack && anim_t < 1.0 && prev_idx != active_idx {
+            let eased = ease_out_back(anim_t);
+            let out_scale = 1.0 - 0.09 * anim_t;
+            let out_dy = -anim_dir * 24.0 * anim_t;
+            let out_rect = scaled_rect_offset(card_rect, out_scale, out_dy);
+            render_widget_in_rect(
+                ui,
+                ctx,
+                &stack[prev_idx],
+                out_rect,
+                content_clip,
+                item.cols,
+                item.rows,
+                actions,
+            );
+            // Soft fade-out veil over departing card
+            ui.painter().with_clip_rect(content_clip).rect_filled(
+                out_rect,
+                CornerRadius::same(18),
+                fade(palette.background, (anim_t * 0.85).clamp(0.0, 0.90)),
+            );
+
+            let in_scale = 0.91 + 0.09 * eased.clamp(0.0, 1.04);
+            let in_dy = anim_dir * 26.0 * (1.0 - eased);
+            let in_rect = scaled_rect_offset(card_rect, in_scale, in_dy);
+            render_widget_in_rect(
+                ui,
+                ctx,
+                &stack[active_idx],
+                in_rect,
+                content_clip,
+                item.cols,
+                item.rows,
+                actions,
+            );
+        } else {
+            let live_scale = 1.0 - (swipe_dy.abs() / 64.0) * 0.04;
+            let live_rect = scaled_rect_offset(card_rect, live_scale, swipe_dy * 0.35);
+            render_widget_in_rect(
+                ui,
+                ctx,
+                &stack[active_idx],
+                live_rect,
+                content_clip,
+                item.cols,
+                item.rows,
+                actions,
+            );
+        }
+
+        // Right-edge vertical Nimbo Stack dot indicator (HyperOS 4 / Smart Stack style)
+        if is_stack {
+            let dot_count = stack.len();
+            let pill_h = (dot_count as f32 * 11.0 + 14.0).clamp(32.0, 84.0);
+            let ind_rect = Rect::from_min_size(
+                Pos2::new(card_rect.right() - 18.0, card_rect.center().y - pill_h * 0.5),
+                Vec2::new(12.0, pill_h),
+            );
+            let ind_hit = ui
+                .interact(
+                    ind_rect.expand(4.0),
+                    ui.scope_id().with(("slot-stack-dots", lead_id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(ctx.tr(
+                    "Нажмите или потяните вверх/вниз для переключения стопки",
+                    "Click or swipe up/down to flip stack",
+                ));
+            ui.painter().rect(
+                ind_rect,
+                CornerRadius::same(6),
+                fade(
+                    palette.background_deep,
+                    if ind_hit.hovered() { 0.88 } else { 0.65 },
+                ),
+                Stroke::new(1.0, fade(palette.border, 0.85)),
+                StrokeKind::Inside,
+            );
+            let step_y = (pill_h - 14.0) / dot_count.max(1) as f32;
+            for d in 0..dot_count {
+                let cy = ind_rect.top() + 7.0 + (d as f32 + 0.5) * step_y;
+                if d == active_idx {
+                    let bar = Rect::from_center_size(Pos2::new(ind_rect.center().x, cy), Vec2::new(4.0, 10.0));
+                    ui.painter()
+                        .rect_filled(bar, CornerRadius::same(2), palette.accent);
+                } else {
+                    ui.painter().circle_filled(
+                        Pos2::new(ind_rect.center().x, cy),
+                        2.0,
+                        fade(palette.text_secondary, 0.55),
+                    );
+                }
+            }
+            if ind_hit.clicked() {
+                trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
+            }
+        }
+
+        if let Some((next_idx, dir)) = trigger_stack_step {
+            if let Some(st) = state.stacks.get_mut(lead_id) {
+                st.prev = st.active;
+                st.active = next_idx;
+                st.t = 0.0;
+                st.dir = dir;
+                st.last_time = now_sec;
+                ui.ctx().request_repaint();
+            }
+        }
+
+        // ── Edit Mode Overlays: drag handle, size pill, unstack, delete, corner resize handle ──
+        if state.edit_mode {
+            let border_col = if is_stack_target {
+                palette.accent
+            } else if is_dragged {
+                palette.accent.gamma_multiply(0.90)
+            } else {
+                palette.accent.gamma_multiply(0.45)
+            };
+            ui.painter().rect_stroke(
+                card_rect,
+                CornerRadius::same(18),
+                Stroke::new(if is_stack_target || is_dragged { 2.0 } else { 1.25 }, border_col),
+                StrokeKind::Inside,
+            );
+
+            // Top floating toolbar inside the card
+            let bar_r = Rect::from_min_size(
+                Pos2::new(card_rect.left() + 8.0, card_rect.top() + 8.0),
+                Vec2::new((card_rect.width() - 16.0).max(60.0), 24.0),
+            );
+            // Drag area covers whole card except bottom-right resize corner & top buttons
+            let drag_rect = Rect::from_min_max(
+                card_rect.min,
+                Pos2::new(card_rect.right() - 28.0, card_rect.bottom() - 28.0),
+            );
+            let drag_resp = ui.interact(
+                drag_rect,
+                ui.scope_id().with(("slot-drag-body", slot_idx)),
+                Sense::drag(),
+            );
+            if drag_resp.hovered() || drag_resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            }
+            if drag_resp.drag_started() {
+                state.drag_slot = Some(slot_idx);
+                state.drag_origin = pointer_pos.unwrap_or(card_rect.center());
+            }
+
+            // Left pill on top bar: 6-dot grip + "2×1" cell badge
+            let badge_txt = if is_stack {
+                format!("{}×{} · {}/{}", item.cols, item.rows, active_idx + 1, stack.len())
+            } else {
+                format!("{}×{}", item.cols, item.rows)
+            };
+            let bg_galley = layout(ui, &badge_txt, sans(10.0, 700), palette.text, 0.2, f32::INFINITY);
+            let pill_w = 20.0 + bg_galley.size().x + 10.0;
+            let pill_r = Rect::from_min_size(bar_r.min, Vec2::new(pill_w, 22.0));
+            ui.painter().rect(
+                pill_r,
+                CornerRadius::same(11),
+                fade(palette.background_deep, 0.92),
+                Stroke::new(1.0, palette.border),
+                StrokeKind::Inside,
+            );
+            for r in 0..3 {
+                for c in 0..2 {
+                    ui.painter().circle_filled(
+                        Pos2::new(
+                            pill_r.left() + 8.0 + c as f32 * 4.0,
+                            pill_r.center().y + (r as f32 - 1.0) * 3.8,
+                        ),
+                        1.1,
+                        palette.accent,
+                    );
+                }
+            }
+            ui.painter().galley(
+                Pos2::new(pill_r.left() + 18.0, pill_r.center().y - bg_galley.size().y * 0.5),
+                bg_galley,
+                palette.text,
+            );
+
+            // Top-right mini actions: Remove (×) & Unstack (if stacked)
+            let mut rx = bar_r.right();
+            if total_widgets_count > 1 {
+                let del_r = Rect::from_min_size(Pos2::new(rx - 22.0, bar_r.top()), Vec2::splat(22.0));
+                let del_hit = ui
+                    .interact(del_r, ui.scope_id().with(("slot-del", slot_idx)), Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(ctx.tr("Убрать виджет", "Remove widget"));
+                ui.painter().rect(
+                    del_r,
+                    CornerRadius::same(11),
+                    if del_hit.hovered() {
+                        fade(palette.red, 0.28)
+                    } else {
+                        fade(palette.background_deep, 0.92)
+                    },
+                    Stroke::new(1.0, if del_hit.hovered() { palette.red } else { palette.border }),
+                    StrokeKind::Inside,
+                );
+                let c = del_r.center();
+                let d = 3.5;
+                let xcol = if del_hit.hovered() { palette.red } else { palette.text_secondary };
+                ui.painter().line_segment([Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)], Stroke::new(1.6, xcol));
+                ui.painter().line_segment([Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)], Stroke::new(1.6, xcol));
+                if del_hit.clicked() {
+                    remove_widget_from_slot = Some((slot_idx, active_idx));
+                }
+                rx -= 28.0;
+            }
+            if is_stack {
+                let un_lbl = ctx.tr("Вынести", "Pop");
+                let ug = layout(ui, un_lbl, sans(10.0, 600), palette.text, 0.0, f32::INFINITY);
+                let uw = ug.size().x + 14.0;
+                if rx - uw > pill_r.right() + 6.0 {
+                    let un_r = Rect::from_min_size(Pos2::new(rx - uw, bar_r.top()), Vec2::new(uw, 22.0));
+                    let un_hit = ui
+                        .interact(un_r, ui.scope_id().with(("slot-unstack", slot_idx)), Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(ctx.tr("Вынести текущий виджет из стопки", "Pop active widget out of stack"));
+                    ui.painter().rect(
+                        un_r,
+                        CornerRadius::same(11),
+                        if un_hit.hovered() { palette.surface_strong } else { fade(palette.background_deep, 0.92) },
+                        Stroke::new(1.0, palette.border),
+                        StrokeKind::Inside,
+                    );
+                    ui.painter().galley(un_r.center() - ug.size() * 0.5, ug, palette.text);
+                    if un_hit.clicked() {
+                        unstack_from_slot = Some((slot_idx, active_idx));
+                    }
+                }
+            }
+
+            // Bottom-right tactile L-corner resize handle (1..4 cols × 1..2 rows)
+            let handle_r = Rect::from_min_size(
+                Pos2::new(card_rect.right() - 28.0, card_rect.bottom() - 28.0),
+                Vec2::splat(28.0),
+            );
+            let r_resp = ui
+                .interact(
+                    handle_r,
+                    ui.scope_id().with(("slot-resize", slot_idx)),
+                    Sense::drag(),
+                )
+                .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
+                .on_hover_text(ctx.tr("Потяните для изменения размера (1–4 клетки)", "Drag to resize (1–4 cells)"));
+            let h_col = if r_resp.hovered() || state.resize_slot == Some(slot_idx) {
+                palette.accent
+            } else {
+                palette.text_secondary
+            };
+            // Smooth rounded L-arc matching card corner radius
+            let cx = card_rect.right() - 14.0;
+            let cy = card_rect.bottom() - 14.0;
+            let arc_r = 9.0;
+            let pts: Vec<Pos2> = (0..=8)
+                .map(|k| {
+                    let a = (k as f32 / 8.0) * std::f32::consts::FRAC_PI_2;
+                    Pos2::new(cx + a.cos() * arc_r, cy + a.sin() * arc_r)
+                })
+                .collect();
+            ui.painter().add(Shape::line(pts, Stroke::new(2.6, h_col)));
+
+            if r_resp.drag_started() {
+                state.resize_slot = Some(slot_idx);
+                state.resize_orig_rect = Some(item.rect);
+                state.resize_preview = Some((item.cols, item.rows));
+            }
+            if state.resize_slot == Some(slot_idx) {
+                if let (Some(pos), Some(orig_rect)) = (pointer_pos, state.resize_orig_rect) {
+                    let desired_cols = (((pos.x - orig_rect.left() + cell_w * 0.35)
+                        / (cell_w + gap))
+                        .round() as i32)
+                        .clamp(1, max_cols as i32) as u8;
+                    let desired_rows = (((pos.y - orig_rect.top() + row_unit * 0.35)
+                        / (row_unit + gap))
+                        .round() as i32)
+                        .clamp(1, 2) as u8;
+                    if state.resize_preview != Some((desired_cols, desired_rows)) {
+                        state.resize_preview = Some((desired_cols, desired_rows));
+                        next_sizes.insert(
+                            lead_id.clone(),
+                            format_widget_cells(desired_cols, desired_rows),
+                        );
+                        sizes_changed = true;
+                    }
+                    // Floating target size pill near resize corner
+                    let sz_g = layout(
+                        ui,
+                        &format!("{desired_cols} × {desired_rows}"),
+                        sans(11.0, 700),
+                        palette.on_accent(),
+                        0.2,
+                        f32::INFINITY,
+                    );
+                    let sz_r = Rect::from_min_size(
+                        Pos2::new(card_rect.right() - sz_g.size().x - 36.0, card_rect.bottom() - 28.0),
+                        Vec2::new(sz_g.size().x + 14.0, 22.0),
+                    );
+                    ui.painter().rect_filled(sz_r, CornerRadius::same(11), palette.accent);
+                    ui.painter()
+                        .galley(sz_r.center() - sz_g.size() * 0.5, sz_g, palette.on_accent());
+                }
+            }
+
+            // Stack drop target highlight ("+ В стопку")
+            if is_stack_target {
+                ui.painter().rect_filled(
+                    card_rect,
+                    CornerRadius::same(18),
+                    fade(palette.accent, 0.14),
+                );
+                let pill_g = layout(
+                    ui,
+                    ctx.tr("+ В стопку", "+ Stack"),
+                    sans(12.0, 700),
+                    palette.on_accent(),
+                    0.0,
+                    f32::INFINITY,
+                );
+                let pr = Rect::from_center_size(
+                    card_rect.center(),
+                    Vec2::new(pill_g.size().x + 24.0, 30.0),
+                );
+                ui.painter().rect_filled(pr, CornerRadius::same(15), palette.accent);
+                ui.painter()
+                    .galley(pr.center() - pill_g.size() * 0.5, pill_g, palette.on_accent());
+            } else if drop_intent == Some(DropIntent::InsertBefore(slot_idx)) {
+                ui.painter().rect_filled(
+                    Rect::from_min_size(
+                        Pos2::new(card_rect.left() - 6.0, card_rect.top() + 8.0),
+                        Vec2::new(3.5, card_rect.height() - 16.0),
+                    ),
+                    CornerRadius::same(2),
+                    palette.accent,
+                );
+            } else if drop_intent == Some(DropIntent::InsertAfter(slot_idx)) {
+                ui.painter().rect_filled(
+                    Rect::from_min_size(
+                        Pos2::new(card_rect.right() + 2.5, card_rect.top() + 8.0),
+                        Vec2::new(3.5, card_rect.height() - 16.0),
+                    ),
+                    CornerRadius::same(2),
+                    palette.accent,
+                );
+            }
+        }
+    }
+
+    // Floating ghost preview while dragging a widget
+    if let (Some(drag_idx), Some(pos)) = (state.drag_slot, pointer_pos) {
+        if let Some(stack) = next_slots.get(drag_idx) {
+            let lead = &stack[0];
+            let title = HOME_WIDGET_IDS
+                .iter()
+                .find(|(k, _, _)| k == lead)
+                .map(|(_, ru, en)| if ctx.ru { *ru } else { *en })
+                .unwrap_or("Widget");
+            let text = if stack.len() > 1 {
+                format!("{title} (+{})", stack.len() - 1)
+            } else {
+                title.to_owned()
+            };
+            let g = layout(ui, &text, sans(12.0, 600), palette.text, 0.0, f32::INFINITY);
+            let ghost = Rect::from_center_size(
+                pos + Vec2::new(0.0, -24.0),
+                Vec2::new(g.size().x + 28.0, 34.0),
+            );
+            ui.painter().rect(
+                ghost,
+                CornerRadius::same(12),
+                fade(palette.surface_strong, 0.96),
+                Stroke::new(1.5, palette.accent),
+                StrokeKind::Inside,
+            );
+            ui.painter().galley(ghost.center() - g.size() * 0.5, g, palette.text);
+        }
+    }
+
+    // Complete drag/resize on pointer release
+    let pointer_down = ui.input(|i| i.pointer.any_down());
+    if !pointer_down {
+        if let Some(drag_idx) = state.drag_slot.take() {
+            if let Some(intent) = drop_intent {
+                match intent {
+                    DropIntent::Stack(target_idx) if target_idx != drag_idx => {
+                        let moved = next_slots.remove(drag_idx);
+                        let adj_target = if drag_idx < target_idx {
+                            target_idx - 1
+                        } else {
+                            target_idx
+                        };
+                        if let Some(dst) = next_slots.get_mut(adj_target) {
+                            let new_active = dst.len();
+                            dst.extend(moved);
+                            let lead = dst[0].clone();
+                            state.stacks.insert(
+                                lead,
+                                StackAnim {
+                                    active: new_active,
+                                    prev: new_active.saturating_sub(1),
+                                    t: 0.0,
+                                    dir: 1.0,
+                                    swipe_dy: 0.0,
+                                    last_time: now_sec,
+                                },
+                            );
+                            slots_changed = true;
+                            ui.ctx().request_repaint();
+                        }
+                    }
+                    DropIntent::InsertBefore(target_idx) if target_idx != drag_idx => {
+                        let moved = next_slots.remove(drag_idx);
+                        let insert_at = if drag_idx < target_idx {
+                            target_idx - 1
+                        } else {
+                            target_idx
+                        };
+                        next_slots.insert(insert_at.min(next_slots.len()), moved);
+                        slots_changed = true;
+                    }
+                    DropIntent::InsertAfter(target_idx) if target_idx != drag_idx => {
+                        let moved = next_slots.remove(drag_idx);
+                        let insert_at = if drag_idx < target_idx {
+                            target_idx
+                        } else {
+                            target_idx + 1
+                        };
+                        next_slots.insert(insert_at.min(next_slots.len()), moved);
+                        slots_changed = true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if state.resize_slot.is_some() {
+            state.resize_slot = None;
+            state.resize_preview = None;
+        }
+    }
+
+    // Apply remove / unstack actions
+    if let Some((slot_idx, item_idx)) = unstack_from_slot {
+        if let Some(stack) = next_slots.get_mut(slot_idx) {
+            if stack.len() > 1 && item_idx < stack.len() {
+                let popped = stack.remove(item_idx);
+                next_slots.insert((slot_idx + 1).min(next_slots.len()), vec![popped]);
+                slots_changed = true;
+            }
+        }
+    } else if let Some((slot_idx, item_idx)) = remove_widget_from_slot {
+        if total_widgets_count > 1 {
+            if let Some(stack) = next_slots.get_mut(slot_idx) {
+                if item_idx < stack.len() {
+                    stack.remove(item_idx);
+                    if stack.is_empty() {
+                        next_slots.remove(slot_idx);
+                    }
+                    slots_changed = true;
+                }
+            }
+        }
+    }
+
+    ui.data_mut(|d| d.insert_temp(state_id, state));
+
+    if slots_changed {
+        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::HomeWidgets(encode_widget_slots(&next_slots)),
+        )));
+    }
+    if sizes_changed {
+        actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::HomeWidgetSizes(next_sizes),
+        )));
+    }
+}
+
+fn scaled_rect_offset(rect: Rect, scale: f32, dy: f32) -> Rect {
+    let size = rect.size() * scale;
+    Rect::from_center_size(rect.center() + Vec2::new(0.0, dy), size)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_widget_in_rect(
+    ui: &mut Ui,
+    ctx: &Ctx,
+    widget_id: &str,
+    rect: Rect,
+    clip: Rect,
+    cols: u8,
+    rows: u8,
+    actions: &mut Vec<Action>,
+) {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    child.set_clip_rect(clip.intersect(rect));
+    let ui = &mut child;
+    match widget_id {
+        "connection" => {
+            if rows >= 2 && cols >= 2 && rect.height() >= 250.0 {
+                connection_card(ui, ctx, actions, rect);
+            } else {
+                compact_connection_card(ui, ctx, actions, rect, cols);
+            }
+        }
+        "subscriptions" => {
+            if rows >= 2 && cols >= 2 && rect.height() >= 220.0 {
+                if let Some(row) = ctx.app.subscriptions.first() {
+                    subscription_card(ui, ctx, actions, rect, row, 0);
+                } else {
+                    empty_subscriptions(ui, ctx, actions, rect);
+                }
+            } else {
+                compact_subscriptions_card(ui, ctx, actions, rect);
+            }
+        }
+        "timer" => timer_card(ui, ctx, Some(rect)),
+        "network" => network_card(ui, ctx, actions, Some(rect)),
+        "speed" => speed_card_in_rect(ui, ctx, rect, cols),
+        "mihomo_groups" => mihomo_groups_in_rect(ui, ctx, actions, rect),
+        _ => {}
+    }
+}
+
+fn compact_connection_card(
+    ui: &Ui,
+    ctx: &Ctx,
+    actions: &mut Vec<Action>,
+    rect: Rect,
+    cols: u8,
+) {
+    let palette = &ctx.theme.palette;
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 16.0;
+    let right = rect.right() - 16.0;
+    let top = rect.top() + 14.0;
+    let connected = ctx.state == HomeState::Connected;
+    let connecting = ctx.state == HomeState::Connecting;
+    let dot = if connected {
+        palette.green
+    } else if connecting {
+        palette.amber
+    } else {
+        palette.text_secondary
+    };
+    ui.painter()
+        .circle_filled(Pos2::new(x + 4.0, top + 7.5), 3.5, dot);
+    let st = if connected {
+        ctx.tr("ПОДКЛЮЧЕНО", "CONNECTED")
+    } else if connecting {
+        ctx.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING")
+    } else {
+        ctx.tr("ОТКЛЮЧЕНО", "DISCONNECTED")
+    };
+    put(
+        ui,
+        layout(ui, st, sans(10.0, 700), dot, 0.7, (right - x - 14.0).max(40.0)),
+        x + 13.0,
+        top,
+        15.0,
+    );
+    let name_g = layout(
+        ui,
+        &ctx.server_name(),
+        display(if cols <= 1 { 14.0 } else { 17.0 }, 600),
+        palette.text,
+        -0.3,
+        (right - x).max(60.0),
+    );
+    put(ui, name_g, x, top + 26.0, 22.0);
+    let proto = ctx
+        .server
+        .map(|s| s.protocol.as_str())
+        .unwrap_or("VPN");
+    let meta = if let Some(ping) = ctx.ping_label() {
+        format!("{proto} · {ping}")
+    } else {
+        proto.to_owned()
+    };
+    put(
+        ui,
+        layout(ui, &meta, sans(11.0, 400), palette.text_secondary, 0.0, (right - x).max(60.0)),
+        x,
+        top + 52.0,
+        16.0,
+    );
+    let btn_r = Rect::from_min_max(
+        Pos2::new(x, rect.bottom() - 42.0),
+        Pos2::new(right, rect.bottom() - 12.0),
+    );
+    let hit = ui
+        .interact(btn_r, ui.scope_id().with("compact-conn-btn"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let fill = if connected {
+        palette.surface_strong
+    } else {
+        palette.accent
+    };
+    let ink = if connected {
+        palette.text
+    } else {
+        palette.on_accent()
+    };
+    ui.painter().rect(
+        btn_r,
+        CornerRadius::same(10),
+        fill,
+        Stroke::new(1.0, if connected { palette.border } else { palette.accent }),
+        StrokeKind::Inside,
+    );
+    let lbl = if connected {
+        ctx.tr("Отключить", "Disconnect")
+    } else {
+        ctx.tr("Подключить", "Connect")
+    };
+    let lg = layout(ui, lbl, sans(11.5, 700), ink, 0.0, btn_r.width() - 8.0);
+    ui.painter().galley(btn_r.center() - lg.size() * 0.5, lg, ink);
+    if hit.clicked() {
+        if connected || connecting {
+            actions.push(Action::ToggleConnection);
+        } else if let Some(srv) = ctx.server {
+            actions.push(Action::ConnectServer(srv.id.clone()));
+        } else {
+            actions.push(Action::Navigate(Screen::Profiles));
+        }
+    }
+}
+
+fn compact_subscriptions_card(
+    ui: &Ui,
+    ctx: &Ctx,
+    actions: &mut Vec<Action>,
+    rect: Rect,
+) {
+    let palette = &ctx.theme.palette;
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 16.0;
+    let right = rect.right() - 16.0;
+    let top = rect.top() + 14.0;
+
+    put(
+        ui,
+        layout(ui, ctx.tr("ПОДПИСКА", "SUBSCRIPTION"), sans(10.0, 700), palette.text_secondary, 0.8, 120.0),
+        x,
+        top,
+        15.0,
+    );
+    let Some(row) = ctx.app.subscriptions.first() else {
+        put(
+            ui,
+            layout(ui, ctx.tr("Нет подписок", "No subscriptions"), sans(13.0, 500), palette.text_secondary, 0.0, right - x),
+            x,
+            top + 32.0,
+            18.0,
+        );
+        return;
+    };
+    put(
+        ui,
+        layout(ui, &row.name, display(16.0, 600), palette.text, -0.3, (right - x).max(50.0)),
+        x,
+        top + 22.0,
+        22.0,
+    );
+    let sub_info = if let Some(total) = row.total_bytes.filter(|&t| t > 0) {
+        let used = row.used_bytes.unwrap_or(0);
+        format!("{} / {}", format_bytes(used as f64), format_bytes(total as f64))
+    } else {
+        ctx.tr("Безлимит", "Unlimited").to_owned()
+    };
+    put(
+        ui,
+        layout(ui, &sub_info, sans(11.5, 500), palette.text_secondary, 0.0, right - x),
+        x,
+        top + 50.0,
+        16.0,
+    );
+    let bar = Rect::from_min_max(
+        Pos2::new(x, rect.bottom() - 22.0),
+        Pos2::new(right, rect.bottom() - 16.0),
+    );
+    ui.painter().rect_filled(bar, CornerRadius::same(3), palette.border);
+    let frac = match row.total_bytes {
+        Some(total) if total > 0 => (row.used_bytes.unwrap_or(0) as f32 / total as f32).clamp(0.0, 1.0),
+        _ => 1.0,
+    };
+    ui.painter().rect_filled(
+        Rect::from_min_size(bar.min, Vec2::new((bar.width() * frac).max(6.0), bar.height())),
+        CornerRadius::same(3),
+        palette.accent,
+    );
+    let hit = ui
+        .interact(rect, ui.scope_id().with("compact-sub-open"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if hit.clicked() {
+        actions.push(Action::Navigate(Screen::Profiles));
+    }
+}
+
+fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8) {
+    let palette = &ctx.theme.palette;
+    let stats = &ctx.app.stats;
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 18.0;
+    let right = rect.right() - 18.0;
+    let top = rect.top() + 15.0;
+    let inner_w = (right - x).max(60.0);
+
+    put(
+        ui,
+        layout(
+            ui,
+            ctx.tr("СКОРОСТЬ", "SPEED"),
+            sans(10.0, 700),
+            palette.text_secondary,
+            0.8,
+            inner_w,
+        ),
+        x,
+        top,
+        14.0,
+    );
+    let dl = format_bytes(stats.down_bps.max(0.0));
+    let ul = format_bytes(stats.up_bps.max(0.0));
+    if cols <= 1 {
+        let (dv, du) = dl.split_once(' ').unwrap_or((dl.as_str(), "B"));
+        put(ui, layout(ui, &format!("↓ {dv}"), display(20.0, 700), palette.text, -0.5, inner_w), x, top + 24.0, 26.0);
+        put(ui, layout(ui, &format!("{du}/s"), mono(11.0), palette.text_secondary, 0.0, inner_w), x, top + 52.0, 15.0);
+        put(ui, layout(ui, &format!("↑ {ul}/s"), mono(10.5), palette.text_secondary, 0.0, inner_w), x, rect.bottom() - 28.0, 15.0);
+        return;
+    }
+
+    let half = (inner_w - 16.0) * 0.5;
+    for (idx, (lbl, rate, total)) in [
+        (format!("↓ {}", ctx.tr("Приём", "Download")), stats.down_bps, stats.session_down),
+        (format!("↑ {}", ctx.tr("Отдача", "Upload")), stats.up_bps, stats.session_up),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let cx = x + idx as f32 * (half + 16.0);
+        put(ui, layout(ui, &lbl, sans(11.0, 400), palette.text_secondary, 0.0, half), cx, top + 22.0, 15.0);
+        let text = format_bytes(rate.max(0.0));
+        let (val, unit) = text.split_once(' ').unwrap_or((text.as_str(), "B"));
+        let vg = layout(ui, val, sans(24.0, 600), palette.text, -0.6, half);
+        let vw = vg.size().x;
+        put(ui, vg, cx, top + 40.0, 30.0);
+        if vw + 36.0 <= half {
+            put(ui, layout(ui, &format!("{unit}/s"), mono(11.0), palette.text_secondary, 0.0, half - vw), cx + vw + 4.0, top + 49.0, 16.0);
+        }
+        let sess = format!("{} {}", ctx.tr("сессия", "session"), format_bytes(total as f64));
+        put(ui, layout(ui, &sess, sans(10.5, 400), palette.text_secondary, 0.0, half), cx, top + 74.0, 15.0);
+    }
+
+    // Subtle sparkline bar along the bottom when card has extra vertical room
+    if rect.height() >= 132.0 {
+        let chart = Rect::from_min_max(
+            Pos2::new(x, rect.bottom() - 34.0),
+            Pos2::new(right, rect.bottom() - 12.0),
+        );
+        let samples = [0.18_f32, 0.30, 0.25, 0.48, 0.42, 0.65, 0.58, 0.80, 0.72, 0.88];
+        let scale = if stats.connected && stats.down_bps > 1024.0 { 1.0 } else { 0.22 };
+        let pts: Vec<Pos2> = samples
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| {
+                let t = i as f32 / (samples.len() - 1) as f32;
+                Pos2::new(
+                    egui::lerp(chart.left()..=chart.right(), t),
+                    egui::lerp(chart.bottom()..=chart.top(), (v * scale).clamp(0.06, 0.96)),
+                )
+            })
+            .collect();
+        ui.painter().add(Shape::line(pts, Stroke::new(1.8, fade(palette.accent, if stats.connected { 0.85 } else { 0.32 }))));
+    }
+}
+
+fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect) {
+    let palette = &ctx.theme.palette;
+    let groups = &ctx.app.mihomo.groups;
+    surface(ui, ctx.theme, rect, 18);
+    let x = rect.left() + 18.0;
+    let right = rect.right() - 18.0;
+    let top = rect.top() + 15.0;
+    let inner_w = (right - x).max(60.0);
+
+    if groups.is_empty() {
+        put(
+            ui,
+            layout(ui, ctx.tr("Группы Mihomo", "Mihomo groups"), display(15.0, 600), palette.text, -0.2, inner_w),
+            x,
+            top,
+            22.0,
+        );
+        put(
+            ui,
+            layout(
+                ui,
+                ctx.tr("Импортируйте профиль Mihomo, чтобы переключать группы с Главной.", "Import a Mihomo profile to switch groups from Home."),
+                sans(11.5, 400),
+                palette.text_secondary,
+                0.0,
+                inner_w,
+            ),
+            x,
+            top + 28.0,
+            17.0,
+        );
+        let btn = Rect::from_min_size(Pos2::new(x, rect.bottom() - 44.0), Vec2::new(inner_w.min(148.0), 30.0));
+        let resp = ui
+            .interact(btn, ui.scope_id().with("home-mihomo-open"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().rect(btn, CornerRadius::same(10), palette.surface_strong, Stroke::new(1.0, palette.border), StrokeKind::Inside);
+        let t = layout(ui, ctx.tr("Открыть Mihomo →", "Open Mihomo →"), sans(11.0, 600), palette.text, 0.0, 140.0);
+        ui.painter().galley(btn.center() - t.size() * 0.5, t, palette.text);
+        if resp.clicked() {
+            actions.push(Action::Navigate(Screen::Mihomo));
+        }
+        return;
+    }
+
+    let idx = ctx.app.mihomo.active_group_index.min(groups.len() - 1);
+    let grp = &groups[idx];
+    let title_str = format!("{} · {}/{}", grp.group, idx + 1, groups.len());
+    put(ui, layout(ui, &title_str, display(15.0, 600), palette.text, -0.3, (inner_w - 82.0).max(40.0)), x, top, 20.0);
+    let sub_str = format!("{} · {}", grp.kind, grp.current.as_deref().unwrap_or("—"));
+    put(ui, layout(ui, &sub_str, sans(11.0, 400), palette.text_secondary, 0.0, (inner_w - 82.0).max(40.0)), x, top + 22.0, 15.0);
+
+    for (slot, (sym, delta)) in [("◀", -1_i32), ("▶", 1_i32)].into_iter().enumerate() {
+        let ar = Rect::from_min_size(Pos2::new(right - 64.0 + slot as f32 * 34.0, top + 2.0), Vec2::splat(28.0));
+        let hit = ui
+            .interact(ar, ui.scope_id().with(("home-mihomo-arrow", slot)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.painter().rect(ar, CornerRadius::same(8), if hit.hovered() { palette.soft } else { palette.surface_strong }, Stroke::new(1.0, palette.border), StrokeKind::Inside);
+        let t = layout(ui, sym, sans(10.5, 700), palette.text, 0.0, 24.0);
+        ui.painter().galley(ar.center() - t.size() * 0.5, t, palette.text);
+        if hit.clicked() {
+            actions.push(Action::SwitchHomeMihomoGroup(delta));
+        }
+    }
+
+    let grid_top = top + 46.0;
+    let avail_h = (rect.bottom() - 14.0 - grid_top).max(30.0);
+    let max_rows = (avail_h / 36.0).floor().max(1.0) as usize;
+    let cols = if inner_w >= 620.0 { 4 } else if inner_w >= 340.0 { 2 } else { 1 };
+    let max_nodes = (cols * max_rows).min(12);
+    let cell_w = ((inner_w) - 8.0 * (cols - 1) as f32) / cols as f32;
+    for (ni, node_name) in grp.choices.iter().take(max_nodes).enumerate() {
+        let c = ni % cols;
+        let r = ni / cols;
+        let nr = Rect::from_min_size(
+            Pos2::new(x + c as f32 * (cell_w + 8.0), grid_top + r as f32 * 36.0),
+            Vec2::new(cell_w, 30.0),
+        );
+        let selected = grp.current.as_deref() == Some(node_name.as_str());
+        let hit = ui
+            .interact(nr, ui.scope_id().with(("home-mihomo-node", idx, ni)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let fill = if selected {
+            palette.accent
+        } else if hit.hovered() {
+            palette.soft
+        } else {
+            palette.surface_strong
+        };
+        let ink = if selected { palette.on_accent() } else { palette.text };
+        ui.painter().rect(nr, CornerRadius::same(9), fill, Stroke::new(1.0, if selected { palette.accent } else { palette.border }), StrokeKind::Inside);
+        let ng = layout(ui, node_name, sans(11.0, if selected { 600 } else { 500 }), ink, 0.0, (cell_w - 14.0).max(24.0));
+        ui.painter().with_clip_rect(nr.shrink(4.0)).galley(Pos2::new(nr.left() + 8.0, nr.center().y - ng.size().y * 0.5), ng, ink);
+        if hit.clicked() {
+            actions.push(Action::SelectMihomoGroupNode {
+                profile_id: grp.profile_id.clone(),
+                group: grp.group.clone(),
+                name: node_name.clone(),
+            });
+        }
+    }
+}
+
+#[allow(dead_code)]
 fn subscriptions_only_block(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let width = ui.available_width();
     let subs = &ctx.app.subscriptions;
@@ -438,6 +1761,7 @@ fn subscriptions_only_block(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     }
 }
 
+#[allow(dead_code)]
 fn timer_and_network_pair(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let width = ui.available_width();
     let two = ui.ctx().content_rect().width() >= 900.0;
@@ -636,6 +1960,7 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     }
 }
 
+#[allow(dead_code)]
 fn mihomo_groups_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let palette = &ctx.theme.palette;
     let width = ui.available_width();
@@ -1161,6 +2486,7 @@ fn state_icon(ui: &Ui, ctx: &Ctx, rect: Rect, color: Color32) {
 const CONNECTION_HEIGHT: f32 = 300.0;
 const HEADING: f32 = 44.0; // 32 px heading + 12 px margin
 
+#[allow(dead_code)]
 fn home_grid(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let width = ui.available_width();
     let two = ui.ctx().content_rect().width() >= 1000.0;
@@ -2283,6 +3609,7 @@ fn windows_zone_to_iana(name: &str) -> Option<&'static str> {
 
 // ── Speed card (connected only) ─────────────────────────────────────────────
 
+#[allow(dead_code)]
 fn speed_card(ui: &mut Ui, ctx: &Ctx) {
     let palette = &ctx.theme.palette;
     let stats = &ctx.app.stats;

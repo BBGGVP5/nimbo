@@ -1889,9 +1889,20 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     private fun normalizeHomeWidgetDensity(raw: String?): String =
         if (raw == "compact") "compact" else "comfortable"
 
-    private fun normalizeHomeWidgetSize(raw: String?): String = when (raw) {
-        "compact", "large" -> raw
-        else -> "medium"
+    private fun normalizeHomeWidgetSize(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        val xIdx = trimmed.indexOf('x')
+        if (xIdx > 0 && xIdx < trimmed.lastIndex) {
+            val cols = trimmed.substring(0, xIdx).toIntOrNull()
+            val rows = trimmed.substring(xIdx + 1).toIntOrNull()
+            if (cols != null && rows != null) {
+                return "${cols.coerceIn(1, 4)}x${rows.coerceIn(1, 2)}"
+            }
+        }
+        return when (trimmed) {
+            "compact", "large" -> trimmed
+            else -> "medium"
+        }
     }
 
     private fun parseHomeWidgetSizesMap(raw: String?): Map<String, String> =

@@ -1230,4 +1230,21 @@ fn render_polish_previews() {
         img.save(out_dir.join("06_widgets_full_ny.png"))
             .expect("save widgets catalog");
     }
+
+    // 7. Home — 4-Cell Grid + Nimbo Smart Stack (timer+network+speed)
+    {
+        let mut f = shell_fixture(Screen::Home, true);
+        f.view.settings.home_view_map = true;
+        f.view.settings.prefs.home_map_globe = true;
+        f.view.status.state = ConnState::Connected;
+        f.view.settings.prefs.home_widgets = vec![
+            "connection".into(),
+            "timer+network+speed".into(),
+            "subscriptions".into(),
+        ];
+        f.view.settings.prefs.home_widget_sizes.insert("connection".into(), "2x1".into());
+        f.view.settings.prefs.home_widget_sizes.insert("timer".into(), "2x1".into());
+        f.view.settings.prefs.home_widget_sizes.insert("subscriptions".into(), "4x1".into());
+        save("07_home_stack_4cell", f);
+    }
 }

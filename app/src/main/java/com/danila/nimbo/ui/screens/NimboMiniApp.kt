@@ -1662,10 +1662,12 @@ private fun NimboHomeScreen(
         needsServerChoice -> t("Нажмите, чтобы выбрать сервер", "Tap to choose a server")
         else -> t("Нажмите, чтобы подключиться", "Tap to connect")
     }
+    val homeScrollState = rememberScrollState()
+    var widgetBoardLocked by remember { mutableStateOf(false) }
     NimboSubscriptionPullRefresh(profiles.any { it.isLoading }, profiles.isNotEmpty(), {
         profiles.filterNot { it.isLoading }.forEach { onRefreshProfile(it.url) }
     }) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(homeScrollState, enabled = !widgetBoardLocked)
         .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = LocalFloatingNavHeight.current + 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         com.danila.nimbo.ui.components.NimboBrandHeader(onNeedSubscription)
@@ -1800,19 +1802,15 @@ private fun NimboHomeScreen(
         } else {
             val mihomoHome = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
             val dense = homeWidgetDensity == "compact"
-            val widgetGap = if (dense) 8.dp else 14.dp
-            val effectiveSize: (String) -> String = { id ->
-                val saved = homeWidgetSizes[id] ?: "medium"
-                if (dense && saved == "medium") "compact" else saved
-            }
-            val canPairInGrid: (String) -> Boolean = { id ->
-                val sz = homeWidgetSizes[id] ?: "medium"
-                homeWidgetLayoutMode == "grid" && sz != "large" && id in setOf("timer", "network", "speed", "memory")
-            }
 
-            @Composable
-            fun RenderHomeWidget(widgetId: String, itemModifier: Modifier) {
-                val wSize = effectiveSize(widgetId)
+            NimboInteractiveWidgetBoard(
+                preferencesManager = preferencesManager,
+                savedWidgets = savedHomeWidgets,
+                widgetSizes = homeWidgetSizes,
+                dense = dense,
+                onInteractionLockChange = { widgetBoardLocked = it }
+            ) { widgetId, cols, rows, itemModifier ->
+                val wSize = widgetSizeBucket(cols, rows, dense)
                 when (widgetId) {
                     "server" -> Column(itemModifier) {
                         if (mihomoHome) {
@@ -1826,8 +1824,8 @@ private fun NimboHomeScreen(
                                 pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
                                 connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
                         }
-                        if (homeMapLayout) mapConnectionControl()
-                        androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome,
+                        if (homeMapLayout && cols >= 3) mapConnectionControl()
+                        androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3,
                             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
                             ServiceStatusEntry(onClick = { showServiceStatus = true },
@@ -1855,16 +1853,21 @@ private fun NimboHomeScreen(
                     "subscriptions" -> Column(itemModifier) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
-                                color = colors.textPrimary, style = MaterialTheme.typography.titleSmall)
-                            Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
-                                .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
-                                .padding(horizontal = 8.dp, vertical = if (dense) 8.dp else 14.dp)) {
-                                Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary)
+                                color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (cols >= 3) {
+                                Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
+                                    .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
+                                    .padding(horizontal = 8.dp, vertical = if (dense) 6.dp else 10.dp)) {
+                                    Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary)
+                                }
                             }
                         }
                         Spacer(Modifier.height(if (dense) 4.dp else 8.dp))
-                        homeSubscriptionProfiles(profiles, profile).forEachIndexed { index, subscription ->
+                        val visibleSubs = if (rows == 1) homeSubscriptionProfiles(profiles, profile).take(1)
+                            else homeSubscriptionProfiles(profiles, profile)
+                        visibleSubs.forEachIndexed { index, subscription ->
                             if (index > 0) Spacer(Modifier.height(if (dense) 6.dp else 10.dp))
                             val native = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(subscription)
                             val source = if (native) loadedProfiles.firstOrNull { it.url == subscription.mihomoParentUrl }
@@ -1875,30 +1878,9 @@ private fun NimboHomeScreen(
                                 { onOpenSupport(source) }, { onOpenSite(source) })
                         }
                     }
-                    "speed" -> if (speedWidgetsVisible) {
-                        NetworkSpeedChartCard(speedSamples, uploadSpeed, downloadSpeed,
-                            uploadedTotal, downloadedTotal, itemModifier, widgetSize = wSize)
-                    }
-                    "memory" -> if (memoryWidgetVisible) {
-                        MemoryUsageCard(memoryState.currentMb, memoryState.samples, itemModifier, widgetSize = wSize)
-                    }
-                }
-            }
-
-            var wIdx = 0
-            while (wIdx < homeWidgetOrder.size) {
-                if (wIdx > 0) Spacer(Modifier.height(widgetGap))
-                val currentId = homeWidgetOrder[wIdx]
-                val nextId = homeWidgetOrder.getOrNull(wIdx + 1)
-                if (nextId != null && canPairInGrid(currentId) && canPairInGrid(nextId)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(widgetGap)) {
-                        RenderHomeWidget(currentId, Modifier.weight(1f))
-                        RenderHomeWidget(nextId, Modifier.weight(1f))
-                    }
-                    wIdx += 2
-                } else {
-                    RenderHomeWidget(currentId, Modifier.fillMaxWidth())
-                    wIdx += 1
+                    "speed" -> NetworkSpeedChartCard(speedSamples, uploadSpeed, downloadSpeed,
+                        uploadedTotal, downloadedTotal, itemModifier, widgetSize = wSize)
+                    "memory" -> MemoryUsageCard(memoryState.currentMb, memoryState.samples, itemModifier, widgetSize = wSize)
                 }
             }
         }

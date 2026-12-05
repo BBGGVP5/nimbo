@@ -188,11 +188,8 @@ internal val HOME_WIDGET_CATALOG = listOf(
     )
 )
 
-internal fun resolveHomeWidgets(saved: List<String>): List<String> {
-    val knownIds = HOME_WIDGET_CATALOG.map { it.id }.toSet()
-    val filtered = saved.filter { it in knownIds }.distinct()
-    return if (filtered.isEmpty()) listOf("server", "subscriptions", "speed") else filtered
-}
+internal fun resolveHomeWidgets(saved: List<String>): List<String> =
+    parseHomeWidgetSlots(saved).flatten()
 
 private fun contrastOnAccent(accent: Color): Color =
     if (accent.luminance() > 0.45f) Color(0xFF0E1117) else Color.White
@@ -219,22 +216,18 @@ internal fun NimboWidgetsScreen(
 
     val presets = listOf(
         t("Классика Nimbo", "Nimbo Classic") to listOf("server", "subscriptions", "speed"),
+        t("Умная стопка", "Smart Stack") to listOf("server", "timer+network+speed", "subscriptions"),
         t("Дашборд Pro (Glory)", "Pro Dashboard (Glory)") to listOf(
             "server",
             "timer",
-            "speed",
             "network",
+            "speed",
             "subscriptions",
             "mihomo_groups"
         ),
-        t("Mihomo + Сеть", "Mihomo + Network") to listOf(
-            "mihomo_groups",
-            "network",
-            "timer",
-            "subscriptions"
-        ),
         t("Минимализм", "Minimal") to listOf("server", "subscriptions")
     )
+    val encodedSlots = remember(savedWidgets) { encodeHomeWidgetSlots(parseHomeWidgetSlots(savedWidgets)) }
 
     val catalogOrder = remember(activeOrder) {
         activeOrder + HOME_WIDGET_CATALOG.map { it.id }.filterNot { it in activeOrder }
@@ -403,7 +396,8 @@ internal fun NimboWidgetsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowPresets.forEach { (title, list) ->
-                            val active = activeOrder == list
+                            val active = encodedSlots == list
+                            val flatPreset = parseHomeWidgetSlots(list).flatten()
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -411,8 +405,8 @@ internal fun NimboWidgetsScreen(
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         preferencesManager.nimboHomeWidgets = list
-                                        preferencesManager.showSpeed = "speed" in list
-                                        preferencesManager.memoryMonitoring = "memory" in list
+                                        preferencesManager.showSpeed = "speed" in flatPreset
+                                        preferencesManager.memoryMonitoring = "memory" in flatPreset
                                     },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (active) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
@@ -475,8 +469,8 @@ internal fun NimboWidgetsScreen(
                 }
                 Text(
                     t(
-                        "Перетаскивайте за ручку слева для смены порядка. Ниже выбирайте размер карточки (S / M / L).",
-                        "Drag the left grip handle to reorder cards. Pick card sizes (S / M / L) below."
+                        "Менять размер до 4 клеток и складывать виджеты стопкой можно прямо на Главной — нажмите «Настроить» или удерживайте любой виджет.",
+                        "Resize up to 4 cells and stack widgets directly on Home — tap «Edit» or long-press any widget."
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
@@ -487,7 +481,6 @@ internal fun NimboWidgetsScreen(
                     androidx.compose.runtime.key(widgetId) {
                         val pos = activeOrder.indexOf(widgetId)
                         val enabled = pos >= 0
-                        val currentSize = widgetSizes[widgetId] ?: "medium"
                         val isDragging = draggedId == widgetId
                         val draggedH = (draggedId?.let { itemHeights[it] } ?: 160).toFloat() + itemSpacingPx
                         val targetShiftY = when {
@@ -685,48 +678,33 @@ internal fun NimboWidgetsScreen(
                                 }
                             }
                             if (enabled) {
+                                val (c, r) = parseWidgetCells(widgetSizes, widgetId)
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        t("Размер:", "Size:"),
+                                        t("Размер сетки (меняется на Главной):", "Grid size (drag on Home):"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary
                                     )
-                                    listOf(
-                                        "compact" to t("Компакт.", "Small"),
-                                        "medium" to t("Обычный", "Medium"),
-                                        "large" to t("Крупный", "Large")
-                                    ).forEach { (sizeKey, label) ->
-                                        val isSizeSelected = currentSize == sizeKey
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSizeSelected) colors.accent else colors.controlFill)
-                                                .border(
-                                                    1.dp,
-                                                    if (isSizeSelected) colors.accent else colors.panelBorder,
-                                                    RoundedCornerShape(8.dp)
-                                                )
-                                                .clickable { preferencesManager.setHomeWidgetSize(widgetId, sizeKey) }
-                                                .padding(vertical = 4.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isSizeSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSizeSelected) onAccent else colors.textSecondary,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        "${c}×${r}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.accent,
+                                        modifier = Modifier
+                                            .background(colors.accent.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
-                            HomeWidgetMiniPreview(widgetId = widgetId, widgetSize = currentSize)
+                            HomeWidgetMiniPreview(widgetId = widgetId, widgetSize = widgetSizeBucket(
+                                parseWidgetCells(widgetSizes, widgetId).first,
+                                parseWidgetCells(widgetSizes, widgetId).second,
+                                widgetDensity == "compact"
+                            ))
                         }
                     }
                 }
@@ -968,7 +946,12 @@ private fun PresetLayoutMiniPreview(list: List<String>, isGrid: Boolean) {
 @Composable
 private fun PresetMiniBlock(widgetId: String, modifier: Modifier) {
     val colors = LocalNebulaColors.current
-    val label = when (widgetId) {
+    val parts = widgetId.split('+').filter { it.isNotBlank() }
+    val isStack = parts.size > 1
+    val lead = parts.firstOrNull().orEmpty()
+    val label = if (isStack) {
+        t("Стопка · ${parts.size}", "Stack · ${parts.size}")
+    } else when (lead) {
         "server" -> t("Сервер", "Server")
         "subscriptions" -> t("Подписки", "Subs")
         "mihomo_groups" -> "Mihomo"
