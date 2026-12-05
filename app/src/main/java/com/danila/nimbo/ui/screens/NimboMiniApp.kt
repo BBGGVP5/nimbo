@@ -1711,7 +1711,7 @@ private fun NimboHomeScreen(
                     style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             NimboConnectionControl(vpnState == VpnState.CONNECTED, vpnState == VpnState.CONNECTING,
                 onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = true, statusText = compactLabel)
         }
@@ -1809,33 +1809,41 @@ private fun NimboHomeScreen(
                 widgetSizes = homeWidgetSizes,
                 dense = dense,
                 onInteractionLockChange = { widgetBoardLocked = it }
-            ) { widgetId, cols, rows, itemModifier ->
+            ) { widgetId, cols, rows, inStack, itemModifier ->
                 val wSize = widgetSizeBucket(cols, rows, dense)
                 when (widgetId) {
-                    "server" -> Column(
-                        modifier = itemModifier.clip(RoundedCornerShape(18.dp)),
-                        verticalArrangement = if (rows >= 2) Arrangement.SpaceBetween else Arrangement.Center
-                    ) {
-                        if (mihomoHome) {
-                            MihomoHomeSelectedServerBar(profile, preferencesManager,
-                                vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
+                    "server" -> {
+                        val serverContent: @Composable (Modifier) -> Unit = { mod ->
+                            Column(modifier = mod) {
+                                if (mihomoHome) {
+                                    MihomoHomeSelectedServerBar(profile, preferencesManager,
+                                        vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
+                                } else {
+                                    val pingDisplayMode by preferencesManager.pingDisplayModeState
+                                    WindowsSelectedServerBar(targetServer, preferencesManager,
+                                        onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
+                                        onListClick = { onOpenServers(false) }, isPinging = targetPinging,
+                                        pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
+                                        connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
+                                }
+                                if (homeMapLayout && cols >= 3 && rows >= 2) {
+                                    mapConnectionControl()
+                                }
+                                androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3 && rows >= 2,
+                                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                                    ServiceStatusEntry(onClick = { showServiceStatus = true },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                                }
+                            }
+                        }
+                        if (inStack) {
+                            // Solid card surface inside a stack so underlying stack layers never bleed through
+                            NimboPanel(itemModifier) {
+                                serverContent(Modifier.fillMaxWidth().padding(10.dp))
+                            }
                         } else {
-                            val pingDisplayMode by preferencesManager.pingDisplayModeState
-                            WindowsSelectedServerBar(targetServer, preferencesManager,
-                                onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
-                                onListClick = { onOpenServers(false) }, isPinging = targetPinging,
-                                pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
-                                connected = vpnState == VpnState.CONNECTED, modifier = Modifier.fillMaxWidth())
-                        }
-                        if (homeMapLayout && cols >= 3 && rows >= 2) {
-                            Spacer(Modifier.height(6.dp))
-                            mapConnectionControl()
-                        }
-                        androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3 && rows >= 2,
-                            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
-                            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
-                            ServiceStatusEntry(onClick = { showServiceStatus = true },
-                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                            serverContent(itemModifier)
                         }
                     }
                     "mihomo_groups" -> HomeMihomoGroupsCard(
@@ -1856,32 +1864,43 @@ private fun NimboHomeScreen(
                         modifier = itemModifier,
                         widgetSize = wSize
                     )
-                    "subscriptions" -> Column(itemModifier) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
-                                color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (cols >= 3) {
-                                Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
-                                    .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
-                                    .padding(horizontal = 8.dp, vertical = if (dense) 6.dp else 10.dp)) {
-                                    Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textSecondary)
+                    "subscriptions" -> {
+                        val subsContent: @Composable (Modifier) -> Unit = { mod ->
+                            Column(mod) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
+                                        color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (cols >= 3) {
+                                        Box(Modifier.alignByBaseline().clip(RoundedCornerShape(10.dp))
+                                            .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
+                                            .padding(horizontal = 8.dp, vertical = if (dense) 4.dp else 6.dp)) {
+                                            Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(if (dense) 4.dp else 6.dp))
+                                val visibleSubs = if (rows == 1) homeSubscriptionProfiles(profiles, profile).take(1)
+                                    else homeSubscriptionProfiles(profiles, profile)
+                                visibleSubs.forEachIndexed { index, subscription ->
+                                    if (index > 0) Spacer(Modifier.height(if (dense) 6.dp else 8.dp))
+                                    val native = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(subscription)
+                                    val source = if (native) loadedProfiles.firstOrNull { it.url == subscription.mihomoParentUrl }
+                                        ?: subscription else subscription
+                                    val openSubscription = if (native) onOpenMihomoProfiles else onOpenProfiles
+                                    SubscriptionOverviewPanel(onSelectServer, mainViewModel, preferencesManager, subscription, source,
+                                        selectedServer, openSubscription, openSubscription, { onRefreshProfile(subscription.url) },
+                                        { onOpenSupport(source) }, { onOpenSite(source) })
                                 }
                             }
                         }
-                        Spacer(Modifier.height(if (dense) 4.dp else 8.dp))
-                        val visibleSubs = if (rows == 1) homeSubscriptionProfiles(profiles, profile).take(1)
-                            else homeSubscriptionProfiles(profiles, profile)
-                        visibleSubs.forEachIndexed { index, subscription ->
-                            if (index > 0) Spacer(Modifier.height(if (dense) 6.dp else 10.dp))
-                            val native = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(subscription)
-                            val source = if (native) loadedProfiles.firstOrNull { it.url == subscription.mihomoParentUrl }
-                                ?: subscription else subscription
-                            val openSubscription = if (native) onOpenMihomoProfiles else onOpenProfiles
-                            SubscriptionOverviewPanel(onSelectServer, mainViewModel, preferencesManager, subscription, source,
-                                selectedServer, openSubscription, openSubscription, { onRefreshProfile(subscription.url) },
-                                { onOpenSupport(source) }, { onOpenSite(source) })
+                        if (inStack) {
+                            NimboPanel(itemModifier) {
+                                subsContent(Modifier.fillMaxWidth().padding(10.dp))
+                            }
+                        } else {
+                            subsContent(itemModifier)
                         }
                     }
                     "speed" -> NetworkSpeedChartCard(speedSamples, uploadSpeed, downloadSpeed,

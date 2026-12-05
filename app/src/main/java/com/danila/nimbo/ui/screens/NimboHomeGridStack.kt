@@ -36,11 +36,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,6 +85,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -215,6 +218,9 @@ private data class PlacedBoardSlot(
  *   restores its natural standalone size;
  * - Long-press on a stacked widget opens the floating stack popup menu to drag widgets out to Home.
  */
+private fun isIntrinsicHeightWidget(widgetId: String): Boolean =
+    widgetId == "subscriptions" || widgetId == "server" || widgetId == "mihomo_groups"
+
 @Composable
 internal fun NimboInteractiveWidgetBoard(
     preferencesManager: PreferencesManager,
@@ -222,7 +228,7 @@ internal fun NimboInteractiveWidgetBoard(
     widgetSizes: Map<String, String>,
     dense: Boolean,
     onInteractionLockChange: (Boolean) -> Unit,
-    renderWidget: @Composable (widgetId: String, cols: Int, rows: Int, modifier: Modifier) -> Unit
+    renderWidget: @Composable (widgetId: String, cols: Int, rows: Int, inStack: Boolean, modifier: Modifier) -> Unit
 ) {
     val colors = LocalNebulaColors.current
     val onAccent = if (colors.accent.luminance() > 0.45f) Color(0xFF0E1117) else Color.White
@@ -243,6 +249,8 @@ internal fun NimboInteractiveWidgetBoard(
     val stackIndices = remember { mutableStateMapOf<String, Int>() }
     // Remember standalone widget sizes before stacking so pulling a widget out restores its natural size
     val preStackSizes = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
+    // Measured intrinsic heights for expandable / variable-height widgets (subscriptions, server, mihomo)
+    val measuredHeightsPx = remember { mutableStateMapOf<String, Float>() }
 
     // Floating stack popup menu opened on long-press of a stacked widget
     var inspectedStackSlot by remember { mutableIntStateOf(-1) }
@@ -306,6 +314,7 @@ internal fun NimboInteractiveWidgetBoard(
                             inspectedStackSlot = -1
                             stackIndices.clear()
                             preStackSizes.clear()
+                            measuredHeightsPx.clear()
                             preferencesManager.resetHomeWidgetsLayout()
                         },
                         shape = RoundedCornerShape(50),
@@ -433,10 +442,22 @@ internal fun NimboInteractiveWidgetBoard(
             val totalWidthPx = with(density) { maxWidth.toPx() }
             val cellWidthPx = ((totalWidthPx - gapPx * 3f) / 4f).coerceAtLeast(48f)
 
+            // Snapshot reactive map reads so expanding subscriptions/server smoothly reflows rows below
+            val activeSnapshot = slots.associate { s -> s.first() to (stackIndices[s.first()] ?: 0).coerceIn(0, s.lastIndex) }
+            val measuredSnapshot = slots.associate { s -> s.first() to measuredHeightsPx[s.first()] }
+
             val (placed, rowBands, totalBoardHeightPx) = remember(
-                slots, widgetSizes, resizingLeadId, resizePreview, totalWidthPx, gapPx, rowUnitPx
+                slots, widgetSizes, resizingLeadId, resizePreview, activeSnapshot, measuredSnapshot,
+                totalWidthPx, gapPx, rowUnitPx
             ) {
-                data class RawSlot(val idx: Int, val lead: String, val stack: List<String>, val cols: Int, val rows: Int)
+                data class RawSlot(
+                    val idx: Int,
+                    val lead: String,
+                    val stack: List<String>,
+                    val cols: Int,
+                    val rows: Int,
+                    val preferredH: Float
+                )
                 val rowsGrouped = mutableListOf<List<RawSlot>>()
                 var curRow = mutableListOf<RawSlot>()
                 var usedCols = 0
@@ -449,12 +470,20 @@ internal fun NimboInteractiveWidgetBoard(
                     }
                     val cols = c.coerceIn(1, 4)
                     val rows = r.coerceIn(1, 2)
+                    val gridH = rows * rowUnitPx + (rows - 1) * gapPx
+                    val activeId = stack[activeSnapshot[lead] ?: 0]
+                    val naturalH = measuredSnapshot[lead]
+                    val preferredH = if (isIntrinsicHeightWidget(activeId) && resizingLeadId != lead && naturalH != null && naturalH > 20f) {
+                        if (stack.size > 1) max(gridH, naturalH) else naturalH
+                    } else {
+                        gridH
+                    }
                     if (usedCols > 0 && usedCols + cols > 4) {
                         rowsGrouped.add(curRow)
                         curRow = mutableListOf()
                         usedCols = 0
                     }
-                    curRow.add(RawSlot(idx, lead, stack, cols, rows))
+                    curRow.add(RawSlot(idx, lead, stack, cols, rows, preferredH))
                     usedCols += cols
                 }
                 if (curRow.isNotEmpty()) rowsGrouped.add(curRow)
@@ -463,8 +492,7 @@ internal fun NimboInteractiveWidgetBoard(
                 val bands = ArrayList<Pair<Float, Float>>(rowsGrouped.size)
                 var yCursor = 0f
                 for (group in rowsGrouped) {
-                    val maxR = group.maxOf { it.rows }
-                    val rowH = maxR * rowUnitPx + (maxR - 1) * gapPx
+                    val rowH = group.maxOf { it.preferredH }
                     var xCol = 0
                     for (it in group) {
                         val x = xCol * (cellWidthPx + gapPx)
@@ -753,9 +781,12 @@ internal fun NimboInteractiveWidgetBoard(
                             animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
                             label = "slot_w_$leadId"
                         )
+                        val activeWidgetIdNow = stack[activeIndex]
+                        val isIntrinsic = isIntrinsicHeightWidget(activeWidgetIdNow) && !isResizing
                         val animH by animateDpAsState(
                             targetValue = with(density) {
                                 val target = if (isResizing && resizeRawPx != null) {
+                                    // Smoothly blend live finger width with snapped grid width
                                     (item.heightPx * 0.65f + resizeRawPx!!.second * 0.35f)
                                         .coerceIn(rowUnitPx * 0.88f, rowUnitPx * 2f + gapPx + 8f)
                                 } else {
@@ -778,10 +809,30 @@ internal fun NimboInteractiveWidgetBoard(
                             label = "slot_scale_$leadId"
                         )
 
+                        // Expandable widgets (subscriptions, server, mihomo) use wrapContentHeight so
+                        // disclosure chevrons, info panels, and server lists expand cleanly without clipping!
+                        val slotSizeMod = if (isIntrinsic) {
+                            Modifier
+                                .width(animW)
+                                .wrapContentHeight(unbounded = false)
+                                .then(
+                                    if (stack.size > 1) Modifier.heightIn(min = with(density) { (item.rows * rowUnitPx + (item.rows - 1) * gapPx).toDp() })
+                                    else Modifier
+                                )
+                                .onSizeChanged { sz ->
+                                    val h = sz.height.toFloat()
+                                    if (h > 20f && abs((measuredHeightsPx[leadId] ?: 0f) - h) > 1.5f) {
+                                        measuredHeightsPx[leadId] = h
+                                    }
+                                }
+                        } else {
+                            Modifier.size(width = animW, height = animH)
+                        }
+
                         Box(
                             modifier = Modifier
                                 .offset(x = animX, y = animY)
-                                .size(width = animW, height = animH)
+                                .then(slotSizeMod)
                                 .zIndex(
                                     when {
                                         isDragged -> 30f
@@ -828,18 +879,25 @@ internal fun NimboInteractiveWidgetBoard(
                                     stackIndices[leadId] = next
                                 },
                                 editMode = editMode,
+                                isIntrinsic = isIntrinsic,
                                 onSwipeLock = onInteractionLockChange,
                                 onOpenStackMenu = {
                                     val curIdx = latestSlots.value.indexOfFirst { it.firstOrNull() == leadId }
                                     if (curIdx >= 0) inspectedStackSlot = curIdx
                                 },
-                                modifier = Modifier.fillMaxSize()
+                                modifier = if (isIntrinsic) Modifier.fillMaxWidth() else Modifier.fillMaxSize()
                             ) { activeWidgetId ->
+                                val childMod = if (isIntrinsicHeightWidget(activeWidgetId) && !isResizing) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier.fillMaxSize()
+                                }
                                 renderWidget(
                                     activeWidgetId,
                                     item.cols,
                                     item.rows,
-                                    Modifier.fillMaxSize()
+                                    stack.size > 1,
+                                    childMod
                                 )
                             }
 
@@ -1377,6 +1435,7 @@ private fun NimboWidgetStackCard(
     activeIndex: Int,
     onActiveIndexChange: (Int) -> Unit,
     editMode: Boolean,
+    isIntrinsic: Boolean,
     onSwipeLock: (Boolean) -> Unit,
     onOpenStackMenu: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1465,8 +1524,7 @@ private fun NimboWidgetStackCard(
 
         // Animated front card with HyperOS 4 spring transition (scale + vertical slide + fade)
         Box(
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = (if (isIntrinsic) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .graphicsLayer {
                     scaleX = liveScale
                     scaleY = liveScale
