@@ -44,8 +44,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
@@ -1060,6 +1062,7 @@ internal fun NimboInteractiveWidgetBoard(
         NimboStackPopupMenu(
             stack = openStack,
             activeIndex = curActive,
+            renderWidget = renderWidget,
             onSelectActive = { idx ->
                 stackIndices[leadId] = idx
                 inspectedStackSlot = -1
@@ -1118,13 +1121,14 @@ internal fun NimboInteractiveWidgetBoard(
 
 /**
  * Floating Stack Popup Menu shown when holding a widget stack.
- * Pointer input runs on a stationary wrapper Box BEFORE graphicsLayer so dragging any widget out
- * onto the Home screen tracks the finger 1:1 with zero jitter!
+ * Renders real live widgets inside the menu; dragging any widget floats the real card
+ * cleanly outside the popup onto the Home screen (with zero clipping and 1:1 finger tracking).
  */
 @Composable
 private fun NimboStackPopupMenu(
     stack: List<String>,
     activeIndex: Int,
+    renderWidget: @Composable (widgetId: String, cols: Int, rows: Int, inStack: Boolean, modifier: Modifier) -> Unit,
     onSelectActive: (Int) -> Unit,
     onDragOutToHome: (String) -> Unit,
     onReorderInside: (Int, Int) -> Unit,
@@ -1138,12 +1142,15 @@ private fun NimboStackPopupMenu(
     var draggedId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var isOutsideCard by remember { mutableStateOf(false) }
+    var dialogOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     var menuBounds by remember { mutableStateOf<Rect?>(null) }
-    val rowHeightPx = with(density) { 60.dp.toPx() }
-    val pullOutThresholdPx = with(density) { 58.dp.toPx() }
+    val itemBoundsById = remember { mutableStateMapOf<String, Rect>() }
+    val previewHeight = 136.dp
+    val rowStridePx = with(density) { (previewHeight + 10.dp).toPx() }
+    val pullOutThresholdPx = with(density) { 64.dp.toPx() }
 
     val cardDimAlpha by animateFloatAsState(
-        targetValue = if (isOutsideCard) 0.55f else 1f,
+        targetValue = if (isOutsideCard) 0.52f else 1f,
         animationSpec = tween(140),
         label = "stack_menu_dim"
     )
@@ -1155,7 +1162,10 @@ private fun NimboStackPopupMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.52f))
+                .background(Color.Black.copy(alpha = 0.56f))
+                .onGloballyPositioned { coords ->
+                    dialogOriginInWindow = coords.boundsInWindow().topLeft
+                }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { if (draggedId == null) onDismiss() })
                 },
@@ -1170,8 +1180,9 @@ private fun NimboStackPopupMenu(
                 ),
                 shadowElevation = 14.dp,
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 360.dp)
+                    .padding(horizontal = 18.dp, vertical = 28.dp)
+                    .widthIn(max = 400.dp)
+                    .heightIn(max = 580.dp)
                     .fillMaxWidth()
                     .graphicsLayer { alpha = cardDimAlpha }
                     .onGloballyPositioned { coords ->
@@ -1180,7 +1191,7 @@ private fun NimboStackPopupMenu(
                     .pointerInput(Unit) { detectTapGestures { /* absorb taps inside popup */ } }
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -1208,7 +1219,7 @@ private fun NimboStackPopupMenu(
                                     color = colors.textPrimary
                                 )
                                 Text(
-                                    text = t("Потяните за карточку, чтобы вынести на Главную", "Drag any widget out onto Home"),
+                                    text = t("Нажмите для выбора или потяните наружу на Главную", "Tap to select or drag out onto Home"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
@@ -1226,179 +1237,194 @@ private fun NimboStackPopupMenu(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState(), enabled = draggedId == null),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         stack.forEachIndexed { idx, widgetId ->
-                            val spec = HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId }
                             val isActive = idx == activeIndex
                             val isThisDragged = draggedId == widgetId
-                            val itemScale by animateFloatAsState(
-                                targetValue = if (isThisDragged) 1.035f else 1f,
-                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
-                                label = "stack_item_scale_$widgetId"
-                            )
-                            var itemOriginInWindow by remember { mutableStateOf(Offset.Zero) }
 
-                            // Stationary gesture wrapper BEFORE graphicsLayer → 1:1 butter-smooth drag with zero jitter!
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .zIndex(if (isThisDragged) 40f else 1f)
+                                    .height(previewHeight)
                                     .onGloballyPositioned { coords ->
-                                        itemOriginInWindow = coords.boundsInWindow().center
+                                        itemBoundsById[widgetId] = coords.boundsInWindow()
                                     }
-                                    .pointerInput(widgetId, idx, stack.size) {
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown(requireUnconsumed = false)
-                                            val startPos = down.position
-                                            var started = false
-                                            drag(down.id) { change ->
-                                                val total = change.position - startPos
-                                                if (!started && hypot(total.x, total.y) > 8f) {
-                                                    started = true
-                                                    draggedId = widgetId
-                                                    dragOffset = total
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                } else if (started) {
-                                                    dragOffset = total
-                                                }
-                                                if (started) {
-                                                    change.consume()
-                                                    val curPos = itemOriginInWindow + dragOffset
-                                                    val bounds = menuBounds
-                                                    val outByBounds = bounds != null && !bounds.inflate(14f).contains(curPos)
-                                                    val outByDistance = abs(dragOffset.x) > pullOutThresholdPx ||
-                                                        abs(dragOffset.y) > max(pullOutThresholdPx, rowHeightPx * (stack.size * 0.55f))
-                                                    val nowOut = outByBounds || outByDistance
-                                                    if (nowOut != isOutsideCard) {
-                                                        isOutsideCard = nowOut
-                                                        if (nowOut) {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            ) {
+                                if (isThisDragged) {
+                                    // Resting slot outline while the live widget floats freely above the dialog
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(colors.accent.copy(alpha = 0.08f))
+                                            .border(
+                                                1.2.dp,
+                                                colors.accent.copy(alpha = 0.48f),
+                                                RoundedCornerShape(18.dp)
+                                            )
+                                    )
+                                } else {
+                                    // Real live widget preview clipped cleanly inside its card frame
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .border(
+                                                width = if (isActive) 1.8.dp else 1.dp,
+                                                color = if (isActive) colors.accent else colors.panelBorder,
+                                                shape = RoundedCornerShape(18.dp)
+                                            )
+                                    ) {
+                                        renderWidget(widgetId, 4, 1, true, Modifier.fillMaxSize())
+                                        if (isActive) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(top = 5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.accent)
+                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = t("Активен", "Active"),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = onAccent
+                                                )
+                                            }
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(top = 6.dp)
+                                                    .width(28.dp)
+                                                    .height(3.5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.textSecondary.copy(alpha = 0.36f))
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Stationary transparent hit-shield on top: prevents accidental widget clicks & gives 1:1 drag
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .pointerInput(widgetId, idx, stack.size) {
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+                                                val startPos = down.position
+                                                var started = false
+                                                drag(down.id) { change ->
+                                                    val total = change.position - startPos
+                                                    if (!started && hypot(total.x, total.y) > 8f) {
+                                                        started = true
+                                                        draggedId = widgetId
+                                                        dragOffset = total
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    } else if (started) {
+                                                        dragOffset = total
+                                                    }
+                                                    if (started) {
+                                                        change.consume()
+                                                        val originCenter = itemBoundsById[widgetId]?.center ?: Offset.Zero
+                                                        val curPos = originCenter + dragOffset
+                                                        val bounds = menuBounds
+                                                        val outByBounds = bounds != null && !bounds.inflate(16f).contains(curPos)
+                                                        val outByDistance = abs(dragOffset.x) > pullOutThresholdPx ||
+                                                            abs(dragOffset.y) > max(pullOutThresholdPx, rowStridePx * (stack.size * 0.55f))
+                                                        val nowOut = outByBounds || outByDistance
+                                                        if (nowOut != isOutsideCard) {
+                                                            isOutsideCard = nowOut
+                                                            if (nowOut) {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
                                                         }
                                                     }
                                                 }
-                                            }
-                                            if (started) {
-                                                if (isOutsideCard) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onDragOutToHome(widgetId)
-                                                } else {
-                                                    val stepShift = (dragOffset.y / rowHeightPx).roundToInt()
-                                                    if (stepShift != 0) {
-                                                        val targetIdx = (idx + stepShift).coerceIn(0, stack.lastIndex)
-                                                        onReorderInside(idx, targetIdx)
+                                                if (started) {
+                                                    if (isOutsideCard) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        onDragOutToHome(widgetId)
+                                                    } else {
+                                                        val stepShift = (dragOffset.y / rowStridePx).roundToInt()
+                                                        if (stepShift != 0) {
+                                                            val targetIdx = (idx + stepShift).coerceIn(0, stack.lastIndex)
+                                                            onReorderInside(idx, targetIdx)
+                                                        }
                                                     }
+                                                    draggedId = null
+                                                    dragOffset = Offset.Zero
+                                                    isOutsideCard = false
+                                                } else {
+                                                    onSelectActive(idx)
                                                 }
-                                                draggedId = null
-                                                dragOffset = Offset.Zero
-                                                isOutsideCard = false
-                                            } else {
-                                                onSelectActive(idx)
                                             }
                                         }
-                                    }
-                            ) {
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Floating live widget overlay when dragging (never clipped by popup or scroll viewport!)
+            val activeDragId = draggedId
+            val dragRect = activeDragId?.let { itemBoundsById[it] }
+            if (activeDragId != null && dragRect != null) {
+                val dragW = with(density) { dragRect.width.toDp() }
+                val dragH = with(density) { dragRect.height.toDp() }
+                val localX = dragRect.left - dialogOriginInWindow.x + dragOffset.x
+                val localY = dragRect.top - dialogOriginInWindow.y + dragOffset.y
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .zIndex(50f)
+                        .graphicsLayer {
+                            translationX = localX
+                            translationY = localY
+                            scaleX = 1.03f
+                            scaleY = 1.03f
+                        }
+                        .width(dragW)
+                        .height(dragH)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.surface,
+                        border = BorderStroke(2.dp, colors.accent),
+                        shadowElevation = 16.dp,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            renderWidget(activeDragId, 4, 1, true, Modifier.fillMaxSize())
+                            if (isOutsideCard) {
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = when {
-                                        isThisDragged -> colors.surface
-                                        isActive -> colors.accent.copy(alpha = 0.12f)
-                                        else -> colors.controlFill
-                                    },
-                                    border = BorderStroke(
-                                        width = if (isThisDragged || isActive) 1.5.dp else 1.dp,
-                                        color = if (isThisDragged || isActive) colors.accent else colors.panelBorder
-                                    ),
-                                    shadowElevation = if (isThisDragged) 10.dp else 0.dp,
+                                    shape = RoundedCornerShape(50),
+                                    color = colors.accent,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            scaleX = itemScale
-                                            scaleY = itemScale
-                                            if (isThisDragged) {
-                                                translationX = dragOffset.x
-                                                translationY = dragOffset.y
-                                            }
-                                        }
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 8.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(
-                                            Icons.Default.DragIndicator,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = if (isThisDragged) colors.accent else colors.textSecondary
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(12.dp), tint = onAccent)
+                                        Text(
+                                            t("На Главную", "To Home"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = onAccent
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .background(
-                                                    if (isActive) colors.accent.copy(alpha = 0.18f) else colors.surface,
-                                                    RoundedCornerShape(9.dp)
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = spec?.icon ?: Icons.Default.Layers,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = if (isActive || isThisDragged) colors.accent else colors.textPrimary
-                                            )
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (spec != null) t(spec.titleRu, spec.titleEn) else widgetId,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = if (isThisDragged && isOutsideCard) {
-                                                    t("Отпустите — вынесется на Главную", "Release to place on Home")
-                                                } else if (spec != null) {
-                                                    t(spec.descRu, spec.descEn)
-                                                } else {
-                                                    ""
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isThisDragged && isOutsideCard) colors.accent else colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (isThisDragged && isOutsideCard) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = colors.accent
-                                            ) {
-                                                Row(
-                                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                ) {
-                                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(12.dp), tint = onAccent)
-                                                    Text(
-                                                        t("На Главную", "To Home"),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = onAccent
-                                                    )
-                                                }
-                                            }
-                                        } else if (isActive) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .background(colors.accent, CircleShape)
-                                            )
-                                        }
                                     }
                                 }
                             }

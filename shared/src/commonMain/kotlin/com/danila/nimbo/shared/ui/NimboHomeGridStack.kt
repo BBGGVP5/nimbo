@@ -43,9 +43,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -1057,6 +1059,7 @@ internal fun NimboSharedInteractiveWidgetBoard(
         NimboSharedStackPopupMenu(
             stack = openStack,
             activeIndex = curActive,
+            renderWidget = renderWidget,
             onSelectActive = { idx ->
                 stackIndices[leadId] = idx
                 inspectedStackSlot = -1
@@ -1142,6 +1145,7 @@ private fun ToolbarPill(
 private fun NimboSharedStackPopupMenu(
     stack: List<String>,
     activeIndex: Int,
+    renderWidget: @Composable (widgetId: String, cols: Int, rows: Int, inStack: Boolean, modifier: Modifier) -> Unit,
     onSelectActive: (Int) -> Unit,
     onDragOutToHome: (String) -> Unit,
     onReorderInside: (Int, Int) -> Unit,
@@ -1155,12 +1159,15 @@ private fun NimboSharedStackPopupMenu(
     var draggedId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var isOutsideCard by remember { mutableStateOf(false) }
+    var dialogOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     var menuBounds by remember { mutableStateOf<Rect?>(null) }
-    val rowHeightPx = with(density) { 60.dp.toPx() }
-    val pullOutThresholdPx = with(density) { 58.dp.toPx() }
+    val itemBoundsById = remember { mutableStateMapOf<String, Rect>() }
+    val previewHeight = 136.dp
+    val rowStridePx = with(density) { (previewHeight + 10.dp).toPx() }
+    val pullOutThresholdPx = with(density) { 64.dp.toPx() }
 
     val cardDimAlpha by animateFloatAsState(
-        targetValue = if (isOutsideCard) 0.55f else 1f,
+        targetValue = if (isOutsideCard) 0.52f else 1f,
         animationSpec = tween(140),
         label = "shared_stack_menu_dim"
     )
@@ -1172,7 +1179,10 @@ private fun NimboSharedStackPopupMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.52f))
+                .background(Color.Black.copy(alpha = 0.56f))
+                .onGloballyPositioned { coords ->
+                    dialogOriginInWindow = coords.boundsInWindow().topLeft
+                }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { if (draggedId == null) onDismiss() })
                 },
@@ -1180,8 +1190,9 @@ private fun NimboSharedStackPopupMenu(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 360.dp)
+                    .padding(horizontal = 18.dp, vertical = 28.dp)
+                    .widthIn(max = 400.dp)
+                    .heightIn(max = 580.dp)
                     .fillMaxWidth()
                     .graphicsLayer { alpha = cardDimAlpha }
                     .onGloballyPositioned { coords -> menuBounds = coords.boundsInWindow() }
@@ -1193,7 +1204,7 @@ private fun NimboSharedStackPopupMenu(
                         shape = RoundedCornerShape(22.dp)
                     )
                     .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(16.dp)
+                    .padding(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -1219,7 +1230,7 @@ private fun NimboSharedStackPopupMenu(
                                     style = NimboSectionTitleStyle.copy(fontSize = 14.sp)
                                 )
                                 BasicText(
-                                    text = "Потяните за карточку, чтобы вынести на Главную",
+                                    text = "Нажмите для выбора или потяните наружу на Главную",
                                     style = NimboBodyStyle.copy(fontSize = 11.sp)
                                 )
                             }
@@ -1236,171 +1247,186 @@ private fun NimboSharedStackPopupMenu(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState(), enabled = draggedId == null),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         stack.forEachIndexed { idx, widgetId ->
-                            val spec = SHARED_HOME_WIDGET_CATALOG.firstOrNull { it.id == widgetId }
                             val isActive = idx == activeIndex
                             val isThisDragged = draggedId == widgetId
-                            val itemScale by animateFloatAsState(
-                                targetValue = if (isThisDragged) 1.035f else 1f,
-                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f),
-                                label = "shared_stack_item_scale_$widgetId"
-                            )
-                            var itemOriginInWindow by remember { mutableStateOf(Offset.Zero) }
 
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .zIndex(if (isThisDragged) 40f else 1f)
+                                    .height(previewHeight)
                                     .onGloballyPositioned { coords ->
-                                        itemOriginInWindow = coords.boundsInWindow().center
+                                        itemBoundsById[widgetId] = coords.boundsInWindow()
                                     }
-                                    .pointerInput(widgetId, idx, stack.size) {
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown(requireUnconsumed = false)
-                                            val startPos = down.position
-                                            var started = false
-                                            drag(down.id) { change ->
-                                                val total = change.position - startPos
-                                                if (!started && hypot(total.x, total.y) > 8f) {
-                                                    started = true
-                                                    draggedId = widgetId
-                                                    dragOffset = total
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                } else if (started) {
-                                                    dragOffset = total
-                                                }
-                                                if (started) {
-                                                    change.consume()
-                                                    val curPos = itemOriginInWindow + dragOffset
-                                                    val bounds = menuBounds
-                                                    val outByBounds = bounds != null && !bounds.inflate(14f).contains(curPos)
-                                                    val outByDistance = abs(dragOffset.x) > pullOutThresholdPx ||
-                                                        abs(dragOffset.y) > max(pullOutThresholdPx, rowHeightPx * (stack.size * 0.55f))
-                                                    val nowOut = outByBounds || outByDistance
-                                                    if (nowOut != isOutsideCard) {
-                                                        isOutsideCard = nowOut
-                                                        if (nowOut) {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            ) {
+                                if (isThisDragged) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(accent.copy(alpha = 0.08f))
+                                            .border(
+                                                1.2.dp,
+                                                accent.copy(alpha = 0.48f),
+                                                RoundedCornerShape(18.dp)
+                                            )
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .border(
+                                                width = if (isActive) 1.8.dp else 1.dp,
+                                                color = if (isActive) accent else NimboPalette.Border,
+                                                shape = RoundedCornerShape(18.dp)
+                                            )
+                                    ) {
+                                        renderWidget(widgetId, 4, 1, true, Modifier.fillMaxSize())
+                                        if (isActive) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(top = 5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accent)
+                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                BasicText(
+                                                    text = "Активен",
+                                                    style = NimboBodyStyle.copy(
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = onAccent
+                                                    )
+                                                )
+                                            }
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(top = 6.dp)
+                                                    .width(28.dp)
+                                                    .height(3.5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(NimboPalette.TextSecondary.copy(alpha = 0.36f))
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .pointerInput(widgetId, idx, stack.size) {
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+                                                val startPos = down.position
+                                                var started = false
+                                                drag(down.id) { change ->
+                                                    val total = change.position - startPos
+                                                    if (!started && hypot(total.x, total.y) > 8f) {
+                                                        started = true
+                                                        draggedId = widgetId
+                                                        dragOffset = total
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    } else if (started) {
+                                                        dragOffset = total
+                                                    }
+                                                    if (started) {
+                                                        change.consume()
+                                                        val originCenter = itemBoundsById[widgetId]?.center ?: Offset.Zero
+                                                        val curPos = originCenter + dragOffset
+                                                        val bounds = menuBounds
+                                                        val outByBounds = bounds != null && !bounds.inflate(16f).contains(curPos)
+                                                        val outByDistance = abs(dragOffset.x) > pullOutThresholdPx ||
+                                                            abs(dragOffset.y) > max(pullOutThresholdPx, rowStridePx * (stack.size * 0.55f))
+                                                        val nowOut = outByBounds || outByDistance
+                                                        if (nowOut != isOutsideCard) {
+                                                            isOutsideCard = nowOut
+                                                            if (nowOut) {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
                                                         }
                                                     }
                                                 }
-                                            }
-                                            if (started) {
-                                                if (isOutsideCard) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onDragOutToHome(widgetId)
-                                                } else {
-                                                    val stepShift = (dragOffset.y / rowHeightPx).roundToInt()
-                                                    if (stepShift != 0) {
-                                                        val targetIdx = (idx + stepShift).coerceIn(0, stack.lastIndex)
-                                                        onReorderInside(idx, targetIdx)
+                                                if (started) {
+                                                    if (isOutsideCard) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        onDragOutToHome(widgetId)
+                                                    } else {
+                                                        val stepShift = (dragOffset.y / rowStridePx).roundToInt()
+                                                        if (stepShift != 0) {
+                                                            val targetIdx = (idx + stepShift).coerceIn(0, stack.lastIndex)
+                                                            onReorderInside(idx, targetIdx)
+                                                        }
                                                     }
+                                                    draggedId = null
+                                                    dragOffset = Offset.Zero
+                                                    isOutsideCard = false
+                                                } else {
+                                                    onSelectActive(idx)
                                                 }
-                                                draggedId = null
-                                                dragOffset = Offset.Zero
-                                                isOutsideCard = false
-                                            } else {
-                                                onSelectActive(idx)
                                             }
                                         }
-                                    }
-                            ) {
-                                val rowBg = when {
-                                    isThisDragged -> NimboPalette.Surface
-                                    isActive -> accent.copy(alpha = 0.12f)
-                                    else -> NimboPalette.Control
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            scaleX = itemScale
-                                            scaleY = itemScale
-                                            if (isThisDragged) {
-                                                translationX = dragOffset.x
-                                                translationY = dragOffset.y
-                                            }
-                                        }
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(rowBg)
-                                        .border(
-                                            width = if (isThisDragged || isActive) 1.5.dp else 1.dp,
-                                            color = if (isThisDragged || isActive) accent else NimboPalette.Border,
-                                            shape = RoundedCornerShape(14.dp)
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    NimboIcon(
-                                        NimboIconName.DRAG,
-                                        Modifier.size(16.dp),
-                                        if (isThisDragged) accent else NimboPalette.TextSecondary
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .background(
-                                                if (isActive) accent.copy(alpha = 0.18f) else NimboPalette.Surface,
-                                                RoundedCornerShape(9.dp)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        NimboIcon(
-                                            spec?.icon ?: NimboIconName.LAYERS,
-                                            Modifier.size(16.dp),
-                                            if (isActive || isThisDragged) accent else NimboPalette.Text
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        BasicText(
-                                            text = spec?.title ?: widgetId,
-                                            style = NimboBodyStyle.copy(
-                                                color = NimboPalette.Text,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        BasicText(
-                                            text = if (isThisDragged && isOutsideCard) {
-                                                "Отпустите — вынесется на Главную"
-                                            } else {
-                                                spec?.description ?: ""
-                                            },
-                                            style = NimboBodyStyle.copy(
-                                                fontSize = 11.sp,
-                                                color = if (isThisDragged && isOutsideCard) accent else NimboPalette.TextSecondary
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (isThisDragged && isOutsideCard) {
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(accent)
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            NimboIcon(NimboIconName.OPEN_OUT, Modifier.size(12.dp), onAccent)
-                                            BasicText(
-                                                "На Главную",
-                                                style = NimboBodyStyle.copy(
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = onAccent
-                                                )
-                                            )
-                                        }
-                                    } else if (isActive) {
-                                        Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                    }
-                                }
+                                )
                             }
+                        }
+                    }
+                }
+            }
+
+            // Floating live widget overlay when dragging (unclipped outside popup)
+            val activeDragId = draggedId
+            val dragRect = activeDragId?.let { itemBoundsById[it] }
+            if (activeDragId != null && dragRect != null) {
+                val dragW = with(density) { dragRect.width.toDp() }
+                val dragH = with(density) { dragRect.height.toDp() }
+                val localX = dragRect.left - dialogOriginInWindow.x + dragOffset.x
+                val localY = dragRect.top - dialogOriginInWindow.y + dragOffset.y
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .zIndex(50f)
+                        .graphicsLayer {
+                            translationX = localX
+                            translationY = localY
+                            scaleX = 1.03f
+                            scaleY = 1.03f
+                        }
+                        .width(dragW)
+                        .height(dragH)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(NimboPalette.Surface)
+                        .border(2.dp, accent, RoundedCornerShape(18.dp))
+                ) {
+                    renderWidget(activeDragId, 4, 1, true, Modifier.fillMaxSize())
+                    if (isOutsideCard) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 8.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            NimboIcon(NimboIconName.OPEN_OUT, Modifier.size(12.dp), onAccent)
+                            BasicText(
+                                "На Главную",
+                                style = NimboBodyStyle.copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = onAccent
+                                )
+                            )
                         }
                     }
                 }

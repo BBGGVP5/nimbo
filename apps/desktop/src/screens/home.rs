@@ -1249,7 +1249,7 @@ fn render_home_widgets(
         }
     }
 
-    // ── Floating Stack Popup Menu (drag any widget out onto Home!) ──
+    // ── Floating Stack Popup Menu (shows real live widgets; drag any widget out onto Home!) ──
     if let Some(pop_slot) = state.stack_popup_slot {
         if let Some(stack_ref) = next_slots.get(pop_slot).cloned() {
             if stack_ref.len() > 1 {
@@ -1262,6 +1262,7 @@ fn render_home_widgets(
                 let screen = ui.ctx().content_rect();
                 let mut close_popup = false;
                 let mut select_idx: Option<usize> = None;
+                let mut reorder_inside: Option<(usize, usize)> = None;
 
                 egui::Area::new(ui.scope_id().with("home-stack-popup"))
                     .order(egui::Order::Foreground)
@@ -1269,20 +1270,25 @@ fn render_home_widgets(
                     .show(ui.ctx(), |ui| {
                         let (_, bg_resp) = ui.allocate_exact_size(screen.size(), Sense::click());
                         ui.painter()
-                            .rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(130));
+                            .rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(142));
 
-                        let card_w = 340.0_f32.min(screen.width() - 32.0);
-                        let card_h = (84.0 + stack_ref.len() as f32 * 56.0).min(screen.height() - 48.0);
+                        let preview_h = 136.0_f32;
+                        let preview_gap = 12.0_f32;
+                        let row_stride = preview_h + preview_gap;
+                        let header_h = 68.0_f32;
+                        let card_w = 420.0_f32.min(screen.width() - 36.0).max(280.0);
+                        let content_h = stack_ref.len() as f32 * row_stride - preview_gap + 16.0;
+                        let card_h = (header_h + content_h).min((screen.height() - 48.0).max(260.0));
                         let card_rect = Rect::from_center_size(screen.center(), Vec2::new(card_w, card_h));
 
                         let dragging_out = state
                             .popup_drag
                             .zip(pointer_pos)
-                            .is_some_and(|((_, _, _), p)| !card_rect.expand(14.0).contains(p));
+                            .is_some_and(|((_, _, _), p)| !card_rect.expand(16.0).contains(p));
 
                         ui.painter().rect(
                             card_rect,
-                            CornerRadius::same(20),
+                            CornerRadius::same(22),
                             fade(palette.surface, if dragging_out { 0.72 } else { 0.98 }),
                             Stroke::new(
                                 1.0,
@@ -1300,19 +1306,19 @@ fn render_home_widgets(
                             ctx.tr("Виджеты в стопке", "Stack widgets"),
                             stack_ref.len()
                         );
-                        let tg = layout(ui, &title, sans(14.0, 700), palette.text, 0.0, card_w - 60.0);
+                        let tg = layout(ui, &title, sans(14.5, 700), palette.text, 0.0, card_w - 64.0);
                         ui.painter().galley(
                             Pos2::new(card_rect.left() + 18.0, card_rect.top() + 16.0),
                             tg,
                             palette.text,
                         );
                         let sub = ctx.tr(
-                            "Потяните за карточку наружу, чтобы вынести на Главную",
-                            "Drag any widget outside to pull it onto Home",
+                            "Нажмите для выбора или потяните виджет наружу на Главную",
+                            "Click to activate or drag any widget outside onto Home",
                         );
-                        let sg = layout(ui, sub, sans(11.0, 400), palette.text_secondary, 0.0, card_w - 60.0);
+                        let sg = layout(ui, sub, sans(11.0, 400), palette.text_secondary, 0.0, card_w - 64.0);
                         ui.painter().galley(
-                            Pos2::new(card_rect.left() + 18.0, card_rect.top() + 36.0),
+                            Pos2::new(card_rect.left() + 18.0, card_rect.top() + 37.0),
                             sg,
                             palette.text_secondary,
                         );
@@ -1346,92 +1352,176 @@ fn render_home_widgets(
                             close_popup = true;
                         }
 
-                        for (idx, wid) in stack_ref.iter().enumerate() {
-                            let row_r = Rect::from_min_size(
-                                Pos2::new(card_rect.left() + 14.0, card_rect.top() + 66.0 + idx as f32 * 54.0),
-                                Vec2::new(card_w - 28.0, 46.0),
-                            );
-                            let is_active = idx == active_idx;
-                            let is_this_dragged = state
-                                .popup_drag
-                                .is_some_and(|(s, i, _)| s == pop_slot && i == idx);
-                            let row_resp = ui
-                                .interact(
-                                    row_r,
-                                    ui.scope_id().with(("stack-pop-item", idx)),
-                                    Sense::click_and_drag(),
-                                )
-                                .on_hover_cursor(if is_this_dragged {
-                                    egui::CursorIcon::Grabbing
-                                } else {
-                                    egui::CursorIcon::Grab
-                                });
-                            if row_resp.drag_started() {
-                                state.popup_drag = Some((
-                                    pop_slot,
-                                    idx,
-                                    pointer_pos.unwrap_or(row_r.center()),
-                                ));
-                            } else if row_resp.clicked() && state.popup_drag.is_none() {
-                                select_idx = Some(idx);
-                            }
+                        // Scrollable area containing real live widget cards
+                        let list_rect = Rect::from_min_max(
+                            Pos2::new(card_rect.left() + 14.0, card_rect.top() + header_h),
+                            Pos2::new(card_rect.right() - 14.0, card_rect.bottom() - 14.0),
+                        );
+                        let mut dragged_preview: Option<(usize, String, Rect)> = None;
+                        let mut list_ui = ui.new_child(egui::UiBuilder::new().max_rect(list_rect));
+                        egui::ScrollArea::vertical()
+                            .id_salt(("home-stack-popup-scroll", pop_slot))
+                            .auto_shrink([false, false])
+                            .scroll_source(
+                                egui::scroll_area::ScrollSource::SCROLL_BAR
+                                    | egui::scroll_area::ScrollSource::MOUSE_WHEEL,
+                            )
+                            .show(&mut list_ui, |ui| {
+                                let inner_w = (ui.available_width() - 4.0).max(200.0);
+                                let scroll_clip = ui.clip_rect();
+                                for (idx, wid) in stack_ref.iter().enumerate() {
+                                    let (row_r, _) = ui.allocate_exact_size(
+                                        Vec2::new(inner_w, preview_h),
+                                        Sense::hover(),
+                                    );
+                                    let is_active = idx == active_idx;
+                                    let is_this_dragged = state
+                                        .popup_drag
+                                        .is_some_and(|(s, i, _)| s == pop_slot && i == idx);
 
-                            let draw_r = if let (true, Some(pos), Some((_, _, start))) =
-                                (is_this_dragged, pointer_pos, state.popup_drag)
-                            {
-                                row_r.translate(pos - start)
-                            } else {
-                                row_r
-                            };
-                            ui.painter().rect(
-                                draw_r,
-                                CornerRadius::same(12),
-                                if is_this_dragged {
-                                    palette.surface_strong
-                                } else if is_active {
-                                    fade(palette.accent, 0.14)
-                                } else if row_resp.hovered() {
-                                    palette.surface_strong
-                                } else {
-                                    palette.background_deep
-                                },
-                                Stroke::new(
-                                    if is_this_dragged || is_active { 1.4 } else { 1.0 },
-                                    if is_this_dragged || is_active {
-                                        palette.accent
+                                    if is_this_dragged {
+                                        // Subtle resting slot placeholder while the real widget floats under cursor
+                                        ui.painter().rect(
+                                            row_r,
+                                            CornerRadius::same(18),
+                                            fade(palette.accent, 0.07),
+                                            Stroke::new(1.2, fade(palette.accent, 0.45)),
+                                            StrokeKind::Inside,
+                                        );
+                                        dragged_preview = Some((idx, wid.clone(), row_r));
                                     } else {
-                                        palette.border
-                                    },
-                                ),
+                                        // Render the ACTUAL LIVE WIDGET right inside the stack menu!
+                                        ui.push_id(("stack-pop-preview", pop_slot, idx, wid), |ui| {
+                                            let mut dummy_actions = Vec::new();
+                                            render_widget_in_rect(
+                                                ui,
+                                                ctx,
+                                                wid,
+                                                row_r,
+                                                scroll_clip,
+                                                2,
+                                                1,
+                                                &mut dummy_actions,
+                                            );
+                                        });
+                                        let row_resp = ui
+                                            .interact(
+                                                row_r,
+                                                ui.scope_id().with(("stack-pop-item", idx)),
+                                                Sense::click_and_drag(),
+                                            )
+                                            .on_hover_cursor(egui::CursorIcon::Grab);
+                                        if row_resp.drag_started() {
+                                            state.popup_drag = Some((
+                                                pop_slot,
+                                                idx,
+                                                pointer_pos.unwrap_or(row_r.center()),
+                                            ));
+                                        } else if row_resp.clicked() && state.popup_drag.is_none() {
+                                            select_idx = Some(idx);
+                                        }
+
+                                        let border_col = if is_active {
+                                            palette.accent
+                                        } else if row_resp.hovered() {
+                                            fade(palette.accent, 0.65)
+                                        } else {
+                                            fade(palette.border, 0.9)
+                                        };
+                                        ui.painter().rect_stroke(
+                                            row_r,
+                                            CornerRadius::same(18),
+                                            Stroke::new(if is_active { 1.8 } else { 1.0 }, border_col),
+                                            StrokeKind::Inside,
+                                        );
+
+                                        // Top-center subtle drag handle or active indicator pill (never collides with card corners)
+                                        if is_active {
+                                            let pill_g = layout(
+                                                ui,
+                                                ctx.tr("Активен", "Active"),
+                                                sans(9.5, 700),
+                                                palette.on_accent(),
+                                                0.2,
+                                                f32::INFINITY,
+                                            );
+                                            let pill_r = Rect::from_center_size(
+                                                Pos2::new(row_r.center().x, row_r.top() + 10.0),
+                                                Vec2::new(pill_g.size().x + 14.0, 16.0),
+                                            );
+                                            ui.painter().rect_filled(
+                                                pill_r,
+                                                CornerRadius::same(8),
+                                                palette.accent,
+                                            );
+                                            ui.painter().galley(
+                                                pill_r.center() - pill_g.size() * 0.5,
+                                                pill_g,
+                                                palette.on_accent(),
+                                            );
+                                        } else {
+                                            let handle = Rect::from_center_size(
+                                                Pos2::new(row_r.center().x, row_r.top() + 8.0),
+                                                Vec2::new(28.0, 3.5),
+                                            );
+                                            ui.painter().rect_filled(
+                                                handle,
+                                                CornerRadius::same(2),
+                                                fade(
+                                                    palette.text_secondary,
+                                                    if row_resp.hovered() { 0.72 } else { 0.32 },
+                                                ),
+                                            );
+                                        }
+                                    }
+
+                                    if idx + 1 < stack_ref.len() {
+                                        ui.add_space(preview_gap);
+                                    }
+                                }
+                            });
+
+                        // Paint the dragged live widget ABOVE the popup so pulling it outside never clips!
+                        if let (Some((idx, wid, orig_r)), Some(pos), Some((_, _, start))) =
+                            (dragged_preview, pointer_pos, state.popup_drag)
+                        {
+                            let draw_r = orig_r.translate(pos - start);
+                            ui.painter().rect_filled(
+                                draw_r.translate(Vec2::new(0.0, 8.0)).expand(2.0),
+                                CornerRadius::same(20),
+                                Color32::from_black_alpha(95),
+                            );
+                            ui.push_id(("stack-pop-drag-live", pop_slot, idx, &wid), |ui| {
+                                let mut dummy_actions = Vec::new();
+                                render_widget_in_rect(
+                                    ui,
+                                    ctx,
+                                    &wid,
+                                    draw_r,
+                                    screen,
+                                    2,
+                                    1,
+                                    &mut dummy_actions,
+                                );
+                            });
+                            ui.painter().rect_stroke(
+                                draw_r,
+                                CornerRadius::same(18),
+                                Stroke::new(2.0, palette.accent),
                                 StrokeKind::Inside,
                             );
-
-                            let name = HOME_WIDGET_IDS
-                                .iter()
-                                .find(|(k, _, _)| k == wid)
-                                .map(|(_, ru, en)| if ctx.ru { *ru } else { *en })
-                                .unwrap_or(wid.as_str());
-                            let ng = layout(ui, name, sans(13.0, 600), palette.text, 0.0, draw_r.width() - 120.0);
-                            ui.painter().galley(
-                                Pos2::new(draw_r.left() + 14.0, draw_r.center().y - ng.size().y * 0.5),
-                                ng,
-                                palette.text,
-                            );
-                            if is_this_dragged && dragging_out {
+                            if dragging_out {
                                 let badge_g = layout(
                                     ui,
-                                    ctx.tr("На Главную", "To Home"),
+                                    ctx.tr("↗ На Главную", "↗ To Home"),
                                     sans(10.5, 700),
                                     palette.on_accent(),
                                     0.0,
                                     f32::INFINITY,
                                 );
-                                let br = Rect::from_min_size(
-                                    Pos2::new(
-                                        draw_r.right() - badge_g.size().x - 24.0,
-                                        draw_r.center().y - 11.0,
-                                    ),
-                                    Vec2::new(badge_g.size().x + 14.0, 22.0),
+                                let br = Rect::from_center_size(
+                                    Pos2::new(draw_r.center().x, draw_r.top() + 14.0),
+                                    Vec2::new(badge_g.size().x + 18.0, 22.0),
                                 );
                                 ui.painter().rect_filled(br, CornerRadius::same(11), palette.accent);
                                 ui.painter().galley(
@@ -1439,21 +1529,25 @@ fn render_home_widgets(
                                     badge_g,
                                     palette.on_accent(),
                                 );
-                            } else if is_active {
-                                ui.painter().circle_filled(
-                                    Pos2::new(draw_r.right() - 16.0, draw_r.center().y),
-                                    4.0,
-                                    palette.accent,
-                                );
                             }
                         }
 
                         if !ui.input(|i| i.pointer.any_down()) {
-                            if let Some((s_idx, i_idx, _)) = state.popup_drag.take() {
+                            if let Some((s_idx, i_idx, start_pos)) = state.popup_drag.take() {
                                 if let Some(pos) = pointer_pos {
-                                    if !card_rect.expand(14.0).contains(pos) {
+                                    if !card_rect.expand(16.0).contains(pos) {
                                         unstack_from_slot = Some((s_idx, i_idx));
                                         close_popup = true;
+                                    } else {
+                                        let step_shift = ((pos.y - start_pos.y) / row_stride).round() as isize;
+                                        if step_shift != 0 {
+                                            let target = (i_idx as isize + step_shift)
+                                                .clamp(0, (stack_ref.len() - 1) as isize)
+                                                as usize;
+                                            if target != i_idx {
+                                                reorder_inside = Some((i_idx, target));
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1468,6 +1562,28 @@ fn render_home_widgets(
                         }
                     });
 
+                if let Some((from_i, to_i)) = reorder_inside {
+                    if let Some(stack) = next_slots.get_mut(pop_slot) {
+                        if from_i < stack.len() && to_i < stack.len() && from_i != to_i {
+                            let moved = stack.remove(from_i);
+                            stack.insert(to_i, moved);
+                            if let Some(new_lead) = stack.first().cloned() {
+                                state.stacks.insert(
+                                    new_lead,
+                                    StackAnim {
+                                        active: to_i,
+                                        prev: from_i,
+                                        t: 1.0,
+                                        dir: 1.0,
+                                        swipe_dy: 0.0,
+                                        last_time: now_sec,
+                                    },
+                                );
+                            }
+                            slots_changed = true;
+                        }
+                    }
+                }
                 if let Some(chosen) = select_idx {
                     if let Some(st) = state.stacks.get_mut(&lead_id) {
                         st.prev = st.active;
