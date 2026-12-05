@@ -62,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -270,6 +271,9 @@ internal fun NimboInteractiveWidgetBoard(
     var draggedLeadId by remember { mutableStateOf<String?>(null) }
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     var dropTarget by remember { mutableStateOf<BoardDropTarget?>(null) }
+    // Intentional center-dwell gate: quick drags ALWAYS swap/reorder; holding 280ms on center activates Stack!
+    var stackDwellCandidate by remember { mutableIntStateOf(-1) }
+    var stackDwellConfirmed by remember { mutableIntStateOf(-1) }
 
     // Live corner resize state
     var resizingLeadId by remember { mutableStateOf<String?>(null) }
@@ -279,6 +283,24 @@ internal fun NimboInteractiveWidgetBoard(
     val latestSlots = rememberUpdatedState(slots)
     val latestSizes = rememberUpdatedState(widgetSizes)
     val latestEditMode = rememberUpdatedState(editMode)
+
+    LaunchedEffect(stackDwellCandidate, draggedLeadId) {
+        val candidate = stackDwellCandidate
+        val lead = draggedLeadId
+        if (candidate >= 0 && lead != null) {
+            kotlinx.coroutines.delay(280L)
+            if (stackDwellCandidate == candidate && draggedLeadId == lead) {
+                stackDwellConfirmed = candidate
+                val other = layoutCache.placed.firstOrNull { it.slotIdx == candidate }
+                if (other != null) {
+                    val draggedSize = parseWidgetCells(latestSizes.value, lead)
+                    val merged = max(draggedSize.first, other.cols) to max(draggedSize.second, other.rows)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    dropTarget = BoardDropTarget(candidate, BoardDropKind.STACK, merged)
+                }
+            }
+        }
+    }
 
     // Tight, balanced cell rhythm (no huge empty vertical gaps!)
     val gapDp = if (dense) 6.dp else 8.dp
@@ -600,6 +622,8 @@ internal fun NimboInteractiveWidgetBoard(
                             draggedLeadId = leadId
                             dragDelta = Offset.Zero
                             dropTarget = null
+                            stackDwellCandidate = -1
+                            stackDwellConfirmed = -1
                             onInteractionLockChange(true)
                             try {
                                 val draggedSize = parseWidgetCells(latestSizes.value, leadId)
@@ -608,7 +632,10 @@ internal fun NimboInteractiveWidgetBoard(
                                     val pos = change.position
                                     dragDelta = pos - startPos
 
-                                    var hit: BoardDropTarget? = null
+                                    // Pick nearest target slot (including gaps between rows/columns)
+                                    val pad = gapPx * 0.7f
+                                    var bestOther: PlacedBoardSlot? = null
+                                    var bestDistSq = Float.MAX_VALUE
                                     for (other in layoutCache.placed) {
                                         if (other.leadId == leadId) continue
                                         val rect = Rect(
@@ -617,21 +644,64 @@ internal fun NimboInteractiveWidgetBoard(
                                             right = other.xPx + other.widthPx,
                                             bottom = other.yPx + other.heightPx
                                         )
-                                        if (rect.inflate(6f).contains(pos)) {
-                                            val relX = ((pos.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                            val kind = when {
-                                                relX < 0.20f -> BoardDropKind.BEFORE
-                                                relX > 0.80f -> BoardDropKind.AFTER
-                                                else -> BoardDropKind.STACK
+                                        if (rect.inflate(pad).contains(pos)) {
+                                            val dx = pos.x - rect.center.x
+                                            val dy = pos.y - rect.center.y
+                                            val dSq = dx * dx + dy * dy
+                                            if (dSq < bestDistSq) {
+                                                bestDistSq = dSq
+                                                bestOther = other
                                             }
-                                            val merged = if (kind == BoardDropKind.STACK) {
-                                                max(draggedSize.first, other.cols) to max(draggedSize.second, other.rows)
-                                            } else {
-                                                null
-                                            }
-                                            hit = BoardDropTarget(other.slotIdx, kind, merged)
-                                            break
                                         }
+                                    }
+
+                                    var hit: BoardDropTarget? = null
+                                    if (bestOther != null) {
+                                        val rect = Rect(
+                                            left = bestOther.xPx,
+                                            top = bestOther.yPx,
+                                            right = bestOther.xPx + bestOther.widthPx,
+                                            bottom = bestOther.yPx + bestOther.heightPx
+                                        )
+                                        val relX = ((pos.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val relY = ((pos.y - rect.top) / rect.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val wideRow = bestOther.cols >= 3
+                                        val inBullseye = if (wideRow) {
+                                            relX in 0.30f..0.70f && relY in 0.35f..0.65f
+                                        } else {
+                                            relX in 0.35f..0.65f && relY in 0.30f..0.70f
+                                        }
+                                        if (inBullseye) {
+                                            if (stackDwellCandidate != bestOther.slotIdx) {
+                                                stackDwellCandidate = bestOther.slotIdx
+                                                stackDwellConfirmed = -1
+                                            }
+                                        } else {
+                                            stackDwellCandidate = -1
+                                            stackDwellConfirmed = -1
+                                        }
+
+                                        val kind = if (inBullseye && stackDwellConfirmed == bestOther.slotIdx) {
+                                            BoardDropKind.STACK
+                                        } else if (wideRow) {
+                                            if (relY < 0.5f) BoardDropKind.BEFORE else BoardDropKind.AFTER
+                                        } else {
+                                            when {
+                                                relY < 0.24f -> BoardDropKind.BEFORE
+                                                relY > 0.76f -> BoardDropKind.AFTER
+                                                relX < 0.5f -> BoardDropKind.BEFORE
+                                                else -> BoardDropKind.AFTER
+                                            }
+                                        }
+                                        val merged = if (kind == BoardDropKind.STACK) {
+                                            max(draggedSize.first, bestOther.cols) to max(draggedSize.second, bestOther.rows)
+                                        } else {
+                                            null
+                                        }
+                                        hit = BoardDropTarget(bestOther.slotIdx, kind, merged)
+                                    } else {
+                                        stackDwellCandidate = -1
+                                        stackDwellConfirmed = -1
                                     }
                                     if (hit?.slotIndex != dropTarget?.slotIndex || hit?.kind != dropTarget?.kind) {
                                         if (hit != null) {
@@ -682,6 +752,8 @@ internal fun NimboInteractiveWidgetBoard(
                                 draggedLeadId = null
                                 dragDelta = Offset.Zero
                                 dropTarget = null
+                                stackDwellCandidate = -1
+                                stackDwellConfirmed = -1
                                 onInteractionLockChange(false)
                             }
                         }
@@ -920,25 +992,49 @@ internal fun NimboInteractiveWidgetBoard(
                                             }
                                         }
                                     } else if (isBeforeTarget) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .offset(x = (-4).dp)
-                                                .padding(vertical = 8.dp)
-                                                .width(3.5.dp)
-                                                .fillMaxHeight(0.72f)
-                                                .background(colors.accent, RoundedCornerShape(2.dp))
-                                        )
+                                        if (spec.cols >= 3) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .offset(y = (-4).dp)
+                                                    .padding(horizontal = 14.dp)
+                                                    .fillMaxWidth(0.76f)
+                                                    .height(3.5.dp)
+                                                    .background(colors.accent, RoundedCornerShape(2.dp))
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .offset(x = (-4).dp)
+                                                    .padding(vertical = 8.dp)
+                                                    .width(3.5.dp)
+                                                    .fillMaxHeight(0.72f)
+                                                    .background(colors.accent, RoundedCornerShape(2.dp))
+                                            )
+                                        }
                                     } else if (isAfterTarget) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .offset(x = 4.dp)
-                                                .padding(vertical = 8.dp)
-                                                .width(3.5.dp)
-                                                .fillMaxHeight(0.72f)
-                                                .background(colors.accent, RoundedCornerShape(2.dp))
-                                        )
+                                        if (spec.cols >= 3) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .offset(y = 4.dp)
+                                                    .padding(horizontal = 14.dp)
+                                                    .fillMaxWidth(0.76f)
+                                                    .height(3.5.dp)
+                                                    .background(colors.accent, RoundedCornerShape(2.dp))
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .offset(x = 4.dp)
+                                                    .padding(vertical = 8.dp)
+                                                    .width(3.5.dp)
+                                                    .fillMaxHeight(0.72f)
+                                                    .background(colors.accent, RoundedCornerShape(2.dp))
+                                            )
+                                        }
                                     }
                                 }
                             }

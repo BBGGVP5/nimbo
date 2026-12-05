@@ -387,6 +387,8 @@ struct HomeGridState {
     add_open: bool,
     drag_slot: Option<usize>,
     drag_origin: Pos2,
+    /// Intentional center-dwell gate: `(slot_idx, entered_at_sec)` so quick drags swap/reorder cleanly and pausing 0.28s stacks
+    stack_dwell: Option<(usize, f64)>,
     resize_slot: Option<usize>,
     resize_orig_rect: Option<Rect>,
     resize_preview: Option<(u8, u8)>,
@@ -752,26 +754,78 @@ fn render_home_widgets(
         }
     }
 
-    // Determine live drop intent if dragging a slot
+    // Determine live drop intent if dragging a slot:
+    // Reorder-first across both vertical & horizontal axes (including inter-card gaps),
+    // and only activate Stack when holding steadily inside the inner center bullseye for >= 0.28s.
     let pointer_pos = ui.ctx().pointer_latest_pos();
     let mut drop_intent: Option<DropIntent> = None;
     if let (Some(drag_idx), Some(pos)) = (state.drag_slot, pointer_pos) {
-        for item in &placed {
+        let pad = gap * 0.7;
+        let mut best_idx: Option<usize> = None;
+        let mut best_dist_sq = f32::INFINITY;
+        for (pi, item) in placed.iter().enumerate() {
             if item.slot_idx == drag_idx {
                 continue;
             }
-            if item.rect.expand(4.0).contains(pos) {
-                let rel_x = ((pos.x - item.rect.left()) / item.rect.width().max(1.0)).clamp(0.0, 1.0);
-                drop_intent = Some(if rel_x < 0.22 {
-                    DropIntent::InsertBefore(item.slot_idx)
-                } else if rel_x > 0.78 {
-                    DropIntent::InsertAfter(item.slot_idx)
-                } else {
-                    DropIntent::Stack(item.slot_idx)
-                });
-                break;
+            if item.rect.expand(pad).contains(pos) {
+                let d_sq = (pos - item.rect.center()).length_sq();
+                if d_sq < best_dist_sq {
+                    best_dist_sq = d_sq;
+                    best_idx = Some(pi);
+                }
             }
         }
+        if let Some(pi) = best_idx {
+            let item = &placed[pi];
+            let rel_x = ((pos.x - item.rect.left()) / item.rect.width().max(1.0)).clamp(0.0, 1.0);
+            let rel_y = ((pos.y - item.rect.top()) / item.rect.height().max(1.0)).clamp(0.0, 1.0);
+            let wide_row = item.cols >= 3;
+            let in_bullseye = if wide_row {
+                (0.30..=0.70).contains(&rel_x) && (0.35..=0.65).contains(&rel_y)
+            } else {
+                (0.35..=0.65).contains(&rel_x) && (0.30..=0.70).contains(&rel_y)
+            };
+            let stack_ready = if in_bullseye {
+                let started = match state.stack_dwell {
+                    Some((sid, t0)) if sid == item.slot_idx => t0,
+                    _ => {
+                        state.stack_dwell = Some((item.slot_idx, now_sec));
+                        now_sec
+                    }
+                };
+                if now_sec - started >= 0.28 {
+                    true
+                } else {
+                    ui.ctx().request_repaint();
+                    false
+                }
+            } else {
+                state.stack_dwell = None;
+                false
+            };
+
+            drop_intent = Some(if stack_ready {
+                DropIntent::Stack(item.slot_idx)
+            } else if wide_row {
+                if rel_y < 0.5 {
+                    DropIntent::InsertBefore(item.slot_idx)
+                } else {
+                    DropIntent::InsertAfter(item.slot_idx)
+                }
+            } else if rel_y < 0.24 {
+                DropIntent::InsertBefore(item.slot_idx)
+            } else if rel_y > 0.76 {
+                DropIntent::InsertAfter(item.slot_idx)
+            } else if rel_x < 0.5 {
+                DropIntent::InsertBefore(item.slot_idx)
+            } else {
+                DropIntent::InsertAfter(item.slot_idx)
+            });
+        } else {
+            state.stack_dwell = None;
+        }
+    } else {
+        state.stack_dwell = None;
     }
 
     // Deferred mutations collected during slot rendering
@@ -1228,23 +1282,31 @@ fn render_home_widgets(
                 ui.painter()
                     .galley(pr.center() - pill_g.size() * 0.5, pill_g, palette.on_accent());
             } else if drop_intent == Some(DropIntent::InsertBefore(slot_idx)) {
-                ui.painter().rect_filled(
+                let bar = if item.cols >= 3 {
+                    Rect::from_min_size(
+                        Pos2::new(card_rect.left() + 14.0, card_rect.top() - 6.0),
+                        Vec2::new((card_rect.width() - 28.0).max(24.0), 3.5),
+                    )
+                } else {
                     Rect::from_min_size(
                         Pos2::new(card_rect.left() - 6.0, card_rect.top() + 8.0),
-                        Vec2::new(3.5, card_rect.height() - 16.0),
-                    ),
-                    CornerRadius::same(2),
-                    palette.accent,
-                );
+                        Vec2::new(3.5, (card_rect.height() - 16.0).max(16.0)),
+                    )
+                };
+                ui.painter().rect_filled(bar, CornerRadius::same(2), palette.accent);
             } else if drop_intent == Some(DropIntent::InsertAfter(slot_idx)) {
-                ui.painter().rect_filled(
+                let bar = if item.cols >= 3 {
+                    Rect::from_min_size(
+                        Pos2::new(card_rect.left() + 14.0, card_rect.bottom() + 2.5),
+                        Vec2::new((card_rect.width() - 28.0).max(24.0), 3.5),
+                    )
+                } else {
                     Rect::from_min_size(
                         Pos2::new(card_rect.right() + 2.5, card_rect.top() + 8.0),
-                        Vec2::new(3.5, card_rect.height() - 16.0),
-                    ),
-                    CornerRadius::same(2),
-                    palette.accent,
-                );
+                        Vec2::new(3.5, (card_rect.height() - 16.0).max(16.0)),
+                    )
+                };
+                ui.painter().rect_filled(bar, CornerRadius::same(2), palette.accent);
             }
         }
     }

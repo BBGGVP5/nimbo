@@ -1,6 +1,8 @@
 package com.danila.nimbo.shared.ui
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -33,7 +35,12 @@ class NimboMobileFeedbackLayoutTest {
                     repeat(4) { scene.render(it * 1_000_000_000L).close() }
                     val nodes = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
                     if (page == NimboScreen.HOME) {
-                        val announcement = nodes.single { n ->
+                        val header = nodes.single { it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-header" }
+                        scene.sendPointerEvent(PointerEventType.Press, header.boundsInRoot.center, type = PointerType.Touch)
+                        scene.sendPointerEvent(PointerEventType.Release, header.boundsInRoot.center, type = PointerType.Touch)
+                        repeat(2) { scene.render((5 + it) * 1_000_000_000L).close() }
+                        val expandedNodes = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
+                        val announcement = expandedNodes.single { n ->
                             n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == state.profileAnnounce }
                         }
                         val announcementLayouts = mutableListOf<TextLayoutResult>()

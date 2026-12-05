@@ -231,24 +231,13 @@ private fun HomeSubscriptionsWidget(
             if (state.profileCount == 0) {
                 NimboAddProfileCard(actions)
             } else {
-                NimboSubscriptionHeader(state, actions, expanded, onToggleExpand)
-                if (expanded) {
-                    AutoFastestCard(
-                        servers = state.servers,
-                        searching = state.pingInProgress,
-                        onConnect = actions.onConnectFastest,
-                        autoSelected = state.activeServerId == "nimbo:auto"
-                    )
-                    state.servers.forEach { server ->
-                        ProfileServerCard(
-                            server = server,
-                            favorite = server.id in state.favoriteServerIds,
-                            onSelect = actions.onSelectServer,
-                            onToggleFavorite = actions.onToggleFavorite,
-                            onPing = actions.onPingServer
-                        )
-                    }
-                }
+                NimboSubscriptionHeader(
+                    state = state,
+                    actions = actions,
+                    expanded = expanded,
+                    onToggle = onToggleExpand,
+                    announceOnlyWhenExpanded = true
+                )
             }
         }
     }

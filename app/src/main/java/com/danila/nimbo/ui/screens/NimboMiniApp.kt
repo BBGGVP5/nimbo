@@ -2064,35 +2064,6 @@ private fun SubscriptionOverviewPanel(
                         }
                     }
                 }
-                if (profile.servers.isNotEmpty() && !com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)) NimboAutoFastestRow(autoProgress,
-                    selected = autoProgress.selected && autoProfileUrl == profile.url,
-                    onClick = { mainViewModel.selectAuto(profile) })
-                if (native) {
-                    nativeChoice?.let { choice ->
-                        com.danila.nimbo.ui.components.NimboSubscriptionServerRow(
-                            title = choice.name, subtitle = choice.group, flag = extractFlagEmoji(choice.name),
-                            selected = true, onClick = onOpenServers,
-                            latency = { Text(nativePing?.let {
-                                com.danila.nimbo.network.displayPingLabel(it, PingProtocol.NIMBO.id) + " ms"
-                            } ?: "—", color = colors.textSecondary,
-                                style = MaterialTheme.typography.labelSmall) })
-                    }
-                } else {
-                    val hidden = preferencesManager.getHiddenServerKeys()
-                    val visible = profile.servers.filterNot { hidden.contains(it.pingKey()) }
-                    if (visible.isEmpty()) Text(t("Серверов пока нет", "No servers yet"), color = colors.textSecondary)
-                    visible.take(6).forEach { server ->
-                        val pingDisplayMode by preferencesManager.pingDisplayModeState
-                        com.danila.nimbo.ui.components.NimboSubscriptionServerRow(
-                            title = serverUiTitle(preferencesManager, server),
-                            subtitle = serverSubtitle(server), flag = extractFlagEmoji(server.name),
-                            selected = !autoProgress.selected && selectedServer?.matchesSelection(server) == true,
-                            onClick = { onSelectServer(server) },
-                            latency = { PingValueContent(server.ping ?: -1, pingDisplayMode, colors.textSecondary) }
-                        )
-                    }
-                }
-                NimboAction(Icons.AutoMirrored.Filled.List, t("Все серверы", "All servers"), onOpenServers, Modifier.fillMaxWidth())
             }
         }
     }

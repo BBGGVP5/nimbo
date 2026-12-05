@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -332,6 +333,8 @@ internal fun NimboSharedInteractiveWidgetBoard(
     var draggedLeadId by remember { mutableStateOf<String?>(null) }
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     var dropTarget by remember { mutableStateOf<SharedDropTarget?>(null) }
+    var stackDwellCandidate by remember { mutableIntStateOf(-1) }
+    var stackDwellConfirmed by remember { mutableIntStateOf(-1) }
 
     var resizingLeadId by remember { mutableStateOf<String?>(null) }
     var resizePreview by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -340,6 +343,24 @@ internal fun NimboSharedInteractiveWidgetBoard(
     val latestSlots = rememberUpdatedState(slots)
     val latestSizes = rememberUpdatedState(widgetSizes)
     val stackMode = layoutMode == "stack"
+
+    LaunchedEffect(stackDwellCandidate, draggedLeadId) {
+        val candidate = stackDwellCandidate
+        val lead = draggedLeadId
+        if (candidate >= 0 && lead != null) {
+            kotlinx.coroutines.delay(280L)
+            if (stackDwellCandidate == candidate && draggedLeadId == lead) {
+                stackDwellConfirmed = candidate
+                val other = layoutCache.placed.firstOrNull { it.slotIdx == candidate }
+                if (other != null) {
+                    val draggedSize = parseSharedWidgetCells(latestSizes.value, lead)
+                    val merged = max(draggedSize.first, other.cols) to max(draggedSize.second, other.rows)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    dropTarget = SharedDropTarget(candidate, SharedDropKind.STACK, merged)
+                }
+            }
+        }
+    }
 
     fun setSingleSize(id: String, cols: Int, rows: Int) {
         val next = latestSizes.value.toMutableMap()
@@ -617,6 +638,8 @@ internal fun NimboSharedInteractiveWidgetBoard(
                             draggedLeadId = leadId
                             dragDelta = Offset.Zero
                             dropTarget = null
+                            stackDwellCandidate = -1
+                            stackDwellConfirmed = -1
                             onInteractionLockChange(true)
                             try {
                                 val draggedSize = parseSharedWidgetCells(latestSizes.value, leadId)
@@ -625,7 +648,9 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                     val pos = change.position
                                     dragDelta = pos - startPos
 
-                                    var hit: SharedDropTarget? = null
+                                    val pad = gapPx * 0.7f
+                                    var bestOther: PlacedSharedSlot? = null
+                                    var bestDistSq = Float.MAX_VALUE
                                     for (other in layoutCache.placed) {
                                         if (other.leadId == leadId) continue
                                         val rect = Rect(
@@ -634,21 +659,64 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                             right = other.xPx + other.widthPx,
                                             bottom = other.yPx + other.heightPx
                                         )
-                                        if (rect.inflate(6f).contains(pos)) {
-                                            val relX = ((pos.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                            val kind = when {
-                                                relX < 0.20f -> SharedDropKind.BEFORE
-                                                relX > 0.80f -> SharedDropKind.AFTER
-                                                else -> SharedDropKind.STACK
+                                        if (rect.inflate(pad).contains(pos)) {
+                                            val dx = pos.x - rect.center.x
+                                            val dy = pos.y - rect.center.y
+                                            val dSq = dx * dx + dy * dy
+                                            if (dSq < bestDistSq) {
+                                                bestDistSq = dSq
+                                                bestOther = other
                                             }
-                                            val merged = if (kind == SharedDropKind.STACK) {
-                                                max(draggedSize.first, other.cols) to max(draggedSize.second, other.rows)
-                                            } else {
-                                                null
-                                            }
-                                            hit = SharedDropTarget(other.slotIdx, kind, merged)
-                                            break
                                         }
+                                    }
+
+                                    var hit: SharedDropTarget? = null
+                                    if (bestOther != null) {
+                                        val rect = Rect(
+                                            left = bestOther.xPx,
+                                            top = bestOther.yPx,
+                                            right = bestOther.xPx + bestOther.widthPx,
+                                            bottom = bestOther.yPx + bestOther.heightPx
+                                        )
+                                        val relX = ((pos.x - rect.left) / rect.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val relY = ((pos.y - rect.top) / rect.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val wideRow = bestOther.cols >= 3
+                                        val inBullseye = if (wideRow) {
+                                            relX in 0.30f..0.70f && relY in 0.35f..0.65f
+                                        } else {
+                                            relX in 0.35f..0.65f && relY in 0.30f..0.70f
+                                        }
+                                        if (inBullseye) {
+                                            if (stackDwellCandidate != bestOther.slotIdx) {
+                                                stackDwellCandidate = bestOther.slotIdx
+                                                stackDwellConfirmed = -1
+                                            }
+                                        } else {
+                                            stackDwellCandidate = -1
+                                            stackDwellConfirmed = -1
+                                        }
+
+                                        val kind = if (inBullseye && stackDwellConfirmed == bestOther.slotIdx) {
+                                            SharedDropKind.STACK
+                                        } else if (wideRow) {
+                                            if (relY < 0.5f) SharedDropKind.BEFORE else SharedDropKind.AFTER
+                                        } else {
+                                            when {
+                                                relY < 0.24f -> SharedDropKind.BEFORE
+                                                relY > 0.76f -> SharedDropKind.AFTER
+                                                relX < 0.5f -> SharedDropKind.BEFORE
+                                                else -> SharedDropKind.AFTER
+                                            }
+                                        }
+                                        val merged = if (kind == SharedDropKind.STACK) {
+                                            max(draggedSize.first, bestOther.cols) to max(draggedSize.second, bestOther.rows)
+                                        } else {
+                                            null
+                                        }
+                                        hit = SharedDropTarget(bestOther.slotIdx, kind, merged)
+                                    } else {
+                                        stackDwellCandidate = -1
+                                        stackDwellConfirmed = -1
                                     }
                                     if (hit?.slotIndex != dropTarget?.slotIndex || hit?.kind != dropTarget?.kind) {
                                         if (hit != null) {
@@ -697,6 +765,8 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                 draggedLeadId = null
                                 dragDelta = Offset.Zero
                                 dropTarget = null
+                                stackDwellCandidate = -1
+                                stackDwellConfirmed = -1
                                 onInteractionLockChange(false)
                             }
                         }
@@ -919,25 +989,49 @@ internal fun NimboSharedInteractiveWidgetBoard(
                                             }
                                         }
                                     } else if (isBeforeTarget) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .offset(x = (-4).dp)
-                                                .padding(vertical = 8.dp)
-                                                .width(3.5.dp)
-                                                .fillMaxHeight(0.72f)
-                                                .background(accent, RoundedCornerShape(2.dp))
-                                        )
+                                        if (spec.cols >= 3) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .offset(y = (-4).dp)
+                                                    .padding(horizontal = 14.dp)
+                                                    .fillMaxWidth(0.76f)
+                                                    .height(3.5.dp)
+                                                    .background(accent, RoundedCornerShape(2.dp))
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .offset(x = (-4).dp)
+                                                    .padding(vertical = 8.dp)
+                                                    .width(3.5.dp)
+                                                    .fillMaxHeight(0.72f)
+                                                    .background(accent, RoundedCornerShape(2.dp))
+                                            )
+                                        }
                                     } else if (isAfterTarget) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .offset(x = 4.dp)
-                                                .padding(vertical = 8.dp)
-                                                .width(3.5.dp)
-                                                .fillMaxHeight(0.72f)
-                                                .background(accent, RoundedCornerShape(2.dp))
-                                        )
+                                        if (spec.cols >= 3) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .offset(y = 4.dp)
+                                                    .padding(horizontal = 14.dp)
+                                                    .fillMaxWidth(0.76f)
+                                                    .height(3.5.dp)
+                                                    .background(accent, RoundedCornerShape(2.dp))
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .offset(x = 4.dp)
+                                                    .padding(vertical = 8.dp)
+                                                    .width(3.5.dp)
+                                                    .fillMaxHeight(0.72f)
+                                                    .background(accent, RoundedCornerShape(2.dp))
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -98,32 +98,53 @@ class NimboSubscriptionPointerTest {
     }
 
     @Test fun bothPagesKeepServerSelectionIndependentAfterPointerDisclosure() {
-        for (screen in listOf(NimboScreen.HOME, NimboScreen.PROFILES)) {
-            var selections = 0
-            var connects = 0
-            ImageComposeScene(390, 1400) {
-                NimboAppShell(screen, state(), NimboUiActions(onSelectServer = { selections++ }, onToggleVpn = { connects++ }), showBottomBar = false)
-            }.use { scene ->
-                scene.settle()
-                // Home also shows this provider name in its connection panel.
-                // Hit the subscription header's coordinates, not that duplicate.
-                val header = scene.nodes().single {
-                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-header"
-                }
-                scene.tap(header.boundsInRoot.center)
-                assertEquals("Серверы показаны", scene.nodes().single {
-                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
-                }.config.getOrNull(SemanticsProperties.StateDescription), "$screen must expand before selecting a server")
-                scene.tap(scene.textPosition("Amsterdam"))
-                assertEquals(1, selections)
-                assertEquals(0, connects)
-                val card = scene.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card" }
-                assertEquals("Серверы показаны", card.config.getOrNull(SemanticsProperties.StateDescription))
-                scene.tap(scene.textPosition("Обновлено today"))
-                assertEquals("Серверы скрыты", scene.nodes().first {
-                    it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
-                }.config.getOrNull(SemanticsProperties.StateDescription))
+        // Home subscription card expands description without showing inline server list.
+        ImageComposeScene(390, 1400) {
+            NimboAppShell(NimboScreen.HOME, state(), NimboUiActions(), showBottomBar = false)
+        }.use { scene ->
+            scene.settle()
+            assertTrue(scene.nodes().none { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Private provider details" }
+            }, "Home must keep subscription announce collapsed initially")
+            val header = scene.nodes().single {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-header"
             }
+            scene.tap(header.boundsInRoot.center)
+            assertEquals("Описание показано", scene.nodes().single {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
+            }.config.getOrNull(SemanticsProperties.StateDescription))
+            assertTrue(scene.nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Private provider details" }
+            }, "Home must reveal subscription announce on expand")
+            scene.tap(scene.textPosition("Обновлено today"))
+            assertEquals("Описание скрыто", scene.nodes().first {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
+            }.config.getOrNull(SemanticsProperties.StateDescription))
+        }
+
+        // Profiles screen expands and lets the user select servers independently.
+        var selections = 0
+        var connects = 0
+        ImageComposeScene(390, 1400) {
+            NimboAppShell(NimboScreen.PROFILES, state(), NimboUiActions(onSelectServer = { selections++ }, onToggleVpn = { connects++ }), showBottomBar = false)
+        }.use { scene ->
+            scene.settle()
+            val header = scene.nodes().single {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-header"
+            }
+            scene.tap(header.boundsInRoot.center)
+            assertEquals("Серверы показаны", scene.nodes().single {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
+            }.config.getOrNull(SemanticsProperties.StateDescription), "PROFILES must expand before selecting a server")
+            scene.tap(scene.textPosition("Amsterdam"))
+            assertEquals(1, selections)
+            assertEquals(0, connects)
+            val card = scene.nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card" }
+            assertEquals("Серверы показаны", card.config.getOrNull(SemanticsProperties.StateDescription))
+            scene.tap(scene.textPosition("Обновлено today"))
+            assertEquals("Серверы скрыты", scene.nodes().first {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "subscription-card"
+            }.config.getOrNull(SemanticsProperties.StateDescription))
         }
     }
 }

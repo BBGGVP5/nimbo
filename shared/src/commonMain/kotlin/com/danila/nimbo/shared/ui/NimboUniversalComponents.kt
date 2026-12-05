@@ -293,11 +293,23 @@ private fun SubscriptionAction(icon: NimboIconName, text: String, enabled: Boole
 /** Expansion is independent of all info/refresh/ping actions. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun NimboSubscriptionHeader(state: NimboUiState, actions: NimboUiActions, expanded: Boolean, onToggle: () -> Unit) {
+internal fun NimboSubscriptionHeader(
+    state: NimboUiState,
+    actions: NimboUiActions,
+    expanded: Boolean,
+    announceOnlyWhenExpanded: Boolean = false,
+    onToggle: () -> Unit
+) {
     var info by remember(state.activeProfileName) { mutableStateOf(false) }
     if (info) NimboSubscriptionInfo(state, actions) { info = false }
     NimboSurface(Modifier.fillMaxWidth().testTag("subscription-card")
-        .semantics { stateDescription = if (expanded) "Серверы показаны" else "Серверы скрыты" },
+        .semantics {
+            stateDescription = if (announceOnlyWhenExpanded) {
+                if (expanded) "Описание показано" else "Описание скрыто"
+            } else {
+                if (expanded) "Серверы показаны" else "Серверы скрыты"
+            }
+        },
         padding = PaddingValues(14.dp), onClick = onToggle) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +347,7 @@ internal fun NimboSubscriptionHeader(state: NimboUiState, actions: NimboUiAction
                     if (remaining > 0f) Box(Modifier.fillMaxWidth(remaining).height(2.dp).background(NimboPalette.Accent.copy(alpha = .65f)))
                 }
             }
-            if (state.profileAnnounce.isNotBlank()) {
+            if (state.profileAnnounce.isNotBlank() && (!announceOnlyWhenExpanded || expanded)) {
                 BasicText(state.profileAnnounce.trim(), style = NimboBodyStyle.copy(fontSize = 12.sp))
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
