@@ -22,7 +22,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,8 +68,6 @@ import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -84,6 +81,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,7 +93,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -126,7 +129,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -1058,8 +1060,12 @@ private fun UpdateChannelPicker(
     onValueChange: (UpdateChannel) -> Unit
 ) {
     val colors = LocalNebulaColors.current
+    val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
+    var triggerHeightPx by remember { mutableIntStateOf(0) }
+    val pickerWidth = 140.dp
     val shape = RoundedCornerShape(12.dp)
+    val menuShape = RoundedCornerShape(14.dp)
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(200, easing = FastOutSlowInEasing),
@@ -1071,17 +1077,12 @@ private fun UpdateChannelPicker(
             UpdateChannel.BETA -> t("Бета", "Beta")
         }
     }
-    val subtitle: @Composable (UpdateChannel) -> String = { channel ->
-        when (channel) {
-            UpdateChannel.STABLE -> t("Только стабильные сборки", "Stable builds only")
-            UpdateChannel.BETA -> t("Бета и стабильные сборки", "Beta and stable builds")
-        }
-    }
-    Box {
+    Box(modifier = Modifier.width(pickerWidth)) {
         Row(
             modifier = Modifier
-                .widthIn(min = 104.dp)
+                .fillMaxWidth()
                 .heightIn(min = 40.dp)
+                .onSizeChanged { triggerHeightPx = it.height }
                 .clip(shape)
                 .background(colors.controlFill)
                 .border(
@@ -1099,9 +1100,11 @@ private fun UpdateChannelPicker(
                 color = colors.textPrimary,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 contentDescription = t("Выбрать канал", "Choose channel"),
@@ -1109,58 +1112,62 @@ private fun UpdateChannelPicker(
                 modifier = Modifier.size(18.dp).rotate(arrowRotation)
             )
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            offset = DpOffset(0.dp, 6.dp),
-            containerColor = colors.panelFill,
-            tonalElevation = 0.dp,
-            shadowElevation = 12.dp,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.14f)),
-            modifier = Modifier.widthIn(min = 228.dp)
-        ) {
-            UpdateChannel.entries.forEach { channel ->
-                val selected = channel == value
-                DropdownMenuItem(
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (expanded) {
+            val gapPx = with(density) { 6.dp.roundToPx() }
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, triggerHeightPx + gapPx),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(pickerWidth)
+                        .shadow(12.dp, menuShape, clip = false)
+                        .clip(menuShape)
+                        .background(colors.panelFill)
+                        .border(1.dp, colors.textPrimary.copy(alpha = 0.14f), menuShape)
+                        .padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    UpdateChannel.entries.forEach { channel ->
+                        val selected = channel == value
+                        val itemShape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 40.dp)
+                                .clip(itemShape)
+                                .background(if (selected) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+                                .clickable(role = Role.Button) {
+                                    expanded = false
+                                    onValueChange(channel)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(
                                 text = label(channel),
                                 color = if (selected) colors.accent else colors.textPrimary,
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = subtitle(channel),
-                                color = colors.textTertiary,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                maxLines = 1
-                            )
+                            if (selected) {
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
-                    },
-                    trailingIcon = if (selected) {
-                        {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    } else null,
-                    onClick = {
-                        expanded = false
-                        onValueChange(channel)
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .heightIn(min = 50.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                )
+                    }
+                }
             }
         }
     }
