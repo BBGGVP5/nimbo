@@ -191,7 +191,7 @@ impl NimboApp {
         let device = commands::get_device_info();
         app.view.about.device_id = device.hwid.clone();
         app.view.about.hostname = device.hostname.clone();
-        app.view.about.os = format!("{} {}", device.os, device.os_version);
+        app.view.about.os = format_os_label(&device.os, &device.os_version);
         app.view.about.user_agent = device.user_agent.clone();
         app.view.new_year_hint = theme::seasonal_hint_visible(
             news::now_epoch_millis(),
@@ -4048,5 +4048,48 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
         if response.clicked() {
             actions.push(Action::Navigate(screen));
         }
+    }
+}
+
+fn format_os_label(os: &str, os_version: &str) -> String {
+    let os = os.trim();
+    let ver = os_version.trim();
+    if ver.is_empty() {
+        return os.to_owned();
+    }
+    if os.eq_ignore_ascii_case("windows") {
+        // Parse `Microsoft Windows [Version 10.0.26340.10147]` cleanly without duplicating "Windows".
+        let num = ver
+            .split('[')
+            .nth(1)
+            .and_then(|s| s.strip_suffix(']'))
+            .map(|s| s.trim().trim_start_matches("Version").trim())
+            .unwrap_or_else(|| {
+                ver.trim_start_matches("Microsoft Windows")
+                    .trim_start_matches("Windows")
+                    .trim()
+            });
+        let build_num: u32 = num
+            .split('.')
+            .nth(2)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let edition = if build_num >= 22000 {
+            "Windows 11"
+        } else if num.starts_with("10.") {
+            "Windows 10"
+        } else {
+            "Windows"
+        };
+        return if num.is_empty() {
+            edition.to_owned()
+        } else {
+            format!("{edition} ({num})")
+        };
+    }
+    if os.is_empty() || ver.to_ascii_lowercase().starts_with(&os.to_ascii_lowercase()) {
+        ver.to_owned()
+    } else {
+        format!("{os} {ver}")
     }
 }

@@ -32,12 +32,14 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui.add_space(14.0);
         let width = ui.available_width();
         ui.horizontal_top(|ui| {
-            let left = (width * 0.46).min(width - 280.0).max(260.0);
-            let right = (width - left - 14.0).max(240.0);
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let gap = 14.0;
+            let left = (width * 0.50).min(width - 260.0 - gap).max(260.0);
+            let right = (width - left - gap).max(220.0);
             ui.allocate_ui_with_layout(Vec2::new(left, 0.0), Layout::top_down(Align::Min), |ui| {
                 device_card(ui, app, actions)
             });
-            ui.add_space(14.0);
+            ui.add_space(gap);
             ui.allocate_ui_with_layout(Vec2::new(right, 0.0), Layout::top_down(Align::Min), |ui| {
                 links_card(ui, app, actions)
             });
@@ -84,7 +86,7 @@ fn hero(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
                         &format!("build {}", app.about.build),
                         theme.palette.text_secondary,
                     );
-                    widgets::pill(ui, theme, "Rust · egui", theme.palette.accent_ice);
+                    widgets::pill(ui, theme, "Rust · egui", theme.palette.green);
                 });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -98,28 +100,28 @@ fn hero(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
 }
 
 fn logo(ui: &mut Ui, theme: &crate::theme::Theme) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
-    let painter = ui.painter();
-    painter.circle_filled(
-        rect.center(),
-        30.0,
-        theme.palette.accent.gamma_multiply(0.16),
+    let top_extra = if theme.seasonal { 10.0 } else { 0.0 };
+    let (alloc, _) = ui.allocate_exact_size(Vec2::new(62.0, 62.0 + top_extra), Sense::hover());
+    let mark = egui::Rect::from_min_size(
+        egui::pos2(alloc.left(), alloc.top() + top_extra),
+        Vec2::splat(62.0),
     );
-    painter.circle_stroke(
-        rect.center(),
-        30.0,
-        Stroke::new(1.0, theme.palette.accent.gamma_multiply(0.5)),
+    ui.painter().rect(
+        mark,
+        egui::CornerRadius::same(16),
+        theme.palette.surface_strong,
+        Stroke::new(1.0, crate::theme::border_strong(theme)),
+        egui::StrokeKind::Inside,
     );
-    let center = rect.center();
-    for (angle, radius, color) in [
-        (0.0_f32, 16.0_f32, theme.palette.accent),
-        (2.09, 16.0, theme.palette.accent_ice),
-        (4.19, 16.0, theme.palette.green),
-    ] {
-        let offset = Vec2::angled(angle) * radius;
-        painter.circle_filled(center + offset, 8.0, color.gamma_multiply(0.85));
+    crate::icons::paint(
+        ui,
+        "c7486d6a",
+        egui::Rect::from_center_size(mark.center(), Vec2::splat(44.0)),
+        theme.palette.text,
+    );
+    if theme.seasonal {
+        widgets::paint_santa_hat(ui, mark);
     }
-    painter.circle_filled(center, 7.0, theme.palette.surface_strong);
 }
 
 fn device_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
@@ -171,23 +173,28 @@ fn device_card(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         widgets::section_title(ui, theme, "User-Agent");
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.add(
-                egui::Label::new(
-                    RichText::new(if app.about.user_agent.is_empty() {
-                        "—"
-                    } else {
-                        &app.about.user_agent
-                    })
-                    .size(10.5)
-                    .monospace()
-                    .color(theme.palette.text_secondary),
-                )
-                .truncate(),
-            );
-            if widgets::secondary_button(ui, theme, app.lang.tr("Копировать", "Copy")).clicked()
-            {
-                actions.push(Action::Copy(app.about.user_agent.clone()));
-            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::secondary_button(ui, theme, app.lang.tr("Копировать", "Copy")).clicked()
+                {
+                    actions.push(Action::Copy(app.about.user_agent.clone()));
+                }
+                ui.add_space(8.0);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(if app.about.user_agent.is_empty() {
+                                "—"
+                            } else {
+                                &app.about.user_agent
+                            })
+                            .size(11.0)
+                            .monospace()
+                            .color(theme.palette.text_secondary),
+                        )
+                        .truncate(),
+                    );
+                });
+            });
         });
     });
 }
@@ -213,6 +220,7 @@ fn info_row(
                 {
                     actions.push(Action::Copy(copy));
                 }
+                ui.add_space(8.0);
             }
             ui.add(
                 egui::Label::new(RichText::new(value).size(12.0).color(theme.palette.text))
@@ -265,7 +273,7 @@ fn link_row(
         egui::Label::new(
             RichText::new(format!("↗  {label}"))
                 .size(12.5)
-                .color(theme.palette.accent_ice),
+                .color(theme.palette.accent),
         )
         .sense(Sense::click()),
     );

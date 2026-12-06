@@ -3742,9 +3742,172 @@ fn backup_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
 }
 
 /// `.upd-card`: surface-strong, radius 24, padding 18/20, with an upper-case label.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ReleaseNoteBlock {
+    Heading(String),
+    Bullet(String),
+    Paragraph(String),
+}
+
+fn strip_html_tags(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut in_tag = false;
+    for ch in input.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                out.push(' ');
+            }
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn strip_inline_markdown(input: &str) -> String {
+    // Strip markdown images `![alt](url)` and unwrap links `[text](url)` -> `text`.
+    let mut cleaned = String::with_capacity(input.len());
+    let chars: Vec<char> = input.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        let is_img = chars[i] == '!' && i + 1 < chars.len() && chars[i + 1] == '[';
+        let is_link = chars[i] == '[';
+        if is_img || is_link {
+            let bracket_start = if is_img { i + 1 } else { i };
+            if let Some(rel_end) = chars[bracket_start + 1..].iter().position(|&c| c == ']') {
+                let bracket_end = bracket_start + 1 + rel_end;
+                if bracket_end + 1 < chars.len() && chars[bracket_end + 1] == '(' {
+                    if let Some(rel_close) = chars[bracket_end + 2..].iter().position(|&c| c == ')')
+                    {
+                        if !is_img {
+                            for &ch in &chars[bracket_start + 1..bracket_end] {
+                                cleaned.push(ch);
+                            }
+                        }
+                        i = bracket_end + 2 + rel_close + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        cleaned.push(chars[i]);
+        i += 1;
+    }
+    let no_html = strip_html_tags(&cleaned);
+    let mut plain = no_html
+        .replace("**", "")
+        .replace("__", "")
+        .replace("~~", "")
+        .replace(['`', '*'], "");
+    plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    plain
+}
+
+/// Cleans GitHub Release markdown for the Desktop "What's new" card:
+/// skips Android/iOS-only marker sections, HTML blocks, tables, rules and raw `#`/`**` syntax,
+/// and drops orphan headings that have no content underneath.
+fn parse_desktop_release_notes(raw: &str) -> Vec<ReleaseNoteBlock> {
+    let mut blocks: Vec<ReleaseNoteBlock> = Vec::new();
+    let mut skip_platform = false;
+    let mut in_code_fence = false;
+
+    for raw_line in raw.lines() {
+        let trimmed = raw_line.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if lower.contains("<!-- nimbo:android:start") || lower.contains("<!-- nimbo:ios:start") {
+            skip_platform = true;
+            continue;
+        }
+        if lower.contains("<!-- nimbo:android:end") || lower.contains("<!-- nimbo:ios:end") {
+            skip_platform = false;
+            continue;
+        }
+        if skip_platform {
+            continue;
+        }
+        if trimmed.starts_with("```") {
+            in_code_fence = !in_code_fence;
+            continue;
+        }
+        if in_code_fence || trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with("<!--")
+            || trimmed.starts_with("<p")
+            || trimmed.starts_with("</p")
+            || trimmed.starts_with("<img")
+            || trimmed.starts_with("<sub")
+            || trimmed.starts_with("<div")
+            || trimmed.starts_with("</div")
+            || trimmed.starts_with('|')
+        {
+            continue;
+        }
+        let is_rule = trimmed.len() >= 3
+            && (trimmed.chars().all(|c| c == '-')
+                || trimmed.chars().all(|c| c == '*')
+                || trimmed.chars().all(|c| c == '_'));
+        if is_rule {
+            continue;
+        }
+        // Skip top-level release title `# Nimbo ...` (card header already shows version).
+        if trimmed.starts_with("# ") {
+            continue;
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("## ")
+            .or_else(|| trimmed.strip_prefix("### "))
+            .or_else(|| trimmed.strip_prefix("#### "))
+        {
+            let title = strip_inline_markdown(rest);
+            if !title.is_empty() {
+                blocks.push(ReleaseNoteBlock::Heading(title));
+            }
+            continue;
+        }
+        let bullet_rest = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+            .or_else(|| trimmed.strip_prefix("• "));
+        if let Some(rest) = bullet_rest {
+            let text = strip_inline_markdown(rest);
+            if !text.is_empty() {
+                blocks.push(ReleaseNoteBlock::Bullet(text));
+            }
+            continue;
+        }
+        let clean = strip_inline_markdown(trimmed.trim_start_matches('>').trim());
+        if clean.is_empty()
+            || clean.starts_with("[!")
+            || clean.to_ascii_lowercase().starts_with("full changelog")
+        {
+            continue;
+        }
+        blocks.push(ReleaseNoteBlock::Paragraph(clean));
+    }
+
+    // Remove orphan headings that have no following bullet/paragraph (e.g. stripped screenshot tables).
+    let mut pruned: Vec<ReleaseNoteBlock> = Vec::with_capacity(blocks.len());
+    for (idx, item) in blocks.iter().enumerate() {
+        if matches!(item, ReleaseNoteBlock::Heading(_)) {
+            let has_body = matches!(
+                blocks.get(idx + 1),
+                Some(ReleaseNoteBlock::Bullet(_) | ReleaseNoteBlock::Paragraph(_))
+            );
+            if !has_body {
+                continue;
+            }
+        }
+        pruned.push(item.clone());
+    }
+    pruned
+}
+
 fn upd_card(ui: &mut Ui, theme: &Theme, label: &str, body_h: f32) -> Rect {
     let p = &theme.palette;
-    let width = ui.available_width().min(760.0);
+    let width = ui.available_width();
     let (card, _) = ui.allocate_exact_size(
         Vec2::new(width, 2.0 + 18.0 + 15.0 + body_h + 18.0),
         Sense::hover(),
@@ -3775,7 +3938,7 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let theme = &app.theme;
     let p = &theme.palette;
     let lang = app.lang;
-    let width = ui.available_width().min(760.0);
+    let width = ui.available_width();
     let version = app.about.version.clone();
     let info = app.updates.info.as_ref();
     let available = info.is_some_and(|i| i.available);
@@ -3807,7 +3970,16 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     );
     // Seal.
     let seal = egui::pos2(hero.right() - 23.0 - 31.0, hero.top() + 23.0 + 31.0);
-    let seal_color = if available { p.accent } else { p.accent_ice };
+    let seal_color = if available { p.accent } else { p.green };
+    let seal_luma = (0.299 * seal_color.r() as f32
+        + 0.587 * seal_color.g() as f32
+        + 0.114 * seal_color.b() as f32)
+        / 255.0;
+    let seal_ink = if seal_luma > 0.58 {
+        Color32::from_rgb(0x14, 0x16, 0x15)
+    } else {
+        Color32::WHITE
+    };
     let pts: Vec<egui::Pos2> = (0..24)
         .map(|k| {
             let a = std::f32::consts::TAU * k as f32 / 24.0;
@@ -3825,7 +3997,7 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui,
         "settings-check",
         Rect::from_center_size(seal, Vec2::splat(28.0)),
-        Color32::WHITE,
+        seal_ink,
     );
     let shown = info
         .filter(|_| available)
@@ -3933,32 +4105,62 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     }
     if !app.extras.hide_release_notes {
         if let Some(info) = info {
-            let notes = info.notes.clone().unwrap_or_default();
-            let notes: Vec<&str> = notes
-                .lines()
-                .filter(|l| !l.trim().is_empty())
-                .take(6)
-                .collect();
-            let text = if notes.is_empty() {
-                lang.tr(
-                    "Описание релиза пока пустое.",
-                    "The release notes are empty.",
-                )
-                .to_owned()
+            let notes_raw = info.notes.clone().unwrap_or_default();
+            let all_blocks = parse_desktop_release_notes(&notes_raw);
+            let expand_id = ui.scope_id().with("upd-notes-expanded");
+            let mut expanded: bool = ui.data(|d| d.get_temp(expand_id)).unwrap_or(false);
+            let collapsed_limit = 7usize;
+            let has_more = all_blocks.len() > collapsed_limit;
+            let shown_blocks: Vec<ReleaseNoteBlock> = if all_blocks.is_empty() {
+                vec![ReleaseNoteBlock::Paragraph(
+                    lang.tr(
+                        "Описание релиза пока пустое.",
+                        "The release notes are empty.",
+                    )
+                    .to_owned(),
+                )]
+            } else if expanded {
+                all_blocks
             } else {
-                notes.join("\n")
+                all_blocks.into_iter().take(collapsed_limit).collect()
             };
-            let galley = {
-                let mut layout = job(&text, sans(13.0, 400), p.text_secondary, 0.0);
-                layout.wrap.max_width = width - 42.0;
-                ui.painter().layout_job(layout)
+
+            let max_text_w = (width - 42.0).max(160.0);
+            let mut measured_blocks: Vec<(ReleaseNoteBlock, std::sync::Arc<egui::Galley>, f32)> =
+                Vec::with_capacity(shown_blocks.len());
+            let mut content_h = 0.0_f32;
+            for (idx, item) in shown_blocks.into_iter().enumerate() {
+                let (top_gap, left_indent, font, col, text_ref) = match &item {
+                    ReleaseNoteBlock::Heading(t) => (
+                        if idx == 0 { 2.0 } else { 10.0 },
+                        0.0,
+                        sans(13.5, 600),
+                        p.text,
+                        t.as_str(),
+                    ),
+                    ReleaseNoteBlock::Bullet(t) => (5.0, 16.0, sans(13.0, 400), p.text_secondary, t.as_str()),
+                    ReleaseNoteBlock::Paragraph(t) => {
+                        (4.0, 0.0, sans(13.0, 400), p.text_secondary, t.as_str())
+                    }
+                };
+                let mut layout = job(text_ref, font, col, 0.0);
+                layout.wrap.max_width = (max_text_w - left_indent).max(120.0);
+                let galley = ui.painter().layout_job(layout);
+                content_h += top_gap + galley.size().y;
+                measured_blocks.push((item, galley, top_gap));
+            }
+
+            let show_release_btn = !info.release_url.is_empty();
+            let extra_buttons_h = if has_more || show_release_btn {
+                12.0 + 38.0
+            } else {
+                0.0
             };
-            let extra = if available { 8.0 + 44.0 } else { 0.0 };
             let card = upd_card(
                 ui,
                 theme,
                 &format!("{} {}", lang.tr("Версия", "Version"), info.latest_version),
-                6.0 + 26.4 + 8.0 + galley.size().y + extra,
+                6.0 + 26.4 + 8.0 + content_h + extra_buttons_h,
             );
             text_at(
                 ui,
@@ -3969,25 +4171,77 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 p.text,
                 -0.484,
             );
-            let gy = card.top() + 6.0 + 26.4 + 8.0;
-            let gh = galley.size().y;
-            ui.painter()
-                .galley(egui::pos2(card.left(), gy), galley, p.text_secondary);
-            if available {
-                let label = lang.tr("Открыть страницу релиза", "Open release page");
-                let w = button_width(ui, label);
-                let b =
-                    Rect::from_min_size(egui::pos2(card.left(), gy + gh + 8.0), Vec2::new(w, 44.0));
-                if button_at(
-                    ui,
-                    theme,
-                    b,
-                    "upd-release",
-                    label,
-                    ButtonKind::Secondary,
-                    true,
-                ) {
-                    actions.push(Action::OpenUrl(info.release_url.clone()));
+            let mut cursor_y = card.top() + 6.0 + 26.4 + 8.0;
+            for (item, galley, top_gap) in measured_blocks {
+                cursor_y += top_gap;
+                let gh = galley.size().y;
+                match item {
+                    ReleaseNoteBlock::Heading(_) => {
+                        ui.painter()
+                            .galley(egui::pos2(card.left(), cursor_y), galley, p.text);
+                    }
+                    ReleaseNoteBlock::Bullet(_) => {
+                        ui.painter().circle_filled(
+                            egui::pos2(card.left() + 4.0, cursor_y + 8.0),
+                            2.8,
+                            p.accent,
+                        );
+                        ui.painter().galley(
+                            egui::pos2(card.left() + 16.0, cursor_y),
+                            galley,
+                            p.text_secondary,
+                        );
+                    }
+                    ReleaseNoteBlock::Paragraph(_) => {
+                        ui.painter().galley(
+                            egui::pos2(card.left(), cursor_y),
+                            galley,
+                            p.text_secondary,
+                        );
+                    }
+                }
+                cursor_y += gh;
+            }
+            if has_more || show_release_btn {
+                let mut bx = card.left();
+                let by = cursor_y + 12.0;
+                if has_more {
+                    let toggle_label = if expanded {
+                        lang.tr("Свернуть", "Show less")
+                    } else {
+                        lang.tr("Все изменения", "All changes")
+                    };
+                    let tw = button_width(ui, toggle_label);
+                    let tb = Rect::from_min_size(egui::pos2(bx, by), Vec2::new(tw, 38.0));
+                    if button_at(
+                        ui,
+                        theme,
+                        tb,
+                        "upd-notes-toggle",
+                        toggle_label,
+                        ButtonKind::Secondary,
+                        true,
+                    ) {
+                        expanded = !expanded;
+                        ui.data_mut(|d| d.insert_temp(expand_id, expanded));
+                    }
+                    bx += tw + 10.0;
+                }
+                if show_release_btn {
+                    let label = lang.tr("Открыть страницу релиза", "Open release page");
+                    let w = button_width(ui, label);
+                    let b = Rect::from_min_size(egui::pos2(bx, by), Vec2::new(w, 38.0));
+                    if button_at(
+                        ui,
+                        theme,
+                        b,
+                        "upd-release",
+                        label,
+                        ButtonKind::Secondary,
+                        true,
+                    ) {
+                        actions.push(Action::OpenUrl(info.release_url.clone()));
+                    }
                 }
             }
             ui.add_space(12.0);
@@ -5230,4 +5484,64 @@ fn speed_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         p.text_secondary,
     );
     ui.allocate_exact_size(Vec2::new(width, h + 32.0), Sense::hover());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_desktop_release_notes, ReleaseNoteBlock};
+
+    #[test]
+    fn desktop_release_notes_strip_markdown_html_and_mobile_sections() {
+        let raw = r#"
+<p align="center"><img src="icon.png" width="96" /></p>
+
+# Nimbo 1.4.0 Beta 1
+
+Крупная бета-версия 1.4.
+
+## Превью обновлений
+
+| A | B |
+|---|---|
+| <img> | <img> |
+
+<sub>Нажмите на скриншот</sub>
+
+---
+
+## Интерактивная карта мира
+
+- Новый режим **Карта / 3D-шар** в `Настройки → Виджеты`.
+
+<!-- nimbo:desktop:start -->
+## Windows и Linux (Desktop)
+- **Нативный Rust/egui-клиент** без WebView.
+<!-- nimbo:desktop:end -->
+
+<!-- nimbo:android:start -->
+## Android
+- Код версии Android: **22**.
+<!-- nimbo:android:end -->
+"#;
+        let blocks = parse_desktop_release_notes(raw);
+        assert!(
+            !blocks.iter().any(|b| match b {
+                ReleaseNoteBlock::Heading(t)
+                | ReleaseNoteBlock::Bullet(t)
+                | ReleaseNoteBlock::Paragraph(t) =>
+                    t.contains('#')
+                        || t.contains("**")
+                        || t.contains("Превью обновлений")
+                        || t.contains("Код версии Android")
+                        || t.contains('<'),
+            }),
+            "unexpected raw markdown/html or android block in: {blocks:?}"
+        );
+        assert!(blocks.contains(&ReleaseNoteBlock::Bullet(
+            "Новый режим Карта / 3D-шар в Настройки → Виджеты.".into()
+        )));
+        assert!(blocks.contains(&ReleaseNoteBlock::Bullet(
+            "Нативный Rust/egui-клиент без WebView.".into()
+        )));
+    }
 }
