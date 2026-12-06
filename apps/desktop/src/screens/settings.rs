@@ -3942,6 +3942,7 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let version = app.about.version.clone();
     let info = app.updates.info.as_ref();
     let available = info.is_some_and(|i| i.available);
+    let is_rebuild = info.is_some_and(|i| i.available && i.is_rebuild);
 
     // `.upd-hero`: version in Manrope 80/800 with an eyebrow and a subtitle.
     let (hero, _) = ui.allocate_exact_size(Vec2::new(width, 235.0), Sense::hover());
@@ -3954,6 +3955,8 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     );
     let eyebrow_text = if app.updates.checking {
         lang.tr("Проверяем…", "Checking…")
+    } else if is_rebuild {
+        lang.tr("Доступно доп-обновление", "Additional update available")
     } else if available {
         lang.tr("Доступно обновление", "Update available")
     } else {
@@ -4015,7 +4018,12 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         p.text,
         -3.58 * ver_scale,
     );
-    let subtitle = if available {
+    let subtitle = if is_rebuild {
+        format!(
+            "{} {version}",
+            lang.tr("Новая сборка для", "New build available for")
+        )
+    } else if available {
         format!("{} {version}", lang.tr("Установлена", "Installed"))
     } else {
         format!(

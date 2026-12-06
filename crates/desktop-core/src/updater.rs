@@ -24,11 +24,15 @@ pub struct UpdateAsset {
     pub url: String,
     pub size: u64,
     pub digest: Option<String>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateInfo {
     pub available: bool,
+    #[serde(default)]
+    pub is_rebuild: bool,
     pub channel: UpdateChannel,
     pub current_version: String,
     pub latest_version: String,
@@ -49,6 +53,8 @@ struct Release {
     #[serde(default)]
     html_url: String,
     #[serde(default)]
+    target_commitish: Option<String>,
+    #[serde(default)]
     published_at: Option<String>,
     #[serde(default)]
     draft: bool,
@@ -67,16 +73,35 @@ struct Asset {
     size: u64,
     #[serde(default)]
     digest: Option<String>,
+    #[serde(default)]
+    updated_at: Option<String>,
 }
 
 pub async fn check(current_version: &str, channel: UpdateChannel) -> Result<UpdateInfo, String> {
+    check_with_build(current_version, None, None, channel).await
+}
+
+pub async fn check_with_build(
+    current_version: &str,
+    current_sha: Option<&str>,
+    build_time_utc: Option<i64>,
+    channel: UpdateChannel,
+) -> Result<UpdateInfo, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|error| error.to_string())?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let url = format!("{RELEASES_URL}&_={nonce}");
     let response = client
-        .get(RELEASES_URL)
+        .get(&url)
         .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("Cache-Control", "no-cache, no-store")
+        .header("Pragma", "no-cache")
         .header("User-Agent", USER_AGENT)
         .send()
         .await
@@ -99,17 +124,57 @@ pub async fn check(current_version: &str, channel: UpdateChannel) -> Result<Upda
         .max_by(|left, right| compare_versions(&left.tag_name, &right.tag_name))
         .ok_or_else(|| "No releases with a desktop package".to_owned())?;
 
+    let picked_asset = select_asset(&release.assets);
+    Ok(evaluate_release(
+        release,
+        picked_asset,
+        current_version,
+        current_sha,
+        build_time_utc,
+        channel,
+    ))
+}
+
+fn evaluate_release(
+    release: &Release,
+    asset: Option<UpdateAsset>,
+    current_version: &str,
+    current_sha: Option<&str>,
+    build_time_utc: Option<i64>,
+    channel: UpdateChannel,
+) -> UpdateInfo {
     let latest = normalize_version(&release.tag_name);
     let current = normalize_version(current_version);
     let latest_version = Version::parse(&latest).ok();
     let current_parsed = Version::parse(&current).ok();
-    let available = match (&latest_version, &current_parsed) {
+    let version_newer = match (&latest_version, &current_parsed) {
         (Some(latest), Some(current)) => latest > current,
         _ => latest != current,
     };
+    let same_version = match (&latest_version, &current_parsed) {
+        (Some(latest), Some(current)) => latest == current,
+        _ => latest == current,
+    };
 
-    Ok(UpdateInfo {
-        available,
+    let is_rebuild = if !version_newer && same_version {
+        let remote_ts = asset
+            .as_ref()
+            .and_then(|a| a.updated_at.as_deref())
+            .and_then(parse_rfc3339_unix)
+            .or_else(|| release.published_at.as_deref().and_then(parse_rfc3339_unix));
+        detect_same_version_rebuild(
+            current_sha,
+            build_time_utc,
+            release.target_commitish.as_deref(),
+            remote_ts,
+        )
+    } else {
+        false
+    };
+
+    UpdateInfo {
+        available: version_newer || is_rebuild,
+        is_rebuild,
         channel,
         current_version: current,
         latest_version: latest,
@@ -121,8 +186,65 @@ pub async fn check(current_version: &str, channel: UpdateChannel) -> Result<Upda
         notes: release.body.as_deref().and_then(release_notes),
         release_url: release.html_url.clone(),
         published_at: release.published_at.clone(),
-        asset: select_asset(&release.assets),
-    })
+        asset,
+    }
+}
+
+fn is_hex_commit(s: &str) -> bool {
+    s.len() >= 7 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn detect_same_version_rebuild(
+    current_sha: Option<&str>,
+    build_time_utc: Option<i64>,
+    remote_commitish: Option<&str>,
+    remote_updated_utc: Option<i64>,
+) -> bool {
+    let local_sha = current_sha.map(str::trim).filter(|s| is_hex_commit(s));
+    let remote_sha = remote_commitish.map(str::trim).filter(|s| is_hex_commit(s));
+    if let (Some(local), Some(remote)) = (local_sha, remote_sha) {
+        let l = local.to_ascii_lowercase();
+        let r = remote.to_ascii_lowercase();
+        if r.starts_with(&l) || l.starts_with(&r) {
+            return false;
+        }
+        // Different commit for the same tag: require the remote asset to be newer than our
+        // compile time (with a small clock/CI slack) so a local dev build is never downgraded.
+        return match (build_time_utc.filter(|&t| t > 0), remote_updated_utc) {
+            (Some(local_ts), Some(remote_ts)) => remote_ts > local_ts + 120,
+            _ => true,
+        };
+    }
+    match (build_time_utc.filter(|&t| t > 0), remote_updated_utc) {
+        (Some(local_ts), Some(remote_ts)) => remote_ts > local_ts + 180,
+        _ => false,
+    }
+}
+
+/// Minimal UTC RFC 3339 parser (`YYYY-MM-DDTHH:MM:SSZ`) for GitHub `updated_at` / `published_at`.
+fn parse_rfc3339_unix(value: &str) -> Option<i64> {
+    let s = value.trim().strip_suffix('Z')?;
+    let (date, time) = s.split_once('T')?;
+    let mut d = date.split('-');
+    let year: i64 = d.next()?.parse().ok()?;
+    let month: i64 = d.next()?.parse().ok()?;
+    let day: i64 = d.next()?.parse().ok()?;
+    let time_main = time.split('.').next()?;
+    let mut t = time_main.split(':');
+    let hour: i64 = t.next()?.parse().ok()?;
+    let min: i64 = t.next()?.parse().ok()?;
+    let sec: i64 = t.next()?.parse().ok()?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || min > 59 || sec > 59 {
+        return None;
+    }
+    // Howard Hinnant's civil-to-days algorithm (Gregorian calendar).
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hour * 3_600 + min * 60 + sec)
 }
 
 /// Downloads the release asset into `<data>/updates`, resuming a partial file
@@ -200,6 +322,7 @@ fn select_asset_for(assets: &[Asset], os: &str, arch: &str) -> Option<UpdateAsse
             url: asset.browser_download_url.clone(),
             size: asset.size,
             digest: asset.digest.clone(),
+            updated_at: asset.updated_at.clone(),
         })
 }
 
@@ -265,9 +388,21 @@ fn asset_score(asset: &Asset, os: &str, arch: &str) -> Option<i32> {
 
 fn release_notes(body: &str) -> Option<String> {
     let mut lines = Vec::new();
+    let mut skip_mobile_section = false;
     for raw in body.lines() {
         let trimmed = raw.trim();
         let lower = trimmed.to_ascii_lowercase();
+        if lower.contains("<!-- nimbo:android:start") || lower.contains("<!-- nimbo:ios:start") {
+            skip_mobile_section = true;
+            continue;
+        }
+        if lower.contains("<!-- nimbo:android:end") || lower.contains("<!-- nimbo:ios:end") {
+            skip_mobile_section = false;
+            continue;
+        }
+        if skip_mobile_section {
+            continue;
+        }
         if trimmed.is_empty() {
             if !lines.is_empty() && lines.last().is_some_and(|line: &String| !line.is_empty()) {
                 lines.push(String::new());
@@ -368,7 +503,61 @@ mod tests {
             browser_download_url: format!("https://example.com/{name}"),
             size: 1,
             digest: None,
+            updated_at: None,
         }
+    }
+
+    #[test]
+    fn same_version_rebuild_detected_by_sha_and_timestamp() {
+        let mut a = asset("NimboSetup_1.4.0-beta.1_x64.exe");
+        a.updated_at = Some("2026-12-06T19:00:00Z".into());
+        let rel = Release {
+            tag_name: "v1.4.0-beta.1".into(),
+            name: Some("Nimbo 1.4.0-beta.1".into()),
+            body: None,
+            html_url: "https://example.com/release".into(),
+            target_commitish: Some("e729c89f28359da13d2eaafb2b1dc5e985199e1f".into()),
+            published_at: Some("2026-12-06T19:00:00Z".into()),
+            draft: false,
+            prerelease: true,
+            assets: vec![a],
+        };
+        let picked = select_asset_for(&rel.assets, "windows", "x86_64");
+        let older_ts = parse_rfc3339_unix("2026-12-05T12:00:00Z");
+        let newer_ts = parse_rfc3339_unix("2026-12-06T20:00:00Z");
+
+        // Older build on another SHA -> detects rebuild!
+        let info = evaluate_release(
+            &rel,
+            picked.clone(),
+            "1.4.0-beta.1",
+            Some("bb0e767"),
+            older_ts,
+            UpdateChannel::Beta,
+        );
+        assert!(info.available && info.is_rebuild);
+
+        // Same commit SHA -> already up to date!
+        let same = evaluate_release(
+            &rel,
+            picked.clone(),
+            "1.4.0-beta.1",
+            Some("e729c89"),
+            older_ts,
+            UpdateChannel::Beta,
+        );
+        assert!(!same.available && !same.is_rebuild);
+
+        // Newer local dev build -> never offers downgrade!
+        let local_newer = evaluate_release(
+            &rel,
+            picked,
+            "1.4.0-beta.1",
+            Some("fffffff"),
+            newer_ts,
+            UpdateChannel::Beta,
+        );
+        assert!(!local_newer.available && !local_newer.is_rebuild);
     }
 
     #[test]

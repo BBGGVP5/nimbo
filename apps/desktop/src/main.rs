@@ -23,6 +23,11 @@ use eframe::egui;
 
 fn main() -> eframe::Result<()> {
     nimbo_desktop_core::logging::init();
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        build = option_env!("NIMBO_GIT_SHA").unwrap_or("dev"),
+        "nimbo-desktop starting"
+    );
 
     let mut initial_route = None;
     for arg in std::env::args().skip(1) {
@@ -106,8 +111,10 @@ fn run_update_check() -> ! {
             .build()
             .map_err(|error| format!("cannot start the updater runtime: {error}"))?;
         let info = runtime
-            .block_on(nimbo_desktop_core::updater::check(
+            .block_on(nimbo_desktop_core::updater::check_with_build(
                 env!("CARGO_PKG_VERSION"),
+                option_env!("NIMBO_GIT_SHA"),
+                option_env!("NIMBO_BUILD_TIME_UTC").and_then(|s| s.parse().ok()),
                 channel,
             ))
             .map_err(|error| format!("update check failed: {error}"))?;
@@ -136,8 +143,10 @@ fn run_update_download() -> ! {
             .build()
             .map_err(|error| format!("cannot start the updater runtime: {error}"))?;
         let info = runtime
-            .block_on(nimbo_desktop_core::updater::check(
+            .block_on(nimbo_desktop_core::updater::check_with_build(
                 env!("CARGO_PKG_VERSION"),
+                option_env!("NIMBO_GIT_SHA"),
+                option_env!("NIMBO_BUILD_TIME_UTC").and_then(|s| s.parse().ok()),
                 channel,
             ))
             .map_err(|error| format!("update check failed: {error}"))?;

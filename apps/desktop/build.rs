@@ -1,6 +1,23 @@
 fn main() {
     emit_git_sha();
+    emit_build_time();
     embed_windows_icon();
+}
+
+fn emit_build_time() {
+    println!("cargo:rerun-if-env-changed=NIMBO_BUILD_TIME_UTC");
+    if let Ok(explicit) = std::env::var("NIMBO_BUILD_TIME_UTC") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            println!("cargo:rustc-env=NIMBO_BUILD_TIME_UTC={trimmed}");
+            return;
+        }
+    }
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    println!("cargo:rustc-env=NIMBO_BUILD_TIME_UTC={secs}");
 }
 
 fn emit_git_sha() {

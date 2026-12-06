@@ -132,7 +132,10 @@ fn white(id: &str, markup: &'static str) -> &'static [u8] {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<String, &'static [u8]>>> = OnceLock::new();
-    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
+    let mut cache = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     cache.entry(id.to_owned()).or_insert_with(|| {
         let recoloured = markup.replace("currentColor", "#ffffff");
         Box::leak(recoloured.into_bytes().into_boxed_slice())

@@ -2107,9 +2107,13 @@ impl NimboApp {
                     self.view.updates.downloaded_path = None;
                     let channel = self.view.settings.channel;
                     self.spawn(ctx, async move {
-                        let result =
-                            nimbo_desktop_core::updater::check(env!("CARGO_PKG_VERSION"), channel)
-                                .await;
+                        let result = nimbo_desktop_core::updater::check_with_build(
+                            env!("CARGO_PKG_VERSION"),
+                            option_env!("NIMBO_GIT_SHA"),
+                            option_env!("NIMBO_BUILD_TIME_UTC").and_then(|s| s.parse().ok()),
+                            channel,
+                        )
+                        .await;
                         Msg::UpdateChecked(result)
                     });
                 }
@@ -3210,6 +3214,28 @@ impl eframe::App for NimboApp {
         }
         if self.platform.take_tray_dirty() {
             let _ = self.handle.refresh_tray();
+        }
+
+        // Handle "minimize to tray" when the user clicks the window close button.
+        if self.view.settings.minimize_to_tray
+            && self.tray.is_some()
+            && !self.platform.quit_requested()
+            && ctx.input(|i| i.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+
+        // Skip painting and high-Hz VSync repaints when the window is minimized or 0x0 on Windows;
+        // otherwise layout math (e.g. map/globe aspect ratios) runs on degenerate 0x0 rects.
+        let minimized = ctx.input(|i| {
+            i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)
+        }) || ui.available_width() < 2.0
+            || ui.available_height() < 2.0;
+        if minimized {
+            self.process_actions(&ctx);
+            ctx.request_repaint_after(Duration::from_millis(500));
+            return;
         }
 
         shell_ui(ui, &mut self.view, &mut self.actions);

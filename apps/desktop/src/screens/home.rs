@@ -1604,7 +1604,7 @@ fn render_home_widgets(
                                         let step_shift = ((pos.y - start_pos.y) / row_stride).round() as isize;
                                         if step_shift != 0 {
                                             let target = (i_idx as isize + step_shift)
-                                                .clamp(0, (stack_ref.len() - 1) as isize)
+                                                .clamp(0, stack_ref.len().saturating_sub(1) as isize)
                                                 as usize;
                                             if target != i_idx {
                                                 reorder_inside = Some((i_idx, target));
@@ -2217,7 +2217,7 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
                     fill_mesh.colored_vertex(pt, top_col);
                     fill_mesh.colored_vertex(Pos2::new(pt.x, chart.bottom()), bot_col);
                 }
-                for i in 0..(pts.len() - 1) {
+                for i in 0..pts.len().saturating_sub(1) {
                     let k = (i * 2) as u32;
                     fill_mesh.add_triangle(k, k + 1, k + 2);
                     fill_mesh.add_triangle(k + 1, k + 3, k + 2);
@@ -4103,28 +4103,40 @@ fn fit_view(points: &[(f32, f32)], width: f32, height: f32, min_span: f32) -> Ma
 
 /// `clampView`: whole world at most, ~6° across at least; keep inside the data.
 fn clamp_view(view: MapView, width: f32, height: f32) -> MapView {
-    let min_ppd = (width / (360.0 * view.kx)).max(height / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
+    let kx = if view.kx.is_finite() && view.kx > 0.05 {
+        view.kx
+    } else {
+        1.0
+    };
+    if !width.is_finite() || !height.is_finite() || width <= 1.0 || height <= 1.0 {
+        return MapView {
+            cx: if view.cx.is_finite() { view.cx.clamp(-180.0, 180.0) } else { 0.0 },
+            cy: if view.cy.is_finite() { view.cy.clamp(LAT_MIN, LAT_MAX) } else { 20.0 },
+            ppd: if view.ppd.is_finite() && view.ppd > 0.05 { view.ppd } else { 1.0 },
+            kx,
+        };
+    }
+    let min_ppd = ((width / (360.0 * kx)).max(height / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98)
+        .max(0.05);
     let max_ppd = min_ppd.max(width.min(height) / 6.0);
-    let ppd = view.ppd.clamp(min_ppd, max_ppd);
-    let half_lon = width / 2.0 / (ppd * view.kx);
+    let raw_ppd = if view.ppd.is_finite() { view.ppd } else { min_ppd };
+    let ppd = raw_ppd.clamp(min_ppd, max_ppd);
+    let half_lon = width / 2.0 / (ppd * kx);
     let half_lat = height / 2.0 / ppd;
-    let cx = if half_lon >= 180.0 {
+    let raw_cx = if view.cx.is_finite() { view.cx } else { 0.0 };
+    let cx = if !half_lon.is_finite() || half_lon >= 180.0 {
         0.0
     } else {
-        view.cx.clamp(-180.0 + half_lon, 180.0 - half_lon)
+        raw_cx.clamp(-180.0 + half_lon, 180.0 - half_lon)
     };
     let (top, bottom) = (LAT_MAX + 8.0, LAT_MIN - 8.0);
-    let cy = if half_lat * 2.0 >= top - bottom {
+    let raw_cy = if view.cy.is_finite() { view.cy } else { (top + bottom) / 2.0 };
+    let cy = if !half_lat.is_finite() || half_lat * 2.0 >= top - bottom {
         (top + bottom) / 2.0
     } else {
-        view.cy.clamp(bottom + half_lat, top - half_lat)
+        raw_cy.clamp(bottom + half_lat, top - half_lat)
     };
-    MapView {
-        cx,
-        cy,
-        ppd,
-        ..view
-    }
+    MapView { cx, cy, ppd, kx }
 }
 
 fn arc_control(a: Vec2, b: Vec2) -> Vec2 {
@@ -6137,5 +6149,32 @@ mod tests {
                 "{p:?}"
             );
         }
+    }
+
+    #[test]
+    fn clamp_view_handles_zero_and_nan_without_panicking() {
+        let zero = clamp_view(
+            MapView {
+                cx: 0.0,
+                cy: 0.0,
+                ppd: 0.0,
+                kx: 1.0,
+            },
+            0.0,
+            0.0,
+        );
+        assert!(zero.cx.is_finite() && zero.cy.is_finite() && zero.ppd > 0.0);
+
+        let nan = clamp_view(
+            MapView {
+                cx: f32::NAN,
+                cy: f32::NAN,
+                ppd: f32::NAN,
+                kx: 0.0,
+            },
+            800.0,
+            400.0,
+        );
+        assert!(nan.cx.is_finite() && nan.cy.is_finite() && nan.ppd > 0.0);
     }
 }

@@ -724,6 +724,7 @@ fn desktop_settings_updates() {
     f.view.settings_page = Some(SettingsPage::Updates);
     f.view.updates.info = Some(nimbo_desktop_core::updater::UpdateInfo {
         available: true,
+        is_rebuild: false,
         channel: nimbo_desktop_core::state::UpdateChannel::Beta,
         current_version: "1.4.0-beta.1".into(),
         latest_version: "1.4.0-beta.2".into(),
@@ -736,6 +737,7 @@ fn desktop_settings_updates() {
             url: "https://example.com/Nimbo-Setup-x64.exe".into(),
             size: 25 * 1024 * 1024,
             digest: Some("sha256:0".into()),
+            updated_at: None,
         }),
     });
     snapshot("desktop_settings_updates", f);
@@ -753,6 +755,7 @@ fn desktop_about_offline() {
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::About, false);
     f.view.about.origin = NewsOrigin::None;
     f.view.about.error = Some("Не удалось загрузить новости проекта.".into());
+    f.view.about.build = "92055b8".into();
     f.view.about.device_id = "a4f3c9e2b1d8".into();
     snapshot("desktop_about_offline", f);
 }

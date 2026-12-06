@@ -194,7 +194,7 @@ pub fn universal_dialog(
     max_width: f32,
     add_body: impl FnOnce(&mut Ui, &mut bool),
 ) -> bool {
-    let width = (ctx.content_rect().width() - 32.0).clamp(260.0, max_width);
+    let width = (ctx.content_rect().width() - 32.0).clamp(260.0, max_width.max(260.0));
     let mut close = false;
     let modal = egui::Modal::new(egui::Id::unique(("nimbo-dialog", id)))
         .backdrop_color(Color32::from_black_alpha(153))

@@ -90,6 +90,8 @@ pub fn init() {
             "warn,nimbo_ui=info,nimbo_desktop=info,nimbo_desktop_core=info,nimbo_subscription=info,nimbo_device=info",
         )
     });
+    let crash_dir = path.parent().map(Path::to_path_buf);
+    let log_file_path = path.clone();
     let factory = AppLogFactory {
         path,
         write_lock: Arc::new(Mutex::new(())),
@@ -104,6 +106,35 @@ pub fn init() {
 
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("unnamed");
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let report = format!(
+            "=== NIMBO PANIC (unix={ts}, thread={thread_name}) ===\n{info}\nBacktrace:\n{bt}\n\n"
+        );
+        if let Some(dir) = &crash_dir {
+            let crash_path = dir.join("crash.log");
+            if let Ok(mut file) = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&crash_path)
+            {
+                let _ = file.write_all(report.as_bytes());
+                let _ = file.flush();
+            }
+        }
+        if let Ok(mut file) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_file_path)
+        {
+            let _ = file.write_all(report.as_bytes());
+            let _ = file.flush();
+        }
         tracing::error!(panic = %info, "unhandled panic");
         previous_hook(info);
     }));
