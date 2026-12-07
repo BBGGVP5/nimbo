@@ -3934,6 +3934,36 @@ fn upd_card(ui: &mut Ui, theme: &Theme, label: &str, body_h: f32) -> Rect {
     )
 }
 
+fn format_update_bytes(bytes: u64, lang: Lang) -> String {
+    const KB: f64 = 1024.0;
+    const MB: f64 = 1024.0 * 1024.0;
+    const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+    let b = bytes as f64;
+    if b >= GB {
+        format!("{:.2} {}", b / GB, lang.tr("ГБ", "GB"))
+    } else if b >= MB {
+        format!("{:.1} {}", b / MB, lang.tr("МБ", "MB"))
+    } else if b >= KB {
+        format!("{:.0} {}", b / KB, lang.tr("КБ", "KB"))
+    } else {
+        format!("{bytes} {}", lang.tr("Б", "B"))
+    }
+}
+
+fn format_eta(secs: u64, lang: Lang) -> String {
+    if secs < 60 {
+        format!("~{secs} {}", lang.tr("сек", "s"))
+    } else {
+        let mins = secs / 60;
+        let rem = secs % 60;
+        if rem == 0 {
+            format!("~{mins} {}", lang.tr("мин", "m"))
+        } else {
+            format!("~{mins} {} {rem} {}", lang.tr("мин", "m"), lang.tr("сек", "s"))
+        }
+    }
+}
+
 fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let theme = &app.theme;
     let p = &theme.palette;
@@ -4042,61 +4072,366 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     );
     ui.add_space(16.0);
 
-    // `.upd-cta`: 60 px pill on the primary colour.
-    let (cta, _) = ui.allocate_exact_size(Vec2::new(width, 60.0), Sense::hover());
-    let busy = app.updates.checking || app.updates.downloading;
-    let label = if app.updates.checking {
-        lang.tr("Проверяем…", "Checking…")
-    } else if app.updates.downloading {
-        lang.tr("Скачиваем установщик…", "Downloading the installer…")
-    } else if available {
-        lang.tr("Скачать и установить", "Download and install")
-    } else {
-        lang.tr("Проверить обновления", "Check for updates")
-    };
-    let resp = ui.interact(
-        cta,
-        ui.scope_id().with("upd-cta"),
-        if busy { Sense::hover() } else { Sense::click() },
-    );
-    let fill = if resp.hovered() && !busy {
-        p.accent.gamma_multiply(0.92)
-    } else {
-        p.accent
-    };
-    ui.painter().rect_filled(
-        cta,
-        CornerRadius::same(30),
-        fill.gamma_multiply(if busy { 0.6 } else { 1.0 }),
-    );
-    let tw = text_width(ui, label, sans(16.0, 600), -0.16);
-    let start = cta.center().x - (tw + 31.0) / 2.0;
-    crate::icons::paint(
-        ui,
-        if available { "6a151fe0" } else { "1bc440cb" },
-        Rect::from_min_size(egui::pos2(start, cta.center().y - 10.5), Vec2::splat(21.0)),
-        on_primary(theme),
-    );
-    text_at(
-        ui,
-        start + 31.0,
-        cta.center().y,
-        label,
-        sans(16.0, 600),
-        on_primary(theme),
-        -0.16,
-    );
-    if resp.hovered() && !busy {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    if resp.clicked() {
-        actions.push(if available {
-            Action::DownloadUpdate
+    // `.upd-cta`: 60 px pill on the primary colour, or live download progress card while downloading.
+    if app.updates.downloading {
+        use nimbo_desktop_core::updater::DownloadStage;
+        let stage = app
+            .updates
+            .download_stage
+            .unwrap_or(DownloadStage::Connecting);
+        let downloaded = app.updates.download_bytes;
+        let total = app.updates.download_total.max(
+            info.and_then(|i| i.asset.as_ref())
+                .map(|a| a.size)
+                .unwrap_or(0),
+        );
+        let speed = app.updates.download_speed_bps;
+        let ratio = match stage {
+            DownloadStage::Verifying | DownloadStage::Ready => Some(1.0_f32),
+            DownloadStage::Downloading if total > 0 => {
+                Some((downloaded as f64 / total as f64).clamp(0.0, 1.0) as f32)
+            }
+            _ => None,
+        };
+
+        let card_h = 136.0;
+        let (card, _) = ui.allocate_exact_size(Vec2::new(width, card_h), Sense::hover());
+        ui.painter().rect(
+            card,
+            CornerRadius::same(20),
+            p.surface_strong,
+            Stroke::new(1.0, p.accent.gamma_multiply(0.42)),
+            egui::StrokeKind::Inside,
+        );
+
+        let pad_x = 22.0;
+        let inner_left = card.left() + pad_x;
+        let inner_right = card.right() - pad_x;
+        let inner_w = (inner_right - inner_left).max(120.0);
+
+        let stage_title = match stage {
+            DownloadStage::Connecting => lang.tr("Подключаемся к серверу…", "Connecting to server…"),
+            DownloadStage::Downloading => lang.tr("Скачиваем установщик…", "Downloading installer…"),
+            DownloadStage::Verifying => {
+                lang.tr("Проверяем контрольную сумму…", "Verifying SHA-256 digest…")
+            }
+            DownloadStage::Ready => lang.tr("Запускаем установщик…", "Launching installer…"),
+        };
+
+        // Top row: stage title on left, percentage + Cancel button on right.
+        let cancel_label = lang.tr("Отмена", "Cancel");
+        let cancel_w = (text_width(ui, cancel_label, sans(12.5, 500), 0.0) + 26.0).max(74.0);
+        let cancel_rect = Rect::from_min_size(
+            egui::pos2(inner_right - cancel_w, card.top() + 16.0),
+            Vec2::new(cancel_w, 32.0),
+        );
+        let can_cancel = matches!(stage, DownloadStage::Connecting | DownloadStage::Downloading);
+        if can_cancel
+            && button_at(
+                ui,
+                theme,
+                cancel_rect,
+                "upd-cancel-download",
+                cancel_label,
+                ButtonKind::Secondary,
+                true,
+            )
+        {
+            actions.push(Action::CancelUpdateDownload);
+        }
+
+        let pct_str = ratio.map(|r| format!("{}%", (r * 100.0).round() as u32));
+        if let Some(ref pct) = pct_str {
+            let pct_w = text_width(ui, pct, display(21.0, 700), -0.4);
+            let pct_right = if can_cancel {
+                cancel_rect.left() - 14.0
+            } else {
+                inner_right
+            };
+            text_at(
+                ui,
+                pct_right - pct_w,
+                card.top() + 31.0,
+                pct,
+                display(21.0, 700),
+                if stage == DownloadStage::Ready {
+                    p.green
+                } else {
+                    p.accent
+                },
+                -0.4,
+            );
+        }
+
+        text_at(
+            ui,
+            inner_left,
+            card.top() + 26.0,
+            stage_title,
+            sans(15.0, 600),
+            p.text,
+            -0.2,
+        );
+
+        // Metrics subtitle: downloaded / total MB · speed · ETA (or asset name while connecting).
+        let detail = match stage {
+            DownloadStage::Connecting => info
+                .and_then(|i| i.asset.as_ref())
+                .map(|a| {
+                    if a.size > 0 {
+                        format!("{}  ·  {}", a.name, format_update_bytes(a.size, lang))
+                    } else {
+                        a.name.clone()
+                    }
+                })
+                .unwrap_or_else(|| lang.tr("Подготовка загрузки…", "Preparing download…").to_owned()),
+            DownloadStage::Downloading => {
+                let mut parts = Vec::new();
+                if total > 0 {
+                    parts.push(format!(
+                        "{} / {}",
+                        format_update_bytes(downloaded, lang),
+                        format_update_bytes(total, lang),
+                    ));
+                } else if downloaded > 0 {
+                    parts.push(format_update_bytes(downloaded, lang));
+                }
+                if speed > 0 {
+                    parts.push(format!(
+                        "{}/{}",
+                        format_update_bytes(speed, lang),
+                        lang.tr("с", "s")
+                    ));
+                    if total > downloaded {
+                        let eta_secs = ((total - downloaded) as f64 / speed as f64).ceil() as u64;
+                        parts.push(format_eta(eta_secs, lang));
+                    }
+                }
+                if parts.is_empty() {
+                    lang.tr("Получаем данные…", "Receiving data…").to_owned()
+                } else {
+                    parts.join("  ·  ")
+                }
+            }
+            DownloadStage::Verifying => lang
+                .tr(
+                    "Сверяем SHA-256 загруженного файла перед запуском",
+                    "Checking SHA-256 of the downloaded package",
+                )
+                .to_owned(),
+            DownloadStage::Ready => lang
+                .tr("Файл проверен, открываем установщик…", "Verified, opening installer…")
+                .to_owned(),
+        };
+        text_at(
+            ui,
+            inner_left,
+            card.top() + 49.0,
+            &detail,
+            sans(12.5, 400),
+            p.text_secondary,
+            0.0,
+        );
+
+        // Smooth progress track.
+        let track = Rect::from_min_size(
+            egui::pos2(inner_left, card.top() + 74.0),
+            Vec2::new(inner_w, 10.0),
+        );
+        ui.painter().rect(
+            track,
+            CornerRadius::same(5),
+            p.surface,
+            Stroke::new(1.0, p.border),
+            egui::StrokeKind::Inside,
+        );
+        let time = ui.ctx().input(|i| i.time) as f32;
+        if let Some(r) = ratio {
+            let fill_color = if stage == DownloadStage::Ready {
+                p.green
+            } else {
+                p.accent
+            };
+            let fill_w = (track.width() * r).max(if r > 0.0 { 10.0 } else { 0.0 });
+            if fill_w > 0.0 {
+                let fill_rect = Rect::from_min_size(
+                    track.min,
+                    Vec2::new(fill_w.min(track.width()), track.height()),
+                );
+                ui.painter()
+                    .rect_filled(fill_rect, CornerRadius::same(5), fill_color);
+                if r > 0.02 && r < 0.99 {
+                    ui.painter().circle_filled(
+                        egui::pos2(fill_rect.right() - 5.0, fill_rect.center().y),
+                        8.0,
+                        fill_color.gamma_multiply(0.32),
+                    );
+                }
+            }
+            if stage == DownloadStage::Verifying {
+                // Gentle shimmer across the completed track during SHA-256 check.
+                let shimmer_w = (track.width() * 0.24).clamp(48.0, 140.0);
+                let phase = (time * 0.95).fract();
+                let sx = track.left() - shimmer_w + phase * (track.width() + shimmer_w);
+                let shimmer = Rect::from_min_size(
+                    egui::pos2(sx, track.top()),
+                    Vec2::new(shimmer_w, track.height()),
+                )
+                .intersect(track);
+                if shimmer.width() > 0.0 {
+                    ui.painter().rect_filled(
+                        shimmer,
+                        CornerRadius::same(5),
+                        Color32::WHITE.gamma_multiply(0.28),
+                    );
+                }
+                ui.ctx().request_repaint();
+            }
         } else {
-            Action::CheckUpdates
-        });
+            // Indeterminate bar while connecting or when Content-Length is unknown.
+            let bar_w = (track.width() * 0.28).clamp(56.0, 160.0);
+            let phase = (time * 0.72).fract();
+            let bx = track.left() - bar_w + phase * (track.width() + bar_w);
+            let bar = Rect::from_min_size(
+                egui::pos2(bx, track.top()),
+                Vec2::new(bar_w, track.height()),
+            )
+            .intersect(track);
+            if bar.width() > 0.0 {
+                ui.painter()
+                    .rect_filled(bar, CornerRadius::same(5), p.accent);
+            }
+            ui.ctx().request_repaint();
+        }
+
+        // Bottom mini step indicators: 1. Загрузка · 2. Проверка SHA-256 · 3. Запуск
+        let steps = [
+            (
+                lang.tr("Загрузка", "Download"),
+                matches!(stage, DownloadStage::Verifying | DownloadStage::Ready),
+                matches!(stage, DownloadStage::Connecting | DownloadStage::Downloading),
+            ),
+            (
+                lang.tr("Проверка SHA-256", "SHA-256 check"),
+                stage == DownloadStage::Ready,
+                stage == DownloadStage::Verifying,
+            ),
+            (
+                lang.tr("Запуск установщика", "Launch installer"),
+                false,
+                stage == DownloadStage::Ready,
+            ),
+        ];
+        let mut sx = inner_left;
+        let sy = card.top() + 107.0;
+        for (idx, (step_label, done, active)) in steps.iter().enumerate() {
+            let dot_col = if *done {
+                p.green
+            } else if *active {
+                p.accent
+            } else {
+                p.text_secondary.gamma_multiply(0.45)
+            };
+            let text_col = if *done || *active {
+                p.text
+            } else {
+                p.text_secondary.gamma_multiply(0.65)
+            };
+            let font = if *active { sans(12.0, 600) } else { sans(12.0, 400) };
+            let lw = text_width(ui, step_label, font.clone(), 0.0);
+            if sx + 14.0 + lw > inner_right + 4.0 && idx > 0 {
+                break;
+            }
+            ui.painter()
+                .circle_filled(egui::pos2(sx + 4.0, sy), 3.2, dot_col);
+            text_at(ui, sx + 13.0, sy, step_label, font, text_col, 0.0);
+            sx += 13.0 + lw + 22.0;
+        }
+        ui.add_space(16.0);
+    } else {
+        let (cta, _) = ui.allocate_exact_size(Vec2::new(width, 60.0), Sense::hover());
+        let busy = app.updates.checking;
+        let has_downloaded = app.updates.downloaded_path.is_some();
+        let asset_size = info
+            .and_then(|i| i.asset.as_ref())
+            .map(|a| a.size)
+            .unwrap_or(0);
+        let label_owned = if app.updates.checking {
+            lang.tr("Проверяем…", "Checking…").to_owned()
+        } else if has_downloaded {
+            lang.tr("Запустить установщик", "Run installer").to_owned()
+        } else if available && asset_size > 0 {
+            format!(
+                "{}  ·  {}",
+                lang.tr("Скачать и установить", "Download and install"),
+                format_update_bytes(asset_size, lang),
+            )
+        } else if available {
+            lang.tr("Скачать и установить", "Download and install")
+                .to_owned()
+        } else {
+            lang.tr("Проверить обновления", "Check for updates")
+                .to_owned()
+        };
+        let label = label_owned.as_str();
+        let resp = ui.interact(
+            cta,
+            ui.scope_id().with("upd-cta"),
+            if busy { Sense::hover() } else { Sense::click() },
+        );
+        let base_fill = if has_downloaded { p.green } else { p.accent };
+        let fill = if resp.hovered() && !busy {
+            base_fill.gamma_multiply(0.92)
+        } else {
+            base_fill
+        };
+        ui.painter().rect_filled(
+            cta,
+            CornerRadius::same(30),
+            fill.gamma_multiply(if busy { 0.6 } else { 1.0 }),
+        );
+        let btn_ink = if has_downloaded {
+            Color32::from_rgb(0x10, 0x16, 0x12)
+        } else {
+            on_primary(theme)
+        };
+        let tw = text_width(ui, label, sans(16.0, 600), -0.16);
+        let start = cta.center().x - (tw + 31.0) / 2.0;
+        crate::icons::paint(
+            ui,
+            if has_downloaded {
+                "settings-check"
+            } else if available {
+                "6a151fe0"
+            } else {
+                "1bc440cb"
+            },
+            Rect::from_min_size(egui::pos2(start, cta.center().y - 10.5), Vec2::splat(21.0)),
+            btn_ink,
+        );
+        text_at(
+            ui,
+            start + 31.0,
+            cta.center().y,
+            label,
+            sans(16.0, 600),
+            btn_ink,
+            -0.16,
+        );
+        if resp.hovered() && !busy {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if resp.clicked() {
+            actions.push(if has_downloaded {
+                Action::OpenDownloadedUpdate
+            } else if available {
+                Action::DownloadUpdate
+            } else {
+                Action::CheckUpdates
+            });
+        }
+        ui.add_space(16.0);
     }
-    ui.add_space(16.0);
 
     if let Some(error) = &app.updates.error {
         let card = upd_card(ui, theme, lang.tr("Ошибка", "Error"), 6.0 + 19.0);

@@ -1257,3 +1257,59 @@ fn render_polish_previews() {
         save("08_settings_widgets_ny", f);
     }
 }
+
+#[test]
+#[ignore = "renders update download progress preview PNG to NIMBO_DESKTOP_PREVIEW_DIR"]
+fn render_update_download_progress_preview() {
+    let out_dir = match std::env::var("NIMBO_DESKTOP_PREVIEW_DIR") {
+        Ok(v) if !v.is_empty() => std::path::PathBuf::from(v),
+        _ => return,
+    };
+    let _ = std::fs::create_dir_all(&out_dir);
+
+    let mut f = shell_fixture(Screen::Settings, true);
+    f.view.settings_page = Some(SettingsPage::Updates);
+    f.view.about.version = "1.4.0-beta.1".into();
+    f.view.updates.downloading = true;
+    f.view.updates.download_stage = Some(nimbo_desktop_core::updater::DownloadStage::Downloading);
+    f.view.updates.download_bytes = 26_004_685; // ~24.8 MB
+    f.view.updates.download_total = 61_236_838; // ~58.4 MB
+    f.view.updates.download_speed_bps = 6_501_171; // ~6.2 MB/s
+    f.view.updates.info = Some(nimbo_desktop_core::updater::UpdateInfo {
+        available: true,
+        is_rebuild: true,
+        channel: nimbo_desktop_core::state::UpdateChannel::Beta,
+        current_version: "1.4.0-beta.1".into(),
+        latest_version: "1.4.0-beta.1".into(),
+        release_name: "Nimbo 1.4.0-beta.1".into(),
+        notes: Some("## Интерактивная карта мира и 3D-глобус\n- Новый режим главного экрана Карта / 3D-шар.\n- Адаптивный установщик и прогресс загрузки обновлений.".into()),
+        release_url: "https://github.com/BBGGVP5/nimbo/releases/tag/v1.4.0-beta.1".into(),
+        published_at: Some("2026-12-07T07:32:30Z".into()),
+        asset: Some(nimbo_desktop_core::updater::UpdateAsset {
+            name: "NimboSetup_1.4.0-beta.1_x64.exe".into(),
+            url: "https://example.invalid/NimboSetup.exe".into(),
+            size: 61_236_838,
+            digest: None,
+            updated_at: Some("2026-12-07T07:31:50Z".into()),
+        }),
+    });
+
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1100.0, 720.0))
+        .with_accessibility_check(false)
+        .with_context_setup(theme::install_fonts)
+        .build_ui_state(
+            |ui, state| {
+                theme::apply(ui.ctx(), &state.theme);
+                let full = ui.ctx().content_rect();
+                let mut root = ui.new_child(egui::UiBuilder::new().max_rect(full));
+                root.set_clip_rect(full);
+                crate::app::shell_ui(&mut root, &mut state.view, &mut state.actions);
+            },
+            f,
+        );
+    harness.run_steps(4);
+    let img = harness.render().expect("render update progress preview");
+    img.save(out_dir.join("desktop_update_downloading_42pct.png"))
+        .expect("save update progress png");
+}

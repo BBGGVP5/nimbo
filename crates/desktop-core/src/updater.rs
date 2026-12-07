@@ -7,7 +7,9 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -17,6 +19,23 @@ use crate::state::UpdateChannel;
 
 const RELEASES_URL: &str = "https://api.github.com/repos/BBGGVP5/nimbo/releases?per_page=20";
 const USER_AGENT: &str = "Nimbo-Desktop-Updater";
+pub const DOWNLOAD_CANCELLED_ERR: &str = "DOWNLOAD_CANCELLED";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum DownloadStage {
+    Connecting,
+    Downloading,
+    Verifying,
+    Ready,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DownloadProgress {
+    pub stage: DownloadStage,
+    pub downloaded: u64,
+    pub total: u64,
+    pub speed_bps: u64,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateAsset {
@@ -250,16 +269,48 @@ fn parse_rfc3339_unix(value: &str) -> Option<i64> {
 /// Downloads the release asset into `<data>/updates`, resuming a partial file
 /// and verifying the GitHub SHA-256 digest before returning its path.
 pub async fn download(asset: &UpdateAsset) -> Result<PathBuf, String> {
+    download_with_progress(asset, Arc::new(AtomicBool::new(false)), |_| {}).await
+}
+
+/// Same as [`download`], streaming live [`DownloadProgress`] updates and
+/// honoring cooperative cancellation via `cancel`.
+pub async fn download_with_progress<F>(
+    asset: &UpdateAsset,
+    cancel: Arc<AtomicBool>,
+    mut on_progress: F,
+) -> Result<PathBuf, String>
+where
+    F: FnMut(DownloadProgress),
+{
     let dir = crate::commands::nimbo_data_dir()?.join("updates");
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     let file_name = safe_file_name(&asset.name);
     let target = dir.join(&file_name);
     if target.is_file() {
         let valid_size = asset.size == 0 || file_size(&target) == asset.size;
-        if valid_size && verify_digest(&target, asset.digest.as_deref()).is_ok() {
-            return Ok(target);
+        if valid_size {
+            let cached_size = file_size(&target);
+            on_progress(DownloadProgress {
+                stage: DownloadStage::Verifying,
+                downloaded: cached_size,
+                total: asset.size.max(cached_size),
+                speed_bps: 0,
+            });
+            if verify_digest(&target, asset.digest.as_deref()).is_ok() {
+                on_progress(DownloadProgress {
+                    stage: DownloadStage::Ready,
+                    downloaded: cached_size,
+                    total: asset.size.max(cached_size),
+                    speed_bps: 0,
+                });
+                return Ok(target);
+            }
         }
         let _ = fs::remove_file(&target);
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err(DOWNLOAD_CANCELLED_ERR.to_owned());
     }
 
     let partial = dir.join(format!("{file_name}.part"));
@@ -269,8 +320,16 @@ pub async fn download(asset: &UpdateAsset) -> Result<PathBuf, String> {
         existing = 0;
     }
 
+    on_progress(DownloadProgress {
+        stage: DownloadStage::Connecting,
+        downloaded: existing,
+        total: asset.size,
+        speed_bps: 0,
+    });
+
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(Duration::from_secs(30))
         .build()
         .map_err(|error| error.to_string())?;
     let mut request = client.get(&asset.url).header("User-Agent", USER_AGENT);
@@ -278,13 +337,25 @@ pub async fn download(asset: &UpdateAsset) -> Result<PathBuf, String> {
         request = request.header("Range", format!("bytes={existing}-"));
     }
     let mut response = request.send().await.map_err(|error| error.to_string())?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(DOWNLOAD_CANCELLED_ERR.to_owned());
+    }
     let resumed = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
     if !resumed && existing > 0 {
         let _ = fs::remove_file(&partial);
+        existing = 0;
     }
     if !response.status().is_success() && !resumed {
         return Err(format!("Download failed with HTTP {}", response.status()));
     }
+
+    let total = if asset.size > 0 {
+        asset.size
+    } else if let Some(cl) = response.content_length() {
+        if resumed { existing.saturating_add(cl) } else { cl }
+    } else {
+        0
+    };
 
     let mut file = OpenOptions::new()
         .create(true)
@@ -293,18 +364,81 @@ pub async fn download(asset: &UpdateAsset) -> Result<PathBuf, String> {
         .truncate(!resumed)
         .open(&partial)
         .map_err(|error| error.to_string())?;
+
+    let mut downloaded = existing;
+    let mut window_start = Instant::now();
+    let mut window_bytes: u64 = 0;
+    let mut speed_bps: u64 = 0;
+    let mut last_emit = Instant::now() - Duration::from_secs(1);
+
+    on_progress(DownloadProgress {
+        stage: DownloadStage::Downloading,
+        downloaded,
+        total,
+        speed_bps: 0,
+    });
+
     while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        if cancel.load(Ordering::Relaxed) {
+            let _ = file.flush();
+            return Err(DOWNLOAD_CANCELLED_ERR.to_owned());
+        }
         file.write_all(&chunk).map_err(|error| error.to_string())?;
+        let n = chunk.len() as u64;
+        downloaded = downloaded.saturating_add(n);
+        window_bytes = window_bytes.saturating_add(n);
+
+        let win_dt = window_start.elapsed();
+        if win_dt >= Duration::from_millis(350) {
+            let inst_bps = (window_bytes as f64 / win_dt.as_secs_f64()).round() as u64;
+            speed_bps = if speed_bps == 0 {
+                inst_bps
+            } else {
+                (speed_bps * 3 + inst_bps * 2) / 5
+            };
+            window_start = Instant::now();
+            window_bytes = 0;
+        }
+
+        if last_emit.elapsed() >= Duration::from_millis(75) || (total > 0 && downloaded >= total) {
+            last_emit = Instant::now();
+            on_progress(DownloadProgress {
+                stage: DownloadStage::Downloading,
+                downloaded,
+                total: total.max(downloaded),
+                speed_bps,
+            });
+        }
     }
     file.flush().map_err(|error| error.to_string())?;
     drop(file);
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err(DOWNLOAD_CANCELLED_ERR.to_owned());
+    }
 
     let size = file_size(&partial);
     if asset.size > 0 && size != asset.size {
         return Err(format!("Downloaded {size} bytes, expected {}", asset.size));
     }
+
+    on_progress(DownloadProgress {
+        stage: DownloadStage::Verifying,
+        downloaded: size,
+        total: total.max(size),
+        speed_bps: 0,
+    });
+
     verify_digest(&partial, asset.digest.as_deref())?;
     fs::rename(&partial, &target).map_err(|error| error.to_string())?;
+
+    on_progress(DownloadProgress {
+        stage: DownloadStage::Ready,
+        downloaded: size,
+        total: total.max(size),
+        speed_bps: 0,
+    });
+
     Ok(target)
 }
 

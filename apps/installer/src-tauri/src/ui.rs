@@ -131,12 +131,12 @@ const CLOUD_SVG_RAW: &str = include_str!(concat!(
     "/../../desktop/assets/icons/c7486d6a.svg"
 ));
 
-const DEFAULT_WINDOW_W: f32 = 640.0;
-const DEFAULT_WINDOW_H: f32 = 560.0;
+const DEFAULT_WINDOW_W: f32 = 820.0;
+const DEFAULT_WINDOW_H: f32 = 620.0;
 const MIN_WINDOW_W: f32 = 380.0;
 const MIN_WINDOW_H: f32 = 360.0;
-const MAX_STAGE_W: f32 = 720.0;
-const MAX_STAGE_H: f32 = 620.0;
+const MAX_STAGE_W: f32 = 880.0;
+const MAX_STAGE_H: f32 = 680.0;
 
 pub(crate) fn fit_window_to_monitor(monitor_size: Vec2) -> Vec2 {
     if !monitor_size.x.is_finite()
@@ -1084,33 +1084,33 @@ impl SetupApp {
             paint_clean_backdrop(ui, full, &p, self.uninstall_mode);
         }
 
-        let narrow = full.width() < 500.0;
+        let narrow = full.width() < 520.0;
         let ultra_narrow = full.width() < 420.0;
-        let compact_h = full.height() < 520.0;
+        let compact_h = full.height() < 540.0;
 
         let top_pad = if p.seasonal {
-            if compact_h { 20.0 } else { 26.0 }
+            if compact_h { 20.0 } else { 28.0 }
         } else if compact_h {
             14.0
         } else {
-            20.0
+            22.0
         };
-        let bottom_pad = if compact_h { 12.0 } else { 18.0 };
+        let bottom_pad = if compact_h { 12.0 } else { 20.0 };
         let side_pad = if ultra_narrow {
             14.0
         } else if narrow {
-            20.0
-        } else if full.width() > 820.0 {
-            36.0
+            22.0
+        } else if full.width() > 960.0 {
+            40.0
         } else {
-            28.0
+            34.0
         };
 
         let avail_w = (full.width() - side_pad * 2.0).max(260.0);
         let avail_h = (full.height() - top_pad - bottom_pad).max(240.0);
         let stage_w = avail_w.min(MAX_STAGE_W);
         let stage_h = avail_h.min(MAX_STAGE_H);
-        let framed_dialog = full.width() > stage_w + 96.0 || full.height() > stage_h + 72.0;
+        let framed_dialog = full.width() > MAX_STAGE_W + 120.0 || full.height() > MAX_STAGE_H + 100.0;
 
         let stage_left = full.center().x - stage_w * 0.5;
         let stage_top = if framed_dialog {
@@ -1148,9 +1148,9 @@ impl SetupApp {
         self.render_top_bar(&mut stage_ui, &p, ultra_narrow);
 
         // Reserve space for pinned footer with a clean breathing gap, scrolling body only on very small screens.
-        let footer_h = self.footer_height();
-        let body_gap_top = if compact_h { 2.0 } else { 4.0 };
-        let body_gap_bottom = if compact_h { 6.0 } else { 8.0 };
+        let footer_h = self.footer_height(compact_h);
+        let body_gap_top = if compact_h { 2.0 } else { 8.0 };
+        let body_gap_bottom = if compact_h { 6.0 } else { 10.0 };
         let body_top = stage_ui.cursor().top() + body_gap_top;
         let body_h = (stage_rect.bottom() - footer_h - body_gap_bottom - body_top).max(100.0);
         let body_rect = Rect::from_min_size(
@@ -1169,7 +1169,7 @@ impl SetupApp {
             .show(&mut body_ui, |ui| {
                 ui.set_width(body_rect.width());
                 ui.spacing_mut().item_spacing =
-                    Vec2::new(10.0, if compact_h { 8.0 } else { 10.0 });
+                    Vec2::new(10.0, if compact_h { 8.0 } else { 12.0 });
 
                 if self.permission_recovery {
                     self.render_permission_recovery_body(ui, &p, narrow, ultra_narrow);
@@ -1178,9 +1178,9 @@ impl SetupApp {
                 } else if self.has_progress_activity() {
                     self.render_progress_body(ui, &p, narrow, ultra_narrow, compact_h);
                 } else if self.uninstall_mode {
-                    self.render_uninstall_body(ui, &p, narrow, ultra_narrow);
+                    self.render_uninstall_body(ui, &p, narrow, ultra_narrow, compact_h);
                 } else {
-                    self.render_install_body(ui, &p, narrow, ultra_narrow);
+                    self.render_install_body(ui, &p, narrow, ultra_narrow, compact_h);
                 }
                 ui.add_space(4.0);
             });
@@ -1202,7 +1202,7 @@ impl SetupApp {
                 .layout(Layout::top_down(Align::Min)),
         );
         footer_ui.set_width(footer_rect.width());
-        self.render_footer(&mut footer_ui, &p, ultra_narrow);
+        self.render_footer(&mut footer_ui, &p, ultra_narrow, compact_h);
 
         if p.seasonal {
             let strip = Rect::from_min_max(
@@ -1218,8 +1218,8 @@ impl SetupApp {
         }
     }
 
-    fn footer_height(&self) -> f32 {
-        58.0
+    fn footer_height(&self, compact_h: bool) -> f32 {
+        if compact_h { 56.0 } else { 64.0 }
     }
 
     fn render_top_bar(&self, ui: &mut Ui, p: &SetupPalette, narrow: bool) {
@@ -1308,6 +1308,7 @@ impl SetupApp {
         p: &SetupPalette,
         narrow: bool,
         ultra_narrow: bool,
+        compact_h: bool,
     ) {
         let probe = self.install_probe.as_ref();
         let existing = probe.is_some_and(|pr| pr.existing_install);
@@ -1329,12 +1330,15 @@ impl SetupApp {
             "Установить Nimbo"
         };
         let heading_size = if ultra_narrow {
-            18.5
+            19.0
         } else if narrow {
-            20.0
+            21.0
+        } else if compact_h {
+            23.0
         } else {
-            22.0
+            26.0
         };
+        let sub_size = if compact_h || narrow { 12.5 } else { 13.5 };
         let heading_w = ui
             .painter()
             .layout_no_wrap(heading_text.to_owned(), display(heading_size, 700), p.text)
@@ -1342,14 +1346,14 @@ impl SetupApp {
             .x;
         let badge_w = ui
             .painter()
-            .layout_no_wrap(helper_label.to_owned(), sans(11.0, 500), p.muted)
+            .layout_no_wrap(helper_label.to_owned(), sans(11.5, 500), p.muted)
             .size()
             .x
             + 16.0;
         let inline_badge = ui.available_width() >= heading_w + badge_w + 16.0;
 
         // Hero heading + inline status dot (wraps cleanly below on narrow widths)
-        ui.add_space(2.0);
+        ui.add_space(if compact_h { 2.0 } else { 8.0 });
         if inline_badge {
             ui.horizontal(|ui| {
                 ui.label(
@@ -1380,9 +1384,9 @@ impl SetupApp {
             "Установим нативный клиент, сетевой хелпер TUN и ярлыки запуска."
         };
         ui.add(
-            egui::Label::new(RichText::new(subtitle).font(sans(12.5, 400)).color(p.muted)).wrap(),
+            egui::Label::new(RichText::new(subtitle).font(sans(sub_size, 400)).color(p.muted)).wrap(),
         );
-        ui.add_space(6.0);
+        ui.add_space(if compact_h { 6.0 } else { 12.0 });
 
         // Single unified config card — ZERO nested input boxes!
         // Row 1: Seamless inline Install Path row aligned to the exact same icon axis as toggles.
@@ -1394,10 +1398,10 @@ impl SetupApp {
             "Ярлык в меню «Пуск»"
         };
         let mut pick_folder = false;
-        surface_card(ui, p, Margin::symmetric(0, 4), |ui| {
+        surface_card(ui, p, Margin::symmetric(0, if compact_h { 4 } else { 8 }), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
 
-            if install_path_row(ui, p, &mut self.install_dir, !busy) {
+            if install_path_row(ui, p, &mut self.install_dir, !busy, compact_h) {
                 pick_folder = true;
             }
             card_hairline(ui, p);
@@ -1411,6 +1415,7 @@ impl SetupApp {
                 &mut self.start_menu_shortcut,
                 !busy,
                 false,
+                compact_h,
             );
             card_hairline(ui, p);
             option_switch_row(
@@ -1423,6 +1428,7 @@ impl SetupApp {
                 &mut self.desktop_shortcut,
                 !busy,
                 false,
+                compact_h,
             );
             card_hairline(ui, p);
             option_switch_row(
@@ -1435,6 +1441,7 @@ impl SetupApp {
                 &mut self.launch_after_install,
                 !busy,
                 false,
+                compact_h,
             );
         });
         if pick_folder {
@@ -1452,6 +1459,7 @@ impl SetupApp {
         p: &SetupPalette,
         narrow: bool,
         ultra_narrow: bool,
+        compact_h: bool,
     ) {
         let probe = self.uninstall_probe.as_ref();
         let (helper_label, helper_color) = if probe.is_some_and(|pr| pr.helper_running) {
@@ -1464,12 +1472,15 @@ impl SetupApp {
 
         let heading_text = "Удалить Nimbo";
         let heading_size = if ultra_narrow {
-            18.5
+            19.0
         } else if narrow {
-            20.0
+            21.0
+        } else if compact_h {
+            23.0
         } else {
-            22.0
+            26.0
         };
+        let sub_size = if compact_h || narrow { 12.5 } else { 13.5 };
         let heading_w = ui
             .painter()
             .layout_no_wrap(heading_text.to_owned(), display(heading_size, 700), p.text)
@@ -1477,13 +1488,13 @@ impl SetupApp {
             .x;
         let badge_w = ui
             .painter()
-            .layout_no_wrap(helper_label.to_owned(), sans(11.0, 500), p.muted)
+            .layout_no_wrap(helper_label.to_owned(), sans(11.5, 500), p.muted)
             .size()
             .x
             + 16.0;
         let inline_badge = ui.available_width() >= heading_w + badge_w + 16.0;
 
-        ui.add_space(2.0);
+        ui.add_space(if compact_h { 2.0 } else { 8.0 });
         if inline_badge {
             ui.horizontal(|ui| {
                 ui.label(
@@ -1511,12 +1522,12 @@ impl SetupApp {
                 RichText::new(
                     "Остановим хелпер, уберём ярлыки и файлы приложения. Подписки и настройки можно сохранить.",
                 )
-                .font(sans(12.5, 400))
+                .font(sans(sub_size, 400))
                 .color(p.muted),
             )
             .wrap(),
         );
-        ui.add_space(6.0);
+        ui.add_space(if compact_h { 6.0 } else { 12.0 });
 
         let dir_display = probe
             .map(|pr| pr.install_dir.as_str())
@@ -1540,7 +1551,7 @@ impl SetupApp {
         };
 
         // Single unified removal card — zero nested boxes!
-        surface_card(ui, p, Margin::symmetric(0, 4), |ui| {
+        surface_card(ui, p, Margin::symmetric(0, if compact_h { 4 } else { 8 }), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
 
             // Row 1: Target directory (matches exact icon/text axis of install_path_row)
@@ -1548,12 +1559,12 @@ impl SetupApp {
             card_hairline(ui, p);
 
             // Row 2: Compact list of removed components
-            let list_pad = Margin::symmetric(16, 10);
+            let list_pad = Margin::symmetric(16, if compact_h { 10 } else { 14 });
             egui::Frame::new()
                 .inner_margin(list_pad)
                 .show(ui, |ui| {
                     ui.set_width((ui.available_width()).max(120.0));
-                    ui.spacing_mut().item_spacing.y = 5.0;
+                    ui.spacing_mut().item_spacing.y = if compact_h { 5.0 } else { 7.0 };
                     for item in [
                         "Файлы приложения Nimbo и компоненты TUN",
                         "Системный хелпер и сетевая служба",
@@ -1567,7 +1578,7 @@ impl SetupApp {
                                 .circle_filled(dot_r.center(), 2.6, with_alpha(p.danger, 200));
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(item).font(sans(12.5, 400)).color(p.muted),
+                                    RichText::new(item).font(sans(if compact_h { 12.5 } else { 13.5 }, 400)).color(p.muted),
                                 )
                                 .wrap(),
                             );
@@ -1590,6 +1601,7 @@ impl SetupApp {
                     &mut self.remove_user_data,
                     enabled,
                     true,
+                    compact_h,
                 );
                 let tint_rect = Rect::from_min_max(
                     Pos2::new(resp.rect.left() + 6.0, before_y + 3.0),
@@ -1617,6 +1629,7 @@ impl SetupApp {
                     &mut self.remove_user_data,
                     enabled,
                     true,
+                    compact_h,
                 );
             }
         });
@@ -1657,13 +1670,21 @@ impl SetupApp {
             "Устанавливаем Nimbo…"
         };
         let title_size = if ultra_narrow {
-            17.0
+            17.5
         } else if narrow {
-            19.0
-        } else {
+            20.0
+        } else if compact_h {
             22.0
+        } else {
+            25.0
         };
-        let pct_size = if ultra_narrow { 18.0 } else { 22.0 };
+        let pct_size = if ultra_narrow {
+            18.5
+        } else if compact_h {
+            22.0
+        } else {
+            25.0
+        };
         let pct_galley = ui
             .painter()
             .layout_no_wrap(pct_text, display(pct_size, 700), accent);
@@ -1708,12 +1729,12 @@ impl SetupApp {
         let card_margin = if compact_h {
             Margin::symmetric(14, 9)
         } else {
-            Margin::symmetric(18, 12)
+            Margin::symmetric(20, 14)
         };
         surface_card(ui, p, card_margin, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let count = self.steps.len();
-            let row_h = if compact_h { 34.0 } else { 40.0 };
+            let row_h = if compact_h { 34.0 } else { 44.0 };
             let total_h = count as f32 * row_h;
             let (area, _) =
                 ui.allocate_exact_size(Vec2::new(ui.available_width(), total_h), Sense::hover());
@@ -2096,13 +2117,14 @@ impl SetupApp {
         }
     }
 
-    fn render_footer(&mut self, ui: &mut Ui, p: &SetupPalette, narrow: bool) {
+    fn render_footer(&mut self, ui: &mut Ui, p: &SetupPalette, narrow: bool, compact_h: bool) {
         let w = ui.available_width();
+        let btn_h = if compact_h { 42.0 } else { 46.0 };
         // Top subtle hairline separating content from action bar
         let (sep, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
         ui.painter()
             .rect_filled(sep, CornerRadius::ZERO, with_alpha(p.border, 170));
-        ui.add_space(13.0);
+        ui.add_space(if compact_h { 11.0 } else { 14.0 });
 
         if self.permission_recovery {
             let can_repair = self.repair_consent && !self.repairing;
@@ -2111,13 +2133,15 @@ impl SetupApp {
             } else {
                 "Исправить и продолжить"
             };
-            let (left_w, right_w) = footer_button_widths(w, narrow, 120.0, 224.0);
+            let (left_w, right_w) = footer_button_widths(w, narrow, 128.0, 236.0);
             ui.horizontal(|ui| {
-                if ghost_button(ui, p, "Не сейчас", !self.repairing, left_w).clicked() {
+                if ghost_button(ui, p, "Не сейчас", !self.repairing, left_w, btn_h).clicked() {
                     self.cancel_repair();
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if primary_button(ui, p, primary_label, can_repair, false, right_w).clicked() {
+                    if primary_button(ui, p, primary_label, can_repair, false, right_w, btn_h)
+                        .clicked()
+                    {
                         self.begin_repair();
                     }
                 });
@@ -2127,22 +2151,24 @@ impl SetupApp {
 
         if self.phase == Phase::Done {
             if self.uninstall_mode {
-                let bw = if narrow { w } else { 180.0 };
+                let bw = if narrow { w } else { 196.0 };
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if primary_button(ui, p, "Готово", true, false, bw).clicked() {
+                    if primary_button(ui, p, "Готово", true, false, bw, btn_h).clicked() {
                         let ctx = ui.ctx().clone();
                         self.request_close(&ctx);
                     }
                 });
             } else {
-                let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 196.0);
+                let (left_w, right_w) = footer_button_widths(w, narrow, 128.0, 212.0);
                 ui.horizontal(|ui| {
-                    if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                    if ghost_button(ui, p, "Закрыть", true, left_w, btn_h).clicked() {
                         let ctx = ui.ctx().clone();
                         self.request_close(&ctx);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if primary_button(ui, p, "Открыть Nimbo", true, false, right_w).clicked() {
+                        if primary_button(ui, p, "Открыть Nimbo", true, false, right_w, btn_h)
+                            .clicked()
+                        {
                             let target = self
                                 .install_result
                                 .as_ref()
@@ -2164,25 +2190,27 @@ impl SetupApp {
             } else {
                 "Пожалуйста, не закрывайте окно — идёт установка…"
             };
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 42.0), Sense::hover());
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(w, btn_h), Sense::hover());
             let galley = ui
                 .painter()
-                .layout(note.to_owned(), sans(12.5, 400), p.muted, (w - 8.0).max(120.0));
+                .layout(note.to_owned(), sans(13.0, 400), p.muted, (w - 8.0).max(120.0));
             ui.painter()
                 .galley(rect.center() - galley.size() * 0.5, galley, p.muted);
             return;
         }
 
         if self.has_progress_activity() && self.phase == Phase::Failed {
-            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 180.0);
+            let (left_w, right_w) = footer_button_widths(w, narrow, 128.0, 196.0);
             ui.horizontal(|ui| {
-                if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                if ghost_button(ui, p, "Закрыть", true, left_w, btn_h).clicked() {
                     let ctx = ui.ctx().clone();
                     self.request_close(&ctx);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let retry_danger = self.uninstall_mode;
-                    if primary_button(ui, p, "Повторить", true, retry_danger, right_w).clicked() {
+                    if primary_button(ui, p, "Повторить", true, retry_danger, right_w, btn_h)
+                        .clicked()
+                    {
                         if self.uninstall_mode {
                             self.begin_uninstall();
                         } else {
@@ -2196,14 +2224,14 @@ impl SetupApp {
 
         // Idle (or pre-start error) footer
         if self.uninstall_mode {
-            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 196.0);
+            let (left_w, right_w) = footer_button_widths(w, narrow, 128.0, 212.0);
             ui.horizontal(|ui| {
-                if ghost_button(ui, p, "Отмена", true, left_w).clicked() {
+                if ghost_button(ui, p, "Отмена", true, left_w, btn_h).clicked() {
                     let ctx = ui.ctx().clone();
                     self.request_close(&ctx);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if primary_button(ui, p, "Удалить Nimbo", true, true, right_w).clicked() {
+                    if primary_button(ui, p, "Удалить Nimbo", true, true, right_w, btn_h).clicked() {
                         self.begin_uninstall();
                     }
                 });
@@ -2219,14 +2247,16 @@ impl SetupApp {
             } else {
                 "Установить Nimbo"
             };
-            let (left_w, right_w) = footer_button_widths(w, narrow, 116.0, 224.0);
+            let (left_w, right_w) = footer_button_widths(w, narrow, 128.0, 240.0);
             ui.horizontal(|ui| {
-                if ghost_button(ui, p, "Закрыть", true, left_w).clicked() {
+                if ghost_button(ui, p, "Закрыть", true, left_w, btn_h).clicked() {
                     let ctx = ui.ctx().clone();
                     self.request_close(&ctx);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if primary_button(ui, p, action_label, can_install, false, right_w).clicked() {
+                    if primary_button(ui, p, action_label, can_install, false, right_w, btn_h)
+                        .clicked()
+                    {
                         self.begin_install();
                     }
                 });
@@ -2298,33 +2328,45 @@ fn paint_status_inline(ui: &mut Ui, p: &SetupPalette, text: &str, dot_color: Col
     );
 }
 
-fn install_path_row(ui: &mut Ui, p: &SetupPalette, install_dir: &mut String, enabled: bool) -> bool {
+fn install_path_row(
+    ui: &mut Ui,
+    p: &SetupPalette,
+    install_dir: &mut String,
+    enabled: bool,
+    compact_h: bool,
+) -> bool {
     let w = ui.available_width().max(180.0);
-    let h = 70.0;
+    let h = if compact_h { 70.0 } else { 82.0 };
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
 
     // Top micro-label aligned with card content
-    let inner_left = rect.left() + 16.0;
-    let inner_right = rect.right() - 16.0;
+    let inner_left = rect.left() + 18.0;
+    let inner_right = rect.right() - 18.0;
     let label_galley = ui.painter().layout_no_wrap(
         "Папка установки".to_owned(),
-        sans(11.0, 600),
+        sans(if compact_h { 11.0 } else { 11.5 }, 600),
         p.muted,
     );
-    let label_y = rect.top() + 8.0;
+    let label_y = rect.top() + if compact_h { 8.0 } else { 11.0 };
     ui.painter()
         .galley(Pos2::new(inner_left, label_y), label_galley.clone(), p.muted);
 
     // Single clean unified pill input (folder icon + editable path + inline Browse button) — zero underline clutter!
-    let field_top = label_y + label_galley.size().y + 6.0;
-    let field_h = 34.0;
+    let field_top = label_y + label_galley.size().y + if compact_h { 6.0 } else { 8.0 };
+    let field_h = if compact_h { 34.0 } else { 38.0 };
     let field_rect = Rect::from_min_max(
         Pos2::new(inner_left, field_top),
         Pos2::new(inner_right, field_top + field_h),
     );
 
-    let btn_w = if w < 380.0 { 70.0 } else { 82.0 };
-    let btn_h = 26.0;
+    let btn_w = if w < 380.0 {
+        70.0
+    } else if compact_h {
+        82.0
+    } else {
+        88.0
+    };
+    let btn_h = if compact_h { 26.0 } else { 30.0 };
     let btn_rect = Rect::from_min_size(
         Pos2::new(field_rect.right() - 4.0 - btn_w, field_rect.center().y - btn_h * 0.5),
         Vec2::new(btn_w, btn_h),
@@ -2502,31 +2544,40 @@ fn option_switch_row(
     checked: &mut bool,
     enabled: bool,
     danger_on: bool,
+    compact_h: bool,
 ) -> egui::Response {
     let w = ui.available_width().max(160.0);
     let alpha = if enabled { 1.0 } else { 0.45 };
-    let track_w = 38.0;
-    let track_h = 22.0;
-    let text_left_offset = 56.0;
+    let track_w = 40.0;
+    let track_h = 23.0;
+    let text_left_offset = 60.0;
     let text_max_w = (w - text_left_offset - track_w - 30.0).max(60.0);
     let title_color = p.text.gamma_multiply(alpha);
     let title_galley = ui.painter().layout(
         label.to_owned(),
-        sans(13.0, if subtitle.is_some() { 600 } else { 500 }),
+        sans(
+            if compact_h { 13.0 } else { 14.0 },
+            if subtitle.is_some() { 600 } else { 500 },
+        ),
         title_color,
         text_max_w,
     );
     let sub_layout = subtitle.map(|(sub_str, sub_col)| {
         let sub_color = sub_col.gamma_multiply(alpha);
-        let galley =
-            ui.painter()
-                .layout(sub_str.to_owned(), sans(11.5, 400), sub_color, text_max_w);
+        let galley = ui.painter().layout(
+            sub_str.to_owned(),
+            sans(if compact_h { 11.5 } else { 12.0 }, 400),
+            sub_color,
+            text_max_w,
+        );
         (galley, sub_color)
     });
     let h = if let Some((ref sub_galley, _)) = sub_layout {
-        (title_galley.size().y + 3.0 + sub_galley.size().y + 20.0).max(58.0)
+        (title_galley.size().y + 3.0 + sub_galley.size().y + if compact_h { 20.0 } else { 26.0 })
+            .max(if compact_h { 58.0 } else { 68.0 })
     } else {
-        (title_galley.size().y + 26.0).max(48.0)
+        (title_galley.size().y + if compact_h { 26.0 } else { 34.0 })
+            .max(if compact_h { 48.0 } else { 58.0 })
     };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
 
@@ -2680,6 +2731,7 @@ fn primary_button(
     enabled: bool,
     danger: bool,
     width: f32,
+    height: f32,
 ) -> egui::Response {
     let bg = if !enabled {
         p.surface_elev
@@ -2695,7 +2747,7 @@ fn primary_button(
     } else {
         p.on_primary
     };
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 42.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     let draw_bg = if enabled && resp.is_pointer_button_down_on() {
         bg.gamma_multiply(0.82)
     } else if enabled && resp.hovered() {
@@ -2715,7 +2767,7 @@ fn primary_button(
     }
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_owned(), sans(13.0, 700), fg);
+        .layout_no_wrap(text.to_owned(), sans(13.5, 700), fg);
     ui.painter()
         .galley(rect.center() - galley.size() * 0.5, galley, fg);
     paint_installer_snow_cap(ui, p, resp.id, rect, 11.0);
@@ -2731,8 +2783,9 @@ fn ghost_button(
     text: &str,
     enabled: bool,
     width: f32,
+    height: f32,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 42.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     let fill = if enabled && resp.hovered() {
         p.surface_elev
     } else {
@@ -3514,25 +3567,25 @@ mod tests {
 
     #[test]
     fn fit_window_to_monitor_adapts_to_all_screens() {
-        // Large & standard displays keep the comfortable default 640x560.
-        assert_eq!(fit_window_to_monitor(Vec2::new(2560.0, 1440.0)), Vec2::new(640.0, 560.0));
-        assert_eq!(fit_window_to_monitor(Vec2::new(1920.0, 1080.0)), Vec2::new(640.0, 560.0));
-        assert_eq!(fit_window_to_monitor(Vec2::new(1536.0, 864.0)), Vec2::new(640.0, 560.0));
-        assert_eq!(fit_window_to_monitor(Vec2::new(1280.0, 720.0)), Vec2::new(640.0, 560.0));
-        assert_eq!(fit_window_to_monitor(Vec2::new(1366.0, 768.0)), Vec2::new(640.0, 560.0));
+        // Large & standard displays open generously at 820x620.
+        assert_eq!(fit_window_to_monitor(Vec2::new(2560.0, 1440.0)), Vec2::new(820.0, 620.0));
+        assert_eq!(fit_window_to_monitor(Vec2::new(1920.0, 1080.0)), Vec2::new(820.0, 620.0));
+        assert_eq!(fit_window_to_monitor(Vec2::new(1536.0, 864.0)), Vec2::new(820.0, 620.0));
+        assert_eq!(fit_window_to_monitor(Vec2::new(1280.0, 720.0)), Vec2::new(820.0, 620.0));
+        assert_eq!(fit_window_to_monitor(Vec2::new(1366.0, 768.0)), Vec2::new(820.0, 620.0));
 
-        // 1366x768 @ 125% (~1093x614 pt) & 1920x1080 @ 175% (~1097x617 pt): smoothly fits height.
+        // 1366x768 @ 125% (~1093x614 pt): smoothly fits height.
         let s_1366_125 = fit_window_to_monitor(Vec2::new(1093.0, 614.0));
-        assert_eq!(s_1366_125, Vec2::new(640.0, 518.0));
+        assert_eq!(s_1366_125, Vec2::new(820.0, 518.0));
         assert!(s_1366_125.y <= 614.0 - 96.0);
 
         // 1280x720 @ 150% (~853x480 pt): stays inside taskbar + titlebar budget.
         let s_720_150 = fit_window_to_monitor(Vec2::new(853.0, 480.0));
-        assert_eq!(s_720_150, Vec2::new(640.0, 384.0));
+        assert_eq!(s_720_150, Vec2::new(805.0, 384.0));
 
         // Degenerate / invalid monitor reports fall back safely.
-        assert_eq!(fit_window_to_monitor(Vec2::ZERO), Vec2::new(640.0, 560.0));
-        assert_eq!(fit_window_to_monitor(Vec2::new(f32::NAN, 720.0)), Vec2::new(640.0, 560.0));
+        assert_eq!(fit_window_to_monitor(Vec2::ZERO), Vec2::new(820.0, 620.0));
+        assert_eq!(fit_window_to_monitor(Vec2::new(f32::NAN, 720.0)), Vec2::new(820.0, 620.0));
     }
 
     #[test]

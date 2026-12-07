@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use nimbo_desktop_core::news::{NewsItem, NewsOrigin};
 use nimbo_desktop_core::state::{AppPreferences, ConnectionMode, Language, ThemeMode};
-use nimbo_desktop_core::updater::UpdateInfo;
+use nimbo_desktop_core::updater::{DownloadStage, UpdateInfo};
 
 use crate::i18n::Lang;
 use crate::theme::Theme;
@@ -970,6 +970,10 @@ pub struct UpdateView {
     pub info: Option<UpdateInfo>,
     pub error: Option<String>,
     pub downloading: bool,
+    pub download_stage: Option<DownloadStage>,
+    pub download_bytes: u64,
+    pub download_total: u64,
+    pub download_speed_bps: u64,
     pub downloaded_path: Option<String>,
 }
 
@@ -1221,6 +1225,8 @@ pub enum Action {
     SetCore(CorePref),
     CheckUpdates,
     DownloadUpdate,
+    CancelUpdateDownload,
+    OpenDownloadedUpdate,
     RunNetworkCheck,
     ExportBackup,
     RefreshNews,

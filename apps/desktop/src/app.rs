@@ -77,6 +77,7 @@ enum Msg {
     KillSwitchReset(Result<(), String>),
     BackupImported(Result<Box<PersistedState>, String>),
     UpdateChecked(Result<nimbo_desktop_core::updater::UpdateInfo, String>),
+    UpdateProgress(nimbo_desktop_core::updater::DownloadProgress),
     UpdateDownloaded(Result<std::path::PathBuf, String>),
     Mihomo(Result<Option<Toast>, String>),
     MihomoInspect(Result<nimbo_mihomo::ProfileSummary, String>),
@@ -121,6 +122,7 @@ pub struct NimboApp {
     stats_ticks: u32,
     last_sync_poll: Instant,
     news_inflight: bool,
+    update_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl NimboApp {
@@ -186,6 +188,7 @@ impl NimboApp {
             stats_ticks: 0,
             last_sync_poll: Instant::now() - Duration::from_secs(5),
             news_inflight: false,
+            update_cancel: None,
         };
 
         let device = commands::get_device_info();
@@ -1085,18 +1088,35 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::UpdateProgress(progress) => {
+                self.view.updates.download_stage = Some(progress.stage);
+                self.view.updates.download_bytes = progress.downloaded;
+                self.view.updates.download_total = progress.total;
+                self.view.updates.download_speed_bps = progress.speed_bps;
+            }
             Msg::UpdateDownloaded(result) => {
                 self.view.updates.downloading = false;
+                self.update_cancel = None;
                 match result {
                     Ok(path) => {
                         let path = path.display().to_string();
+                        self.view.updates.download_stage =
+                            Some(nimbo_desktop_core::updater::DownloadStage::Ready);
+                        if self.view.updates.download_total > 0 {
+                            self.view.updates.download_bytes = self.view.updates.download_total;
+                        }
+                        self.view.updates.download_speed_bps = 0;
                         self.view.updates.downloaded_path = Some(path.clone());
                         if let Err(error) = crate::platform::open_path(&path) {
                             self.view.updates.error = Some(error);
                         }
                     }
                     Err(error) => {
-                        self.view.updates.error = Some(error);
+                        self.view.updates.download_stage = None;
+                        self.view.updates.download_speed_bps = 0;
+                        if error != nimbo_desktop_core::updater::DOWNLOAD_CANCELLED_ERR {
+                            self.view.updates.error = Some(error);
+                        }
                     }
                 }
             }
@@ -2104,7 +2124,13 @@ impl NimboApp {
                 if !self.view.updates.checking {
                     self.view.updates.checking = true;
                     self.view.updates.error = None;
-                    self.view.updates.downloaded_path = None;
+                    if !self.view.updates.downloading {
+                        self.view.updates.downloaded_path = None;
+                        self.view.updates.download_stage = None;
+                        self.view.updates.download_bytes = 0;
+                        self.view.updates.download_total = 0;
+                        self.view.updates.download_speed_bps = 0;
+                    }
                     let channel = self.view.settings.channel;
                     self.spawn(ctx, async move {
                         let result = nimbo_desktop_core::updater::check_with_build(
@@ -2127,13 +2153,42 @@ impl NimboApp {
                         .as_ref()
                         .and_then(|info| info.asset.clone())
                     {
+                        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                        self.update_cancel = Some(cancel.clone());
                         self.view.updates.downloading = true;
                         self.view.updates.error = None;
+                        self.view.updates.downloaded_path = None;
+                        self.view.updates.download_stage =
+                            Some(nimbo_desktop_core::updater::DownloadStage::Connecting);
+                        self.view.updates.download_bytes = 0;
+                        self.view.updates.download_total = asset.size;
+                        self.view.updates.download_speed_bps = 0;
+                        let tx = self.tx.clone();
+                        let repaint_ctx = ctx.clone();
                         self.spawn(ctx, async move {
-                            Msg::UpdateDownloaded(
-                                nimbo_desktop_core::updater::download(&asset).await,
+                            let res = nimbo_desktop_core::updater::download_with_progress(
+                                &asset,
+                                cancel,
+                                move |progress| {
+                                    let _ = tx.send(Msg::UpdateProgress(progress));
+                                    repaint_ctx.request_repaint();
+                                },
                             )
+                            .await;
+                            Msg::UpdateDownloaded(res)
                         });
+                    }
+                }
+            }
+            Action::CancelUpdateDownload => {
+                if let Some(cancel) = &self.update_cancel {
+                    cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            Action::OpenDownloadedUpdate => {
+                if let Some(path) = self.view.updates.downloaded_path.clone() {
+                    if let Err(error) = crate::platform::open_path(&path) {
+                        self.view.updates.error = Some(error);
                     }
                 }
             }
