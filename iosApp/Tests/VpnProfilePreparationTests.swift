@@ -54,6 +54,7 @@ enum NimboMihomoControl {
     }
 
     static func main() throws {
+        try ProviderAutoBypassTests.run()
         reset()
         do {
             _ = try NimboVpnProfilePreparation.prepare(data: data, preference: .mihomo, adBlockingEnabled: false)

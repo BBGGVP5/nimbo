@@ -40,7 +40,8 @@ enum NimboStagingPayload {
         let plain = Data(server.rawConfiguration.utf8)
         // AWG is staged verbatim; its peer is never part of an Xray balancer.
         if ["amneziawg", "awg", "wireguard"].contains(server.protocol.lowercased()) { return plain }
-        guard isAutoBalancer(server), let profile else { return plain }
+        // A complete provider configuration already owns its routing/balancers.
+        guard !server.isNativeXrayJson, isAutoBalancer(server), let profile else { return plain }
 
         let candidates = balancerCandidates(in: profile)
         // Балансировщику ни к чему вся подписка: каждый узел в нём — это
@@ -82,7 +83,11 @@ enum NimboStagingPayload {
         let normalized = server.name.lowercased()
         guard !normalized.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let compact = normalized.filter { !$0.isWhitespace && $0 != "_" && $0 != "-" }
-        return normalized.contains("balancer") ||
+        // Provider shorthand, e.g. «✨ Авто · Обход #3 🌐». Match words,
+        // not a substring: «Автономный»/«Автобус» are ordinary node names.
+        let words = normalized.split { !$0.isLetter && !$0.isNumber }
+        let providerAutoBypass = words.count >= 2 && words[0] == "авто" && words[1] == "обход"
+        return providerAutoBypass || normalized.contains("balancer") ||
             normalized.contains("балансер") ||
             normalized.contains("балансиров") ||
             compact.contains("loadbalance") ||

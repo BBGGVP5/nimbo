@@ -26,6 +26,22 @@ class AutoSelectionContracts(unittest.TestCase):
         self.assertNotIn("selectionRank", source)
         self.assertIn("maximumBalancerNodes = 16", source)
 
+    def test_provider_auto_bypass_staging_regression_is_wired(self):
+        source = read("iosApp/Nimbo/NimboStagingPayload.swift")
+        self.assertIn('words[0] == "авто" && words[1] == "обход"', source)
+        self.assertIn('return providerAutoBypass ||', source)
+        self.assertIn('guard !server.isNativeXrayJson, isAutoBalancer(server)', source)
+        self.assertIn('!isAutoBalancer(candidate)', source)
+        self.assertIn('try ProviderAutoBypassTests.run()', read("iosApp/Tests/VpnProfilePreparationTests.swift"))
+        fixtures = read("iosApp/Tests/ProviderAutoBypassTests.swift")
+        for token in ['✨ Авто · Обход #3 🌐',
+                      'payload["shareLinks"] as? [String] == [first.rawConfiguration, second.rawConfiguration]',
+                      'Complete provider routing must be preserved']:
+            self.assertIn(token, fixtures)
+        harness = read("scripts/ci/test-ios-reconnect.py")
+        self.assertIn('"Nimbo/NimboStagingPayload.swift"', harness)
+        self.assertIn('"Tests/VpnProfilePreparationTests.swift"', harness)
+
     def test_cache_has_no_identity_persistence_or_logging(self):
         source = read(CACHE)
         self.assertIn("SHA256.hash(data: Data(configuration.utf8))", source)
