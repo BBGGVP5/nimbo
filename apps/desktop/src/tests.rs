@@ -51,6 +51,7 @@ fn populated(view: &mut AppView) {
             name: "Amsterdam · NL-01".into(),
             protocol: "VLESS".into(),
             subscription: "Nimbo Premium".into(),
+            subscription_url: "https://example.com/nimbo-premium".into(),
             ping_ms: Some(38),
             active: true,
         },
@@ -59,6 +60,7 @@ fn populated(view: &mut AppView) {
             name: "Frankfurt · DE-04".into(),
             protocol: "Hysteria2".into(),
             subscription: "Nimbo Premium".into(),
+            subscription_url: "https://example.com/nimbo-premium".into(),
             ping_ms: Some(51),
             active: false,
         },
@@ -67,6 +69,7 @@ fn populated(view: &mut AppView) {
             name: "Helsinki · FI-02".into(),
             protocol: "Trojan".into(),
             subscription: "Nimbo Premium".into(),
+            subscription_url: "https://example.com/nimbo-premium".into(),
             ping_ms: Some(74),
             active: false,
         },
@@ -75,6 +78,7 @@ fn populated(view: &mut AppView) {
             name: "Tokyo · JP-01".into(),
             protocol: "Shadowsocks".into(),
             subscription: "Backup".into(),
+            subscription_url: "https://example.com/backup".into(),
             ping_ms: Some(184),
             active: false,
         },
@@ -100,6 +104,7 @@ fn populated(view: &mut AppView) {
             used_bytes: Some(38_400_000_000),
             total_bytes: Some(200_000_000_000),
             expire: Some(1_796_000_000),
+            mihomo_profile_id: None,
         },
         SubscriptionRow {
             url: "https://example.com/backup".into(),
@@ -111,6 +116,7 @@ fn populated(view: &mut AppView) {
             used_bytes: None,
             total_bytes: None,
             expire: None,
+            mihomo_profile_id: None,
         },
     ];
     view.routing = vec![
@@ -793,6 +799,7 @@ fn search_matches_name_protocol_and_subscription() {
         name: "Amsterdam".into(),
         protocol: "VLESS".into(),
         subscription: "Premium".into(),
+        subscription_url: "https://example.com/premium".into(),
         ping_ms: None,
         active: false,
     };
@@ -1312,4 +1319,69 @@ fn render_update_download_progress_preview() {
     let img = harness.render().expect("render update progress preview");
     img.save(out_dir.join("desktop_update_downloading_42pct.png"))
         .expect("save update progress png");
+}
+
+#[test]
+fn ping_shortcut_picks_cancel_subscription_or_all() {
+    let mut f = shell_fixture(Screen::Profiles, true);
+    assert_eq!(
+        crate::app::shortcut_ping_action(&f.view, None),
+        Some(Action::PingAll)
+    );
+    f.view.screen = Screen::Servers;
+    assert_eq!(
+        crate::app::shortcut_ping_action(&f.view, Some("https://example.com/sub")),
+        Some(Action::PingSubscription("https://example.com/sub".into()))
+    );
+    f.view.busy = Some(crate::model::Busy::Ping);
+    assert_eq!(
+        crate::app::shortcut_ping_action(&f.view, None),
+        Some(Action::CancelPing)
+    );
+}
+
+#[test]
+fn tray_quick_servers_prioritizes_active_favorites_and_recent() {
+    let f = shell_fixture(Screen::Profiles, true);
+    let mut favs = std::collections::HashSet::new();
+    let last_id = f.view.servers.last().unwrap().id.clone();
+    favs.insert(last_id.clone());
+    let picks = crate::tray::select_tray_quick_servers(
+        &f.view.servers,
+        &favs,
+        &[],
+        &f.view.settings.latency_protocol,
+        &f.view.settings.prefs.latency_display_format,
+        5,
+    );
+    assert!(picks.len() >= 2);
+    assert!(picks[0].active);
+    assert_eq!(picks[1].id, last_id);
+}
+
+#[test]
+fn desktop_server_grouping_puts_favorites_adblock_bypass_regions_in_order() {
+    let mk = |id: &str, name: &str| ServerRow {
+        id: id.into(),
+        name: name.into(),
+        protocol: "VLESS".into(),
+        subscription: "Main".into(),
+        subscription_url: "https://example.com".into(),
+        ping_ms: Some(100),
+        active: false,
+    };
+    let list = vec![
+        mk("r", "Германия"),
+        mk("b", "Обход LTE #1"),
+        mk("a", "Россия · Без рекламы"),
+        mk("f", "Нидерланды"),
+    ];
+    let mut favs = std::collections::HashSet::new();
+    favs.insert("f".to_owned());
+    let grouped = crate::screens::profiles::group_desktop_servers(&list, &favs);
+    assert_eq!(grouped.len(), 4);
+    assert_eq!(grouped[0].1[0].id, "f");
+    assert_eq!(grouped[1].1[0].id, "a");
+    assert_eq!(grouped[2].1[0].id, "b");
+    assert_eq!(grouped[3].1[0].id, "r");
 }

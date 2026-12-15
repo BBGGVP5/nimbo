@@ -3392,6 +3392,7 @@ fn subscription_card(
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
     {
+        crate::screens::profiles::open_servers(ui.ctx(), &row.url);
         actions.push(Action::Navigate(Screen::Servers));
     }
     let buttons = [
@@ -3429,6 +3430,9 @@ fn subscription_card(
             palette.text_secondary,
         );
         if response.clicked() {
+            if screen == Screen::Servers {
+                crate::screens::profiles::open_servers(ui.ctx(), &row.url);
+            }
             actions.push(Action::Navigate(screen));
         }
     }
@@ -3523,13 +3527,24 @@ fn subscription_card(
     let ping_busy = ctx.app.busy == Some(Busy::Ping);
     let refresh_busy = ctx.app.busy == Some(Busy::Subscription);
     let ping_label = if ping_busy {
-        ctx.tr("Отмена", "Cancel")
+        match ctx.app.ping_progress {
+            Some((done, total)) if total > 0 => format!(
+                "{} ({done}/{total})",
+                ctx.tr("Отмена", "Cancel")
+            ),
+            _ => ctx.tr("Отмена", "Cancel").to_owned(),
+        }
     } else {
-        ctx.tr("Пинг", "Ping")
+        ctx.tr("Пинг", "Ping").to_owned()
+    };
+    let ping_action = if ping_busy {
+        Action::CancelPing
+    } else {
+        Action::PingSubscription(row.url.clone())
     };
     let mut bx = x;
     let footer = [
-        (ICON_PING, ping_label, Action::PingAll, !ping_busy),
+        (ICON_PING, ping_label.as_str(), ping_action, true),
         (
             ICON_REFRESH,
             ctx.tr("Обновить", "Refresh"),

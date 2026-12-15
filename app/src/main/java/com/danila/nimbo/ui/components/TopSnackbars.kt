@@ -42,6 +42,7 @@ data class NotificationData(
 internal fun notificationDurationMillis(type: NotificationType): Long = when (type) {
     NotificationType.UPDATE, NotificationType.PING -> 8_000L
     NotificationType.ERROR -> 6_000L
+    NotificationType.SUCCESS -> 2_500L
     else -> 4_000L
 }
 
@@ -74,7 +75,7 @@ fun TopNotification(
     // The outer box owns system insets. The inner banner is bounded on tablets/landscape.
     Box(modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-        .padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.TopCenter) {
+        .padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(
             visible = data != null && data.id != dismissedId,
             enter = fadeIn(tween(if (animate) 140 else 0)),
@@ -130,11 +131,11 @@ fun NotificationSurface(
         else -> colors.textSecondary
     }
     NimboPanel(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = if (compact) 2.dp else 4.dp, bottom = if (compact) 2.dp else 4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, if (compact) title else null, Modifier.size(20.dp), tint = status)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(icon, if (compact) title else null, Modifier.size(if (compact) 18.dp else 20.dp), tint = status)
+                Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
+                Column(Modifier.weight(1f).padding(vertical = if (compact) 4.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (!compact) {
                         Text(listOfNotNull(title, metaText).joinToString(" · "), color = colors.textSecondary,
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
@@ -144,8 +145,8 @@ fun NotificationSurface(
                         maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
                 if (actionIcon != null && onAction != null) IconButton(onAction,
-                    Modifier.size(48.dp).testTag("notification-action")) {
-                    Icon(actionIcon, actionDescription, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                    Modifier.size(if (compact) 38.dp else 48.dp).testTag("notification-action")) {
+                    Icon(actionIcon, actionDescription, tint = colors.textSecondary, modifier = Modifier.size(if (compact) 18.dp else 20.dp))
                 }
             }
             if (showProgress) LinearProgressIndicator(Modifier.fillMaxWidth().padding(end = 8.dp),

@@ -413,7 +413,7 @@ object SubscriptionPayloadParser {
     }
 
     private fun parsePort(hostPort: String): Int {
-        val clean = hostPort.substringAfterLast('@')
+        val clean = hostPort.substringAfterLast('@').substringBefore('/').substringBefore('?')
         return if (clean.startsWith('[')) clean.substringAfter("]:", "0").toIntOrNull() ?: 0
         else clean.substringAfterLast(':', "0").toIntOrNull() ?: 0
     }
@@ -505,7 +505,12 @@ object SubscriptionPayloadParser {
         diagnosticCode = "SUBSCRIPTION_NO_SUPPORTED_NODES"
     )
 
-    private fun normalizeForIdentity(link: String): String = link.trim().substringBefore('#').lowercase()
+    private fun normalizeForIdentity(link: String): String {
+        val trimmed = link.trim()
+        val base = trimmed.substringBefore('#').lowercase()
+        val fragment = trimmed.substringAfter('#', "").trim().lowercase()
+        return if (fragment.isBlank()) base else "$base#$fragment"
+    }
 
     private fun stableId(value: String): String {
         var hash = 0xcbf29ce484222325UL

@@ -89,14 +89,14 @@ const UNBOUNDED: [(u16, &[u8]); 5] = [
         400,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../ui/src/assets/fonts/unbounded-400.ttf"
+            "/../../../app/src/main/res/font/unbounded_normal.ttf"
         )),
     ),
     (
         500,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../ui/src/assets/fonts/unbounded-500.ttf"
+            "/../../../app/src/main/res/font/unbounded_medium.ttf"
         )),
     ),
     (
@@ -110,7 +110,7 @@ const UNBOUNDED: [(u16, &[u8]); 5] = [
         700,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../ui/src/assets/fonts/unbounded-700.ttf"
+            "/../../../app/src/main/res/font/unbounded_bold.ttf"
         )),
     ),
     (

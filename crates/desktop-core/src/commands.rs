@@ -21,9 +21,10 @@ use nimbo_ipc::PROTOCOL_VERSION;
 use nimbo_subscription::{
     build_subscription, extract_mirrors_from_url, extract_xray_templates_from_value,
     fetch_subscription_with_mirrors, happ_compatible_user_agent, merge_mirrors, parse_aggregate,
-    parse_subscription_userinfo, FetchOptions, Fetched, NaiveTransport, Server, Subscription,
-    SubscriptionFormat, TlsFragmentConfig, CURRENT_SUBSCRIPTION_PARSER_REVISION,
-    HAPP_COMPAT_DEVICE_MODEL, HAPP_COMPAT_DEVICE_OS, HAPP_COMPAT_OS_VERSION, USER_AGENT,
+    parse_subscription_userinfo, server_connection_key, FetchOptions, Fetched, NaiveTransport,
+    Server, Subscription, SubscriptionFormat, TlsFragmentConfig,
+    CURRENT_SUBSCRIPTION_PARSER_REVISION, HAPP_COMPAT_DEVICE_MODEL, HAPP_COMPAT_DEVICE_OS,
+    HAPP_COMPAT_OS_VERSION, USER_AGENT,
 };
 use nimbo_xray_config::{
     AppRoutingMode as XrayAppRoutingMode, AppRoutingRule as XrayAppRoutingRule, ConfigBuilder,
@@ -1153,14 +1154,6 @@ pub(crate) async fn refresh_subscription_inner(
     };
 
     let companion = prepare_subscription_companion(&snapshot_before, source, &fetched)?;
-    let active_was_in_servers = {
-        if let Some(active) = &snapshot_before.active_server_id {
-            fetched.servers.iter().any(|srv| &srv.id == active)
-        } else {
-            true
-        }
-    };
-
     let xray_templates =
         collect_subscription_xray_templates(&fetched, source, opts.user_agent.as_deref()).await;
     state
@@ -1217,21 +1210,33 @@ pub(crate) async fn refresh_subscription_inner(
             }
             remove_xray_templates_for_subscription(&mut s.xray_templates, source);
             merge_xray_template_cache(&mut s.xray_templates, source, xray_templates);
-            let existing = s.subscriptions.iter().find(|sub| sub.url == source);
-            let existing_name = existing.and_then(|sub| sub.name.clone());
-            let existing_show_on_home = existing.and_then(|sub| sub.meta.show_on_home);
-            let existing_update_interval =
-                existing.and_then(|sub| sub.meta.update_interval_minutes);
+            let existing = s.subscriptions.iter().find(|sub| sub.url == source).cloned();
+            let existing_name = existing.as_ref().and_then(|sub| sub.name.clone());
+            let existing_show_on_home = existing.as_ref().and_then(|sub| sub.meta.show_on_home);
+            let existing_update_interval = existing
+                .as_ref()
+                .and_then(|sub| sub.meta.update_interval_minutes);
             let mut updated = build_subscription(source, fetched.clone(), existing_name.clone());
             updated.meta.show_on_home = existing_show_on_home.or(Some(true));
             updated.meta.update_interval_minutes = existing_update_interval;
             updated.meta.mihomo_profile_id = companion
                 .as_ref()
                 .map(|p| p.id.clone())
-                .or_else(|| existing.and_then(|sub| sub.meta.mihomo_profile_id.clone()));
+                .or_else(|| existing.as_ref().and_then(|sub| sub.meta.mihomo_profile_id.clone()));
+            let mut active_was_in_servers = true;
             if companion.is_some() {
                 // Keep the legacy representation for a future switch back. Never flatten provider rules.
-                updated.servers = existing.map(|sub| sub.servers.clone()).unwrap_or_default();
+                updated.servers = existing
+                    .as_ref()
+                    .map(|sub| sub.servers.clone())
+                    .unwrap_or_default();
+            } else {
+                active_was_in_servers = preserve_subscription_pings_on_refresh(
+                    s,
+                    existing.as_ref(),
+                    &updated,
+                    source,
+                );
             }
             if let Some(pos) = s.subscriptions.iter().position(|sub| sub.url == source) {
                 s.subscriptions[pos] = updated.clone();
@@ -3083,13 +3088,22 @@ pub async fn ping_server(
     let Some(server) = find_server(&snap, &server_id) else {
         return Err("Сервер не найден в подписках".into());
     };
-    Ok(measure_server_latency(&app, state, &snap, &server).await)
+    Ok(measure_server_latency(&app, state, &snap, &server, true).await)
 }
 
 pub async fn ping_servers(
     app: AppHandle,
     state: &AppState,
     server_ids: Vec<String>,
+) -> Result<Vec<ServerPing>, String> {
+    ping_servers_with_progress(app, state, server_ids, |_| {}).await
+}
+
+pub async fn ping_servers_with_progress(
+    app: AppHandle,
+    state: &AppState,
+    server_ids: Vec<String>,
+    on_progress: impl Fn(ServerPing) + Send + Sync + 'static,
 ) -> Result<Vec<ServerPing>, String> {
     let snap = state.snapshot();
     let mut seen = HashSet::new();
@@ -3098,35 +3112,271 @@ pub async fn ping_servers(
         .filter(|id| seen.insert(id.clone()))
         .collect();
     let batch_intent = PING_INTENT.load(Ordering::SeqCst);
+    let conn_intent = CONNECTION_INTENT.load(Ordering::SeqCst);
+    let protocol = normalize_latency_protocol(&snap.preferences.latency_protocol);
+    let timeout_ms = normalize_latency_timeout_ms(snap.preferences.latency_timeout_ms);
+    let test_url = normalize_latency_test_url(&snap.preferences.latency_test_url);
+    let context = crate::auto_route::probe_context(state, &snap);
+
     let mut out = Vec::with_capacity(ids.len());
-    // Bounded concurrency without sharing a result between different server IDs.
-    for chunk in ids.chunks(6) {
-        if PING_INTENT.load(Ordering::SeqCst) != batch_intent {
-            break; // Queued nodes were not measured; never erase their saved values.
+    let mut pending_persist: Vec<(String, Option<u64>)> = Vec::with_capacity(12);
+    let on_progress = std::sync::Arc::new(on_progress);
+
+    let flush_persist = |buf: &mut Vec<(String, Option<u64>)>| {
+        if buf.is_empty() {
+            return;
         }
-        let measure = |index: usize| {
-            let state = &*state;
-            let snap = &snap;
-            let app = &app;
-            async move {
-                let id = chunk.get(index)?;
-                Some(match find_server(snap, id) {
-                    Some(server) => measure_server_latency(app, state, snap, &server).await,
-                    None => ping_failure(id, "Server not found"),
-                })
+        let drained: Vec<_> = buf.drain(..).collect();
+        let _ = state.mutate(|saved| {
+            if !same_latency_settings(&saved.preferences, &snap.preferences)
+                || CONNECTION_INTENT.load(Ordering::SeqCst) != conn_intent
+                || PING_INTENT.load(Ordering::SeqCst) != batch_intent
+            {
+                return;
             }
-        };
-        let (a, b, c, d, e, f) = tokio::join!(
-            measure(0),
-            measure(1),
-            measure(2),
-            measure(3),
-            measure(4),
-            measure(5)
-        );
-        out.extend([a, b, c, d, e, f].into_iter().flatten());
+            for (sid, ms_opt) in &drained {
+                if let Some(ms) = ms_opt {
+                    saved.server_pings.insert(sid.clone(), *ms);
+                } else {
+                    saved.server_pings.remove(sid);
+                }
+            }
+        });
+    };
+
+    if protocol == "nimbo" {
+        let mut batchable: Vec<(nimbo_subscription::Server, Option<serde_json::Value>)> = Vec::new();
+        let mut fallback_ids: Vec<String> = Vec::new();
+        for id in &ids {
+            let Some(server) = find_server(&snap, id) else {
+                let failure = ping_failure(id, "Server not found");
+                on_progress(failure.clone());
+                out.push(failure);
+                continue;
+            };
+            let template = diagnostic_template_for(&snap, &server).cloned();
+            let missing_tpl = !is_sidecar_protocol(&server.protocol)
+                && server
+                    .xray_json_template_uuid
+                    .as_deref()
+                    .is_some_and(|key| !key.trim().is_empty())
+                && template.is_none();
+            if missing_tpl {
+                let failure = ping_failure(
+                    &server.id,
+                    "Selected node template unavailable; refresh subscription",
+                );
+                pending_persist.push((server.id.clone(), None));
+                on_progress(failure.clone());
+                out.push(failure);
+                continue;
+            }
+            let has_full_template = diagnostic_transport_template(&snap, &server)
+                .as_ref()
+                .and_then(|v| v.get("outbounds"))
+                .is_some();
+            if !is_sidecar_protocol(&server.protocol) && !has_full_template {
+                batchable.push((server.clone(), diagnostic_transport_template(&snap, &server)));
+            } else {
+                fallback_ids.push(id.clone());
+            }
+        }
+
+        if !batchable.is_empty() {
+            let parent = nimbo_data_dir().map(|p| p.join("diagnostics"));
+            let xray_res = ensure_xray_binary(&app).await;
+            if let (Ok(parent), Ok(xray)) = (parent, xray_res) {
+                let binaries = crate::diagnostics::Binaries {
+                    xray,
+                    awg: None,
+                    naive: None,
+                    trusttunnel: None,
+                };
+                for chunk in batchable.chunks(10) {
+                    if PING_INTENT.load(Ordering::SeqCst) != batch_intent {
+                        break;
+                    }
+                    let results_map = std::sync::Arc::new(std::sync::Mutex::new(Vec::<ServerPing>::new()));
+                    let completed_ids = std::sync::Arc::new(std::sync::Mutex::new(HashSet::<String>::new()));
+                    let snap_clone = snap.clone();
+                    let state_ref = state;
+                    let valid: std::sync::Arc<dyn Fn() -> bool + Send + Sync> = {
+                        // Poll atomic intent flags for fast zero-lock cancellation.
+                        std::sync::Arc::new(move || {
+                            PING_INTENT.load(Ordering::SeqCst) == batch_intent
+                                && CONNECTION_INTENT.load(Ordering::SeqCst) == conn_intent
+                        })
+                    };
+                    let on_progress_clone = on_progress.clone();
+                    let results_ref = results_map.clone();
+                    let completed_ref = completed_ids.clone();
+                    let batch_res = crate::diagnostics::measure_batch(
+                        chunk.to_vec(),
+                        &binaries,
+                        &parent,
+                        &test_url,
+                        timeout_ms,
+                        valid,
+                        &move |server_id, res| {
+                            if let Ok(mut set) = completed_ref.lock() {
+                                set.insert(server_id.clone());
+                            }
+                            let ping = match res {
+                                Ok(ms) => ServerPing {
+                                    server_id,
+                                    latency_ms: Some(ms),
+                                    error: None,
+                                },
+                                Err(error) => ping_failure(&server_id, &error),
+                            };
+                            on_progress_clone(ping.clone());
+                            if let Ok(mut list) = results_ref.lock() {
+                                list.push(ping);
+                            }
+                        },
+                    )
+                    .await;
+
+                    if let Ok(list) = results_map.lock() {
+                        for item in list.iter() {
+                            if let Some(srv) = find_server(&snap_clone, &item.server_id) {
+                                if let Some(cfg) = diagnostic_identity(&snap_clone, &srv) {
+                                    results_state_record_evidence(
+                                        state_ref,
+                                        &srv.id,
+                                        context.clone(),
+                                        cfg,
+                                        item.latency_ms,
+                                        conn_intent,
+                                        batch_intent,
+                                    );
+                                }
+                            }
+                            pending_persist.push((item.server_id.clone(), item.latency_ms));
+                            out.push(item.clone());
+                        }
+                    }
+                    if pending_persist.len() >= 10 {
+                        flush_persist(&mut pending_persist);
+                    }
+                    if batch_res.is_err() && PING_INTENT.load(Ordering::SeqCst) == batch_intent {
+                        if let Ok(done_set) = completed_ids.lock() {
+                            for (srv, _) in chunk {
+                                if !done_set.contains(&srv.id) {
+                                    fallback_ids.push(srv.id.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                fallback_ids.extend(batchable.into_iter().map(|(s, _)| s.id));
+            }
+        }
+
+        for chunk in fallback_ids.chunks(6) {
+            if PING_INTENT.load(Ordering::SeqCst) != batch_intent {
+                break;
+            }
+            let measure = |index: usize| {
+                let state = &*state;
+                let snap = &snap;
+                let app = &app;
+                let on_progress = on_progress.clone();
+                async move {
+                    let id = chunk.get(index)?;
+                    let res = match find_server(snap, id) {
+                        Some(server) => measure_server_latency(app, state, snap, &server, false).await,
+                        None => ping_failure(id, "Server not found"),
+                    };
+                    on_progress(res.clone());
+                    Some(res)
+                }
+            };
+            let (a, b, c, d, e, f) = tokio::join!(
+                measure(0),
+                measure(1),
+                measure(2),
+                measure(3),
+                measure(4),
+                measure(5)
+            );
+            for item in [a, b, c, d, e, f].into_iter().flatten() {
+                pending_persist.push((item.server_id.clone(), item.latency_ms));
+                out.push(item);
+            }
+            if pending_persist.len() >= 10 {
+                flush_persist(&mut pending_persist);
+            }
+        }
+    } else {
+        // Bounded concurrency for non-nimbo pings without sharing a result between different IDs.
+        for chunk in ids.chunks(6) {
+            if PING_INTENT.load(Ordering::SeqCst) != batch_intent {
+                break; // Queued nodes were not measured; never erase their saved values.
+            }
+            let measure = |index: usize| {
+                let state = &*state;
+                let snap = &snap;
+                let app = &app;
+                let on_progress = on_progress.clone();
+                async move {
+                    let id = chunk.get(index)?;
+                    let res = match find_server(snap, id) {
+                        Some(server) => measure_server_latency(app, state, snap, &server, false).await,
+                        None => ping_failure(id, "Server not found"),
+                    };
+                    on_progress(res.clone());
+                    Some(res)
+                }
+            };
+            let (a, b, c, d, e, f) = tokio::join!(
+                measure(0),
+                measure(1),
+                measure(2),
+                measure(3),
+                measure(4),
+                measure(5)
+            );
+            for item in [a, b, c, d, e, f].into_iter().flatten() {
+                pending_persist.push((item.server_id.clone(), item.latency_ms));
+                out.push(item);
+            }
+            if pending_persist.len() >= 10 {
+                flush_persist(&mut pending_persist);
+            }
+        }
     }
+
+    flush_persist(&mut pending_persist);
     Ok(out)
+}
+
+fn results_state_record_evidence(
+    state: &AppState,
+    server_id: &str,
+    context: crate::auto_route::ProbeContext,
+    config: [u8; 32],
+    latency_ms: Option<u64>,
+    conn_intent: u64,
+    ping_intent: u64,
+) {
+    state.runtime(|runtime| {
+        if CONNECTION_INTENT.load(Ordering::SeqCst) == conn_intent
+            && PING_INTENT.load(Ordering::SeqCst) == ping_intent
+        {
+            crate::auto_route::evidence::record(
+                &mut runtime.auto_route_evidence,
+                server_id.to_string(),
+                crate::auto_route::evidence::Sample {
+                    context,
+                    config,
+                    at: std::time::Instant::now(),
+                    latency_ms,
+                },
+            );
+        }
+    });
 }
 
 pub fn cancel_pings() {
@@ -3191,6 +3441,7 @@ async fn measure_server_latency(
     state: &AppState,
     snap: &PersistedState,
     server: &Server,
+    persist_immediately: bool,
 ) -> ServerPing {
     // Keep the last completed sample while pending; cancellation is not a failed measurement.
     let intent = CONNECTION_INTENT.load(Ordering::SeqCst);
@@ -3369,20 +3620,22 @@ async fn measure_server_latency(
             });
         }
     }
-    let _ = state.mutate(|saved| {
-        if same_latency_settings(&saved.preferences, &snap.preferences)
-            && CONNECTION_INTENT.load(Ordering::SeqCst) == intent
-            && PING_INTENT.load(Ordering::SeqCst) == ping_intent
-            && find_server(saved, &server.id).and_then(|node| diagnostic_identity(saved, &node))
-                == config
-        {
-            if let Some(ms) = result.latency_ms {
-                saved.server_pings.insert(server.id.clone(), ms);
-            } else {
-                saved.server_pings.remove(&server.id);
+    if persist_immediately {
+        let _ = state.mutate(|saved| {
+            if same_latency_settings(&saved.preferences, &snap.preferences)
+                && CONNECTION_INTENT.load(Ordering::SeqCst) == intent
+                && PING_INTENT.load(Ordering::SeqCst) == ping_intent
+                && find_server(saved, &server.id).and_then(|node| diagnostic_identity(saved, &node))
+                    == config
+            {
+                if let Some(ms) = result.latency_ms {
+                    saved.server_pings.insert(server.id.clone(), ms);
+                } else {
+                    saved.server_pings.remove(&server.id);
+                }
             }
-        }
-    });
+        });
+    }
     result
 }
 
@@ -5748,14 +6001,6 @@ fn remnawave_env_file_candidates() -> Vec<PathBuf> {
             paths.push(dir.join(".env.local"));
         }
     }
-    if let Some(home) = dirs::home_dir() {
-        paths.push(
-            home.join(".codex")
-                .join("mcp")
-                .join("mcp-remnawave")
-                .join(".env"),
-        );
-    }
 
     let mut seen = HashSet::new();
     paths.retain(|path| seen.insert(path.clone()));
@@ -7424,11 +7669,35 @@ fn apply_tls_fragmentation_preferences(
             .to_ascii_lowercase();
         if matches!(
             protocol.as_str(),
-            "freedom" | "blackhole" | "dns" | "loopback"
+            "freedom" | "blackhole" | "dns" | "loopback" | "hysteria" | "hysteria2" | "hy2" | "wireguard"
         ) {
+            if let Some(outbound) = outbound.as_object_mut() {
+                if let Some(sockopt_obj) = outbound
+                    .get_mut("streamSettings")
+                    .and_then(|s| s.get_mut("sockopt"))
+                    .and_then(serde_json::Value::as_object_mut)
+                {
+                    if sockopt_obj
+                        .get("dialerProxy")
+                        .and_then(serde_json::Value::as_str)
+                        == Some(XRAY_FRAGMENT_TAG)
+                    {
+                        sockopt_obj.remove("dialerProxy");
+                    }
+                }
+            }
             continue;
         }
-        proxy_count += 1;
+        let network = outbound
+            .get("streamSettings")
+            .and_then(|s| s.get("network"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let can_fragment_tls = !matches!(network.as_str(), "hysteria" | "quic" | "kcp" | "mkcp");
+        if can_fragment_tls && enabled {
+            proxy_count += 1;
+        }
         if let Some(outbound) = outbound.as_object_mut() {
             let stream = outbound
                 .entry("streamSettings")
@@ -7438,7 +7707,7 @@ fn apply_tls_fragmentation_preferences(
                     .entry("sockopt")
                     .or_insert_with(|| serde_json::json!({}));
                 if let Some(sockopt_obj) = sockopt.as_object_mut() {
-                    if enabled {
+                    if enabled && can_fragment_tls {
                         sockopt_obj.insert(
                             "dialerProxy".into(),
                             serde_json::Value::String(XRAY_FRAGMENT_TAG.into()),
@@ -7577,7 +7846,283 @@ fn diagnostic_template_for<'a>(
     None
 }
 
-fn diagnostic_transport_template(
+#[derive(Debug, Clone, Default)]
+pub struct ServerInspectorMeta {
+    pub id: String,
+    pub name: String,
+    pub subscription_url: String,
+    pub host: String,
+    pub port: u16,
+    pub protocol: String,
+    pub transport: String,
+    pub security: String,
+    pub sni: Option<String>,
+    pub share_text: String,
+    pub supports_speed_probe: bool,
+}
+
+pub fn server_summary_for_inspector(state: &AppState, server_id: &str) -> Option<ServerInspectorMeta> {
+    let snap = state.snapshot();
+    for sub in &snap.subscriptions {
+        if let Some(srv) = sub.servers.iter().find(|s| s.id == server_id) {
+            let (host, port, proto, transport, security, sni, supports_xray) =
+                inspector_protocol_fields(&srv.protocol);
+            let share_text = build_server_share_text(srv);
+            return Some(ServerInspectorMeta {
+                id: srv.id.clone(),
+                name: srv.name.clone(),
+                subscription_url: sub.url.clone(),
+                host,
+                port,
+                protocol: proto,
+                transport,
+                security,
+                sni,
+                share_text,
+                supports_speed_probe: supports_xray
+                    || (snap.connected && snap.active_server_id.as_deref() == Some(server_id)),
+            });
+        }
+    }
+    None
+}
+
+fn network_xray_name(net: nimbo_subscription::Network) -> &'static str {
+    use nimbo_subscription::Network;
+    match net {
+        Network::Tcp => "tcp",
+        Network::Ws => "ws",
+        Network::Grpc => "grpc",
+        Network::H2 => "h2",
+        Network::Xhttp => "xhttp",
+        Network::HttpUpgrade => "httpupgrade",
+        Network::Quic => "quic",
+        Network::Kcp => "kcp",
+    }
+}
+
+fn inspector_protocol_fields(
+    protocol: &nimbo_subscription::Protocol,
+) -> (String, u16, String, String, String, Option<String>, bool) {
+    use nimbo_subscription::{NaiveTransport, Protocol, TrustTunnelUpstream};
+    match protocol {
+        Protocol::Vless(c) => (
+            c.address.clone(),
+            c.port,
+            "VLESS".into(),
+            network_xray_name(c.stream.network).to_uppercase(),
+            format_sec(c.stream.security),
+            c.stream.sni.clone(),
+            true,
+        ),
+        Protocol::Vmess(c) => (
+            c.address.clone(),
+            c.port,
+            "VMess".into(),
+            network_xray_name(c.stream.network).to_uppercase(),
+            format_sec(c.stream.security),
+            c.stream.sni.clone(),
+            true,
+        ),
+        Protocol::Trojan(c) => (
+            c.address.clone(),
+            c.port,
+            "Trojan".into(),
+            network_xray_name(c.stream.network).to_uppercase(),
+            format_sec(c.stream.security),
+            c.stream.sni.clone(),
+            true,
+        ),
+        Protocol::Shadowsocks(c) => (
+            c.address.clone(),
+            c.port,
+            "Shadowsocks".into(),
+            c.method.clone(),
+            "—".into(),
+            None,
+            true,
+        ),
+        Protocol::Hysteria2(c) => (
+            c.address.clone(),
+            c.port,
+            "Hysteria2".into(),
+            "QUIC".into(),
+            "TLS".into(),
+            c.sni.clone(),
+            true,
+        ),
+        Protocol::Naive(c) => (
+            c.address.clone(),
+            c.port,
+            "Naive".into(),
+            if c.transport == NaiveTransport::Quic {
+                "QUIC"
+            } else {
+                "HTTPS"
+            }
+            .into(),
+            "TLS".into(),
+            None,
+            false,
+        ),
+        Protocol::Awg(c) => (
+            if c.address.is_empty() {
+                "AWG".into()
+            } else {
+                c.address.clone()
+            },
+            c.port,
+            "AWG".into(),
+            "UDP".into(),
+            "Noise".into(),
+            None,
+            false,
+        ),
+        Protocol::TrustTunnel(c) => (
+            c.address.clone(),
+            c.port,
+            "TrustTunnel".into(),
+            if c.upstream == TrustTunnelUpstream::Http3 {
+                "HTTP/3"
+            } else {
+                "HTTP/2"
+            }
+            .into(),
+            "TLS".into(),
+            c.custom_sni.clone(),
+            false,
+        ),
+    }
+}
+
+fn format_sec(sec: nimbo_subscription::Security) -> String {
+    match sec {
+        nimbo_subscription::Security::None => "None".into(),
+        nimbo_subscription::Security::Tls => "TLS".into(),
+        nimbo_subscription::Security::Reality => "REALITY".into(),
+    }
+}
+
+fn percent_encode_component(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for byte in raw.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char);
+            }
+            b => {
+                use std::fmt::Write;
+                let _ = write!(&mut out, "%{b:02X}");
+            }
+        }
+    }
+    out
+}
+
+fn build_server_share_text(server: &Server) -> String {
+    use base64::Engine;
+    use nimbo_subscription::{Protocol, Security};
+    let frag = percent_encode_component(&server.name);
+    match &server.protocol {
+        Protocol::Vless(c) => {
+            let mut params = vec![format!("type={}", network_xray_name(c.stream.network))];
+            let sec = match c.stream.security {
+                Security::None => "none",
+                Security::Tls => "tls",
+                Security::Reality => "reality",
+            };
+            params.push(format!("security={sec}"));
+            if let Some(flow) = c.flow.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("flow={}", percent_encode_component(flow)));
+            }
+            if let Some(sni) = c.stream.sni.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("sni={}", percent_encode_component(sni)));
+            }
+            if let Some(fp) = c.stream.fingerprint.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("fp={}", percent_encode_component(fp)));
+            }
+            if let Some(pbk) = c.stream.public_key.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("pbk={}", percent_encode_component(pbk)));
+            }
+            if let Some(sid) = c.stream.short_id.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("sid={}", percent_encode_component(sid)));
+            }
+            if let Some(svc) = c.stream.service_name.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("serviceName={}", percent_encode_component(svc)));
+            }
+            if let Some(path) = c.stream.path.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("path={}", percent_encode_component(path)));
+            }
+            format!(
+                "vless://{}@{}:{}?{}#{}",
+                c.uuid,
+                c.address,
+                c.port,
+                params.join("&"),
+                frag
+            )
+        }
+        Protocol::Trojan(c) => {
+            let mut params = vec![format!("type={}", network_xray_name(c.stream.network))];
+            if let Some(sni) = c.stream.sni.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("sni={}", percent_encode_component(sni)));
+            }
+            format!(
+                "trojan://{}@{}:{}?{}#{}",
+                percent_encode_component(&c.password),
+                c.address,
+                c.port,
+                params.join("&"),
+                frag
+            )
+        }
+        Protocol::Hysteria2(c) => {
+            let mut params = Vec::new();
+            if let Some(sni) = c.sni.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("sni={}", percent_encode_component(sni)));
+            }
+            if let Some(obfs) = c.obfs.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("obfs={}", percent_encode_component(obfs)));
+            }
+            if let Some(fm) = c.finalmask.as_deref().filter(|s| !s.is_empty()) {
+                params.push(format!("fm={}", percent_encode_component(fm)));
+            }
+            let query = if params.is_empty() {
+                String::new()
+            } else {
+                format!("?{}", params.join("&"))
+            };
+            format!(
+                "hysteria2://{}@{}:{}{}#{}",
+                percent_encode_component(&c.password),
+                c.address,
+                c.port,
+                query,
+                frag
+            )
+        }
+        Protocol::Shadowsocks(c) => {
+            let creds = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .encode(format!("{}:{}", c.method, c.password));
+            format!("ss://{creds}@{}:{}#{frag}", c.address, c.port)
+        }
+        Protocol::Vmess(c) => format!("vmess://{}:{} ({})", c.address, c.port, server.name),
+        Protocol::Naive(c) => format!("naive://{}:{} ({})", c.address, c.port, server.name),
+        Protocol::Awg(c) => format!(
+            "awg://{}:{} ({})",
+            if c.address.is_empty() {
+                "endpoint"
+            } else {
+                c.address.as_str()
+            },
+            c.port,
+            server.name
+        ),
+        Protocol::TrustTunnel(c) => format!("tt://{}:{} ({})", c.address, c.port, server.name),
+    }
+}
+
+pub(crate) fn diagnostic_transport_template(
     snapshot: &PersistedState,
     server: &Server,
 ) -> Option<serde_json::Value> {
@@ -11744,4 +12289,192 @@ pub fn delete_routing_module(
         .mutate(|s| s.routing_modules.retain(|module| module.id != id))
         .map_err(|e| format!("Не удалось удалить модуль: {e}"))?;
     Ok(state.snapshot().routing_modules)
+}
+
+/// Сохраняет измеренные пинги и активный сервер при обновлении подписки, если
+/// параметры подключения узла не изменились (даже если панель поменяла имя/ID).
+pub(crate) fn preserve_subscription_pings_on_refresh(
+    state: &mut PersistedState,
+    existing: Option<&Subscription>,
+    updated: &Subscription,
+    source: &str,
+) -> bool {
+    let mut active_was_in_servers = true;
+    let Some(old_sub) = existing else {
+        if let Some(active) = &state.active_server_id {
+            active_was_in_servers = updated.servers.iter().any(|srv| &srv.id == active)
+                || state
+                    .subscriptions
+                    .iter()
+                    .any(|sub| sub.url != source && sub.servers.iter().any(|srv| &srv.id == active));
+        }
+        return active_was_in_servers;
+    };
+
+    let mut old_by_id: HashMap<String, (String, u64)> = HashMap::new();
+    let mut old_by_conn: HashMap<String, Vec<u64>> = HashMap::new();
+    let mut old_conn_by_id: HashMap<String, String> = HashMap::new();
+    for srv in &old_sub.servers {
+        let conn = server_connection_key(srv);
+        old_conn_by_id.insert(srv.id.clone(), conn.clone());
+        if let Some(ms) = state.server_pings.get(&srv.id).copied() {
+            old_by_id.insert(srv.id.clone(), (conn.clone(), ms));
+            old_by_conn.entry(conn).or_default().push(ms);
+        }
+    }
+
+    let mut new_conns: HashMap<String, String> = HashMap::with_capacity(updated.servers.len());
+    let mut preserved: Vec<(String, u64)> = Vec::new();
+    for srv in &updated.servers {
+        let conn = server_connection_key(srv);
+        if let Some((old_conn, ms)) = old_by_id.get(&srv.id) {
+            if old_conn == &conn {
+                preserved.push((srv.id.clone(), *ms));
+            }
+        } else if let Some(pings) = old_by_conn.get(&conn) {
+            if let Some(&first) = pings.first() {
+                if pings.iter().all(|&p| p == first) {
+                    preserved.push((srv.id.clone(), first));
+                }
+            }
+        }
+        new_conns.insert(conn, srv.id.clone());
+    }
+
+    if let Some(active) = state.active_server_id.clone() {
+        if updated.servers.iter().any(|srv| srv.id == active) {
+            active_was_in_servers = true;
+        } else if let Some(old_conn) = old_conn_by_id.get(&active) {
+            if let Some(new_id) = new_conns.get(old_conn) {
+                state.active_server_id = Some(new_id.clone());
+                active_was_in_servers = true;
+            } else {
+                active_was_in_servers = state
+                    .subscriptions
+                    .iter()
+                    .any(|sub| sub.url != source && sub.servers.iter().any(|srv| srv.id == active));
+            }
+        } else {
+            active_was_in_servers = state
+                .subscriptions
+                .iter()
+                .any(|sub| sub.url != source && sub.servers.iter().any(|srv| srv.id == active));
+        }
+    }
+
+    let still_in_other: HashSet<String> = state
+        .subscriptions
+        .iter()
+        .filter(|sub| sub.url != source)
+        .flat_map(|sub| sub.servers.iter().map(|srv| srv.id.clone()))
+        .collect();
+    let new_ids: HashSet<&str> = updated.servers.iter().map(|srv| srv.id.as_str()).collect();
+    for srv in &old_sub.servers {
+        if !new_ids.contains(srv.id.as_str()) && !still_in_other.contains(&srv.id) {
+            state.server_pings.remove(&srv.id);
+        }
+    }
+    let preserved_ids: HashSet<&str> = preserved.iter().map(|(id, _)| id.as_str()).collect();
+    for srv in &updated.servers {
+        if old_by_id.contains_key(&srv.id) && !preserved_ids.contains(srv.id.as_str()) {
+            state.server_pings.remove(&srv.id);
+        }
+    }
+    for (id, ms) in preserved {
+        state.server_pings.insert(id, ms);
+    }
+
+    active_was_in_servers
+}
+
+#[cfg(test)]
+mod refresh_ping_preservation_tests {
+    use super::*;
+    use nimbo_subscription::{Protocol, StreamSettings, SubscriptionMeta, VlessConfig};
+
+    fn vless_server(id: &str, name: &str, host: &str, port: u16) -> Server {
+        Server {
+            id: id.into(),
+            name: name.into(),
+            server_description: None,
+            host_uuid: None,
+            xray_json_template_uuid: None,
+            protocol: Protocol::Vless(VlessConfig {
+                address: host.into(),
+                port,
+                uuid: "00000000-0000-4000-8000-000000000001".into(),
+                flow: None,
+                encryption: "none".into(),
+                stream: StreamSettings::default(),
+            }),
+        }
+    }
+
+    fn sub(url: &str, servers: Vec<Server>) -> Subscription {
+        Subscription {
+            url: url.into(),
+            name: Some("Test".into()),
+            parser_revision: 1,
+            meta: SubscriptionMeta::default(),
+            servers,
+            info: None,
+            fetched_at: 100,
+        }
+    }
+
+    #[test]
+    fn preserves_ping_and_active_server_on_rename() {
+        let url = "https://example.com/sub";
+        let old_srv = vless_server("old-id-1", "Germany #1", "de.example.com", 443);
+        let removed_srv = vless_server("old-id-2", "France", "fr.example.com", 443);
+        let old_sub = sub(url, vec![old_srv, removed_srv]);
+
+        let mut state = PersistedState {
+            subscriptions: vec![old_sub.clone()],
+            active_server_id: Some("old-id-1".into()),
+            ..Default::default()
+        };
+        state.server_pings.insert("old-id-1".into(), 48);
+        state.server_pings.insert("old-id-2".into(), 92);
+
+        let renamed_srv = vless_server("new-id-1", "Germany · Renamed", "de.example.com", 443);
+        let updated_sub = sub(url, vec![renamed_srv]);
+
+        let active_kept = preserve_subscription_pings_on_refresh(
+            &mut state,
+            Some(&old_sub),
+            &updated_sub,
+            url,
+        );
+        assert!(active_kept);
+        assert_eq!(state.active_server_id.as_deref(), Some("new-id-1"));
+        assert_eq!(state.server_pings.get("new-id-1"), Some(&48));
+        assert!(!state.server_pings.contains_key("old-id-1"));
+        assert!(!state.server_pings.contains_key("old-id-2"));
+    }
+
+    #[test]
+    fn drops_ping_when_port_or_connection_changes() {
+        let url = "https://example.com/sub";
+        let old_srv = vless_server("same-id", "Germany", "de.example.com", 443);
+        let old_sub = sub(url, vec![old_srv]);
+        let mut state = PersistedState {
+            subscriptions: vec![old_sub.clone()],
+            active_server_id: Some("same-id".into()),
+            ..Default::default()
+        };
+        state.server_pings.insert("same-id".into(), 55);
+
+        let changed_srv = vless_server("same-id", "Germany", "de.example.com", 8443);
+        let updated_sub = sub(url, vec![changed_srv]);
+
+        let active_kept = preserve_subscription_pings_on_refresh(
+            &mut state,
+            Some(&old_sub),
+            &updated_sub,
+            url,
+        );
+        assert!(active_kept);
+        assert!(!state.server_pings.contains_key("same-id"));
+    }
 }

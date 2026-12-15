@@ -1,9 +1,9 @@
 module nimbo/trusttunnelcore
 
-go 1.27.4
+go 1.27.5
 
 require (
-	github.com/metacubex/mihomo v1.19.34
+	github.com/metacubex/mihomo v1.19.35
 	github.com/metacubex/sing v0.5.9
 	github.com/metacubex/tls v0.1.9
 )

@@ -1,7 +1,7 @@
 {
   "sourceRoot": "C:\\Users\\Danila\\AndroidStudioProjects\\Nimbo\\tools\\native\\mihomo-core",
   "target": "windows/amd64",
-  "binarySHA256": "31613916e5196e614616444f6693e6f8d0c1b12777d1f999c774d878ed89e604",
+  "binarySHA256": "5c421b6f02dac2f6613bba732631aef73f8f07883bb5c0b255731c38d2368875",
   "buildSourceFiles": [
     {
       "path": "ad_blocking_test.go",
@@ -105,11 +105,11 @@
     },
     {
       "path": "go.mod",
-      "sha256": "7ad53de41c754bc949354a9224d13931d840e8f44d7a9354af4dcadc33d11ace"
+      "sha256": "6ced5520f05d9fe22c1f951df154ad361af473df6603a284910061c10e9bf997"
     },
     {
       "path": "go.sum",
-      "sha256": "02b9830572e3692cfced90344f86a018a2676c50655cb3697cd26612ce653fce"
+      "sha256": "6e788b06a17aff5d560c748c3b09bdc95b3c952574b6d7b0582b2f1ac2382a93"
     },
     {
       "path": "hardening_test.go",
@@ -165,7 +165,7 @@
     },
     {
       "path": "mobile_test.go",
-      "sha256": "93a222cb407570754e7c6b7f208399e51589dfa06857d77509de0166ba12d0dc"
+      "sha256": "43497d8c669e563b1932fdd27e4818be35f011d1862d3f00582afce02b6f5047"
     },
     {
       "path": "mobile_tun_android.go",
@@ -173,7 +173,7 @@
     },
     {
       "path": "mobile.go",
-      "sha256": "7b23f76bd4fa75a3ebc0ee57030ce3e6ffc1788f6b680fd4619c5a92406f9ebe"
+      "sha256": "23c9f218dc09f236627126cf4a710d5d8362f4db26eb0b726c2928a3bfc1f3de"
     },
     {
       "path": "netlink-rule-identity.patch",
@@ -205,7 +205,7 @@
     },
     {
       "path": "pins.json",
-      "sha256": "69c6bc1afcfea1098b45c5a062ef90b10e0fccebb90c77688a7f84a1c7594c85"
+      "sha256": "6a925d357d488720cd84a506fffdce49720012fc1d50286911e9822a4f51a472"
     },
     {
       "path": "platform.go",
@@ -253,7 +253,7 @@
     },
     {
       "path": "runtime.go",
-      "sha256": "5f9798501e3ab48d5a50422b0c9b5ab838caf5136c01571165e2504f6d4caee6"
+      "sha256": "7fcf5178d3f4718833d97f96fb6774da631b0107301857812f14cc87fae2d9cd"
     },
     {
       "path": "selection_test.go",
@@ -296,6 +296,6 @@
       "sha256": "75b9ee63389b8c1c53357c58e8eae592240b59a4fb59ff4faaa1fcfc7b620aca"
     }
   ],
-  "sourceLicenseManifestSHA256": "da829a8c3aff959d8ea936147244557cec9562cd5cc44cae70460af858813f66",
+  "sourceLicenseManifestSHA256": "ee46b541821e1118481af282cad27f7ef97079e94d34f85cea894cbeb810d399",
   "releaseGate": "Corresponding-source/license review remains mandatory; no deployment performed"
 }

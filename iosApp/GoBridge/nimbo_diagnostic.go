@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net"
@@ -205,6 +206,7 @@ func diagnosticOutbounds(request diagnosticRequest) ([]conf.OutboundDetourConfig
 		if err != nil {
 			return empty, "DIAGNOSTIC_CONFIG"
 		}
+		raw = applyDiagnosticShareFinalMask(raw, link)
 	case "xray":
 	default:
 		return empty, "DIAGNOSTIC_UNSUPPORTED"
@@ -226,6 +228,92 @@ func diagnosticOutbounds(request diagnosticRequest) ([]conf.OutboundDetourConfig
 		}
 	}
 	return selected, ""
+}
+
+func applyDiagnosticShareFinalMask(raw []byte, link *url.URL) []byte {
+	scheme := strings.ToLower(link.Scheme)
+	if scheme != "hysteria2" && scheme != "hy2" {
+		return raw
+	}
+	fmRaw := strings.TrimSpace(link.Query().Get("fm"))
+	if fmRaw == "" {
+		fmRaw = strings.TrimSpace(link.Query().Get("finalmask"))
+	}
+	if fmRaw == "" {
+		return raw
+	}
+	mask := decodeDiagnosticFinalMask(fmRaw)
+	if len(mask) == 0 {
+		return raw
+	}
+	var doc map[string]any
+	if json.Unmarshal(raw, &doc) != nil {
+		return raw
+	}
+	outbounds, ok := doc["outbounds"].([]any)
+	if !ok {
+		return raw
+	}
+	changed := false
+	for index, entry := range outbounds {
+		outbound, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		protocol, _ := outbound["protocol"].(string)
+		if !strings.EqualFold(protocol, "hysteria") {
+			continue
+		}
+		stream, _ := outbound["streamSettings"].(map[string]any)
+		if stream == nil {
+			stream = map[string]any{}
+		}
+		merged := map[string]any{}
+		for key, value := range mask {
+			merged[key] = value
+		}
+		if existing, ok := stream["finalMask"].(map[string]any); ok {
+			for key, value := range existing {
+				merged[key] = value
+			}
+		} else if existing, ok := stream["finalmask"].(map[string]any); ok {
+			for key, value := range existing {
+				merged[key] = value
+			}
+		}
+		stream["finalmask"] = merged
+		outbound["streamSettings"] = stream
+		outbounds[index] = outbound
+		changed = true
+	}
+	if !changed {
+		return raw
+	}
+	doc["outbounds"] = outbounds
+	if updated, err := json.Marshal(doc); err == nil {
+		return updated
+	}
+	return raw
+}
+
+func decodeDiagnosticFinalMask(raw string) map[string]any {
+	var out map[string]any
+	if json.Unmarshal([]byte(raw), &out) == nil {
+		return out
+	}
+	for _, encoding := range []*base64.Encoding{
+		base64.RawURLEncoding,
+		base64.URLEncoding,
+		base64.RawStdEncoding,
+		base64.StdEncoding,
+	} {
+		if decoded, err := encoding.DecodeString(raw); err == nil {
+			if json.Unmarshal(decoded, &out) == nil {
+				return out
+			}
+		}
+	}
+	return nil
 }
 
 // Single-proxy inspection remains available to request-contract tests.

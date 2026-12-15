@@ -92,6 +92,29 @@ class MihomoManagerTest {
         if (Build.VERSION.SDK_INT < 33) assertFalse(MihomoOptions(directLan = true).conflicts().isEmpty())
     }
 
+    @Test fun routingAdmissionExplainsWhichSettingsToDisable() {
+        MihomoOptions().requireCompatible()
+
+        val profile = assertThrows(MihomoRoutingConflict::class.java) {
+            MihomoOptions(routing = true).requireCompatible()
+        }.failure(english = false)
+        assertEquals(MihomoRoutingConflict.CODE, profile.technical)
+        assertTrue(profile.nextStep.contains("«Правила профиля»"))
+        assertFalse(profile.nextStep.contains("«Модули»"))
+
+        val module = assertThrows(MihomoRoutingConflict::class.java) {
+            MihomoOptions(modules = true).requireCompatible()
+        }.failure(english = false)
+        assertTrue(module.nextStep.contains("«Модули»"))
+        assertFalse(module.nextStep.contains("«Правила профиля»"))
+
+        val both = assertThrows(MihomoRoutingConflict::class.java) {
+            MihomoOptions(routing = true, modules = true).requireCompatible()
+        }.failure(english = true)
+        assertTrue(both.nextStep.contains("Profile rules"))
+        assertTrue(both.nextStep.contains("Modules"))
+    }
+
     @Test fun originalFdClosesOnlyAfterGenerationBoundNativeStopAndOnlyOnce() {
         val events = mutableListOf<String>()
         val lease = MihomoFdLease(Closeable { events += "close" }).apply { generation = 42 }

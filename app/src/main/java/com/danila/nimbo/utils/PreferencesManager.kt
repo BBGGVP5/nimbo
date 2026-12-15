@@ -48,6 +48,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_KILL_SWITCH = "kill_switch"
         private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_AUTO_RECONNECT = "auto_reconnect"
+        private const val KEY_AUTO_FAILOVER = "auto_failover_enabled"
+        private const val KEY_RECENT_SERVER_KEYS = "recent_server_keys"
         private const val KEY_VPN_CONNECTION_DESIRED = "vpn_connection_desired"
         private const val KEY_VPN_PAUSED_BY_SCREEN = "vpn_paused_by_screen"
         private const val KEY_TLS_FRAGMENT = "tls_fragment"
@@ -2854,4 +2856,21 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     var crossSyncTransportMode: String
         get() = sharedPreferences.getString(KEY_CROSS_SYNC_TRANSPORT_MODE, "both") ?: "both"
         set(value) = sharedPreferences.edit().putString(KEY_CROSS_SYNC_TRANSPORT_MODE, value).apply()
+
+    var autoFailoverEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_AUTO_FAILOVER, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_AUTO_FAILOVER, value).apply()
+
+    fun getRecentServerKeys(): List<String> {
+        val raw = sharedPreferences.getString(KEY_RECENT_SERVER_KEYS, null).orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(3).toList()
+    }
+
+    fun recordRecentServerKey(serverKey: String) {
+        val trimmed = serverKey.trim()
+        if (trimmed.isBlank()) return
+        val updated = (listOf(trimmed) + getRecentServerKeys().filterNot { it == trimmed }).take(3)
+        sharedPreferences.edit().putString(KEY_RECENT_SERVER_KEYS, updated.joinToString("\n")).apply()
+    }
 }

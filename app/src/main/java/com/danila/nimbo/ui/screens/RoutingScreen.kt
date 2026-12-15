@@ -277,6 +277,20 @@ fun RoutingScreen(onNavigateBack: () -> Unit, onOpenModules: () -> Unit = {}) {
     ) {
         AdBlockingSettingsCard(preferencesManager)
         Spacer(Modifier.height(16.dp))
+        if (activeProfile != null) {
+            WindowsFlatPanel(shape = nimboControlShape(12.dp, 3.dp)) {
+                SettingsSwitch(
+                    icon = Icons.Default.Route,
+                    title = t("Правила профиля", "Profile rules"),
+                    subtitle = t("Применять выбранный профиль в Xray", "Apply the selected profile in Xray"),
+                    checked = routingEnabled
+                ) { enabled ->
+                    preferencesManager.isRoutingEnabled = enabled
+                    applyRoutingChange()
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         RoutingOverviewCard(
             activeName = activeDisplayName,
             enabled = routingEnabled && activeProfile != null,

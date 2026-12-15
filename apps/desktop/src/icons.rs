@@ -110,6 +110,7 @@ pub fn svg(id: &str) -> Option<&'static str> {
         "sync-now" => Some(include_str!("../assets/icons/sync-now.svg")),
         "sync-remove" => Some(include_str!("../assets/icons/sync-remove.svg")),
         "sync-shield" => Some(include_str!("../assets/icons/sync-shield.svg")),
+        "theme-sun" => Some(include_str!("../assets/icons/theme-sun.svg")),
         _ => None,
     }
 }

@@ -64,7 +64,9 @@ impl Toast {
 enum Msg {
     Done(Result<Option<Toast>, String>),
     SubDone(Result<Option<Toast>, String>),
+    SilentSubDone(String, Result<(), String>),
     Prefs(Result<Box<AppPreferences>, String>),
+    PingProgress(ServerPing),
     Pings(Result<Vec<ServerPing>, String>),
     News(NewsSnapshot),
     Tun(Result<TunInstallStatus, String>),
@@ -88,6 +90,11 @@ enum Msg {
     PickedApp(Result<Option<String>, String>),
     ImportedAppRules(Result<Option<Vec<nimbo_desktop_core::state::AppProxyRule>>, String>),
     SyncSession(Result<cross_sync::SyncSessionView, String>),
+    ServerInspected(
+        String,
+        Result<nimbo_desktop_core::network_check::ServerInspectReport, String>,
+    ),
+    FailoverProbe(bool),
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -121,8 +128,16 @@ pub struct NimboApp {
     /// the per-app estimate (React samples them every 3 s while connected).
     stats_ticks: u32,
     last_sync_poll: Instant,
+    last_sub_auto_check: Instant,
+    last_failover_check: Instant,
+    failover_failures: u32,
+    failover_failed_ids: std::collections::HashMap<String, Instant>,
+    auto_refresh_in_flight: std::collections::HashSet<String>,
+    last_auto_refresh_attempt: std::collections::HashMap<String, Instant>,
     news_inflight: bool,
     update_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+    last_state_revision: u64,
+    pending_ping_after_sub: bool,
 }
 
 impl NimboApp {
@@ -187,8 +202,16 @@ impl NimboApp {
             last_stats: Instant::now() - Duration::from_secs(5),
             stats_ticks: 0,
             last_sync_poll: Instant::now() - Duration::from_secs(5),
+            last_sub_auto_check: Instant::now(),
+            last_failover_check: Instant::now(),
+            failover_failures: 0,
+            failover_failed_ids: std::collections::HashMap::new(),
+            auto_refresh_in_flight: std::collections::HashSet::new(),
+            last_auto_refresh_attempt: std::collections::HashMap::new(),
             news_inflight: false,
             update_cancel: None,
+            last_state_revision: 0,
+            pending_ping_after_sub: false,
         };
 
         let device = commands::get_device_info();
@@ -209,18 +232,26 @@ impl NimboApp {
         app.view.settings.run_through_menu =
             commands::get_run_through_nimbo_context_menu_enabled().unwrap_or(false);
         app.refresh_now();
-        app.tray = Tray::new(
-            &app.view.theme,
-            app.view.lang,
-            app.view.status.state == ConnState::Connected,
-        );
+        let tray_snap = app.tray_snapshot(&cc.egui_ctx);
+        app.tray = Tray::new(&app.view.theme, tray_snap);
         app.refresh_news(&cc.egui_ctx, false);
 
-        if app.prefs.ping_on_launch && !app.view.servers.is_empty() {
+        if app.prefs.check_updates_on_launch {
+            app.actions.push(Action::CheckUpdates);
+        }
+        if app.prefs.subscriptions_update_on_launch && !app.view.subscriptions.is_empty() {
+            app.pending_ping_after_sub = app.prefs.subscriptions_ping_after_update;
+            app.actions.push(Action::RefreshAllSubs);
+        } else if app.prefs.ping_on_launch && !app.view.servers.is_empty() {
             let ids: Vec<String> = app.view.servers.iter().map(|row| row.id.clone()).collect();
             let toast = app.ping(ids, &cc.egui_ctx);
             if toast {
                 app.view.busy = Some(Busy::Ping);
+            }
+        }
+        if app.prefs.auto_connect_on_launch {
+            if let Some(id) = app.handle.state().read(|s| s.active_server_id.clone()) {
+                app.connect(id, &cc.egui_ctx);
             }
         }
 
@@ -242,6 +273,7 @@ impl NimboApp {
 
     fn refresh_now(&mut self) {
         let state = self.handle.state();
+        self.last_state_revision = state.revision();
         let status = commands::get_status(state);
         let snapshot = state.snapshot();
         self.view.status = status_view(&status, &snapshot, self.view.lang);
@@ -891,15 +923,49 @@ impl NimboApp {
         if ids.is_empty() {
             return false;
         }
+        self.view.ping_progress = Some((0, ids.len()));
+        self.view.busy = Some(Busy::Ping);
         let handle = self.handle.clone();
+        let tx = self.tx.clone();
+        let ui_ctx = ctx.clone();
         self.spawn(ctx, async move {
-            let result = commands::ping_servers(handle.clone(), handle.state(), ids).await;
+            let result = commands::ping_servers_with_progress(
+                handle.clone(),
+                handle.state(),
+                ids,
+                move |ping| {
+                    let _ = tx.send(Msg::PingProgress(ping));
+                    ui_ctx.request_repaint();
+                },
+            )
+            .await;
             Msg::Pings(result)
         });
         true
     }
 
+    fn tray_snapshot(&self, ctx: &egui::Context) -> tray::TraySnapshot {
+        let favs = screens::profiles::favorites(ctx);
+        let recent = screens::profiles::recent_servers(ctx);
+        let quick_servers = tray::select_tray_quick_servers(
+            &self.view.servers,
+            &favs,
+            &recent,
+            &self.view.settings.latency_protocol,
+            &self.view.settings.prefs.latency_display_format,
+            5,
+        );
+        tray::TraySnapshot {
+            lang: self.view.lang,
+            connected: self.view.status.state == ConnState::Connected,
+            active_label: self.view.status.server_name.clone(),
+            quick_servers,
+        }
+    }
+
     fn connect(&mut self, id: String, ctx: &egui::Context) {
+        self.failover_failures = 0;
+        screens::profiles::record_recent_server(ctx, &id);
         if let Some(row) = self.view.servers.iter().find(|row| row.id == id) {
             self.view.status.state = ConnState::Connecting;
             self.view.status.server_id = Some(id.clone());
@@ -962,6 +1028,8 @@ impl NimboApp {
             match event {
                 TrayEvent::Show => self.platform.show_main_window(),
                 TrayEvent::Toggle => self.actions.push(Action::ToggleConnection),
+                TrayEvent::ConnectServer(id) => self.actions.push(Action::ConnectServer(id)),
+                TrayEvent::PingAll => self.actions.push(Action::PingAll),
                 TrayEvent::Quit => {
                     self.handle.exit(0);
                 }
@@ -975,7 +1043,16 @@ impl NimboApp {
         let now = Instant::now();
         if now.duration_since(self.last_status) >= Duration::from_secs(1) {
             self.last_status = now;
-            self.refresh_now();
+            let state = self.handle.state();
+            let rev = state.revision();
+            if rev != self.last_state_revision {
+                self.refresh_now();
+            } else if self.view.status.state == ConnState::Connected {
+                let connected_at = state.read(|s| s.connected_at);
+                self.view.status.uptime_secs = connected_at
+                    .map(|started| now_secs().saturating_sub(started))
+                    .filter(|seconds| *seconds > 0);
+            }
             if self.view.screen == Screen::Home && !self.view.mihomo.busy {
                 if let Some((pid, sid)) =
                     nimbo_desktop_core::mihomo_runtime::active_mihomo_session_info(self.handle.state())
@@ -1002,7 +1079,79 @@ impl NimboApp {
             let session = cross_sync::cross_sync_status(self.handle.state(), &self.sync);
             self.apply_sync_session(session);
         }
-        self.view.prune_toasts(Duration::from_secs(5));
+        if now.duration_since(self.last_sub_auto_check) >= Duration::from_secs(60) {
+            self.last_sub_auto_check = now;
+            if self.view.status.state == ConnState::Disconnected && self.view.busy.is_none() {
+                let now_unix = now_secs() as i64;
+                let global_hours = self.prefs.subscriptions_update_interval_hours;
+                let auto_enabled = self.prefs.subscriptions_auto_update;
+                let due_urls: Vec<String> = self
+                    .view
+                    .subscriptions
+                    .iter()
+                    .filter(|sub| {
+                        let lower = sub.url.to_ascii_lowercase();
+                        lower.starts_with("http://") || lower.starts_with("https://")
+                    })
+                    .filter(|sub| {
+                        let interval_secs = sub
+                            .interval_minutes
+                            .filter(|&m| m > 0)
+                            .map(|m| m as i64 * 60)
+                            .or_else(|| {
+                                if auto_enabled && global_hours > 0 {
+                                    Some(global_hours as i64 * 3600)
+                                } else {
+                                    None
+                                }
+                            });
+                        let Some(interval) = interval_secs else {
+                            return false;
+                        };
+                        let fetched_secs = if sub.fetched_at_ms > 10_000_000_000 {
+                            sub.fetched_at_ms / 1000
+                        } else {
+                            sub.fetched_at_ms
+                        };
+                        now_unix.saturating_sub(fetched_secs) >= interval
+                    })
+                    .filter(|sub| !self.auto_refresh_in_flight.contains(&sub.url))
+                    .filter(|sub| {
+                        self.last_auto_refresh_attempt
+                            .get(&sub.url)
+                            .is_none_or(|prev| now.duration_since(*prev) >= Duration::from_secs(600))
+                    })
+                    .map(|sub| sub.url.clone())
+                    .collect();
+                for url in due_urls {
+                    self.auto_refresh_in_flight.insert(url.clone());
+                    self.last_auto_refresh_attempt.insert(url.clone(), now);
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        let res = commands::refresh_subscription(handle.state(), url.clone())
+                            .await
+                            .map(|_| ());
+                        Msg::SilentSubDone(url, res)
+                    });
+                }
+            }
+        }
+        if self.view.status.state == ConnState::Connected
+            && self.prefs.connection_auto_failover
+            && self.view.busy.is_none()
+            && !self.view.mihomo.profiles.iter().any(|p| p.active)
+            && now.duration_since(self.last_failover_check) >= Duration::from_secs(20)
+        {
+            self.last_failover_check = now;
+            let handle = self.handle.clone();
+            self.spawn(ctx, async move {
+                let ok =
+                    nimbo_desktop_core::network_check::probe_active_proxy_health(handle.state())
+                        .await;
+                Msg::FailoverProbe(ok)
+            });
+        }
+        self.view.prune_toasts(Duration::from_millis(3900));
     }
 
     fn apply_message(&mut self, message: Msg, ctx: &egui::Context) {
@@ -1028,6 +1177,92 @@ impl NimboApp {
                         };
                         screens::backend_error(&mut self.view, error);
                     }
+                }
+            }
+            Msg::ServerInspected(server_id, result) => {
+                if let Some(inspector) = &mut self.view.extras.server_inspector {
+                    if inspector.meta.id == server_id {
+                        inspector.testing = false;
+                        match result {
+                            Ok(report) => {
+                                inspector.error = report.error.clone();
+                                inspector.report = Some(report);
+                            }
+                            Err(err) => {
+                                inspector.error = Some(err);
+                            }
+                        }
+                    }
+                }
+            }
+            Msg::FailoverProbe(ok) => {
+                if ok {
+                    self.failover_failures = 0;
+                    return;
+                }
+                if self.view.status.state != ConnState::Connected
+                    || !self.prefs.connection_auto_failover
+                    || self.view.busy.is_some()
+                {
+                    return;
+                }
+                self.failover_failures = self.failover_failures.saturating_add(1);
+                if self.failover_failures < 3 {
+                    return;
+                }
+                self.failover_failures = 0;
+                let Some(current_id) = self.view.status.server_id.clone() else {
+                    return;
+                };
+                let now = Instant::now();
+                self.failover_failed_ids
+                    .retain(|_, ts| now.duration_since(*ts) < Duration::from_secs(60));
+                self.failover_failed_ids.insert(current_id.clone(), now);
+                let current_row = self.view.servers.iter().find(|s| s.id == current_id);
+                let current_sub = current_row
+                    .map(|s| s.subscription_url.as_str())
+                    .unwrap_or("");
+                let current_name = current_row.map(|s| s.name.as_str()).unwrap_or("");
+                let candidates: Vec<(String, String, String, Option<u64>)> = self
+                    .view
+                    .servers
+                    .iter()
+                    .map(|s| {
+                        (
+                            s.id.clone(),
+                            s.subscription_url.clone(),
+                            s.name.clone(),
+                            s.ping_ms,
+                        )
+                    })
+                    .collect();
+                let favs = screens::profiles::favorites(ctx);
+                let failed_set: std::collections::HashSet<String> =
+                    self.failover_failed_ids.keys().cloned().collect();
+                if let Some(next_id) = nimbo_desktop_core::recovery_policy::pick_failover_candidate(
+                    &current_id,
+                    current_sub,
+                    current_name,
+                    &candidates,
+                    &favs,
+                    &failed_set,
+                ) {
+                    let next_name = self
+                        .view
+                        .servers
+                        .iter()
+                        .find(|s| s.id == next_id)
+                        .map(|s| s.name.clone())
+                        .unwrap_or_else(|| next_id.clone());
+                    let msg = if self.view.lang.is_ru() {
+                        format!("Сервер не отвечает — переключено на {next_name}")
+                    } else {
+                        format!("Server unresponsive — switched to {next_name}")
+                    };
+                    self.view.push_toast(msg.clone(), ToastKind::Info);
+                    self.view
+                        .notify(NotificationKind::Activity, msg, news::now_epoch_millis());
+                    self.connect(next_id, ctx);
                 }
             }
             Msg::SyncSession(result) => {
@@ -1462,6 +1697,8 @@ impl NimboApp {
             Msg::SubDone(result) => {
                 self.view.busy = None;
                 self.refresh_now();
+                let run_ping = self.pending_ping_after_sub && result.is_ok();
+                self.pending_ping_after_sub = false;
                 match result {
                     Ok(Some(toast)) => self.view.push_toast(toast.text, toast.kind),
                     Ok(None) => {}
@@ -1473,6 +1710,27 @@ impl NimboApp {
                         });
                     }
                 }
+                if run_ping && !self.view.servers.is_empty() {
+                    let ids: Vec<String> =
+                        self.view.servers.iter().map(|row| row.id.clone()).collect();
+                    self.ping(ids, ctx);
+                }
+            }
+            Msg::SilentSubDone(url, result) => {
+                self.auto_refresh_in_flight.remove(&url);
+                if result.is_ok() {
+                    self.refresh_now();
+                    if self.prefs.subscriptions_ping_after_update && self.view.busy.is_none() {
+                        let unpinged: Vec<String> = self
+                            .view
+                            .servers
+                            .iter()
+                            .filter(|row| row.subscription_url == url && row.ping_ms.is_none())
+                            .map(|row| row.id.clone())
+                            .collect();
+                        self.ping(unpinged, ctx);
+                    }
+                }
             }
             Msg::Prefs(result) => {
                 self.view.busy = None;
@@ -1481,8 +1739,22 @@ impl NimboApp {
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
             }
+            Msg::PingProgress(ping) => {
+                if let Some(row) = self
+                    .view
+                    .servers
+                    .iter_mut()
+                    .find(|row| row.id == ping.server_id)
+                {
+                    row.ping_ms = ping.latency_ms;
+                }
+                if let Some((done, total)) = self.view.ping_progress.as_mut() {
+                    *done = (*done + 1).min(*total);
+                }
+            }
             Msg::Pings(result) => {
                 self.view.busy = None;
+                self.view.ping_progress = None;
                 match result {
                     Ok(pings) => {
                         for ping in pings {
@@ -1580,6 +1852,10 @@ impl NimboApp {
                 }
                 if screen == Screen::Notifications {
                     // Opening the centre acknowledges every entry.
+                    if let Some(latest) = self.view.notifications.iter().map(|n| n.seq).max() {
+                        self.view.notifications_seen_seq =
+                            self.view.notifications_seen_seq.max(latest);
+                    }
                 }
             }
             Action::ActivateRouting(id) => {
@@ -1999,6 +2275,41 @@ impl NimboApp {
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
             }
+            Action::InspectServer(id) => {
+                if let Some(meta) =
+                    commands::server_summary_for_inspector(self.handle.state(), &id)
+                {
+                    self.view.extras.server_inspector = Some(model::ServerInspectorState {
+                        meta,
+                        report: None,
+                        testing: false,
+                        show_qr: false,
+                        error: None,
+                    });
+                }
+            }
+            Action::RunServerSpeedTest(id) => {
+                if let Some(inspector) = &mut self.view.extras.server_inspector {
+                    if inspector.meta.id == id {
+                        inspector.testing = true;
+                        inspector.error = None;
+                    }
+                }
+                let handle = self.handle.clone();
+                let sid = id.clone();
+                self.spawn(ctx, async move {
+                    let res = nimbo_desktop_core::network_check::inspect_server_speed(
+                        handle.clone(),
+                        handle.state(),
+                        sid.clone(),
+                    )
+                    .await;
+                    Msg::ServerInspected(sid, res)
+                });
+            }
+            Action::CloseServerInspector => {
+                self.view.extras.server_inspector = None;
+            }
             Action::Quit => {
                 self.handle.exit(0);
             }
@@ -2006,9 +2317,25 @@ impl NimboApp {
             Action::ConnectServer(id) => self.connect(id, ctx),
             Action::PingAll => {
                 let ids: Vec<String> = self.view.servers.iter().map(|row| row.id.clone()).collect();
-                if self.ping(ids, ctx) {
-                    self.view.busy = Some(Busy::Ping);
-                }
+                self.ping(ids, ctx);
+            }
+            Action::PingSubscription(url) => {
+                let ids: Vec<String> = self
+                    .view
+                    .servers
+                    .iter()
+                    .filter(|row| row.subscription_url == url)
+                    .map(|row| row.id.clone())
+                    .collect();
+                self.ping(ids, ctx);
+            }
+            Action::PingServer(id) => {
+                self.ping(vec![id], ctx);
+            }
+            Action::CancelPing => {
+                commands::cancel_pings();
+                self.view.busy = None;
+                self.view.ping_progress = None;
             }
             Action::RefreshSub(url) => {
                 self.view.busy = Some(Busy::Subscription);
@@ -2491,6 +2818,12 @@ impl NimboApp {
                     }
                 }
             }
+            Action::ReorderSubs(urls) => {
+                match commands::reorder_subscriptions(self.handle.state(), urls) {
+                    Ok(_) => self.refresh_now(),
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
             Action::SaveSubSettings(draft) => {
                 let patch = SubscriptionSettingsPatch {
                     name: Some(draft.name),
@@ -2753,10 +3086,16 @@ impl NimboApp {
         );
         let ui = &mut child;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        sidebar_brand(ui, &theme);
+        sidebar_brand(ui, &theme, view);
         // .signal-rail-nav: 4 px top padding + 4 px gap; items 46 px every 52 px.
         ui.add_space(9.0);
-        let notifications = view.notification_count(NotificationKind::Error);
+        let notifications = view
+            .notifications
+            .iter()
+            .filter(|row| {
+                row.kind() == NotificationKind::Error && row.seq > view.notifications_seen_seq
+            })
+            .count();
         for screen in Screen::NAV {
             if screen.has_sidebar_divider_before() {
                 ui.add_space(7.0);
@@ -2814,13 +3153,29 @@ impl NimboApp {
             egui::pos2(rect.left() + 19.0, rect.top() + 20.0),
             Vec2::splat(38.0),
         );
+        let expand_resp = ui
+            .interact(mark, egui::Id::NULL.with("rail-expand"), egui::Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(lang.tr("Развернуть панель", "Expand sidebar"));
+        if expand_resp.hovered() {
+            painter.rect_filled(mark, CornerRadius::same(10), theme.palette.surface_strong);
+        }
+        if expand_resp.clicked() {
+            view.sidebar_collapsed = false;
+        }
         icons::paint(
             ui,
             "c7486d6a",
             Rect::from_center_size(mark.center(), Vec2::splat(26.0)),
             theme.palette.text,
         );
-        let notifications = view.notification_count(NotificationKind::Error);
+        let notifications = view
+            .notifications
+            .iter()
+            .filter(|row| {
+                row.kind() == NotificationKind::Error && row.seq > view.notifications_seen_seq
+            })
+            .count();
         let mut y = rect.top() + 90.0;
         for screen in Screen::NAV {
             if screen.has_sidebar_divider_before() {
@@ -2935,14 +3290,6 @@ impl NimboApp {
         let rect = ui.max_rect();
         let theme = view.theme.clone();
         if theme.seasonal {
-            widgets::paint_gradient_3(ui, rect, theme.gradient);
-            widgets::paint_top_glow(ui, rect, theme.palette.accent);
-        } else {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
-        }
-        if theme.seasonal {
-            ui.ctx().request_repaint();
             let time = ui.ctx().input(|input| input.time) as f32;
             let dark = theme.palette.background.r() < 128;
             widgets::paint_pine_trees(ui, rect, dark, time);
@@ -3199,6 +3546,9 @@ impl NimboApp {
         let mut quit = false;
         let mut refresh = false;
         let mut toggle_theme = false;
+        let mut focus_search = false;
+        let mut ping_shortcut = false;
+        let mut toggle_connection = false;
         ctx.input_mut(|input| {
             for (key, screen) in [
                 (egui::Key::Num1, Screen::Home),
@@ -3224,9 +3574,33 @@ impl NimboApp {
             if input.consume_key(egui::Modifiers::COMMAND, egui::Key::T) {
                 toggle_theme = true;
             }
+            if input.consume_key(egui::Modifiers::COMMAND, egui::Key::F) {
+                focus_search = true;
+            }
+            if input.consume_key(egui::Modifiers::COMMAND, egui::Key::P) {
+                ping_shortcut = true;
+            }
+            if input.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::C) {
+                toggle_connection = true;
+            }
         });
         if let Some(screen) = navigate {
             self.actions.push(Action::Navigate(screen));
+        }
+        if focus_search {
+            if !matches!(self.view.screen, Screen::Profiles | Screen::Servers) {
+                self.actions.push(Action::Navigate(Screen::Profiles));
+            }
+            self.view.focus_search = true;
+        }
+        if ping_shortcut {
+            let opened = screens::profiles::opened_servers(ctx);
+            if let Some(action) = shortcut_ping_action(&self.view, opened.as_deref()) {
+                self.actions.push(action);
+            }
+        }
+        if toggle_connection {
+            self.actions.push(Action::ToggleConnection);
         }
         if quit {
             self.actions.push(Action::Quit);
@@ -3240,6 +3614,24 @@ impl NimboApp {
     }
 }
 
+pub(crate) fn shortcut_ping_action(view: &AppView, opened_sub: Option<&str>) -> Option<Action> {
+    if view.busy == Some(Busy::Ping) {
+        return Some(Action::CancelPing);
+    }
+    if view.screen == Screen::Servers {
+        if let Some(url) = opened_sub
+            .map(ToOwned::to_owned)
+            .or_else(|| view.active_subscription().map(|s| s.url.clone()))
+        {
+            return Some(Action::PingSubscription(url));
+        }
+    }
+    if !view.servers.is_empty() {
+        return Some(Action::PingAll);
+    }
+    None
+}
+
 impl eframe::App for NimboApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pump(ctx);
@@ -3247,28 +3639,22 @@ impl eframe::App for NimboApp {
         if self.platform.quit_requested() {
             self.handle.exit(0);
         }
+        let tray_snap = self.tray_snapshot(ctx);
         if let Some(tray) = &mut self.tray {
-            tray.update(
-                self.view.lang,
-                self.view.status.state == ConnState::Connected,
-            );
+            tray.update(tray_snap);
         }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.pump(&ctx);
         self.shortcuts(&ctx);
         self.apply_ui_events();
 
-        if let Some(tray) = &mut self.tray {
-            tray.update(
-                self.view.lang,
-                self.view.status.state == ConnState::Connected,
-            );
-        }
         if self.platform.take_tray_dirty() {
-            let _ = self.handle.refresh_tray();
+            let tray_snap = self.tray_snapshot(&ctx);
+            if let Some(tray) = &mut self.tray {
+                tray.update(tray_snap);
+            }
         }
 
         // Handle "minimize to tray" when the user clicks the window close button.
@@ -3297,12 +3683,13 @@ impl eframe::App for NimboApp {
         self.overlays(&ctx);
         self.process_actions(&ctx);
 
-        // Native high-refresh-rate pacing (60/120/144/165/240+ Hz):
-        // Request continuous VSync frames whenever visual animations are active instead of
-        // throttling to an artificial 30 FPS timer (33ms) that causes micro-stutter on high-Hz panels.
-        let animating = self.view.theme.seasonal
-            || matches!(self.view.status.state, ConnState::Connecting)
-            || !self.view.toasts.is_empty();
+        // Native high-refresh-rate pacing when focused and animated; calm idle polling when unfocused.
+        let focused = ctx.input(|i| i.focused);
+        let animating = focused
+            && (self.view.theme.seasonal
+                || matches!(self.view.status.state, ConnState::Connecting)
+                || self.view.busy == Some(Busy::Ping)
+                || !self.view.toasts.is_empty());
         if animating {
             ctx.request_repaint();
         } else if self.view.about.loading {
@@ -3344,7 +3731,10 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
     let body = ui.available_rect_before_wrap();
     // React `desktop-shell.css`: ≥1200 px full sidebar, 960–1199 px a 76 px icon
     // rail, below 960 px no sidebar and a four-item bottom bar.
-    let mode = ShellMode::for_width(body.width());
+    let mode = match ShellMode::for_width(body.width()) {
+        ShellMode::Wide if view.sidebar_collapsed => ShellMode::Rail,
+        other => other,
+    };
     let central_rect = match mode {
         ShellMode::Narrow => {
             let bar = Rect::from_min_max(
@@ -3524,6 +3914,7 @@ fn server_rows(snapshot: &PersistedState) -> Vec<model::ServerRow> {
                 name: server.name.clone(),
                 protocol: protocol_label(&server.protocol),
                 subscription: subscription_name(subscription),
+                subscription_url: subscription.url.clone(),
                 ping_ms: snapshot.server_pings.get(&server.id).copied(),
                 active: snapshot.active_server_id.as_deref() == Some(server.id.as_str()),
             });
@@ -3537,6 +3928,7 @@ fn subscription_rows(snapshot: &PersistedState) -> Vec<model::SubscriptionRow> {
         .subscriptions
         .iter()
         .map(|subscription| {
+            let sub_name = subscription_name(subscription);
             let used = subscription.info.as_ref().and_then(|info| info.used());
             let total = subscription.info.as_ref().and_then(|info| info.total);
             let expire = subscription
@@ -3544,9 +3936,18 @@ fn subscription_rows(snapshot: &PersistedState) -> Vec<model::SubscriptionRow> {
                 .as_ref()
                 .and_then(|info| info.expire)
                 .filter(|value| *value != -1);
+            let mihomo_profile_id = snapshot
+                .core_profiles
+                .profiles
+                .iter()
+                .find(|profile| {
+                    matches!(profile.kind, nimbo_mihomo::ProfileKind::MihomoYaml)
+                        && profile.name.eq_ignore_ascii_case(&sub_name)
+                })
+                .map(|profile| profile.id.clone());
             model::SubscriptionRow {
                 url: subscription.url.clone(),
-                name: subscription_name(subscription),
+                name: sub_name,
                 servers: subscription.servers.len(),
                 fetched_at_ms: subscription.fetched_at,
                 interval_minutes: subscription.meta.update_interval_minutes,
@@ -3554,6 +3955,7 @@ fn subscription_rows(snapshot: &PersistedState) -> Vec<model::SubscriptionRow> {
                 used_bytes: used,
                 total_bytes: total,
                 expire,
+                mihomo_profile_id,
             }
         })
         .collect()
@@ -3814,7 +4216,7 @@ fn nav_icon(screen: Screen) -> &'static str {
     }
 }
 
-fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
+fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme, view: &mut AppView) {
     // React `.signal-rail-brand`: padding 0 10 28; 30 px mark (radius 9, card
     // fill, strong border) + "nimbo" Manrope 25/700 and the version at 10 px.
     let width = ui.available_width();
@@ -3871,6 +4273,20 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme) {
         egui::pos2(rect.left() + 157.0, base_top + 13.0),
         Vec2::new(24.0, 26.0),
     );
+    let collapse_resp = ui
+        .interact(
+            collapse,
+            egui::Id::NULL.with("sidebar-collapse"),
+            egui::Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if collapse_resp.hovered() {
+        ui.painter()
+            .rect_filled(collapse, CornerRadius::same(6), theme.palette.surface_strong);
+    }
+    if collapse_resp.clicked() {
+        view.sidebar_collapsed = true;
+    }
     icons::paint(
         ui,
         "e04a24c5",
@@ -4034,7 +4450,7 @@ impl NimboApp {
 
 /// Theme toggle icons (`assets/icons`): moon in the dark theme, sun in the light one.
 const THEME_ICON_DARK: &str = "60c40d6e";
-const THEME_ICON_LIGHT: &str = "60c40d6e";
+const THEME_ICON_LIGHT: &str = "theme-sun";
 
 /// Shell layout by window width, as in React `desktop-shell.css`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

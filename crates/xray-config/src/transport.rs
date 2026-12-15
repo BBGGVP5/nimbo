@@ -63,7 +63,14 @@ fn build_tls(stream: &StreamSettings) -> Value {
                 "alpn".into(),
                 Value::Array(alpn.iter().cloned().map(Value::String).collect()),
             );
+        } else if stream.network == Network::Grpc {
+            tls.insert("alpn".into(), json!(["h2"]));
         }
+    } else if stream.network == Network::Grpc {
+        tls.insert("alpn".into(), json!(["h2"]));
+    }
+    if stream.allow_insecure == Some(true) {
+        tls.insert("allowInsecure".into(), Value::Bool(true));
     }
     Value::Object(tls)
 }
@@ -144,6 +151,14 @@ fn build_grpc(stream: &StreamSettings) -> Value {
         g.insert("serviceName".into(), Value::String(svc.clone()));
     } else if let Some(path) = &stream.path {
         g.insert("serviceName".into(), Value::String(path.clone()));
+    }
+    if let Some(authority) = stream
+        .authority
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        g.insert("authority".into(), Value::String(authority.to_string()));
     }
     let multi = stream.mode.as_deref() == Some("multi");
     g.insert("multiMode".into(), Value::Bool(multi));

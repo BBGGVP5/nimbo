@@ -30,6 +30,9 @@ internal class NimboPingService : Service() {
         const val STOP = 2
         const val RESULT = 3
         const val STAGE = 4
+        const val RUN_BATCH = 5
+        const val RESULT_ITEM = 6
+        const val BATCH_DONE = 7
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var busy = false
@@ -63,6 +66,30 @@ internal class NimboPingService : Service() {
                     }
                 }
             }
+            RUN_BATCH -> {
+                if (busy || Application.getProcessName() != packageName + PROCESS_SUFFIX) {
+                    message.replyTo?.send(Message.obtain(null, BATCH_DONE, 0, 0))
+                } else {
+                    busy = true
+                    diagnosticReason = null
+                    val request = Bundle(message.data)
+                    val response = message.replyTo
+                    val remaining = request.getLong("deadline") - SystemClock.elapsedRealtime()
+                    handlerWatchdog.postDelayed({ terminateDiagnosticProcess() }, remaining.coerceIn(1, 30_000))
+                    scope.launch {
+                        val ok = try {
+                            runBatchProbe(request, response)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            false
+                        }
+                        runCatching {
+                            response?.send(Message.obtain(null, BATCH_DONE, if (ok) 1 else 0, 0))
+                        }
+                    }
+                }
+            }
         }
         true
     }
@@ -71,44 +98,64 @@ internal class NimboPingService : Service() {
     override fun onBind(intent: Intent): IBinder = messenger.binder
     override fun onUnbind(intent: Intent): Boolean { terminateDiagnosticProcess(); return false }
 
-    private suspend fun runProbe(request: Bundle, diagnostics: NimboPingStageSender): Int {
-        diagnostics.stage(NimboPingPhase.CONFIG_READ_STARTED)
-        val mihomo = request.getString("mode") == "mihomo"
-        val sourceLimit = if (mihomo) MihomoProtocol.MAX_SOURCE_BYTES else NodePingConfig.MAX_CONFIG_BYTES
-        val configFd = request.getParcelable<ParcelFileDescriptor>("config") ?: return -1
-        val source = ParcelFileDescriptor.AutoCloseInputStream(configFd).use { stream ->
+    private fun readPipeSource(request: Bundle, maxBytes: Int): String? {
+        val configFd = request.getParcelable<ParcelFileDescriptor>("config") ?: return null
+        return ParcelFileDescriptor.AutoCloseInputStream(configFd).use { stream ->
             val buffer = ByteArray(8192)
             val output = java.io.ByteArrayOutputStream()
             while (true) {
                 val count = stream.read(buffer)
                 if (count < 0) break
                 output.write(buffer, 0, count)
-                if (output.size() > sourceLimit) return -1
+                if (output.size() > maxBytes) return null
             }
             val bytes = output.toByteArray()
-            if (bytes.size > sourceLimit) return -1
+            if (bytes.size > maxBytes) return null
             bytes.toString(Charsets.UTF_8)
         }
-        val url = request.getString("url") ?: return -1
-        if (!ActiveProxyPing.validUrl(url)) return -1
-        val bridge = request.getBinder("protect") ?: return -1
-        diagnostics.stage(NimboPingPhase.CONFIG_READ)
-        diagnostics.stage(NimboPingPhase.NETWORK_SELECT_STARTED)
+    }
+
+    private fun selectPhysicalNetwork(): Pair<ConnectivityManager, android.net.Network>? {
         val cm = getSystemService(ConnectivityManager::class.java)
         val networks = listOfNotNull(cm.activeNetwork) + cm.allNetworks.toList()
         val network = networks.distinct().firstOrNull {
             val caps = cm.getNetworkCapabilities(it)
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        } ?: run {
+        } ?: return null
+        if (!cm.bindProcessToNetwork(network)) return null
+        return cm to network
+    }
+
+    private fun registerXrayControllers(bridge: IBinder, cm: ConnectivityManager, network: android.net.Network) {
+        LibXray.registerDialerController(object : DialerController {
+            override fun protectFd(fd: Long): Boolean = runCatching {
+                if (!DiagnosticSocketProtection.protect(bridge, fd.toInt())) return false
+                if (cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) != true) return false
+                ParcelFileDescriptor.fromFd(fd.toInt()).use { network.bindSocket(it.fileDescriptor) }
+                true
+            }.getOrDefault(false)
+        })
+        LibXray.registerListenerController(object : DialerController {
+            override fun protectFd(fd: Long): Boolean = DiagnosticSocketProtection.protect(bridge, fd.toInt())
+        })
+    }
+
+    private suspend fun runProbe(request: Bundle, diagnostics: NimboPingStageSender): Int {
+        diagnostics.stage(NimboPingPhase.CONFIG_READ_STARTED)
+        val mihomo = request.getString("mode") == "mihomo"
+        val sourceLimit = if (mihomo) MihomoProtocol.MAX_SOURCE_BYTES else NodePingConfig.MAX_CONFIG_BYTES
+        val source = readPipeSource(request, sourceLimit) ?: return -1
+        val url = request.getString("url") ?: return -1
+        if (!ActiveProxyPing.validUrl(url)) return -1
+        val bridge = request.getBinder("protect") ?: return -1
+        diagnostics.stage(NimboPingPhase.CONFIG_READ)
+        diagnostics.stage(NimboPingPhase.NETWORK_SELECT_STARTED)
+        val (cm, network) = selectPhysicalNetwork() ?: run {
             if (mihomo) diagnosticReason = "NO_NETWORK"
             return -1
         }
         diagnostics.stage(NimboPingPhase.PHYSICAL_NETWORK_SELECTED)
-        if (!cm.bindProcessToNetwork(network)) {
-            if (mihomo) diagnosticReason = "NO_NETWORK"
-            return -1
-        }
         diagnostics.stage(NimboPingPhase.PROCESS_NETWORK_BOUND)
         if (mihomo) return runMihomoProbe(request, diagnostics, source, url, bridge, cm, network)
         diagnostics.stage(NimboPingPhase.ROUTE_VERIFY_STARTED)
@@ -123,17 +170,7 @@ internal class NimboPingService : Service() {
         XrayManager.ensureXrayDatAssets(this, assets)
         diagnostics.stage(NimboPingPhase.ASSETS_READY)
         val runtime = JSONObject(config).put("env", JSONObject().put("xray.location.asset", assets.absolutePath)).toString()
-        LibXray.registerDialerController(object : DialerController {
-            override fun protectFd(fd: Long): Boolean = runCatching {
-                if (!DiagnosticSocketProtection.protect(bridge, fd.toInt())) return false
-                if (cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) != true) return false
-                ParcelFileDescriptor.fromFd(fd.toInt()).use { network.bindSocket(it.fileDescriptor) }
-                true
-            }.getOrDefault(false)
-        })
-        LibXray.registerListenerController(object : DialerController {
-            override fun protectFd(fd: Long): Boolean = DiagnosticSocketProtection.protect(bridge, fd.toInt())
-        })
+        registerXrayControllers(bridge, cm, network)
         diagnostics.stage(NimboPingPhase.CORE_START_REQUESTED)
         val started = JSONObject(LibXray.invoke(XrayCoreProtocol.runXrayFromJson(runtime)))
         if (!started.optBoolean("success")) return -1
@@ -153,8 +190,65 @@ internal class NimboPingService : Service() {
         })
     }
 
+    private suspend fun runBatchProbe(request: Bundle, response: Messenger?): Boolean {
+        val rawPayload = readPipeSource(request, NodePingConfig.MAX_CONFIG_BYTES * 8) ?: return false
+        val url = request.getString("url") ?: return false
+        if (!ActiveProxyPing.validUrl(url)) return false
+        val bridge = request.getBinder("protect") ?: return false
+        val entriesArray = runCatching { JSONObject(rawPayload).getJSONArray("entries") }.getOrNull() ?: return false
+        val entries = ArrayList<NodePingConfig.BatchEntry>(entriesArray.length())
+        for (i in 0 until entriesArray.length()) {
+            val item = entriesArray.optJSONObject(i) ?: continue
+            val key = item.optString("key")
+            val cfg = item.optString("config")
+            if (key.isNotBlank() && cfg.isNotBlank()) entries += NodePingConfig.BatchEntry(key, cfg)
+        }
+        if (entries.size < 2) return false
+        val (cm, network) = selectPhysicalNetwork() ?: return false
+        val session = HealthProxySession("diagnostic")
+        val ports = NimboProbePorts.allocateBatch(entries.size)
+        val plan = NodePingConfig.prepareBatch(entries, ports, session) ?: return false
+        val assets = filesDir.resolve("nimbo-ping-data").apply { mkdirs() }
+        XrayManager.ensureXrayDatAssets(this, assets)
+        val runtime = JSONObject(plan.configJson)
+            .put("env", JSONObject().put("xray.location.asset", assets.absolutePath))
+            .toString()
+        registerXrayControllers(bridge, cm, network)
+        val started = JSONObject(LibXray.invoke(XrayCoreProtocol.runXrayFromJson(runtime)))
+        if (!started.optBoolean("success")) return false
+        val deadline = request.getLong("deadline")
+        val timeoutCap = request.getInt("timeout").toLong()
+        coroutineScope {
+            plan.portByKey.entries.map { (key, port) ->
+                async {
+                    val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtMost(timeoutCap)
+                    val latency = if (remaining < 250) {
+                        -1
+                    } else {
+                        ActiveProxyPing.measure(
+                            url = url,
+                            timeoutMs = remaining.toInt(),
+                            session = session,
+                            isCurrent = { scope.isActive && SystemClock.elapsedRealtime() < deadline },
+                            proxyPort = port
+                        )
+                    }
+                    runCatching {
+                        response?.send(Message.obtain(null, RESULT_ITEM).apply {
+                            data = Bundle().apply {
+                                putString("key", key)
+                                putInt("latency", latency)
+                            }
+                        })
+                    }
+                }
+            }.awaitAll()
+        }
+        return true
+    }
+
     private fun runMihomoProbe(request: Bundle, diagnostics: NimboPingStageSender, yaml: String,
-                               url: String, bridge: IBinder, cm: ConnectivityManager, network: android.net.Network): Int {
+                              url: String, bridge: IBinder, cm: ConnectivityManager, network: android.net.Network): Int {
         val node = request.getString("node")?.takeIf { it.isNotBlank() && it.length <= 512 } ?: return -1
         val dns = cm.getLinkProperties(network)?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
         if (dns.isEmpty()) { diagnosticReason = "NO_DNS"; return -1 }

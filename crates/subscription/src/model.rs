@@ -256,7 +256,7 @@ pub struct ShadowsocksConfig {
     pub password: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Hysteria2Config {
     pub address: String,
     pub port: u16,
@@ -266,6 +266,18 @@ pub struct Hysteria2Config {
     pub insecure: bool,
     pub obfs: Option<String>,
     pub obfs_password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finalmask: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ports: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hop_interval: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub up_mbps: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub down_mbps: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub congestion: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -284,6 +296,10 @@ pub struct StreamSettings {
     pub extra: Option<String>,
     pub header_type: Option<String>,
     pub service_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_insecure: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]

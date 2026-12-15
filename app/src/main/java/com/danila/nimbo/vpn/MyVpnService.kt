@@ -373,6 +373,10 @@ class MyVpnService : VpnService() {
 
         when (action) {
             ACTION_CONNECT -> {
+                // A cold start must enter the foreground even if admission stops it immediately.
+                if (!isConnected && !isConnecting) {
+                    startForeground(com.danila.nimbo.utils.NotificationManager.NOTIFICATION_ID_VPN, createNotification())
+                }
                 if (intent.hasExtra(EXTRA_OPERATION)) {
                     if (!VpnManager.connectionOperations.isCurrent(intent.getLongExtra(EXTRA_OPERATION, -1L))) {
                         if (!isConnected && !isConnecting && !preferencesManager.vpnConnectionDesired) stopSelf(startId)
@@ -903,6 +907,7 @@ class MyVpnService : VpnService() {
                     startTimer()
                     if (VpnCorePolicy.isMihomo(finalServer)) startMihomoHealthMonitoring(finalServer)
                     else if (automatic) startAutoHealthMonitoring(finalServer, autoGeneration)
+                    else if (preferencesManager.autoFailoverEnabled) startManualFailoverMonitoring(finalServer)
 
                     Log.d(TAG, "Connected successfully")
                 }
@@ -916,8 +921,9 @@ class MyVpnService : VpnService() {
                 if (autoGeneration != autoSelectionGeneration) return@launch
                 connectionStatusOverride = null
                 Logger.e(TAG, buildUserFacingConnectionError(e.message))
+                val routingFailure = (e as? MihomoRoutingConflict)?.failure(preferencesManager.appLanguage == "en")
                 handleConnectionFailure(e.message ?: e::class.java.simpleName,
-                    retryable = true)
+                    retryable = routingFailure == null, failureOverride = routingFailure)
             } finally {
                 if (automatic && autoGeneration == autoSelectionGeneration && VpnManager.autoSelection.value.running) {
                     VpnManager.autoSelection.value = VpnManager.autoSelection.value.copy(running = false, failed = true)
@@ -1190,13 +1196,20 @@ class MyVpnService : VpnService() {
             MihomoManager.prepare(this, server)
             true
         } catch (error: Exception) {
-            val modeFailure = mihomoAdBlockingModeFailure(error, preferencesManager.appLanguage == "en")
+            val english = preferencesManager.appLanguage == "en"
+            val admissionFailure = (error as? MihomoRoutingConflict)?.failure(english)
+                ?: mihomoAdBlockingModeFailure(error, english)
+            if (admissionFailure != null) {
+                VpnManager.lastConnectionError.value = admissionFailure
+                Logger.w(TAG, admissionFailure.technical)
+                return false
+            }
             val conflicts = MihomoManager.options(preferencesManager).conflicts()
-            val message = modeFailure?.reason ?: if (conflicts.isNotEmpty())
+            val message = if (conflicts.isNotEmpty())
                 "Mihomo: unsupported settings: ${conflicts.joinToString()}. Disable them explicitly before connecting."
             else "Mihomo Android profile admission failed. Check the original YAML and adapter availability."
-            VpnManager.lastConnectionError.value = modeFailure ?: ConnectionFailure(message,
-                if (preferencesManager.appLanguage == "en") "Settings → VPN core" else "Настройки → Ядро VPN",
+            VpnManager.lastConnectionError.value = ConnectionFailure(message,
+                if (english) "Settings → VPN core" else "Настройки → Ядро VPN",
                 "MIHOMO_ADMISSION")
             Logger.w(TAG, message)
             false
@@ -1222,6 +1235,63 @@ class MyVpnService : VpnService() {
         }
     }
 
+    /** Мониторинг вручную выбранного сервера (Smart Failover): после 3 неудачных проверок переключается на резервный узел. */
+    private fun startManualFailoverMonitoring(server: Server) {
+        autoHealthJob?.cancel()
+        val failedKeys = mutableSetOf<String>()
+        autoHealthJob = serviceScope.launch {
+            var consecutiveFailures = 0
+            while (true) {
+                delay(SmartFailoverPolicy.HEALTH_INTERVAL_MS)
+                if (!isConnected || !preferencesManager.vpnConnectionDesired ||
+                    !preferencesManager.autoFailoverEnabled ||
+                    preferencesManager.autoServerSelectionDesired ||
+                    currentServer?.pingMeasurementKey() != server.pingMeasurementKey()
+                ) return@launch
+                if (!hasUsableUnderlyingNetwork()) {
+                    consecutiveFailures = 0
+                    continue
+                }
+                val session = HealthProxySessions.active
+                val routeUsable = if (server.usesAwgEngine()) {
+                    AmneziaWgManager.isConnected && AmneziaWgManager.lastHandshakeSeconds() > 0L
+                } else if (XrayManager.isConnected && session != null) {
+                    val results = AutoSelectionProbe.check()
+                    AutoSelectionPolicy.isUsable(results) && XrayManager.isConnected && HealthProxySessions.active === session
+                } else {
+                    false
+                }
+                if (routeUsable) {
+                    consecutiveFailures = 0
+                    continue
+                }
+                consecutiveFailures++
+                if (consecutiveFailures < SmartFailoverPolicy.FAILURE_THRESHOLD) continue
+                failedKeys.add(server.pingMeasurementKey())
+                val profiles = preferencesManager.loadProfiles()
+                val candidates = profiles
+                    .firstOrNull { it.url == server.profileUrl }
+                    ?.servers
+                    ?: profiles.flatMap { it.servers }
+                val next = SmartFailoverPolicy.pickFailoverCandidate(
+                    current = server,
+                    candidates = candidates,
+                    favoriteKeys = preferencesManager.getPinnedServerKeys(),
+                    failedKeys = failedKeys
+                ) ?: return@launch
+                Logger.w(TAG, "SmartFailover: switching from ${server.name} to ${next.name}")
+                withContext(Dispatchers.Main) {
+                    if (isConnected && preferencesManager.vpnConnectionDesired &&
+                        currentServer?.pingMeasurementKey() == server.pingMeasurementKey()
+                    ) {
+                        switchServer(next)
+                    }
+                }
+                return@launch
+            }
+        }
+    }
+
     private fun clearLastConnectionError() {
         VpnManager.lastConnectionError.value = null
     }
@@ -1229,7 +1299,7 @@ class MyVpnService : VpnService() {
     private fun automaticRecoveryEnabled(): Boolean = ConnectionModePolicy.recoveryEnabled(
         preferencesManager.autoServerSelectionDesired, preferencesManager.autoReconnect)
 
-    private fun handleConnectionFailure(message: String, retryable: Boolean) {
+    private fun handleConnectionFailure(message: String, retryable: Boolean, failureOverride: ConnectionFailure? = null) {
         if (serviceStopping || !preferencesManager.vpnConnectionDesired) return
         if (autoCandidateKeys.isNotEmpty() && !retryable) {
             Logger.w(TAG, "Auto selection finished without a verified connection")
@@ -1277,7 +1347,7 @@ class MyVpnService : VpnService() {
             )
         )
         recoveryState = result.state
-        val failure = ConnectionFailureClassifier.classify(
+        val failure = failureOverride ?: ConnectionFailureClassifier.classify(
             raw = message,
             tunConflictHint = detectTunConflictHints().takeIf { it.isNotBlank() },
             hasNetwork = networkAvailable

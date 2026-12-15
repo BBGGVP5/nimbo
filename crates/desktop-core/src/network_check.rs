@@ -470,6 +470,16 @@ pub async fn network_exit_country(state: &AppState) -> Result<Option<String>, St
     Ok(parse_trace_country(&text))
 }
 
+/// `ip=203.0.113.7` + `loc=DE` из Cloudflare trace.
+pub(crate) fn parse_trace_info(text: &str) -> (Option<String>, Option<String>) {
+    let ip = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("ip="))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    (ip, parse_trace_country(text))
+}
+
 /// `loc=DE` → `DE`; служебные коды Cloudflare (`XX`, `T1`) отбрасываются.
 fn parse_trace_country(text: &str) -> Option<String> {
     let code = text
@@ -481,6 +491,190 @@ fn parse_trace_country(text: &str) -> Option<String> {
         .then_some(code)
 }
 
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ServerInspectReport {
+    pub server_id: String,
+    pub tcp_ms: Option<u64>,
+    pub ttfb_ms: Option<u64>,
+    pub download_mbps: Option<f64>,
+    pub exit_ip: Option<String>,
+    pub exit_country: Option<String>,
+    pub via_active_tunnel: bool,
+    pub error: Option<String>,
+}
+
+/// Лёгкая проверка работоспособности активного прокси-маршрута для Smart Failover.
+pub async fn probe_active_proxy_health(state: &AppState) -> bool {
+    let Some(active_route) = route(state) else {
+        let status = get_status(state);
+        if !matches!(status.state, ConnectionState::Connected) {
+            return true;
+        }
+        // Для TUN проверяем прямой запрос через туннель.
+        let Ok(c) = client(&None, Duration::from_secs(4)) else {
+            return false;
+        };
+        return c
+            .get("http://cp.cloudflare.com/generate_204")
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success() || r.status().as_u16() == 204);
+    };
+    let Ok(c) = client(&Some(active_route), Duration::from_secs(4)) else {
+        return false;
+    };
+    c.get("http://cp.cloudflare.com/generate_204")
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success() || r.status().as_u16() == 204)
+}
+
+fn server_host_port(server: &nimbo_subscription::Server) -> Option<(String, u16)> {
+    use nimbo_subscription::Protocol;
+    match &server.protocol {
+        Protocol::Vless(c) => Some((c.address.clone(), c.port)),
+        Protocol::Vmess(c) => Some((c.address.clone(), c.port)),
+        Protocol::Trojan(c) => Some((c.address.clone(), c.port)),
+        Protocol::Shadowsocks(c) => Some((c.address.clone(), c.port)),
+        Protocol::Hysteria2(c) => Some((c.address.clone(), c.port)),
+        Protocol::Naive(c) => Some((c.address.clone(), c.port)),
+        Protocol::Awg(c) => Some((c.address.clone(), c.port)),
+        Protocol::TrustTunnel(c) => Some((c.address.clone(), c.port)),
+    }
+}
+
+async fn run_speed_over_route(
+    proxy_route: Option<ProxyRoute>,
+    server_id: String,
+    tcp_ms: Option<u64>,
+    via_active_tunnel: bool,
+) -> Result<ServerInspectReport, String> {
+    let trace_client = client(&proxy_route, Duration::from_secs(6))?;
+    let trace_start = Instant::now();
+    let trace_resp = trace_client
+        .get("https://www.cloudflare.com/cdn-cgi/trace")
+        .send()
+        .await
+        .map_err(|_| "Не удалось получить ответ от узла (trace)".to_string())?;
+    let ttfb_ms = Some(elapsed(trace_start));
+    let trace_text = trace_resp.text().await.unwrap_or_default();
+    let (exit_ip, exit_country) = parse_trace_info(&trace_text);
+
+    let speed_client = client(&proxy_route, Duration::from_secs(12))?;
+    let dl_start = Instant::now();
+    let download_mbps = match speed_client
+        .get("https://speed.cloudflare.com/__down?bytes=2000000")
+        .send()
+        .await
+    {
+        Ok(mut resp) => {
+            let mut total = 0u64;
+            while let Ok(Some(chunk)) = resp.chunk().await {
+                total += chunk.len() as u64;
+            }
+            if total > 0 {
+                Some(mbps(total, dl_start))
+            } else {
+                None
+            }
+        }
+        Err(_) => None,
+    };
+
+    Ok(ServerInspectReport {
+        server_id,
+        tcp_ms,
+        ttfb_ms,
+        download_mbps,
+        exit_ip,
+        exit_country,
+        via_active_tunnel,
+        error: None,
+    })
+}
+
+/// Замеряет TCP handshake, TTFB, скорость скачивания (2 MB) и выходной IP узла.
+pub async fn inspect_server_speed(
+    handle: AppHandle,
+    state: &AppState,
+    server_id: String,
+) -> Result<ServerInspectReport, String> {
+    let snap = state.snapshot();
+    let server = snap
+        .subscriptions
+        .iter()
+        .flat_map(|s| s.servers.iter())
+        .find(|s| s.id == server_id)
+        .cloned()
+        .ok_or_else(|| "Сервер не найден".to_string())?;
+
+    let tcp_ms = if let Some((host, port)) = server_host_port(&server) {
+        if port > 0 && !host.is_empty() {
+            let tcp_start = Instant::now();
+            match tokio::time::timeout(
+                Duration::from_secs(3),
+                TcpStream::connect((host.as_str(), port)),
+            )
+            .await
+            {
+                Ok(Ok(_)) => Some(elapsed(tcp_start)),
+                _ => None,
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let is_active = snap.connected && snap.active_server_id.as_deref() == Some(server_id.as_str());
+    if is_active {
+        let active_route = route(state);
+        return run_speed_over_route(active_route, server_id, tcp_ms, true).await;
+    }
+
+    let xray_supported = matches!(
+        server.protocol,
+        nimbo_subscription::Protocol::Vless(_)
+            | nimbo_subscription::Protocol::Vmess(_)
+            | nimbo_subscription::Protocol::Trojan(_)
+            | nimbo_subscription::Protocol::Shadowsocks(_)
+            | nimbo_subscription::Protocol::Hysteria2(_)
+    );
+    if !xray_supported {
+        return Ok(ServerInspectReport {
+            server_id,
+            tcp_ms,
+            ttfb_ms: None,
+            download_mbps: None,
+            exit_ip: None,
+            exit_country: None,
+            via_active_tunnel: false,
+            error: Some("Подключитесь к этому серверу для замера скорости и IP".into()),
+        });
+    }
+
+    let xray = crate::commands::ensure_xray_binary(&handle).await?;
+    let parent = crate::commands::nimbo_data_dir()?.join("diagnostics");
+    let template = crate::commands::diagnostic_transport_template(&snap, &server);
+    let binaries = crate::diagnostics::Binaries {
+        xray,
+        awg: None,
+        naive: None,
+        trusttunnel: None,
+    };
+    let sid = server_id.clone();
+    crate::diagnostics::with_isolated_xray_proxy(server, binaries, &parent, template, move |rt| {
+        let (user, pass) = rt.credentials();
+        let proxy = ProxyRoute {
+            port: rt.port,
+            auth: Some((user.to_owned(), pass.to_owned())),
+        };
+        run_speed_over_route(Some(proxy), sid, tcp_ms, false)
+    })
+    .await
+}
+
 fn mbps(bytes: u64, start: Instant) -> f64 {
     let seconds = start.elapsed().as_secs_f64().max(0.001);
     (bytes as f64 * 8.0 / seconds / 1_000_000.0 * 10.0).round() / 10.0
@@ -488,7 +682,7 @@ fn mbps(bytes: u64, start: Instant) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_host, parse_trace_country};
+    use super::{clean_host, parse_trace_country, parse_trace_info};
 
     #[test]
     fn trace_country_is_iso2_only() {
@@ -520,6 +714,16 @@ colo=FRA
             ),
             None
         );
+    }
+
+    #[test]
+    fn trace_info_extracts_ip_and_valid_country() {
+        let (ip, loc) = parse_trace_info("fl=1\nip=203.0.113.7\nloc=nl\n");
+        assert_eq!(ip.as_deref(), Some("203.0.113.7"));
+        assert_eq!(loc.as_deref(), Some("NL"));
+        let (ip2, loc2) = parse_trace_info("ip=1.1.1.1\nloc=XX\n");
+        assert_eq!(ip2.as_deref(), Some("1.1.1.1"));
+        assert_eq!(loc2, None);
     }
 
     #[test]

@@ -8,8 +8,9 @@ import org.junit.Test
 
 class StableReleaseDefaultsTest {
     @Test fun currentReleaseUpgradesPreviousStableAndBeta() {
-        assertEquals("1.4.0-beta.1", BuildConfig.VERSION_NAME)
-        assertEquals(22, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.0-beta.2", BuildConfig.VERSION_NAME)
+        assertEquals(23, BuildConfig.VERSION_CODE)
+        assertTrue(UpdatePolicy.isSemanticVersionNewer(BuildConfig.VERSION_NAME, "1.4.0-beta.1"))
         assertTrue(UpdatePolicy.isSemanticVersionNewer(BuildConfig.VERSION_NAME, "1.3.0"))
         assertTrue(UpdatePolicy.isSemanticVersionNewer(BuildConfig.VERSION_NAME, "1.3.0-beta.2"))
         assertTrue(UpdatePolicy.isSemanticVersionNewer(BuildConfig.VERSION_NAME, "1.2.0"))

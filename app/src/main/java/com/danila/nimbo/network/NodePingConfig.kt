@@ -97,4 +97,87 @@ internal object NodePingConfig {
         require(LocalProxyConfig.authenticateVerifiedRoute(config, session, outboundTag, balancerTag, port))
         config.toString()
     }.getOrNull()
+
+    data class BatchEntry(val key: String, val configJson: String)
+    data class BatchPlan(val configJson: String, val portByKey: Map<String, Int>)
+
+    /** Build one multi-inbound Xray runtime config for direct single-node probes. */
+    fun prepareBatch(entries: List<BatchEntry>, ports: List<Int>, session: HealthProxySession): BatchPlan? {
+        if (entries.size < 2 || entries.size != ports.size) return null
+        val inbounds = JSONArray()
+        val outbounds = JSONArray().put(JSONObject().put("tag", DENY).put("protocol", "blackhole"))
+        val rules = JSONArray()
+        val portByKey = LinkedHashMap<String, Int>()
+        var sharedDns: Any? = null
+        var sharedPolicy: Any? = null
+        var sharedTransport: Any? = null
+
+        entries.forEachIndexed { idx, entry ->
+            val port = ports[idx]
+            if (port !in 1..65535 || portByKey.containsKey(entry.key)) return@forEachIndexed
+            // Only pack direct single-outbound probes into a shared batch; balancer configs run isolated.
+            if (leastPingCandidates(entry.configJson).isNotEmpty()) return@forEachIndexed
+            val preparedStr = prepare(entry.configJson, port, session, readinessPort = null) ?: return@forEachIndexed
+            val prepared = runCatching { JSONObject(preparedStr) }.getOrNull() ?: return@forEachIndexed
+            val routingObj = prepared.optJSONObject("routing") ?: return@forEachIndexed
+            if (routingObj.optJSONArray("balancers")?.let { it.length() > 0 } == true) return@forEachIndexed
+            val itemInbounds = prepared.optJSONArray("inbounds") ?: return@forEachIndexed
+            val inbound = itemInbounds.optJSONObject(0) ?: return@forEachIndexed
+            val itemOutbounds = prepared.optJSONArray("outbounds") ?: return@forEachIndexed
+            val itemRules = routingObj.optJSONArray("rules") ?: return@forEachIndexed
+
+            val suffix = "__b$idx"
+            val renamedTags = HashMap<String, String>()
+            val stagedOutbounds = ArrayList<JSONObject>()
+            for (i in 0 until itemOutbounds.length()) {
+                val out = JSONObject(itemOutbounds.getJSONObject(i).toString())
+                val tag = out.optString("tag")
+                if (tag == DENY || tag.isBlank()) continue
+                val nextTag = "$tag$suffix"
+                renamedTags[tag] = nextTag
+                out.put("tag", nextTag)
+                stagedOutbounds += out
+            }
+            if (stagedOutbounds.isEmpty()) return@forEachIndexed
+            for (out in stagedOutbounds) {
+                val sockopt = out.optJSONObject("streamSettings")?.optJSONObject("sockopt")
+                val dialer = sockopt?.optString("dialerProxy").orEmpty()
+                if (dialer.isNotBlank() && renamedTags.containsKey(dialer)) {
+                    sockopt?.put("dialerProxy", renamedTags[dialer])
+                }
+                outbounds.put(out)
+            }
+
+            val inTag = "probe-in-$idx"
+            val inCopy = JSONObject(inbound.toString()).put("tag", inTag)
+            inbounds.put(inCopy)
+
+            for (r in 0 until itemRules.length()) {
+                val rule = JSONObject(itemRules.getJSONObject(r).toString())
+                rule.put("inboundTag", JSONArray().put(inTag))
+                val outTag = rule.optString("outboundTag")
+                if (outTag.isNotBlank() && outTag != DENY) {
+                    val mapped = renamedTags[outTag] ?: return@forEachIndexed
+                    rule.put("outboundTag", mapped)
+                }
+                rules.put(rule)
+            }
+
+            if (sharedDns == null) sharedDns = prepared.opt("dns")
+            if (sharedPolicy == null) sharedPolicy = prepared.opt("policy")
+            if (sharedTransport == null) sharedTransport = prepared.opt("transport")
+            portByKey[entry.key] = port
+        }
+
+        if (portByKey.size < 2) return null
+        val root = JSONObject()
+            .put("log", JSONObject().put("loglevel", "none"))
+            .put("inbounds", inbounds)
+            .put("outbounds", outbounds)
+            .put("routing", JSONObject().put("rules", rules))
+        sharedDns?.let { root.put("dns", it) }
+        sharedPolicy?.let { root.put("policy", it) }
+        sharedTransport?.let { root.put("transport", it) }
+        return BatchPlan(root.toString(), portByKey)
+    }
 }

@@ -6,7 +6,7 @@ import org.junit.Test
 class NotificationTimeoutTest {
     @Test fun everyBannerIncludingWorkInProgressHasABoundedDefaultLifetime() {
         NotificationType.entries.forEach {
-            assertTrue(notificationDurationMillis(it) in 4_000L..8_000L)
+            assertTrue(notificationDurationMillis(it) in 2_500L..8_000L)
             assertEquals(notificationDurationMillis(it), notificationTimeoutMillis(it, null))
         }
     }

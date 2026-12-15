@@ -193,8 +193,76 @@ pub struct ServerRow {
     pub name: String,
     pub protocol: String,
     pub subscription: String,
+    pub subscription_url: String,
     pub ping_ms: Option<u64>,
     pub active: bool,
+}
+
+pub fn is_adblock_server(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [
+        "adblock",
+        "ad-block",
+        "ad_block",
+        "ad block",
+        "адблок",
+        "без рекламы",
+        "без-рекламы",
+        "no ads",
+        "noads",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
+}
+
+pub fn is_bypass_server(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [
+        "обход",
+        "bypass",
+        "whitelist",
+        "white list",
+        "белый список",
+        "lte",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ServerQuickFilter {
+    #[default]
+    All,
+    Favorites,
+    AdBlock,
+    Bypass,
+}
+
+impl ServerQuickFilter {
+    pub const ALL: [ServerQuickFilter; 4] = [
+        ServerQuickFilter::All,
+        ServerQuickFilter::Favorites,
+        ServerQuickFilter::AdBlock,
+        ServerQuickFilter::Bypass,
+    ];
+
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            ServerQuickFilter::All => lang.tr("Все", "All"),
+            ServerQuickFilter::Favorites => lang.tr("Избранные", "Favorites"),
+            ServerQuickFilter::AdBlock => lang.tr("Без рекламы", "AdBlock"),
+            ServerQuickFilter::Bypass => lang.tr("Обход", "Bypass"),
+        }
+    }
+
+    pub fn matches(self, server: &ServerRow, favorites: &std::collections::HashSet<String>) -> bool {
+        match self {
+            ServerQuickFilter::All => true,
+            ServerQuickFilter::Favorites => favorites.contains(&server.id),
+            ServerQuickFilter::AdBlock => is_adblock_server(&server.name),
+            ServerQuickFilter::Bypass => is_bypass_server(&server.name),
+        }
+    }
 }
 
 impl ServerRow {
@@ -205,6 +273,29 @@ impl ServerRow {
             || self.name.to_lowercase().contains(&query)
             || self.protocol.to_lowercase().contains(&query)
             || self.subscription.to_lowercase().contains(&query)
+    }
+
+    pub fn matches_search(&self, query: &str) -> bool {
+        let q = query.trim().to_lowercase();
+        if q.is_empty() {
+            return true;
+        }
+        let name_lower = self.name.to_lowercase();
+        let proto_lower = self.protocol.to_lowercase();
+        if name_lower.contains(&q) || proto_lower.contains(&q) {
+            return true;
+        }
+        if matches!(
+            q.as_str(),
+            "adblock" | "ad block" | "ad-block" | "адблок" | "без рекламы" | "реклам" | "реклама" | "no ads"
+        ) || (q.contains("adblock") || q.contains("адблок") || q.contains("без рекламы"))
+        {
+            return is_adblock_server(&self.name);
+        }
+        if q.contains("обход") || q.contains("bypass") || q.contains("whitelist") || q.contains("белый") {
+            return is_bypass_server(&self.name);
+        }
+        false
     }
 }
 
@@ -219,6 +310,7 @@ pub struct SubscriptionRow {
     pub used_bytes: Option<u64>,
     pub total_bytes: Option<u64>,
     pub expire: Option<i64>,
+    pub mihomo_profile_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -784,6 +876,7 @@ pub struct SettingsView {
     pub core: CorePref,
     pub connection_mode: ConnectionMode,
     pub kill_switch: bool,
+    pub auto_failover: bool,
     pub ad_blocking: bool,
     pub auto_update: bool,
     pub update_interval_hours: u32,
@@ -1035,6 +1128,11 @@ pub struct AppView {
     pub extras: ExtrasView,
     pub bypass: BypassView,
     pub home_bypass_open: bool,
+    pub ping_progress: Option<(usize, usize)>,
+    pub sidebar_collapsed: bool,
+    pub notifications_seen_seq: u64,
+    pub server_quick_filter: ServerQuickFilter,
+    pub focus_search: bool,
 }
 
 impl AppView {
@@ -1091,6 +1189,11 @@ impl AppView {
             extras: ExtrasView::default(),
             bypass: BypassView::default(),
             home_bypass_open: false,
+            ping_progress: None,
+            sidebar_collapsed: false,
+            notifications_seen_seq: 0,
+            server_quick_filter: ServerQuickFilter::All,
+            focus_search: false,
         }
     }
 
@@ -1215,6 +1318,9 @@ pub enum Action {
     Navigate(Screen),
     ToggleConnection,
     PingAll,
+    PingSubscription(String),
+    PingServer(String),
+    CancelPing,
     RefreshSub(String),
     AskRemoveSub(String),
     RemoveSub(String),
@@ -1292,6 +1398,7 @@ pub enum Action {
     PasteSubscription,
     ConnectAuto(String),
     MoveSub(String, i32),
+    ReorderSubs(Vec<String>),
     SaveSubSettings(SubSettingsDraft),
     ImportMihomoText(String),
     InspectMihomo(String),
@@ -1310,6 +1417,9 @@ pub enum Action {
         name: String,
     },
     SwitchHomeMihomoGroup(i32),
+    InspectServer(String),
+    RunServerSpeedTest(String),
+    CloseServerInspector,
     Quit,
 }
 
@@ -1321,6 +1431,7 @@ pub enum PrefsPatch {
     Language(Language),
     ConnectionMode(ConnectionMode),
     KillSwitch(bool),
+    AutoFailover(bool),
     AdBlocking(bool),
     AutoUpdate(bool),
     UpdateInterval(u32),
@@ -1348,6 +1459,7 @@ pub fn settings_from(
         core,
         connection_mode,
         kill_switch: preferences.connection_kill_switch,
+        auto_failover: preferences.connection_auto_failover,
         ad_blocking: preferences.ad_blocking_enabled,
         auto_update: preferences.subscriptions_auto_update,
         update_interval_hours: preferences.subscriptions_update_interval_hours,
@@ -1381,6 +1493,7 @@ pub fn apply_patch(preferences: &mut AppPreferences, patch: &PrefsPatch) {
         }
         PrefsPatch::Language(language) => preferences.language = *language,
         PrefsPatch::KillSwitch(enabled) => preferences.connection_kill_switch = *enabled,
+        PrefsPatch::AutoFailover(enabled) => preferences.connection_auto_failover = *enabled,
         PrefsPatch::AdBlocking(enabled) => preferences.ad_blocking_enabled = *enabled,
         PrefsPatch::AutoUpdate(enabled) => preferences.subscriptions_auto_update = *enabled,
         PrefsPatch::UpdateInterval(hours) => {
@@ -1573,6 +1686,15 @@ pub struct NetSpeedView {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct ServerInspectorState {
+    pub meta: nimbo_desktop_core::commands::ServerInspectorMeta,
+    pub report: Option<nimbo_desktop_core::network_check::ServerInspectReport>,
+    pub testing: bool,
+    pub show_qr: bool,
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ExtrasView {
     pub proxy: ProxyView,
@@ -1596,6 +1718,7 @@ pub struct ExtrasView {
     pub ua_override: Option<String>,
     pub ua_custom_draft: String,
     pub speed_run_id: u64,
+    pub server_inspector: Option<ServerInspectorState>,
 }
 
 #[cfg(test)]
@@ -1609,6 +1732,7 @@ mod tests {
             name: "Amsterdam".into(),
             protocol: "VLESS".into(),
             subscription: "Основная".into(),
+            subscription_url: "https://example.com/sub".into(),
             ping_ms: Some(42),
             active: false,
         };
@@ -1617,6 +1741,42 @@ mod tests {
         assert!(row.matches("vless"));
         assert!(row.matches("основ"));
         assert!(!row.matches("tokyo"));
+    }
+
+    #[test]
+    fn server_search_aliases_and_quick_filters() {
+        let adblock = ServerRow {
+            id: "1".into(),
+            name: "Россия · Без рекламы · gRPC".into(),
+            protocol: "VLESS".into(),
+            subscription: "Main".into(),
+            subscription_url: "https://example.com/sub".into(),
+            ping_ms: Some(99),
+            active: false,
+        };
+        let bypass = ServerRow {
+            id: "2".into(),
+            name: "Обход LTE #1".into(),
+            protocol: "VLESS".into(),
+            subscription: "Main".into(),
+            subscription_url: "https://example.com/sub".into(),
+            ping_ms: Some(150),
+            active: false,
+        };
+        assert!(adblock.matches_search("adblock"));
+        assert!(adblock.matches_search("адблок"));
+        assert!(adblock.matches_search("без рекламы"));
+        assert!(!bypass.matches_search("adblock"));
+        assert!(bypass.matches_search("bypass"));
+        assert!(bypass.matches_search("обход"));
+
+        let mut favs = std::collections::HashSet::new();
+        favs.insert("2".into());
+        assert!(ServerQuickFilter::AdBlock.matches(&adblock, &favs));
+        assert!(!ServerQuickFilter::AdBlock.matches(&bypass, &favs));
+        assert!(ServerQuickFilter::Bypass.matches(&bypass, &favs));
+        assert!(ServerQuickFilter::Favorites.matches(&bypass, &favs));
+        assert!(!ServerQuickFilter::Favorites.matches(&adblock, &favs));
     }
 
     #[test]

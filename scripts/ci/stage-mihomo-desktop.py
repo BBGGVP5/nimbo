@@ -8,7 +8,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--source',type=Path,required=True);args=parser.parse_args();source=args.source.resolve()
     m=json.loads((source/'build-manifest.json').read_text())
     platform={'linux/amd64':'linux-x64','linux/arm64':'linux-arm64','windows/amd64':'windows-x64'}.get(m['target'])
-    assert platform and m['apiVersion']==1 and m['coreCommit']=='0455d0d28c4526937380505153e65a843d8612e8'
+    assert platform and m['apiVersion']==1 and m['coreCommit']=='af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0'
     binary='nimbo-mihomo.exe' if platform=='windows-x64' else 'nimbo-mihomo'
     assert sha(source/binary)==m['sha256']
     for entry in m['sourceFiles']:

@@ -15,30 +15,36 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
         return Err(ParseError::MissingField("password"));
     }
     let host = url.host_str().ok_or(ParseError::MissingField("host"))?;
-    let port = url.port().ok_or(ParseError::MissingField("port"))?;
+    let port = url.port().unwrap_or(443);
 
     let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
 
     let stream = StreamSettings {
-        network: q
-            .get("type")
-            .map(|s| s.as_str())
+        network: query_param(&q, &["type", "network"])
+            .as_deref()
             .and_then(Network::from_xray_str)
             .unwrap_or_default(),
-        security: q
-            .get("security")
-            .map(|s| s.as_str())
+        security: query_param(&q, &["security"])
+            .as_deref()
             .and_then(Security::from_xray_str)
             .unwrap_or(Security::Tls),
-        host: q.get("host").cloned(),
-        path: q.get("path").map(|s| url_decode(s)),
-        sni: q.get("sni").cloned().or_else(|| q.get("peer").cloned()),
-        fingerprint: q.get("fp").cloned(),
-        alpn: q
-            .get("alpn")
-            .map(|s| s.split(',').map(|x| x.to_string()).collect()),
-        header_type: q.get("headerType").cloned(),
-        service_name: q.get("serviceName").map(|s| url_decode(s)),
+        host: query_param(&q, &["host", "h"]),
+        path: query_param(&q, &["path"]).map(|s| url_decode(&s)),
+        sni: query_param(&q, &["sni", "peer", "servername", "server_name"]),
+        fingerprint: query_param(&q, &["fp", "fingerprint"]),
+        alpn: query_param(&q, &["alpn"]).map(|s| {
+            s.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect()
+        }),
+        mode: query_param(&q, &["mode"]),
+        header_type: query_param(&q, &["headerType", "header_type"]),
+        service_name: query_param(&q, &["serviceName", "service_name", "servicename"])
+            .map(|s| url_decode(&s)),
+        authority: query_param(&q, &["authority"]),
+        allow_insecure: query_param(&q, &["allowInsecure", "allow_insecure", "insecure"])
+            .map(|v| matches!(v.as_str(), "1" | "true" | "TRUE" | "True" | "yes")),
         ..Default::default()
     };
 

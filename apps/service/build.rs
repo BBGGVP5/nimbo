@@ -43,8 +43,8 @@ fn main() {
         return; // old proxy-only artifact is never elevated into a new TUN owner
     }
     assert_eq!(m["apiVersion"], 1);
-    assert_eq!(m["coreVersion"], "v1.19.34");
-    assert_eq!(m["coreCommit"], "0455d0d28c4526937380505153e65a843d8612e8");
+    assert_eq!(m["coreVersion"], "v1.19.35");
+    assert_eq!(m["coreCommit"], "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0");
     assert_eq!(
         m["target"],
         if platform == "linux-x64" {
@@ -57,7 +57,7 @@ fn main() {
     );
     assert!(m["toolchain"]
         .as_str()
-        .is_some_and(|s| s.contains("go1.27.4")));
+        .is_some_and(|s| s.contains("go1.27.5")));
     // Layout follows the verified builder manifest, not stale local folders.
     let provenance = if platform == "windows-x64" && m["builderSHA256"].as_str().is_none() {
         root.parent().unwrap().to_path_buf()

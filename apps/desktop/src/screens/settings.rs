@@ -2165,6 +2165,15 @@ fn connection_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 lang.tr("Сбросить", "Reset").to_owned()
             }),
         ),
+        row(
+            Some("settings-zap"),
+            lang.tr("Авто-переключение при сбое", "Auto-failover on drop"),
+            lang.tr(
+                "Переключает на резервный сервер, если текущий перестал отвечать",
+                "Switches to a backup node if the active server stops responding",
+            ),
+            Ctl::Toggle(s.auto_failover),
+        ),
     ];
     let helper = if s.helper_installed {
         (
@@ -2225,6 +2234,9 @@ fn connection_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         }
         Some(RowEvent::Button(6)) if !app.extras.kill_switch_busy => {
             actions.push(Action::ResetKillSwitch);
+        }
+        Some(RowEvent::Toggle(7, on)) => {
+            actions.push(Action::PatchPreferences(PrefsPatch::AutoFailover(on)))
         }
         Some(RowEvent::Button(_)) => actions.push(Action::InstallTun),
         _ => {}

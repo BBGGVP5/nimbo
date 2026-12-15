@@ -610,7 +610,26 @@ fn server_dedupe_keys(server: &Server) -> Vec<String> {
 }
 
 fn server_config_key(server: &Server) -> String {
-    let protocol = match &server.protocol {
+    serde_json::to_string(&json!([
+        display_name_key(&server.name),
+        lower_option_key(server.xray_json_template_uuid.as_deref()),
+        protocol_config_key(&server.protocol),
+    ]))
+    .unwrap_or_default()
+}
+
+/// Ключ параметров подключения сервера без имени и описания: используется для
+/// переноса измеренного пинга при переименовании сервера на панели.
+pub fn server_connection_key(server: &Server) -> String {
+    serde_json::to_string(&json!([
+        lower_option_key(server.xray_json_template_uuid.as_deref()),
+        protocol_config_key(&server.protocol),
+    ]))
+    .unwrap_or_default()
+}
+
+fn protocol_config_key(protocol: &Protocol) -> serde_json::Value {
+    match protocol {
         Protocol::Vless(config) => json!([
             "vless",
             lower_key(&config.address),
@@ -653,6 +672,9 @@ fn server_config_key(server: &Server) -> String {
             config.insecure,
             lower_option_key(config.obfs.as_deref()),
             exact_option_key(config.obfs_password.as_deref()),
+            exact_option_key(config.finalmask.as_deref()),
+            exact_option_key(config.ports.as_deref()),
+            exact_option_key(config.congestion.as_deref()),
         ]),
         Protocol::Awg(config) => json!(["awg", config.config]),
         Protocol::Naive(config) => json!([
@@ -678,14 +700,7 @@ fn server_config_key(server: &Server) -> String {
             config.skip_verification,
             config.anti_dpi,
         ]),
-    };
-
-    serde_json::to_string(&json!([
-        display_name_key(&server.name),
-        lower_option_key(server.xray_json_template_uuid.as_deref()),
-        protocol,
-    ]))
-    .unwrap_or_default()
+    }
 }
 
 fn server_logical_key(server: &Server) -> Option<String> {
@@ -745,6 +760,8 @@ fn server_logical_key(server: &Server) -> Option<String> {
                 config.insecure,
                 lower_option_key(config.obfs.as_deref()),
                 exact_option_key(config.obfs_password.as_deref()),
+                exact_option_key(config.finalmask.as_deref()),
+                exact_option_key(config.ports.as_deref()),
             ])
         }
         Protocol::Awg(config) => json!(["awg", config.config]),
@@ -777,6 +794,8 @@ fn server_logical_key(server: &Server) -> Option<String> {
         serde_json::to_string(&json!([
             display_name_key(&server.name),
             lower_option_key(server.xray_json_template_uuid.as_deref()),
+            lower_option_key(server.host_uuid.as_deref()),
+            lower_option_key(server.server_description.as_deref()),
             protocol,
         ]))
         .unwrap_or_default(),
@@ -799,6 +818,7 @@ fn stream_config_key(stream: &crate::model::StreamSettings) -> Value {
         exact_option_key(stream.extra.as_deref()),
         lower_option_key(stream.header_type.as_deref()),
         exact_option_key(stream.service_name.as_deref()),
+        exact_option_key(stream.authority.as_deref()),
     ])
 }
 
@@ -809,8 +829,11 @@ fn stream_logical_key(stream: &crate::model::StreamSettings) -> Value {
         lower_option_key(stream.fingerprint.as_deref()),
         lower_vec_key(stream.alpn.as_deref()),
         lower_option_key(stream.mode.as_deref()),
+        exact_option_key(stream.path.as_deref()),
+        exact_option_key(stream.extra.as_deref()),
         lower_option_key(stream.header_type.as_deref()),
         exact_option_key(stream.service_name.as_deref()),
+        exact_option_key(stream.authority.as_deref()),
     ])
 }
 
@@ -895,6 +918,7 @@ async fn fetch_subscription_api_info(
     for info_url in subscription_api_info_urls(subscription_url) {
         let request = client
             .get(&info_url)
+            .timeout(std::time::Duration::from_secs(4))
             .header(reqwest::header::ACCEPT, "application/json");
         let Ok(resp) = request.send().await else {
             tracing::debug!("subscription api probe: {info_url} -> request failed");
@@ -943,6 +967,10 @@ async fn fetch_subscription_api_info(
         let info = parse_remnawave_info(&json);
         if !info.is_empty() {
             merged = merge_remnawave_info(merged, info);
+            let has_meta = merged.description.is_some() || merged.info.is_some();
+            if has_meta && !merged.server_descriptions.is_empty() {
+                break;
+            }
         }
     }
 
@@ -990,30 +1018,17 @@ fn subscription_api_info_urls(subscription_url: &str) -> Vec<String> {
     if let Some(short_uuid) = short_uuid {
         let mut base = parsed;
         base.set_fragment(None);
-
-        for suffix in [
-            "happ",
-            "info",
-            "",
-            "raw",
-            "xray-json",
-            "xray",
-            "json",
-            "nimbo",
-        ] {
-            let path = if suffix.is_empty() {
-                format!("/api/sub/{short_uuid}")
-            } else {
-                format!("/api/sub/{short_uuid}/{suffix}")
-            };
-            base.set_path(&path);
-            urls.push(base.to_string());
-        }
-
         let public_base = subscription_public_base_path(&segments, &short_uuid);
 
-        for suffix in ["happ", "info", "raw", "xray-json", "xray", "json", "nimbo"] {
-            base.set_path(&format!("{public_base}/{suffix}"));
+        for path in [
+            format!("/api/sub/{short_uuid}/happ"),
+            format!("/api/sub/{short_uuid}/info"),
+            format!("/api/sub/{short_uuid}/json"),
+            format!("{public_base}/happ"),
+            format!("{public_base}/info"),
+            format!("{public_base}/json"),
+        ] {
+            base.set_path(&path);
             urls.push(base.to_string());
         }
     }
@@ -1297,7 +1312,7 @@ fn apply_server_descriptions(
     for server in servers.iter_mut() {
         let matched = candidates
             .iter()
-            .find(|candidate| server_description_matches(candidate, server))
+            .find(|candidate| server_description_matches(candidate, server, false))
             .or_else(|| {
                 candidates.iter().find(|candidate| {
                     server_description_matches_unique_address(candidate, server, &address_counts)
@@ -1309,21 +1324,24 @@ fn apply_server_descriptions(
         };
 
         let mut changed = false;
-        if let Some(host_uuid) = candidate
-            .uuid
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            if server.host_uuid.is_none() {
-                server.host_uuid = Some(host_uuid.to_string());
-                changed = true;
+        let matched_by_unique_identity = server_description_matches(candidate, server, true);
+        if matched_by_unique_identity {
+            if let Some(host_uuid) = candidate
+                .uuid
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                if server.host_uuid.is_none() {
+                    server.host_uuid = Some(host_uuid.to_string());
+                    changed = true;
+                }
             }
-        }
-        if let Some(template_uuid) = &candidate.xray_json_template_uuid {
-            if server.xray_json_template_uuid.is_none() {
-                server.xray_json_template_uuid = Some(template_uuid.clone());
-                changed = true;
+            if let Some(template_uuid) = &candidate.xray_json_template_uuid {
+                if server.xray_json_template_uuid.is_none() {
+                    server.xray_json_template_uuid = Some(template_uuid.clone());
+                    changed = true;
+                }
             }
         }
         if server
@@ -1348,7 +1366,11 @@ fn apply_server_descriptions(
     applied
 }
 
-fn server_description_matches(candidate: &ServerDescriptionCandidate, server: &Server) -> bool {
+fn server_description_matches(
+    candidate: &ServerDescriptionCandidate,
+    server: &Server,
+    strict_identity_only: bool,
+) -> bool {
     let (address, port, uuid) = server_identity(server);
 
     if let (Some(candidate_template_uuid), Some(server_template_uuid)) = (
@@ -1374,9 +1396,12 @@ fn server_description_matches(candidate: &ServerDescriptionCandidate, server: &S
         }
     }
 
-    if let (Some(candidate_address), Some(candidate_port)) = (&candidate.address, candidate.port) {
-        if same_text(candidate_address, address) && candidate_port == port {
-            return true;
+    if !strict_identity_only {
+        if let (Some(candidate_address), Some(candidate_port)) = (&candidate.address, candidate.port)
+        {
+            if same_text(candidate_address, address) && candidate_port == port {
+                return true;
+            }
         }
     }
 

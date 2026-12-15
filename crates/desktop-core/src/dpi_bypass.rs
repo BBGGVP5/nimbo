@@ -9,6 +9,8 @@
 
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use nimbo_xray_config::outbound::outbound_direct;
 use nimbo_xray_config::routing::Routing;
@@ -441,9 +443,32 @@ pub struct BypassStatus {
     pub engine: Option<BypassEngine>,
 }
 
+static ZAPRET_EXE_CACHE: OnceLock<Mutex<Option<(String, Instant, Option<PathBuf>)>>> =
+    OnceLock::new();
+
+const ZAPRET_CACHE_TTL: Duration = Duration::from_secs(15);
+
+pub fn invalidate_zapret_cache() {
+    if let Some(lock) = ZAPRET_EXE_CACHE.get() {
+        *lock.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 pub fn find_zapret_exe(custom_path: &str) -> Option<PathBuf> {
-    let candidates = zapret_candidates(custom_path);
-    candidates.into_iter().find(|p| p.is_file())
+    let trimmed = custom_path.trim();
+    let cache = ZAPRET_EXE_CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((cached_key, cached_at, cached_path)) = guard.as_ref() {
+            if cached_key == trimmed && cached_at.elapsed() < ZAPRET_CACHE_TTL {
+                return cached_path.clone();
+            }
+        }
+    }
+    let found = zapret_candidates(trimmed).into_iter().find(|p| p.is_file());
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = Some((trimmed.to_owned(), Instant::now(), found.clone()));
+    found
 }
 
 fn zapret_candidates(custom_path: &str) -> Vec<PathBuf> {
@@ -810,6 +835,7 @@ pub async fn download_official_zapret(state: &AppState) -> Result<PathBuf, Strin
         }
     }
 
+    invalidate_zapret_cache();
     let exe = find_zapret_exe(target_dir.to_string_lossy().as_ref())
         .ok_or_else(|| "winws.exe не найден после распаковки Zapret".to_owned())?;
     let exe_dir = exe.parent().unwrap_or(&target_dir).to_path_buf();

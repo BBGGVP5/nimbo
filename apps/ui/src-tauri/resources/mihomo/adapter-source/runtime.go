@@ -39,8 +39,8 @@ import (
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
-const coreVersion = "v1.19.34"
-const coreCommit = "0455d0d28c4526937380505153e65a843d8612e8"
+const coreVersion = "v1.19.35"
+const coreCommit = "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"
 
 type startOptions struct {
 	AdBlocking        bool     `json:"adBlocking,omitempty"`

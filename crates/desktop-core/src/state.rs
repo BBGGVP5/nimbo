@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Child;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -318,6 +319,8 @@ pub struct AppPreferences {
     #[serde(default)]
     pub connection_kill_switch: bool,
     #[serde(default)]
+    pub connection_auto_failover: bool,
+    #[serde(default)]
     pub ad_blocking_enabled: bool,
     /// MTU TUN-интерфейса; 0 — оставить значение по умолчанию.
     #[serde(default)]
@@ -549,6 +552,7 @@ impl Default for AppPreferences {
             show_speed_chart: true,
             show_memory_usage: false,
             connection_kill_switch: false,
+            connection_auto_failover: false,
             ad_blocking_enabled: false,
             tunnel_mtu: 0,
             tunnel_dns: String::new(),
@@ -769,6 +773,7 @@ pub struct AppState {
     runtime: Mutex<RuntimeState>,
     persist_lock: Mutex<()>,
     storage_path: PathBuf,
+    revision: AtomicU64,
 }
 
 impl AppState {
@@ -817,6 +822,7 @@ impl AppState {
             runtime: Mutex::new(RuntimeState::default()),
             persist_lock: Mutex::new(()),
             storage_path,
+            revision: AtomicU64::new(1),
         };
         // Запись до появления окна стоит времени: несколько мегабайт с
         // ожиданием сброса на диск. Пишем, только если файла не было или
@@ -825,6 +831,10 @@ impl AppState {
             state.persist()?;
         }
         Ok(state)
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
     }
 
     pub fn read<R>(&self, f: impl FnOnce(&PersistedState) -> R) -> R {
@@ -855,6 +865,7 @@ impl AppState {
             let mut guard = self.inner.lock().unwrap_or_else(|error| error.into_inner());
             f(&mut guard)
         };
+        self.revision.fetch_add(1, Ordering::Release);
         self.persist()?;
         Ok(result)
     }
@@ -871,6 +882,7 @@ impl AppState {
         write_state(&self.storage_path, &candidate)
             .map_err(|_| "STATE_WRITE_FAILED".to_string())?;
         *guard = candidate;
+        self.revision.fetch_add(1, Ordering::Release);
         Ok(result)
     }
 

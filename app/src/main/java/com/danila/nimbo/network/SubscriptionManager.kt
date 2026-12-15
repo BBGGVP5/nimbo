@@ -525,16 +525,22 @@ object SubscriptionManager {
     }
 
     private fun linkHostPortKey(link: String): String? {
-        val uri = runCatching { Uri.parse(link.trim()) }.getOrNull() ?: return null
+        val trimmed = link.trim()
+        val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
         val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
-        val port = if (uri.port > 0) uri.port else 443
+        val parsedPort = uri.port.takeIf { it > 0 } ?: run {
+            val main = trimmed.substringAfter("://", "").substringBefore('#').substringBefore('?')
+            val hostPort = main.substringAfter('@', main).substringBefore('/')
+            val rawPort = if (hostPort.startsWith('[')) hostPort.substringAfter("]:", "") else hostPort.substringAfterLast(':', "")
+            rawPort.toIntOrNull()?.takeIf { it in 1..65535 }
+        } ?: 443
         val type = (uri.getQueryParameter("type") ?: uri.getQueryParameter("network"))
             ?.trim()
             ?.lowercase()
             ?.takeIf { it.isNotBlank() }
             ?: "tcp"
-        return "$scheme://$host:$port/$type"
+        return "$scheme://$host:$parsedPort/$type"
     }
 
     private fun linkServerDescription(link: String): String? {
@@ -1393,12 +1399,63 @@ object SubscriptionManager {
         for (i in 0 until array.length()) {
             val outbound = array.optJSONObject(i) ?: continue
             val link = xrayVlessLinkFromOutbound(outbound)
+                ?: xrayVmessLinkFromOutbound(outbound)
                 ?: xrayTrojanLinkFromOutbound(outbound)
+                ?: xrayShadowsocksLinkFromOutbound(outbound)
                 ?: xrayHysteriaLinkFromOutbound(outbound)
                 ?: singBoxHysteriaLinkFromOutbound(outbound)
                 ?: continue
             add(appendServerDescriptionToLink(link, ProviderXrayConfigs.description(outbound) ?: description))
         }
+    }
+
+    private fun xrayVmessLinkFromOutbound(outbound: JSONObject): String? {
+        if (!outbound.cleanString("protocol").orEmpty().equals("vmess", ignoreCase = true)) return null
+        val node = outbound.optJSONObject("settings")?.optJSONArray("vnext")?.optJSONObject(0) ?: return null
+        val user = node.optJSONArray("users")?.optJSONObject(0) ?: return null
+        val host = node.cleanString("address") ?: return null
+        val port = node.cleanInt("port") ?: return null
+        val id = user.cleanString("id") ?: return null
+        val stream = outbound.optJSONObject("streamSettings") ?: JSONObject()
+        val tls = stream.optJSONObject("tlsSettings")
+        val net = stream.cleanString("network") ?: "tcp"
+        val security = stream.cleanString("security") ?: "none"
+        val params = streamSettingsShareParams(stream)
+        val payload = JSONObject().apply {
+            put("v", "2")
+            put("ps", outbound.cleanString("remarks", "remark", "name", "tag") ?: "VMess $host")
+            put("add", host)
+            put("port", port.toString())
+            put("id", id)
+            put("aid", user.optInt("alterId", 0).toString())
+            put("scy", user.cleanString("security") ?: "auto")
+            put("net", net)
+            put("type", "none")
+            put("host", params["host"].orEmpty())
+            put("path", params["path"] ?: params["serviceName"].orEmpty())
+            put("tls", if (security.equals("tls", ignoreCase = true)) "tls" else "")
+            put("sni", params["sni"].orEmpty())
+            put("alpn", params["alpn"].orEmpty())
+            put("fp", params["fp"].orEmpty())
+            tls?.cleanString("serverName", "server_name", "sni")?.let { put("sni", it) }
+        }
+        val encoded = Base64.getEncoder().encodeToString(payload.toString().toByteArray(Charsets.UTF_8))
+        return "vmess://$encoded"
+    }
+
+    private fun xrayShadowsocksLinkFromOutbound(outbound: JSONObject): String? {
+        val protocol = outbound.cleanString("protocol").orEmpty().lowercase()
+        if (protocol != "shadowsocks" && protocol != "ss") return null
+        val serverObj = outbound.optJSONObject("settings")?.optJSONArray("servers")?.optJSONObject(0) ?: return null
+        val host = serverObj.cleanString("address", "host", "server") ?: return null
+        val port = serverObj.cleanInt("port", "server_port", "serverPort") ?: return null
+        val method = serverObj.cleanString("method") ?: return null
+        val password = serverObj.cleanString("password") ?: return null
+        val userInfo = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("$method:$password".toByteArray(Charsets.UTF_8))
+        val safeHost = if (host.contains(':') && !host.startsWith('[')) "[$host]" else host
+        val tag = outbound.cleanString("remarks", "remark", "name", "tag") ?: "SS $host"
+        return "ss://$userInfo@$safeHost:$port#${encodeUriComponent(tag)}"
     }
 
     /**
@@ -1549,7 +1606,7 @@ object SubscriptionManager {
                 xhttp?.cleanString("host")
                     ?: ws?.optJSONObject("headers")?.cleanString("Host", "host")
                 ),
-            "mode" to xhttp?.cleanString("mode"),
+            "mode" to (xhttp?.cleanString("mode") ?: if (grpc?.optBoolean("multiMode") == true) "multi" else null),
             "extra" to xhttp?.optJSONObject("extra")?.toString(),
             "serviceName" to grpc?.cleanString("serviceName", "service_name"),
             "authority" to grpc?.cleanString("authority")
@@ -1609,7 +1666,8 @@ object SubscriptionManager {
             "hopInterval" to udpHop?.cleanString("interval"),
             "upmbps" to quicParams?.cleanString("brutalUp", "up", "upMbps", "up_mbps"),
             "downmbps" to quicParams?.cleanString("brutalDown", "down", "downMbps", "down_mbps"),
-            "congestion" to quicParams?.cleanString("congestion")
+            "congestion" to quicParams?.cleanString("congestion"),
+            "fm" to finalMask?.toString()
         )
         val name = outbound.cleanString("remarks", "remark", "name", "tag")
             ?: "Hysteria2 $host"
@@ -1717,7 +1775,8 @@ object SubscriptionManager {
             "hopInterval" to udpHop?.cleanString("interval"),
             "upmbps" to quicParams?.cleanString("brutalUp", "up", "upMbps", "up_mbps"),
             "downmbps" to quicParams?.cleanString("brutalDown", "down", "downMbps", "down_mbps"),
-            "congestion" to quicParams?.cleanString("congestion")
+            "congestion" to quicParams?.cleanString("congestion"),
+            "fm" to finalMask?.toString()
         )
         val name = inbound.cleanString("remarks", "remark", "name", "tag")
             ?: "Hysteria2 $host"

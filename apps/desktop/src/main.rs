@@ -20,6 +20,7 @@ mod tests;
 use std::sync::Arc;
 
 use eframe::egui;
+use nimbo_desktop_core::platform::Platform;
 
 fn main() -> eframe::Result<()> {
     nimbo_desktop_core::logging::init();
@@ -52,6 +53,7 @@ fn main() -> eframe::Result<()> {
         }
     };
     let handle = platform.handle();
+    let start_minimized = platform.state().read(|s| s.preferences.start_minimized);
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -60,6 +62,7 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([320.0, 520.0])
             .with_decorations(true)
+            .with_visible(!start_minimized)
             .with_icon(Arc::new(platform::app_icon())),
         centered: true,
         persist_window: true,

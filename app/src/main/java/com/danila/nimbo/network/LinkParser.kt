@@ -555,8 +555,7 @@ object LinkParser {
         val mainPart = link.substringAfter("://").substringBefore("#").substringBefore("?")
         val userInfo = mainPart.substringBefore("@", "")
         val hostPort = mainPart.substringAfter("@", "")
-        val host = hostPort.substringBefore(":", hostPort)
-        val port = hostPort.substringAfter(":", "443").toIntOrNull() ?: 443
+        val (host, port) = parseHostPort(hostPort, 443)
         
         // Извлекаем фрагмент (имя) - ищем ПОСЛЕДНИЙ #. Remnawave может дописать во fragment
         // хвост "?serverDescription=<base64>" — отделяем его, иначе имя обнулялось до "Server".
@@ -595,7 +594,14 @@ object LinkParser {
             network = network,
             path = params["path"] ?: uri?.getQueryParameter("path"),
             hostHeader = params["host"] ?: params["h"] ?: uri?.getQueryParameter("host"),
-            serviceName = params["servicename"] ?: uri?.getQueryParameter("serviceName"),
+            serviceName = params["servicename"]
+                ?: params["service_name"]
+                ?: uri?.getQueryParameter("serviceName")
+                ?: uri?.getQueryParameter("service_name"),
+            grpcAuthority = params["authority"] ?: uri?.getQueryParameter("authority"),
+            grpcMultiMode = (params["mode"] ?: uri?.getQueryParameter("mode"))
+                ?.equals("multi", ignoreCase = true)
+                ?.takeIf { it },
             // Постквантовое шифрование VLESS и настройки XHTTP: сервер ждёт
             // ровно то, что записано в ссылке. Раньше они отбрасывались, и
             // соединение молча не поднималось — при живом пинге.
@@ -609,7 +615,12 @@ object LinkParser {
                 ?: uri?.getQueryParameter("serverName"),
             fingerprint = params["fp"] ?: uri?.getQueryParameter("fp"),
             alpn = params["alpn"] ?: uri?.getQueryParameter("alpn"),
-            allowInsecure = (params["allowinsecure"] ?: uri?.getQueryParameter("allowInsecure"))?.toBooleanStrictOrNull(),
+            allowInsecure = parseBooleanParam(
+                params["allowinsecure"]
+                    ?: params["allow_insecure"]
+                    ?: params["insecure"]
+                    ?: uri?.getQueryParameter("allowInsecure")
+            ),
             tls = isTls,
             publicKey = params["pbk"]
                 ?: params["publickey"]
@@ -719,7 +730,15 @@ object LinkParser {
             network = network,
             path = params["path"] ?: uri?.getQueryParameter("path"),
             hostHeader = params["host"] ?: uri?.getQueryParameter("host"),
-            serviceName = params["servicename"] ?: params["serviceName"] ?: uri?.getQueryParameter("serviceName"),
+            serviceName = params["servicename"]
+                ?: params["service_name"]
+                ?: params["serviceName"]
+                ?: uri?.getQueryParameter("serviceName")
+                ?: uri?.getQueryParameter("service_name"),
+            grpcAuthority = params["authority"] ?: uri?.getQueryParameter("authority"),
+            grpcMultiMode = (params["mode"] ?: uri?.getQueryParameter("mode"))
+                ?.equals("multi", ignoreCase = true)
+                ?.takeIf { it },
             // Trojan тоже бывает поверх Reality: без pbk/sid XrayManager соберёт
             // realitySettings без ключей и рукопожатие не пройдёт.
             publicKey = params["pbk"] ?: uri?.getQueryParameter("pbk"),
@@ -804,7 +823,31 @@ object LinkParser {
                 ?: params["allow_insecure"]
                 ?: uri?.getQueryParameter("insecure")
         )
+        val finalMaskRaw = params["fm"]
+            ?: params["finalmask"]
+            ?: uri?.getQueryParameter("fm")
+            ?: uri?.getQueryParameter("finalmask")
+        val finalMaskJson = finalMaskRaw?.let { raw -> runCatching { JSONObject(raw) }.getOrNull() }
+        val fmQuicParams = finalMaskJson?.optJSONObject("quicParams")
+        val fmUdpHop = fmQuicParams?.optJSONObject("udpHop")
+        val fmUdpLayers = finalMaskJson?.optJSONArray("udp")
+        var fmSalamanderPassword: String? = null
+        var fmHasSalamander = false
+        if (fmUdpLayers != null) {
+            for (i in 0 until fmUdpLayers.length()) {
+                val layer = fmUdpLayers.optJSONObject(i) ?: continue
+                if (layer.optString("type").equals("salamander", ignoreCase = true)) {
+                    fmHasSalamander = true
+                    fmSalamanderPassword = layer.optJSONObject("settings")
+                        ?.optString("password")
+                        ?.takeIf { it.isNotBlank() }
+                    break
+                }
+            }
+        }
+
         val obfs = params["obfs"] ?: params["obfs-type"] ?: params["obfstype"]
+            ?: if (fmHasSalamander) "salamander" else null
         val obfsPassword = params["obfs-password"]
             ?: params["obfspassword"]
             ?: params["obfs_password"]
@@ -813,22 +856,28 @@ object LinkParser {
             ?: params["obfs_param"]
             ?: params["salamander-password"]
             ?: params["salamander_password"]
+            ?: fmSalamanderPassword
         val portHopping = params["mport"]
             ?: params["ports"]
             ?: params["porthopping"]
             ?: params["port_hopping"]
+            ?: fmUdpHop?.optString("ports")?.takeIf { it.isNotBlank() }
         val hopInterval = params["hopinterval"]
             ?: params["hop_interval"]
             ?: params["hop-interval"]
             ?: params["interval"]
+            ?: fmUdpHop?.opt("interval")?.toString()?.takeIf { it.isNotBlank() && it != "null" }
         val up = params["upmbps"] ?: params["up"] ?: params["upload"]
+            ?: fmQuicParams?.opt("brutalUp")?.toString()?.takeIf { it.isNotBlank() && it != "null" }
         val down = params["downmbps"] ?: params["down"] ?: params["download"]
+            ?: fmQuicParams?.opt("brutalDown")?.toString()?.takeIf { it.isNotBlank() && it != "null" }
         val congestion = params["congestion"] ?: params["cc"]
+            ?: fmQuicParams?.optString("congestion")?.takeIf { it.isNotBlank() }
 
         return Server(
             name = name,
-            host = uri?.host ?: parsedHost,
-            port = (uri?.port ?: parsedPort).takeIf { it > 0 } ?: 443,
+            host = uri?.host?.takeIf { it.isNotBlank() } ?: parsedHost,
+            port = uri?.port?.takeIf { it > 0 } ?: parsedPort.takeIf { it > 0 } ?: 443,
             uuid = password,
             protocol = "hysteria",
             serverDescription = extractServerDescription(params, uri) ?: fragDescription,
@@ -849,6 +898,7 @@ object LinkParser {
             hysteriaUp = up,
             hysteriaDown = down,
             hysteriaCongestion = congestion,
+            hysteriaFinalMask = finalMaskRaw,
             templateUuid = templateUuid,
             templateName = templateName
         )

@@ -970,9 +970,16 @@ object XrayManager {
         return root.toString()
     }
 
+    internal fun isMuxIncompatible(server: Server, protocol: String): Boolean {
+        val network = server.network?.trim()?.lowercase().orEmpty()
+        return (server.flow?.isNotBlank() == true && protocol == "vless") ||
+            protocol in setOf("hysteria", "hy2", "hysteria2") ||
+            network in setOf("hysteria", "grpc", "xhttp", "splithttp", "quic", "h2", "http")
+    }
+
     private fun applyMuxSettings(outbound: JSONObject, server: Server, protocol: String) {
         val prefs = PreferencesManager(NebulaGuardApplication.instance)
-        if (server.flow?.isNotBlank() == true && protocol == "vless") {
+        if (isMuxIncompatible(server, protocol)) {
             outbound.put("mux", JSONObject().put("enabled", false))
         } else if (prefs.muxEnabled) {
             outbound.put(
@@ -1236,7 +1243,14 @@ object XrayManager {
                     put("headers", JSONObject().put("Host", it))
                 }
             })
-            "grpc" -> stream.put("grpcSettings", JSONObject().put("serviceName", server.serviceName ?: "grpc"))
+            "grpc" -> stream.put("grpcSettings", JSONObject().apply {
+                put("serviceName", server.serviceName ?: "grpc")
+                (server.grpcAuthority?.takeIf { it.isNotBlank() } ?: server.hostHeader?.takeIf { it.isNotBlank() })
+                    ?.let { put("authority", it) }
+                if (server.grpcMultiMode == true || server.xhttpMode.equals("multi", ignoreCase = true)) {
+                    put("multiMode", true)
+                }
+            })
             "xhttp" -> stream.put("xhttpSettings", JSONObject().apply {
                 put("path", server.path ?: "/")
                 // Режим и блок extra задаёт сервер: имена ключей сессии,
@@ -1284,7 +1298,11 @@ object XrayManager {
             stream.put("tlsSettings", JSONObject().apply {
                 put("serverName", server.sni ?: server.host)
                 put("allowInsecure", server.allowInsecure ?: false)
-                val alpnValue = server.alpn?.takeIf { it.isNotBlank() } ?: if (network == "hysteria") "h3" else null
+                val alpnValue = server.alpn?.takeIf { it.isNotBlank() } ?: when (network) {
+                    "hysteria" -> "h3"
+                    "grpc" -> "h2"
+                    else -> null
+                }
                 alpnValue?.let { alpn ->
                     put("alpn", JSONArray().apply { alpn.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { put(it) } })
                 }
@@ -1305,34 +1323,40 @@ object XrayManager {
         return stream
     }
 
-    private fun buildHysteriaFinalMask(server: Server): JSONObject? {
-        val finalMask = JSONObject()
-        val udpLayers = JSONArray()
+    internal fun buildHysteriaFinalMask(server: Server): JSONObject? {
+        val finalMask = server.hysteriaFinalMask
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw -> runCatching { JSONObject(raw) }.getOrNull() }
+            ?: JSONObject()
 
-        val obfs = server.hysteriaObfs?.trim()?.lowercase().orEmpty()
-        val obfsPassword = server.hysteriaObfsPassword?.trim().orEmpty()
-        if (obfs == "salamander" && obfsPassword.isNotBlank()) {
-            udpLayers.put(
-                JSONObject()
-                    .put("type", "salamander")
-                    .put("settings", JSONObject().put("password", obfsPassword))
-            )
-        }
-        if (udpLayers.length() > 0) {
-            finalMask.put("udp", udpLayers)
+        if ((finalMask.optJSONArray("udp")?.length() ?: 0) == 0) {
+            val udpLayers = JSONArray()
+            val obfs = server.hysteriaObfs?.trim()?.lowercase().orEmpty()
+            val obfsPassword = server.hysteriaObfsPassword?.trim().orEmpty()
+            if (obfs == "salamander" && obfsPassword.isNotBlank()) {
+                udpLayers.put(
+                    JSONObject()
+                        .put("type", "salamander")
+                        .put("settings", JSONObject().put("password", obfsPassword))
+                )
+            }
+            if (udpLayers.length() > 0) {
+                finalMask.put("udp", udpLayers)
+            }
         }
 
-        val quicParams = JSONObject()
-        server.hysteriaCongestion?.trim()?.takeIf { it.isNotBlank() }?.let {
+        val quicParams = finalMask.optJSONObject("quicParams") ?: JSONObject()
+        server.hysteriaCongestion?.trim()?.takeIf { it.isNotBlank() && !quicParams.has("congestion") }?.let {
             quicParams.put("congestion", it)
         }
-        server.hysteriaUp?.trim()?.takeIf { it.isNotBlank() }?.let {
+        server.hysteriaUp?.trim()?.takeIf { it.isNotBlank() && !quicParams.has("brutalUp") }?.let {
             quicParams.put("brutalUp", normalizeHysteriaBandwidth(it))
         }
-        server.hysteriaDown?.trim()?.takeIf { it.isNotBlank() }?.let {
+        server.hysteriaDown?.trim()?.takeIf { it.isNotBlank() && !quicParams.has("brutalDown") }?.let {
             quicParams.put("brutalDown", normalizeHysteriaBandwidth(it))
         }
-        server.hysteriaPorts?.trim()?.takeIf { it.isNotBlank() }?.let { ports ->
+        server.hysteriaPorts?.trim()?.takeIf { it.isNotBlank() && !quicParams.has("udpHop") }?.let { ports ->
             quicParams.put(
                 "udpHop",
                 JSONObject()

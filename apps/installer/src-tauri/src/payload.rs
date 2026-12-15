@@ -100,15 +100,7 @@ const HELPER_BYTES: &[u8] = include_bytes!(concat!(
     "/release/nimbo-svc"
 ));
 #[cfg(windows)]
-const TUN2SOCKS_BYTES: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../ui/src-tauri/resources/tun/tun2socks.exe"
-));
-#[cfg(windows)]
-const WINTUN_BYTES: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../ui/src-tauri/resources/tun/wintun.dll"
-));
+include!(concat!(env!("OUT_DIR"), "/optional_tun.rs"));
 #[cfg(all(windows, target_arch = "x86_64"))]
 const NAIVE_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -546,8 +538,12 @@ fn install_blocking_windows(
     );
     let tun_dir = roaming_nimbo_bin_dir()?;
     fs::create_dir_all(&tun_dir).map_err(|e| format!("Не удалось создать папку TUN: {e}"))?;
-    replace_payload(&tun_dir.join("tun2socks.exe"), TUN2SOCKS_BYTES)?;
-    replace_payload(&tun_dir.join("wintun.dll"), WINTUN_BYTES)?;
+    if !TUN2SOCKS_BYTES.is_empty() {
+        replace_payload(&tun_dir.join("tun2socks.exe"), TUN2SOCKS_BYTES)?;
+    }
+    if !WINTUN_BYTES.is_empty() {
+        replace_payload(&tun_dir.join("wintun.dll"), WINTUN_BYTES)?;
+    }
     if !NAIVE_BYTES.is_empty() {
         replace_payload(&tun_dir.join("naive.exe"), NAIVE_BYTES)?;
     }
@@ -560,8 +556,12 @@ fn install_blocking_windows(
         replace_payload(&tun_dir.join("geosite.dat"), GEOSITE_BYTES)?;
     }
     // Already embedded/copied: never execute the GUI's x64-only downloader.
-    verify_staged_dependency(&tun_dir.join("tun2socks.exe"), TUN2SOCKS_BYTES)?;
-    verify_staged_dependency(&tun_dir.join("wintun.dll"), WINTUN_BYTES)?;
+    if !TUN2SOCKS_BYTES.is_empty() {
+        verify_staged_dependency(&tun_dir.join("tun2socks.exe"), TUN2SOCKS_BYTES)?;
+    }
+    if !WINTUN_BYTES.is_empty() {
+        verify_staged_dependency(&tun_dir.join("wintun.dll"), WINTUN_BYTES)?;
+    }
     cleanup_old_tun_binaries(&tun_dir);
     emit(app.as_ref(), "tun", "done", 56, "TUN готов");
 

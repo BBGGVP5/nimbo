@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag", nargs="?", default=os.environ.get("TAG", "v1.4.0-beta.1"))
+    parser.add_argument("tag", nargs="?", default=os.environ.get("TAG", "v1.4.0-beta.2"))
     parser.add_argument("--desktop-root", type=Path, default=ROOT)
     args = parser.parse_args()
     tag = args.tag
@@ -62,6 +62,13 @@ def main():
             raise SystemExit(
                 "1.4.0-beta.1 rebuild requires Android code>=22 / iOS build>=193; "
                 "the original beta.1 shipped code21/build192 and 1.3.0 took build192"
+            )
+    if version == "1.4.0-beta.2":
+        code = int(re.search(r"versionCode\s*=\s*(\d+)", android).group(1))
+        build = int(re.search(r"(?m)^    CURRENT_PROJECT_VERSION: (\d+)$", ios).group(1))
+        if code < 23 or build < 194:
+            raise SystemExit(
+                "1.4.0-beta.2 requires Android code>=23 / iOS build>=194 above 1.4.0-beta.1"
             )
     print(f"Verified {len(versions)} product version fields: {version}")
 

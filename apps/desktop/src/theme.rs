@@ -355,10 +355,10 @@ const MANROPE: [(u16, &[u8]); 5] = [
     (800, include_bytes!("../../ui/src/assets/fonts/font-9.ttf")),
 ];
 const UNBOUNDED: [(u16, &[u8]); 5] = [
-    (400, include_bytes!("../../ui/src/assets/fonts/unbounded-400.ttf")),
-    (500, include_bytes!("../../ui/src/assets/fonts/unbounded-500.ttf")),
+    (400, include_bytes!("../../../app/src/main/res/font/unbounded_normal.ttf")),
+    (500, include_bytes!("../../../app/src/main/res/font/unbounded_medium.ttf")),
     (600, include_bytes!("../../ui/src/assets/fonts/unbounded-600.ttf")),
-    (700, include_bytes!("../../ui/src/assets/fonts/unbounded-700.ttf")),
+    (700, include_bytes!("../../../app/src/main/res/font/unbounded_bold.ttf")),
     (800, include_bytes!("../../ui/src/assets/fonts/unbounded-800.ttf")),
 ];
 

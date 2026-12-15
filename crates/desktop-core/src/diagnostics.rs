@@ -15,7 +15,7 @@ use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore},
 };
 
-const MAX_PROBES: usize = 3;
+const MAX_PROBES: usize = 6;
 /// Every file a probe may create in its private directory.
 const DIAGNOSTIC_FILES: [&str; 4] = [
     "xray.json",
@@ -198,6 +198,140 @@ pub(crate) fn isolated_config(
         }
     }
     Ok((route, config))
+}
+
+pub(crate) fn isolated_batch_config(
+    items: &[(Server, Option<Value>)],
+) -> Result<(Vec<PingRoute>, Value), String> {
+    let mut config = json!({
+        "log": {"loglevel":"none"}, "inbounds": [],
+        "outbounds": [{"tag":"unmatched-block", "protocol":"blackhole"}],
+        "routing": {"domainStrategy":"AsIs", "rules":[]}
+    });
+    let mut routes = Vec::with_capacity(items.len());
+    let mut listeners = Vec::with_capacity(items.len());
+    for (server, template) in items {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .map_err(|_| "Cannot allocate Nimbo Ping route")?;
+        let port = listener
+            .local_addr()
+            .map_err(|_| "Cannot read Nimbo Ping port")?
+            .port();
+        listeners.push(listener);
+        let route = PingRoute::from_port(server.id.clone(), port);
+        route.install(server, &mut config)?;
+        if let Some(tpl) = template {
+            for key in ["dns", "policy", "transport"] {
+                if let Some(value) = tpl.get(key) {
+                    if config.get(key).is_none() {
+                        config[key] = value.clone();
+                    }
+                }
+            }
+        }
+        routes.push(route);
+    }
+    drop(listeners);
+    Ok((routes, config))
+}
+
+/// Measures a batch of direct Xray nodes (no sidecars or full outbound templates)
+/// inside a single isolated `xray` process, reporting each result immediately as it completes.
+pub(crate) async fn measure_batch(
+    items: Vec<(Server, Option<Value>)>,
+    binaries: &Binaries,
+    parent: &Path,
+    url: &str,
+    timeout_ms: u32,
+    valid: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+    on_result: &(dyn Fn(String, Result<u64, String>) + Send + Sync),
+) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let mut resources = Resources::default();
+    let queue_deadline = tokio::time::sleep(Duration::from_millis(
+        u64::from(timeout_ms).saturating_add(5_000),
+    ));
+    tokio::pin!(queue_deadline);
+    let permit = loop {
+        if !valid() {
+            return Err("Ping cancelled or settings/server changed".into());
+        }
+        tokio::select! {
+            biased;
+            _ = &mut queue_deadline => return Err("timeout (batch diagnostic queue)".into()),
+            acquired = slots().acquire_owned() => match acquired {
+                Ok(permit) => break permit,
+                Err(_) => return Err("Diagnostic queue closed".into()),
+            },
+            _ = tokio::time::sleep(Duration::from_millis(25)) => {}
+        }
+    };
+    resources.permit = Some(permit);
+
+    let batch_res: Result<(), String> = async {
+        resources.directory(parent)?;
+        let (routes, config) = isolated_batch_config(&items)?;
+        let path = resources.write_config("xray.json", &config)?;
+        let mut command = Command::new(&binaries.xray);
+        command
+            .args(["run", "-c"])
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null());
+        resources.spawn(&mut command)?;
+        if let Some(first_route) = routes.first() {
+            tokio::time::timeout(
+                Duration::from_millis(2500),
+                ready(&mut resources, first_route.port),
+            )
+            .await
+            .map_err(|_| "Batch diagnostic runtime startup timeout".to_string())??;
+        }
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut set = tokio::task::JoinSet::new();
+        for route in routes {
+            let tx = tx.clone();
+            let valid = valid.clone();
+            let url = url.to_string();
+            let server_id = route.server_id.clone();
+            set.spawn(async move {
+                let deadline = tokio::time::sleep(Duration::from_millis(u64::from(timeout_ms)));
+                tokio::pin!(deadline);
+                let op = measure_http(&route, "nimbo", &url, timeout_ms);
+                tokio::pin!(op);
+                let res = loop {
+                    if !valid() {
+                        break Err("Ping cancelled or settings/server changed".into());
+                    }
+                    tokio::select! {
+                        biased;
+                        _ = &mut deadline => break Err("timeout".into()),
+                        r = &mut op => break if valid() { r } else { Err("Ping cancelled or settings/server changed".into()) },
+                        _ = tokio::time::sleep(Duration::from_millis(25)) => {},
+                    }
+                };
+                let _ = tx.send((server_id, res));
+            });
+        }
+        drop(tx);
+
+        while let Some((server_id, res)) = rx.recv().await {
+            on_result(server_id, res);
+            if !valid() {
+                set.abort_all();
+                break;
+            }
+        }
+        while set.join_next().await.is_some() {}
+        Ok(())
+    }
+    .await;
+
+    resources.cleanup().await;
+    batch_res
 }
 
 /// The SOCKS port opens before the tunnel exists; wait for the client's own
@@ -446,13 +580,24 @@ pub(crate) async fn measure(
 ) -> Result<u64, String> {
     let mut resources = Resources::default();
     let result = {
+        let deadline = tokio::time::sleep(Duration::from_millis(u64::from(timeout_ms)));
+        tokio::pin!(deadline);
+        let permit = loop {
+            if !valid() {
+                return Err("Ping cancelled or settings/server changed".into());
+            }
+            tokio::select! {
+                biased;
+                _ = &mut deadline => return Err("timeout (queue, startup and request)".into()),
+                acquired = slots().acquire_owned() => match acquired {
+                    Ok(permit) => break permit,
+                    Err(_) => return Err("Diagnostic queue closed".into()),
+                },
+                _ = tokio::time::sleep(Duration::from_millis(20)) => {},
+            }
+        };
+        resources.permit = Some(permit);
         let operation = async {
-            resources.permit = Some(
-                slots()
-                    .acquire_owned()
-                    .await
-                    .map_err(|_| "Diagnostic queue closed")?,
-            );
             let binaries = resolve.await?;
             tokio::task::yield_now().await; // Recheck deadline after synchronous file verification.
             run(
@@ -467,8 +612,6 @@ pub(crate) async fn measure(
             .await
         };
         tokio::pin!(operation);
-        let deadline = tokio::time::sleep(Duration::from_millis(u64::from(timeout_ms)));
-        tokio::pin!(deadline);
         loop {
             if !valid() {
                 break Err("Ping cancelled or settings/server changed".into());
@@ -480,6 +623,44 @@ pub(crate) async fn measure(
                 _ = tokio::time::sleep(Duration::from_millis(20)) => {},
             }
         }
+    };
+    resources.cleanup().await;
+    result
+}
+
+/// Запускает одноразовый изолированный Xray-процесс и передаёт его HTTP-маршрут
+/// замыканию `op`, гарантированно подчищая процесс и временные файлы по выходу.
+pub(crate) async fn with_isolated_xray_proxy<T, F, Fut>(
+    mut server: Server,
+    binaries: Binaries,
+    parent: &Path,
+    template: Option<Value>,
+    op: F,
+) -> Result<T, String>
+where
+    F: FnOnce(PingRoute) -> Fut,
+    Fut: Future<Output = Result<T, String>>,
+{
+    let mut resources = Resources::default();
+    let result = {
+        let permit = tokio::time::timeout(Duration::from_secs(6), slots().acquire_owned())
+            .await
+            .map_err(|_| "Очередь диагностики переполнена".to_string())?
+            .map_err(|_| "Очередь диагностики закрыта".to_string())?;
+        resources.permit = Some(permit);
+        resources.directory(parent)?;
+        prepare_sidecar(&mut resources, &mut server, &binaries).await?;
+        let (route, config) = isolated_config(&server, template.as_ref(), "https://www.cloudflare.com/cdn-cgi/trace")?;
+        let path = resources.write_config("xray.json", &config)?;
+        let mut command = Command::new(&binaries.xray);
+        command
+            .args(["run", "-c"])
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null());
+        resources.spawn(&mut command)?;
+        ready(&mut resources, route.port).await?;
+        op(route).await
     };
     resources.cleanup().await;
     result

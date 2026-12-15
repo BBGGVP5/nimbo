@@ -155,4 +155,35 @@ class NodePingConfigTest {
         for (id in 0..5) assertEquals(id, PingProtocol.fromSavedId(id).id)
         assertEquals(PingProtocol.TCP, PingProtocol.fromSavedId(999))
     }
+
+    @Test fun `prepareBatch packs direct probes into distinct ports without outbound tag collisions`() {
+        val node1 = JSONObject().put("tag", "proxy").put("protocol", "vless")
+            .put("settings", JSONObject().put("address", "one.example").put("port", 443).put("id", "u1"))
+        val node2 = JSONObject().put("tag", "proxy").put("protocol", "hysteria2")
+            .put("settings", JSONObject().put("address", "two.example").put("port", 443).put("password", "pw"))
+        val cfg1 = config(node1, "proxy").toString()
+        val cfg2 = config(node2, "proxy").toString()
+
+        val plan = requireNotNull(
+            NodePingConfig.prepareBatch(
+                listOf(
+                    NodePingConfig.BatchEntry("k1", cfg1),
+                    NodePingConfig.BatchEntry("k2", cfg2)
+                ),
+                listOf(33101, 33102),
+                HealthProxySession("batch-test")
+            )
+        )
+        assertEquals(mapOf("k1" to 33101, "k2" to 33102), plan.portByKey)
+        val parsed = JSONObject(plan.configJson)
+        assertEquals(2, parsed.getJSONArray("inbounds").length())
+        assertEquals(33101, parsed.getJSONArray("inbounds").getJSONObject(0).getInt("port"))
+        assertEquals(33102, parsed.getJSONArray("inbounds").getJSONObject(1).getInt("port"))
+        val rules = parsed.getJSONObject("routing").getJSONArray("rules")
+        assertEquals(2, rules.length())
+        assertNotEquals(
+            rules.getJSONObject(0).getString("outboundTag"),
+            rules.getJSONObject(1).getString("outboundTag")
+        )
+    }
 }

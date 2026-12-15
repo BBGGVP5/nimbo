@@ -112,7 +112,7 @@ fun isAutoBalancerServer(server: Server): Boolean {
 fun isRuDomainServer(server: Server): Boolean {
     val host = server.host.trim().lowercase()
     if (host.isBlank()) return false
-    if (host == "ya.nebulaguard.ru" || host == "yan.nebulaguard.ru") return true
+    if (host == "ya.nebulaguard.ru" || host == "yan.nebulaguard.ru" || host == "ru.nebu.rest") return true
     return host.endsWith(".ru")
 }
 

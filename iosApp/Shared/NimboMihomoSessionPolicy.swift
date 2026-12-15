@@ -4,8 +4,8 @@ import CoreFoundation
 /// Portable admission for the real C bridge, also executed by macOS CI.
 /// A successful envelope alone is not proof that this packet owner is ready.
 enum NimboMihomoSessionPolicy {
-    static let coreVersion = "v1.19.34"
-    static let coreCommit = "0455d0d28c4526937380505153e65a843d8612e8"
+    static let coreVersion = "v1.19.35"
+    static let coreCommit = "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"
 
     struct Identity: Equatable {
         let generation: UInt64

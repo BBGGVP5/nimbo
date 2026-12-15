@@ -171,14 +171,11 @@ fn hysteria2_outbound(tag: &str, cfg: &Hysteria2Config) -> Outbound {
     if let Some(sni) = &cfg.sni {
         tls.insert("serverName".into(), Value::String(sni.clone()));
     }
-    if let Some(alpn) = &cfg.alpn {
-        if !alpn.is_empty() {
-            tls.insert(
-                "alpn".into(),
-                Value::Array(alpn.iter().cloned().map(Value::String).collect()),
-            );
-        }
-    }
+    let alpn_values: Vec<Value> = match &cfg.alpn {
+        Some(alpn) if !alpn.is_empty() => alpn.iter().cloned().map(Value::String).collect(),
+        _ => vec![Value::String("h3".into())],
+    };
+    tls.insert("alpn".into(), Value::Array(alpn_values));
     if cfg.insecure {
         tls.insert("allowInsecure".into(), Value::Bool(true));
     }
@@ -193,10 +190,100 @@ fn hysteria2_outbound(tag: &str, cfg: &Hysteria2Config) -> Outbound {
     stream.insert("hysteriaSettings".into(), Value::Object(hysteria));
     stream.insert("tlsSettings".into(), Value::Object(tls));
 
+    if let Some(finalmask) = build_hysteria_finalmask(cfg) {
+        stream.insert("finalmask".into(), finalmask);
+    }
+
     Outbound {
         tag: tag.into(),
         protocol: "hysteria".into(),
         settings,
         stream_settings: Some(Value::Object(stream)),
     }
+}
+
+fn build_hysteria_finalmask(cfg: &Hysteria2Config) -> Option<Value> {
+    let mut root = cfg
+        .finalmask
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Map<String, Value>>(raw).ok())
+        .unwrap_or_default();
+
+    let has_udp = root
+        .get("udp")
+        .and_then(Value::as_array)
+        .is_some_and(|arr| !arr.is_empty());
+    if !has_udp {
+        if let (Some(obfs), Some(pass)) = (&cfg.obfs, &cfg.obfs_password) {
+            if obfs.eq_ignore_ascii_case("salamander") && !pass.trim().is_empty() {
+                root.insert(
+                    "udp".into(),
+                    json!([{
+                        "type": "salamander",
+                        "settings": { "password": pass.trim() }
+                    }]),
+                );
+            }
+        }
+    }
+
+    let mut quic_params = root
+        .get("quicParams")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(congestion) = cfg
+        .congestion
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        quic_params
+            .entry("congestion".to_string())
+            .or_insert_with(|| Value::String(congestion.to_string()));
+    }
+    if let Some(up) = cfg.up_mbps.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let normalized = if up.chars().all(|c| c.is_ascii_digit()) {
+            format!("{up} mbps")
+        } else {
+            up.to_string()
+        };
+        quic_params
+            .entry("brutalUp".to_string())
+            .or_insert_with(|| Value::String(normalized));
+    }
+    if let Some(down) = cfg
+        .down_mbps
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let normalized = if down.chars().all(|c| c.is_ascii_digit()) {
+            format!("{down} mbps")
+        } else {
+            down.to_string()
+        };
+        quic_params
+            .entry("brutalDown".to_string())
+            .or_insert_with(|| Value::String(normalized));
+    }
+    if let Some(ports) = cfg.ports.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let interval = cfg
+            .hop_interval
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("30");
+        quic_params.entry("udpHop".to_string()).or_insert_with(|| {
+            json!({
+                "ports": ports,
+                "interval": interval
+            })
+        });
+    }
+    if !quic_params.is_empty() {
+        root.insert("quicParams".into(), Value::Object(quic_params));
+    }
+
+    (!root.is_empty()).then_some(Value::Object(root))
 }

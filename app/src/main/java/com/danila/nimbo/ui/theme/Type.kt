@@ -176,9 +176,9 @@ val NimboHeadingFont = FontFamily(
 val NimboUnboundedFont = FontFamily(
     Font(R.font.unbounded_normal, FontWeight.Normal),
     Font(R.font.unbounded_medium, FontWeight.Medium),
-    Font(R.font.unbounded_semibold, FontWeight.SemiBold),
+    Font(R.font.unbounded_bold, FontWeight.SemiBold),
     Font(R.font.unbounded_bold, FontWeight.Bold),
-    Font(R.font.unbounded_extrabold, FontWeight.ExtraBold)
+    Font(R.font.unbounded_bold, FontWeight.ExtraBold)
 )
 
 fun displayFontFamily(preset: DisplayFontPreset): FontFamily = when (preset) {

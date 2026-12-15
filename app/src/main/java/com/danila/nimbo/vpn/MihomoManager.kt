@@ -10,6 +10,7 @@ import com.danila.nimbo.mihomo.MihomoProtocol
 import com.danila.nimbo.mihomo.MihomoException
 import com.danila.nimbo.BuildConfig
 import com.danila.nimbo.model.Server
+import com.danila.nimbo.shared.routing.NimboModuleParser
 import com.danila.nimbo.utils.PreferencesManager
 import com.google.gson.JsonObject
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -57,6 +58,39 @@ internal data class MihomoOptions(
         if (directLan && Build.VERSION.SDK_INT < 33) add("direct LAN bypass (requires Android 13+ route exclusions)")
         if (hotspot) add("hotspot proxy")
         if (killSwitch) add("kill switch (persistent blocking TUN is unavailable)")
+    }
+
+    fun requireCompatible() {
+        if (routing || modules) throw MihomoRoutingConflict(routing, modules)
+        val conflicts = conflicts()
+        check(conflicts.isEmpty()) { "Mihomo: unsupported settings: ${conflicts.joinToString()}. Disable them explicitly before connecting." }
+    }
+}
+
+internal class MihomoRoutingConflict(private val routing: Boolean, private val modules: Boolean) :
+    IllegalStateException("Mihomo: unsupported settings: routing rules/modules") {
+    fun failure(english: Boolean): ConnectionFailure {
+        val nextStep = when {
+            routing && modules -> if (english)
+                "Turn off Profile rules and disable the active modules under Modules, then reconnect."
+                else "Выключите «Правила профиля» и активные модули в разделе «Модули», затем подключитесь снова."
+            routing -> if (english)
+                "Turn off Profile rules, then reconnect."
+                else "Выключите «Правила профиля», затем подключитесь снова."
+            else -> if (english)
+                "Disable the active modules under Modules, then reconnect."
+                else "Выключите активные модули в разделе «Модули», затем подключитесь снова."
+        }
+        return ConnectionFailure(
+            if (english) "Mihomo uses the routing rules from its subscription. Xray routing settings are enabled in Nimbo."
+            else "Mihomo использует правила из своей подписки. В Nimbo включены настройки маршрутизации Xray.",
+            nextStep,
+            CODE
+        )
+    }
+
+    companion object {
+        const val CODE = "MIHOMO_ROUTING_CONFLICT"
     }
 }
 
@@ -170,7 +204,8 @@ object MihomoManager {
 
     internal fun options(p: PreferencesManager) = MihomoOptions(
         ipType = p.vpnIpType, dnsMode = p.vpnDnsMode, perAppMode = p.proxyByApp,
-        routing = p.isRoutingEnabled, modules = p.routingModules().any { it.enabled },
+        routing = p.isRoutingEnabled && p.loadRoutingProfile() != null,
+        modules = NimboModuleParser.rulesOf(p.routingModules()).isNotEmpty(),
         blockUdp = p.blockUdp, automaticSelection = p.autoServerSelectionDesired,
         directLan = p.allowLanConnections && !p.lanThroughProxy, hotspot = p.allowHotspotAccess,
         killSwitch = p.killSwitch
@@ -185,9 +220,8 @@ object MihomoManager {
     /** Pure native policy admission: no TUN, sockets, listeners, or live session mutations. */
     fun prepare(context: Context, server: Server): String {
         check(MihomoBridge.available()) { "Mihomo Android adapter is unavailable" }
-        val conflicts = compatibilityConflicts(context)
-        check(conflicts.isEmpty()) { "Mihomo: unsupported settings: ${conflicts.joinToString()}. Disable them explicitly before connecting." }
         val prefs = PreferencesManager(context)
+        options(prefs).requireCompatible()
         val appRules = when (prefs.proxyByApp) {
             1 -> prefs.getAppBypassList()
             2 -> prefs.getAppVpnOnlyList()

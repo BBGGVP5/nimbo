@@ -56,6 +56,8 @@ fun NewYearBackdrop(
     val tokens = remember(dark) { NimboSeasonalThemes.palette(dark) }
     val phase = rememberNimboBackgroundPhase(enabled = motionEnabled, periodSeconds = 22f)
     val snow = if (dark) tokens.snow else tokens.textSecondary.copy(alpha = 0.55f)
+    val treePath = remember { Path() }
+    val capPath = remember { Path() }
     val garlandColors = remember(dark) {
         if (dark) {
             listOf(
@@ -95,7 +97,7 @@ fun NewYearBackdrop(
             )
 
             // Layered winter pine trees along the bottom horizon.
-            drawFestiveTreeline(w, h, dark, time, garlandColors)
+            drawFestiveTreeline(w, h, dark, time, garlandColors, treePath, capPath)
 
             // Classic draped garland arches along the top edge.
             val archCount = 5
@@ -226,23 +228,26 @@ private fun DrawScope.drawCrystalSnowflake(
     }
 }
 
+private val FESTIVE_TREES = listOf(
+    Triple(0.06f, 0.14f, 0.12f),
+    Triple(0.18f, 0.10f, 0.09f),
+    Triple(0.84f, 0.11f, 0.095f),
+    Triple(0.94f, 0.155f, 0.13f)
+)
+
 private fun DrawScope.drawFestiveTreeline(
     w: Float,
     h: Float,
     dark: Boolean,
     time: Float,
-    ornaments: List<Color>
+    ornaments: List<Color>,
+    treePath: Path,
+    capPath: Path
 ) {
     val treeColorBack = if (dark) Color(0xFF15251D).copy(alpha = 0.65f) else Color(0xFF1F4E37).copy(alpha = 0.14f)
     val treeColorFront = if (dark) Color(0xFF1C3227).copy(alpha = 0.72f) else Color(0xFF18452F).copy(alpha = 0.19f)
     val snowCapColor = if (dark) Color(0xFFF8F5EE).copy(alpha = 0.16f) else Color(0xFFFFFFFF).copy(alpha = 0.45f)
-    val trees = listOf(
-        Triple(0.06f, 0.14f, 0.12f),
-        Triple(0.18f, 0.10f, 0.09f),
-        Triple(0.84f, 0.11f, 0.095f),
-        Triple(0.94f, 0.155f, 0.13f)
-    )
-    trees.forEachIndexed { idx, (xNorm, heightNorm, halfWNorm) ->
+    FESTIVE_TREES.forEachIndexed { idx, (xNorm, heightNorm, halfWNorm) ->
         val baseX = w * xNorm
         val baseY = h
         val treeH = h * heightNorm
@@ -253,22 +258,20 @@ private fun DrawScope.drawFestiveTreeline(
             val tierTop = baseY - treeH * (1f - tier * 0.25f)
             val tierBottom = baseY - treeH * (0.48f - tier * 0.24f)
             val tierHalfW = halfW * (0.48f + tier * 0.28f)
-            val path = Path().apply {
-                moveTo(baseX, tierTop)
-                lineTo(baseX + tierHalfW, tierBottom)
-                lineTo(baseX - tierHalfW, tierBottom)
-                close()
-            }
-            drawPath(path, fill)
+            treePath.reset()
+            treePath.moveTo(baseX, tierTop)
+            treePath.lineTo(baseX + tierHalfW, tierBottom)
+            treePath.lineTo(baseX - tierHalfW, tierBottom)
+            treePath.close()
+            drawPath(treePath, fill)
             // Subtle snow-frosted tip on top tier
             if (tier == 0) {
-                val cap = Path().apply {
-                    moveTo(baseX, tierTop)
-                    lineTo(baseX + tierHalfW * 0.42f, tierTop + (tierBottom - tierTop) * 0.36f)
-                    lineTo(baseX - tierHalfW * 0.42f, tierTop + (tierBottom - tierTop) * 0.36f)
-                    close()
-                }
-                drawPath(cap, snowCapColor)
+                capPath.reset()
+                capPath.moveTo(baseX, tierTop)
+                capPath.lineTo(baseX + tierHalfW * 0.42f, tierTop + (tierBottom - tierTop) * 0.36f)
+                capPath.lineTo(baseX - tierHalfW * 0.42f, tierTop + (tierBottom - tierTop) * 0.36f)
+                capPath.close()
+                drawPath(capPath, snowCapColor)
             }
         }
         // Star on top of tall trees + 2 subtle ornament lights

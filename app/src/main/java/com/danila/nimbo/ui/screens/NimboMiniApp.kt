@@ -3,6 +3,12 @@
 package com.danila.nimbo.ui.screens
 
 import androidx.compose.ui.platform.LocalConfiguration
+import com.danila.nimbo.network.ServerInspectResult
+import com.danila.nimbo.network.ServerInspectorProbe
+import com.danila.nimbo.network.displayPingMs
+import com.danila.nimbo.network.pingBars
+import com.danila.nimbo.ui.components.NimboSignalBars
+import com.danila.nimbo.ui.components.QrCodeDisplayBottomSheet
 import com.danila.nimbo.ui.components.contrastingLabel
 
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -256,6 +262,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
@@ -427,6 +434,7 @@ import com.danila.nimbo.utils.AppIconManager
 import com.danila.nimbo.ui.LocalPreferencesManager
 import com.danila.nimbo.utils.Logger
 import com.danila.nimbo.utils.formatBytes
+import com.danila.nimbo.vpn.MihomoRoutingConflict
 import com.danila.nimbo.vpn.VpnManager
 import com.danila.nimbo.vpn.VpnRecoveryStatus
 import com.danila.nimbo.vpn.VpnState
@@ -834,6 +842,7 @@ fun NimboMiniApp(
         // where profileUrl is null in the parsed subscription).
         selectedServer = server
         mainViewModel.selectManualServer(server)
+        preferencesManager.recordRecentServerKey(server.pingKey())
         val resolvedProfileUrl = server.profileUrl ?: currentProfileUrl
         resolvedProfileUrl?.let {
             currentProfileUrl = it
@@ -1289,7 +1298,13 @@ fun NimboMiniApp(
                         message,
                         com.danila.nimbo.ui.components.NotificationType.SUCCESS
                     )
-                }
+                },
+                onOpenRouting = if (failure.technical == MihomoRoutingConflict.CODE) {
+                    {
+                        VpnManager.lastConnectionError.value = null
+                        navigateTo(MiniDestination.Routing)
+                    }
+                } else null
             )
         }
 
@@ -2955,20 +2970,24 @@ private fun NimboSubscriptionScreen(
     }
     val isPinging by mainViewModel.isPinging.collectAsStateWithLifecycle()
     val activePingKeys by mainViewModel.activePingKeys.collectAsStateWithLifecycle()
+    val pingProgress by mainViewModel.pingProgress.collectAsStateWithLifecycle()
     val pingDisplayMode by preferencesManager.pingDisplayModeState
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var showPinnedOnly by rememberSaveable { mutableStateOf(false) }
+    var quickFilter by rememberSaveable { mutableStateOf(AndroidQuickFilter.All) }
+    val showPinnedOnly = quickFilter == AndroidQuickFilter.Favorites
     var serverUiVersion by remember { mutableStateOf(0) }
     var settingsProfileForDialog by remember { mutableStateOf<SubscriptionProfileMetadata?>(null) }
     val useWindowsProfileList = !showBack && tab != MiniSubscriptionTab.Proxies
     val normalizedQuery = searchQuery.trim().lowercase()
-    val visibleServers = remember(servers, normalizedQuery, serverUiVersion) {
+    val visibleServers = remember(servers, normalizedQuery, quickFilter, serverUiVersion) {
+        val pinnedKeys = preferencesManager.getPinnedServerKeys()
         servers
             .filterNot { preferencesManager.isServerHidden(it.pingKey()) }
             .filter { server ->
-                normalizedQuery.isBlank() ||
-                    serverUiTitle(preferencesManager, server).lowercase().contains(normalizedQuery) ||
-                    serverSubtitle(server).lowercase().contains(normalizedQuery)
+                val title = serverUiTitle(preferencesManager, server)
+                val subtitle = serverSubtitle(server)
+                matchesAndroidQuickFilter(server, title, quickFilter, pinnedKeys) &&
+                    matchesAndroidServerQuery(title, subtitle, normalizedQuery)
             }
     }
     val ordinaryMetadata = remember(profilesMetadata, profiles) { profilesMetadata.filter { metadata -> profiles.any { it.url == metadata.url } } }
@@ -3049,7 +3068,9 @@ private fun NimboSubscriptionScreen(
             if (useWindowsProfileList) {
                 MiniSquareIconButton(
                     icon = Icons.Default.Star,
-                    onClick = { showPinnedOnly = !showPinnedOnly },
+                    onClick = {
+                        quickFilter = if (showPinnedOnly) AndroidQuickFilter.All else AndroidQuickFilter.Favorites
+                    },
                     size = 48.dp,
                     iconSize = 25.dp,
                     active = showPinnedOnly
@@ -3063,8 +3084,11 @@ private fun NimboSubscriptionScreen(
                 )
             } else {
                 MiniSquareIconButton(
-                    icon = Icons.Default.SignalCellularAlt,
-                    onClick = { mainViewModel.pingAllServers() },
+                    icon = if (isPinging) Icons.Default.Close else Icons.Default.SignalCellularAlt,
+                    onClick = {
+                        if (isPinging) mainViewModel.cancelActivePing()
+                        else mainViewModel.pingAllServers()
+                    },
                     size = 44.dp,
                     iconSize = 23.dp,
                     motion = MiniIconMotion.Ping,
@@ -3089,8 +3113,14 @@ private fun NimboSubscriptionScreen(
             placeholder = t("Поиск", "Search"),
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(10.dp))
+        AndroidQuickFilterRow(
+            selected = quickFilter,
+            onSelect = { quickFilter = it },
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         if (useWindowsProfileList) {
             val context = LocalContext.current
@@ -3098,17 +3128,21 @@ private fun NimboSubscriptionScreen(
             WindowsProfilesList(
                 profiles = profiles,
                 query = normalizedQuery,
-                pinnedOnly = showPinnedOnly,
+                quickFilter = quickFilter,
                 selectedServer = selectedServer,
                 preferencesManager = preferencesManager,
                 isPinging = isPinging,
                 activePingKeys = activePingKeys,
+                pingProgress = pingProgress,
                 pingDisplayMode = pingDisplayMode,
                 serverUiVersion = serverUiVersion,
                 onSelectServer = onSelectServer,
                 onSelectAuto = { mainViewModel.selectAuto(it) },
                 onPingServer = { mainViewModel.pingSingleServer(it) },
-                onPingProfile = { mainViewModel.pingServers(it) },
+                onPingProfile = { profileServers ->
+                    if (isPinging) mainViewModel.cancelActivePing()
+                    else mainViewModel.pingServers(profileServers)
+                },
                 onServerUiChanged = { serverUiVersion++ },
                 onRefreshProfile = onProfileRefresh,
                 onDeleteProfile = { deleteProfile = it },
@@ -3336,6 +3370,8 @@ private fun ProxyList(
     var isPingAscending by rememberSaveable { mutableStateOf(true) }
     var localSelectedProtocols by rememberSaveable { mutableStateOf(selectedSortProtocols) }
     var pinnedServerKeys by remember { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
+    var inspectedServer by remember { mutableStateOf<Server?>(null) }
+    val recentKeys = remember(selectedServer, servers) { preferencesManager.getRecentServerKeys() }
 
     val availableProtocols = remember(servers) {
         servers.map {
@@ -3384,7 +3420,7 @@ private fun ProxyList(
             servers
         }
 
-        when (sortMode) {
+        val sorted = when (sortMode) {
             1 -> {
                 // Имя считаем один раз на сервер, а не на каждое сравнение сортировки.
                 val names = filtered.associateWith {
@@ -3403,6 +3439,8 @@ private fun ProxyList(
             3 -> filtered.sortedBy { miniProtocolLabel(it).lowercase() }
             else -> filtered
         }
+        val (pinnedSorted, otherSorted) = sorted.partition { pinnedServerKeys.contains(it.pingKey()) }
+        pinnedSorted + otherSorted
     }
     // Ключ строки — pingMeasurementKey(): в него, в отличие от pingKey(), входит
     // имя, а подписки сплошь и рядом отдают несколько разных пунктов с одной и
@@ -3411,10 +3449,10 @@ private fun ProxyList(
     // пересортировке и ломает состояние строк.
     val keyedServers = remember(sortedServers, nameOverrides) {
         val seen = HashMap<String, Int>()
-        serverRowModels(sortedServers, nameOverrides).mapIndexed { index, row ->
+        serverRowModels(sortedServers, nameOverrides).map { row ->
             val base = row.measurementKey
             val occurrence = seen.merge(base, 1) { old, _ -> old + 1 } ?: 1
-            val key = if (occurrence == 1) base else "$base#$occurrence@$index"
+            val key = if (occurrence == 1) base else "$base#$occurrence"
             key to row
         }
     }
@@ -3452,6 +3490,14 @@ private fun ProxyList(
     }
 
     Column(modifier = modifier) {
+        ServerHealthAndRecentPanel(
+            servers = servers,
+            recentKeys = recentKeys,
+            preferencesManager = preferencesManager,
+            selectedServer = selectedServer,
+            onSelectServer = onSelectServer,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
         ServerSortRow(
             sortMode = sortMode,
             count = servers.size,
@@ -3526,11 +3572,13 @@ private fun ProxyList(
                 .fillMaxWidth(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 132.dp)
         ) {
-            itemsIndexed(keyedServers, key = { index, item -> "subscription-order-$index-${item.first}" },
+            itemsIndexed(keyedServers, key = { _, item -> "subscription-${item.first}" },
                 contentType = { _, _ -> "proxy-server" }) { index, (_, row) ->
                 val server = row.server
                 val isFirst = index == 0
                 val isLast = index == keyedServers.lastIndex
+                val isSelected = index == selectedIndex
+                val nextSelected = index + 1 == selectedIndex
                 val baseRowShape = RoundedCornerShape(
                     topStart = if (isFirst) 16.dp else 0.dp,
                     topEnd = if (isFirst) 16.dp else 0.dp,
@@ -3551,15 +3599,16 @@ private fun ProxyList(
                         title = row.title,
                         subtitle = row.subtitle,
                         flag = row.flag,
-                        selected = index == selectedIndex,
+                        selected = isSelected,
                         isFavorite = pinnedServerKeys.contains(serverKey),
                         isPinging = isPinging && activePingKeys.contains(row.measurementKey),
                         pingDisplayMode = pingDisplayMode,
-                        showDivider = !isLast,
+                        showDivider = !isLast && !isSelected && !nextSelected,
                         showJsonBadge = showJsonBadge,
                         rowShape = rowShape,
                         onClick = { onSelectServer(server) },
                         onPing = { onPingServer(server) },
+                        onInspect = { inspectedServer = server },
                         onToggleFavorite = {
                             if (pinnedServerKeys.contains(serverKey)) {
                                 preferencesManager.unpinServer(serverKey)
@@ -3582,6 +3631,15 @@ private fun ProxyList(
             }
         }
     }
+    ServerInspectorHost(
+        server = inspectedServer,
+        selectedServer = selectedServer,
+        onDismiss = { inspectedServer = null },
+        onConnect = { srv ->
+            onSelectServer(srv)
+            inspectedServer = null
+        }
+    )
 }
 
 @Composable
@@ -3767,16 +3825,21 @@ private fun MiniPingBadge(
     }
     val pingColor by animateColorAsState(targetPingColor, animationSpec = tween(300), label = "mini_ping_color")
     val badgeAlpha = if (isPinging) 0.92f else 1f
-    val pingPulse = rememberInfiniteTransition(label = "mini_ping_badge_pulse")
-    val wave by pingPulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(820, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "mini_ping_badge_wave"
-    )
+    val wave = if (showLoading) {
+        val pingPulse = rememberInfiniteTransition(label = "mini_ping_badge_pulse")
+        val animatedWave by pingPulse.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(820, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "mini_ping_badge_wave"
+        )
+        animatedWave
+    } else {
+        0f
+    }
     val badgeScale by animateFloatAsState(
         targetValue = when {
             pressed -> 0.94f
@@ -3877,11 +3940,12 @@ private fun MiniPingBadge(
 private fun WindowsProfilesList(
     profiles: List<SubscriptionProfile>,
     query: String,
-    pinnedOnly: Boolean,
+    quickFilter: AndroidQuickFilter,
     selectedServer: Server?,
     preferencesManager: PreferencesManager,
     isPinging: Boolean,
     activePingKeys: Set<String>,
+    pingProgress: Pair<Int, Int>?,
     pingDisplayMode: Int,
     serverUiVersion: Int,
     onSelectServer: (Server) -> Unit,
@@ -3897,32 +3961,45 @@ private fun WindowsProfilesList(
     onMoveProfile: (url: String, delta: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pinnedOnly = quickFilter == AndroidQuickFilter.Favorites
     val autoProgress by VpnManager.autoSelection
     val autoProfileUrl by VpnManager.autoProfileUrl
-    val pinnedKeys = remember(pinnedOnly, serverUiVersion) { preferencesManager.getPinnedServerKeys() }
+    val pinnedKeys = remember(quickFilter, serverUiVersion) { preferencesManager.getPinnedServerKeys() }
     val hiddenKeys = remember(serverUiVersion) { preferencesManager.getHiddenServerKeys() }
-    val visibleProfiles = remember(profiles, query, pinnedOnly, pinnedKeys, hiddenKeys, serverUiVersion) {
+    val visibleProfiles = remember(profiles, query, quickFilter, pinnedKeys, hiddenKeys, serverUiVersion) {
         val overrides = preferencesManager.getServerNameOverrides()
         profiles.mapNotNull { profile ->
             val profileMatches = query.isBlank() ||
                 profile.displayName.lowercase().contains(query) ||
                 profile.url.lowercase().contains(query) ||
                 buildSubscriptionDescription(profile).lowercase().contains(query)
-            val servers = if (query.isBlank() && !pinnedOnly && hiddenKeys.isEmpty()) {
+            val servers = if (query.isBlank() && quickFilter == AndroidQuickFilter.All && hiddenKeys.isEmpty()) {
                 profile.servers
             } else {
                 profile.servers.filter { server ->
                     val serverKey = server.pingKey()
-                    val pinMatches = !pinnedOnly || pinnedKeys.contains(serverKey)
+                    val filterMatches = matchesAndroidQuickFilter(server, serverUiTitle(preferencesManager, server), quickFilter, pinnedKeys)
                     val hiddenMatches = hiddenKeys.contains(serverKey)
+                    val title = serverUiTitle(preferencesManager, server)
+                    val subtitle = serverSubtitle(server)
                     val queryMatches = query.isBlank() ||
-                        profileMatches ||
-                        serverUiTitle(preferencesManager, server).lowercase().contains(query) ||
-                        serverSubtitle(server).lowercase().contains(query)
-                    !hiddenMatches && pinMatches && queryMatches
+                        (quickFilter == AndroidQuickFilter.All && profileMatches) ||
+                        matchesAndroidServerQuery(title, subtitle, query)
+                    !hiddenMatches && filterMatches && queryMatches
                 }
             }
-            if (profileMatches || servers.isNotEmpty()) profile to serverRowModels(servers, overrides) else null
+            if ((profileMatches && quickFilter == AndroidQuickFilter.All) || servers.isNotEmpty()) {
+                val seen = HashMap<String, Int>()
+                val models = serverRowModels(servers, overrides).map { row ->
+                    val base = row.measurementKey
+                    val occ = seen.merge(base, 1) { old, _ -> old + 1 } ?: 1
+                    val stableKey = if (occ == 1) base else "$base#$occ"
+                    stableKey to row
+                }
+                profile to models
+            } else {
+                null
+            }
         }
     }
 
@@ -3937,7 +4014,13 @@ private fun WindowsProfilesList(
 
     val nebulaColors = LocalNebulaColors.current
     var pinnedServerKeys by remember(serverUiVersion) { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
+    val collapsedCategories = remember { mutableStateMapOf<String, Boolean>() }
     val showSubscriptionLogo by preferencesManager.showSubscriptionLogoState
+    var inspectedServer by remember(serverUiVersion) { mutableStateOf<Server?>(null) }
+    val recentKeys = remember(selectedServer, serverUiVersion) { preferencesManager.getRecentServerKeys() }
+    val allProfileServers = remember(visibleProfiles) {
+        visibleProfiles.flatMap { (_, list) -> list.map { it.second.server } }
+    }
     NimboSubscriptionPullRefresh(profiles.any { it.isLoading }, profiles.isNotEmpty() && query.isBlank(), {
         profiles.filterNot { it.isLoading }.forEach { onRefreshProfile(it.url) }
     }, modifier) {
@@ -3945,11 +4028,28 @@ private fun WindowsProfilesList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = LocalFloatingNavHeight.current + 16.dp)
     ) {
+        if (allProfileServers.isNotEmpty()) {
+            item(key = "servers-v2-health-summary") {
+                ServerHealthAndRecentPanel(
+                    servers = allProfileServers,
+                    recentKeys = recentKeys,
+                    preferencesManager = preferencesManager,
+                    selectedServer = selectedServer,
+                    onSelectServer = onSelectServer,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
+        }
         visibleProfiles.forEach { (profile, servers) ->
             // Search reveals matches without changing the saved expansion choice.
-            val expanded = query.isNotBlank() || (subscriptionCardExpanded[profile.url] ?: preferencesManager.isSubscriptionExpanded(profile.url, profiles.map { it.url }))
+            val expanded = query.isNotBlank() || quickFilter != AndroidQuickFilter.All || (subscriptionCardExpanded[profile.url] ?: preferencesManager.isSubscriptionExpanded(profile.url, profiles.map { it.url }))
             item(key = "profile-${profile.url}") {
                 val profileIndex = profiles.indexOfFirst { it.url == profile.url }
+                val pingLabel = if (isPinging && pingProgress != null && pingProgress.second > 0) {
+                    t("Отмена (${pingProgress.first}/${pingProgress.second})", "Cancel (${pingProgress.first}/${pingProgress.second})")
+                } else {
+                    t("Проверить пинг", "Check ping")
+                }
                 WindowsSubscriptionCard(
                     profile = profile,
                     expanded = expanded,
@@ -3960,6 +4060,7 @@ private fun WindowsProfilesList(
                     },
                     lastUpdateMs = preferencesManager.getLastSubscriptionUpdateTime(profile.url),
                     isPinging = isPinging,
+                    pingLabel = pingLabel,
                     onRefresh = { onRefreshProfile(profile.url) },
                     onDelete = { onDeleteProfile(profile) },
                     onSupport = { onSupportProfile(profile) },
@@ -3982,7 +4083,7 @@ private fun WindowsProfilesList(
             }
             if (!expanded) return@forEach
 
-            if (!pinnedOnly && query.isBlank() && profile.servers.isNotEmpty() && !com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)) {
+            if (quickFilter == AndroidQuickFilter.All && query.isBlank() && profile.servers.isNotEmpty() && !com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)) {
                 item(key = "auto-${profile.url}") {
                     NimboAutoFastestRow(autoProgress,
                         selected = autoProgress.selected && autoProfileUrl == profile.url,
@@ -4002,76 +4103,201 @@ private fun WindowsProfilesList(
                 return@forEach
             }
 
-            item(key = "servers-title-${profile.url}") {
-                Text(
-                    text = t(
-                        serverCountRu(servers.size),
-                        serverCountEn(servers.size)
-                    ).uppercase(Locale.ROOT),
-                    color = nebulaColors.textTertiary,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            val isMihomoProfile = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
+            val (favs, rest) = servers.partition { pinnedServerKeys.contains(it.second.serverKey) }
+            val orderedServers = favs + rest
+            val sections = if (quickFilter == AndroidQuickFilter.All) {
+                groupAndroidServerSections(
+                    items = orderedServers,
+                    isMihomoProfile = isMihomoProfile,
+                    isFavorite = { pinnedServerKeys.contains(it.second.serverKey) },
+                    titleOf = { it.second.title }
                 )
-            }
+            } else emptyList()
+            val useCategoryGrouping = quickFilter == AndroidQuickFilter.All && (
+                sections.size >= 2 ||
+                    sections.any { it.category == AndroidServerCategory.FAVORITES || it.category == AndroidServerCategory.MIHOMO }
+                )
 
-            itemsIndexed(
-                items = servers,
-                key = { index, row -> "server-${profile.url}-$index-${row.serverKey}" },
-                contentType = { _, _ -> "profile-server" }
-            ) { index, row ->
-                val server = row.server
-                val isFirst = index == 0
-                val isLast = index == servers.lastIndex
-                val baseRowShape = RoundedCornerShape(
-                    topStart = if (isFirst) 16.dp else 0.dp,
-                    topEnd = if (isFirst) 16.dp else 0.dp,
-                    bottomStart = if (isLast) 16.dp else 0.dp,
-                    bottomEnd = if (isLast) 16.dp else 0.dp
-                )
-                val rowShape = scaleRoundedCornerShape(baseRowShape, LocalGlobalCornerRadius.current)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(rowShape)
-                        // Keep the lazy list cheap, but respect glass opacity and
-                        // the selected style instead of painting an opaque slab.
-                        .background(nebulaColors.panelFill)
-                ) {
-                    val serverKey = row.serverKey
-                    WindowsProfileServerLine(
-                        server = server,
-                        displayName = row.displayName,
-                        title = row.title,
-                        subtitle = row.subtitle,
-                        flag = row.flag,
-                        selected = !autoProgress.selected && selectedServer?.matchesSelection(server) == true,
-                        isFavorite = pinnedServerKeys.contains(serverKey),
-                        isPinging = isPinging && activePingKeys.contains(row.measurementKey),
-                        pingDisplayMode = pingDisplayMode,
-                        showDivider = !isLast,
-                        showJsonBadge = profile.supportsJsonResponse == true,
-                        rowShape = rowShape,
-                        onClick = { onSelectServer(server) },
-                        onPing = { onPingServer(server) },
-                        onToggleFavorite = {
-                            if (pinnedServerKeys.contains(serverKey)) {
-                                preferencesManager.unpinServer(serverKey)
-                            } else {
-                                preferencesManager.pinServer(serverKey)
-                            }
-                            pinnedServerKeys = preferencesManager.getPinnedServerKeys()
-                            onServerUiChanged()
-                        },
-                        onRename = { newName ->
-                            preferencesManager.setServerDisplayName(serverKey, newName)
-                            onServerUiChanged()
-                        },
-                        onHide = {
-                            preferencesManager.hideServer(serverKey)
-                            onServerUiChanged()
+            if (useCategoryGrouping) {
+                sections.forEachIndexed { secIdx, section ->
+                    val catKey = "${profile.url}|${section.category.name}"
+                    val catExpanded = query.isNotBlank() || collapsedCategories[catKey] != true
+                    item(key = "cat-$catKey") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { collapsedCategories[catKey] = catExpanded }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = androidServerCategoryTitle(section.category).uppercase(Locale.ROOT),
+                                color = nebulaColors.textTertiary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = section.items.size.toString(),
+                                color = nebulaColors.textTertiary,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = if (catExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = nebulaColors.textTertiary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
+                    }
+                    if (catExpanded) {
+                        val sectionItems = section.items
+                        itemsIndexed(
+                            items = sectionItems,
+                            key = { _, item -> "server-${profile.url}-${section.category.name}-${item.first}" },
+                            contentType = { _, _ -> "profile-server" }
+                        ) { index, (_, row) ->
+                            val server = row.server
+                            val isFirst = index == 0
+                            val isLast = index == sectionItems.lastIndex
+                            val isSelected = !autoProgress.selected && selectedServer?.matchesSelection(server) == true
+                            val nextSelected = index + 1 < sectionItems.size && !autoProgress.selected && selectedServer?.matchesSelection(sectionItems[index + 1].second.server) == true
+                            val baseRowShape = RoundedCornerShape(
+                                topStart = if (isFirst) 16.dp else 0.dp,
+                                topEnd = if (isFirst) 16.dp else 0.dp,
+                                bottomStart = if (isLast) 16.dp else 0.dp,
+                                bottomEnd = if (isLast) 16.dp else 0.dp
+                            )
+                            val rowShape = scaleRoundedCornerShape(baseRowShape, LocalGlobalCornerRadius.current)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(nebulaColors.panelFill)
+                            ) {
+                                val serverKey = row.serverKey
+                                WindowsProfileServerLine(
+                                    server = server,
+                                    displayName = row.displayName,
+                                    title = row.title,
+                                    subtitle = row.subtitle,
+                                    flag = row.flag,
+                                    selected = isSelected,
+                                    isFavorite = pinnedServerKeys.contains(serverKey),
+                                    isPinging = isPinging && activePingKeys.contains(row.measurementKey),
+                                    pingDisplayMode = pingDisplayMode,
+                                    showDivider = !isLast && !isSelected && !nextSelected,
+                                    showJsonBadge = profile.supportsJsonResponse == true,
+                                    rowShape = rowShape,
+                                    onClick = { onSelectServer(server) },
+                                    onPing = { onPingServer(server) },
+                                    onInspect = { inspectedServer = server },
+                                    onToggleFavorite = {
+                                        if (pinnedServerKeys.contains(serverKey)) {
+                                            preferencesManager.unpinServer(serverKey)
+                                        } else {
+                                            preferencesManager.pinServer(serverKey)
+                                        }
+                                        pinnedServerKeys = preferencesManager.getPinnedServerKeys()
+                                        onServerUiChanged()
+                                    },
+                                    onRename = { newName ->
+                                        preferencesManager.setServerDisplayName(serverKey, newName)
+                                        onServerUiChanged()
+                                    },
+                                    onHide = {
+                                        preferencesManager.hideServer(serverKey)
+                                        onServerUiChanged()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (secIdx < sections.lastIndex) {
+                        item(key = "cat-space-$catKey") {
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                }
+            } else {
+                item(key = "servers-title-${profile.url}") {
+                    Text(
+                        text = t(
+                            serverCountRu(orderedServers.size),
+                            serverCountEn(orderedServers.size)
+                        ).uppercase(Locale.ROOT),
+                        color = nebulaColors.textTertiary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
                     )
+                }
+
+                itemsIndexed(
+                    items = orderedServers,
+                    key = { _, item -> "server-${profile.url}-${item.first}" },
+                    contentType = { _, _ -> "profile-server" }
+                ) { index, (_, row) ->
+                    val server = row.server
+                    val isFirst = index == 0
+                    val isLast = index == orderedServers.lastIndex
+                    val isSelected = !autoProgress.selected && selectedServer?.matchesSelection(server) == true
+                    val nextSelected = index + 1 < orderedServers.size && !autoProgress.selected && selectedServer?.matchesSelection(orderedServers[index + 1].second.server) == true
+                    val baseRowShape = RoundedCornerShape(
+                        topStart = if (isFirst) 16.dp else 0.dp,
+                        topEnd = if (isFirst) 16.dp else 0.dp,
+                        bottomStart = if (isLast) 16.dp else 0.dp,
+                        bottomEnd = if (isLast) 16.dp else 0.dp
+                    )
+                    val rowShape = scaleRoundedCornerShape(baseRowShape, LocalGlobalCornerRadius.current)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            // Keep the lazy list cheap, but respect glass opacity and
+                            // the selected style instead of painting an opaque slab.
+                            .background(nebulaColors.panelFill)
+                    ) {
+                        val serverKey = row.serverKey
+                        WindowsProfileServerLine(
+                            server = server,
+                            displayName = row.displayName,
+                            title = row.title,
+                            subtitle = row.subtitle,
+                            flag = row.flag,
+                            selected = isSelected,
+                            isFavorite = pinnedServerKeys.contains(serverKey),
+                            isPinging = isPinging && activePingKeys.contains(row.measurementKey),
+                            pingDisplayMode = pingDisplayMode,
+                            showDivider = !isLast && !isSelected && !nextSelected,
+                            showJsonBadge = profile.supportsJsonResponse == true,
+                            rowShape = rowShape,
+                            onClick = { onSelectServer(server) },
+                            onPing = { onPingServer(server) },
+                            onInspect = { inspectedServer = server },
+                            onToggleFavorite = {
+                                if (pinnedServerKeys.contains(serverKey)) {
+                                    preferencesManager.unpinServer(serverKey)
+                                } else {
+                                    preferencesManager.pinServer(serverKey)
+                                }
+                                pinnedServerKeys = preferencesManager.getPinnedServerKeys()
+                                onServerUiChanged()
+                            },
+                            onRename = { newName ->
+                                preferencesManager.setServerDisplayName(serverKey, newName)
+                                onServerUiChanged()
+                            },
+                            onHide = {
+                                preferencesManager.hideServer(serverKey)
+                                onServerUiChanged()
+                            }
+                        )
+                    }
                 }
             }
 
@@ -4081,6 +4307,15 @@ private fun WindowsProfilesList(
         }
     }
     }
+    ServerInspectorHost(
+        server = inspectedServer,
+        selectedServer = selectedServer,
+        onDismiss = { inspectedServer = null },
+        onConnect = { srv ->
+            onSelectServer(srv)
+            inspectedServer = null
+        }
+    )
 }
 
 // Expand/collapse state lives at process scope so it survives leaving and
@@ -4115,6 +4350,7 @@ private fun WindowsSubscriptionCard(
     onToggleExpanded: () -> Unit,
     lastUpdateMs: Long,
     isPinging: Boolean,
+    pingLabel: String = t("Проверить пинг", "Check ping"),
     onRefresh: () -> Unit,
     onDelete: () -> Unit,
     onSupport: () -> Unit,
@@ -4153,7 +4389,7 @@ private fun WindowsSubscriptionCard(
                 })
             SubscriptionDescription(profile.announce)
             SubscriptionQuotaSummary(profile)
-            SubscriptionActionsRow(lastUpdateMs, isPinging, profile.isLoading, onPingAll, onRefresh)
+            SubscriptionActionsRow(lastUpdateMs, isPinging, profile.isLoading, onPingAll, onRefresh, pingLabel = pingLabel)
             if (!profile.error.isNullOrBlank()) Text(sanitizeProfileErrorForUi(profile.error).orEmpty(),
                 style = MaterialTheme.typography.bodySmall, color = colors.statusError)
         }
@@ -4196,6 +4432,7 @@ private fun WindowsProfileServerLine(
     rowShape: RoundedCornerShape,
     onClick: () -> Unit,
     onPing: () -> Unit,
+    onInspect: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
@@ -4206,16 +4443,36 @@ private fun WindowsProfileServerLine(
     flag: String = extractFlagEmoji(server.name)
 ) {
     val colors = LocalNebulaColors.current
+    val pingProtocol = LocalPreferencesManager.current.pingProtocol
+    val signalLevel = pingBars(displayPingMs(server.ping, pingProtocol), isPinging).coerceAtMost(3)
+    val categoryBadge = remember(title, server.name) { androidServerCategoryBadge(title, server) }
     var menuExpanded by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var hideConfirmOpen by remember { mutableStateOf(false) }
-    com.danila.nimbo.ui.components.NimboServerRow(
-        title = title, subtitle = subtitle, selected = selected,
-        flag = flag, onSelect = onClick, onOpenMenu = { menuExpanded = true },
-        ping = { WindowsPingPill(server.ping ?: -1, isPinging, pingDisplayMode) },
-        menu = {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        com.danila.nimbo.ui.components.NimboServerRow(
+            title = title,
+            subtitle = subtitle,
+            selected = selected,
+            flag = flag,
+            onSelect = onClick,
+            onOpenMenu = { menuExpanded = true },
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
+            onInspect = onInspect,
+            signalLevel = signalLevel,
+            categoryBadge = categoryBadge,
+            ping = { WindowsPingPill(server.ping ?: -1, isPinging, pingDisplayMode, onClick = onPing) },
+            menu = {
                 DropdownMenu(menuExpanded, { menuExpanded = false }, containerColor = colors.panelFill,
                     shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.panelBorder)) {
+                    if (onInspect != null) {
+                        DropdownMenuItem(
+                            text = { Text(t("Инспектор и тест скорости", "Inspector & speed test")) },
+                            leadingIcon = { Icon(Icons.Default.Info, null) },
+                            onClick = { menuExpanded = false; onInspect() }
+                        )
+                    }
                     DropdownMenuItem(text = { Text(if (isPinging) t("Остановить пинг", "Stop ping") else t("Пинг сервера", "Ping server")) },
                         leadingIcon = { Icon(if (isPinging) Icons.Default.Stop else Icons.Default.Speed, null) },
                         onClick = { menuExpanded = false; onPing() })
@@ -4228,13 +4485,386 @@ private fun WindowsProfileServerLine(
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.statusError) },
                         onClick = { menuExpanded = false; hideConfirmOpen = true })
                 }
-        })
-    if (showDivider) HorizontalDivider(color = colors.divider, modifier = Modifier.padding(horizontal = 12.dp))
+            })
+        if (showDivider) HorizontalDivider(color = colors.divider, modifier = Modifier.padding(horizontal = 14.dp))
+    }
     if (renameOpen) NimboRenameServerDialog(displayName, { renameOpen = false }) { name -> onRename(name); renameOpen = false }
     if (hideConfirmOpen) NimboConfirmDialog(title = t("Удалить сервер?", "Delete server?"), text = displayName,
         confirmText = t("Удалить", "Delete"), onDismiss = { hideConfirmOpen = false },
         onConfirm = { onHide(); hideConfirmOpen = false })
 
+}
+
+private fun androidServerCategoryBadge(title: String, server: Server): String? {
+    val combined = "${title.lowercase(Locale.ROOT)} ${server.name.lowercase(Locale.ROOT)}"
+    return when {
+        combined.contains("без рекламы") || combined.contains("adblock") ||
+            combined.contains("adguard") || combined.contains("ad-block") -> "AdBlock"
+        combined.contains("обход") || combined.contains("bypass") ||
+            combined.contains("lte") || combined.contains("белые списки") ||
+            combined.contains("whitelist") -> "LTE"
+        else -> null
+    }
+}
+
+@Composable
+private fun ServerHealthAndRecentPanel(
+    servers: List<Server>,
+    recentKeys: List<String>,
+    preferencesManager: PreferencesManager,
+    selectedServer: Server?,
+    onSelectServer: (Server) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNebulaColors.current
+    val pingProtocol = preferencesManager.pingProtocol
+    val onlineCount = remember(servers) { servers.count { (it.ping ?: -1) > 0 } }
+    val fastest = remember(servers) {
+        servers.asSequence().filter { (it.ping ?: -1) > 0 }.minByOrNull { it.ping ?: Int.MAX_VALUE }
+    }
+    val recentServers = remember(servers, recentKeys) {
+        recentKeys.mapNotNull { key ->
+            servers.firstOrNull { it.pingKey() == key || it.selectionKey() == key }
+        }.take(3)
+    }
+    var autoFailover by remember { mutableStateOf(preferencesManager.autoFailoverEnabled) }
+
+    GlassPanel(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        borderColor = colors.panelBorder
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val bestPing = displayPingMs(fastest?.ping, pingProtocol)?.takeIf { it > 0 }
+                    Text(
+                        text = if (fastest != null && bestPing != null) {
+                            t(
+                                "Доступно $onlineCount/${servers.size} · Лучший: ~${bestPing} мс",
+                                "Online $onlineCount/${servers.size} · Best: ~${bestPing} ms"
+                            )
+                        } else {
+                            t("Серверов: ${servers.size}", "Servers: ${servers.size}")
+                        },
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (fastest != null) {
+                        Text(
+                            text = cleanServerName(fastest.name),
+                            color = colors.textPrimary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (autoFailover) colors.accent.copy(alpha = 0.16f) else colors.textPrimary.copy(alpha = 0.06f))
+                        .border(1.dp, if (autoFailover) colors.accent.copy(alpha = 0.55f) else colors.panelBorder, RoundedCornerShape(10.dp))
+                        .clickable {
+                            autoFailover = !autoFailover
+                            preferencesManager.autoFailoverEnabled = autoFailover
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (autoFailover) t("Failover: Вкл", "Failover: On") else t("Failover: Выкл", "Failover: Off"),
+                        color = if (autoFailover) colors.accent else colors.textSecondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (fastest != null) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.accent.copy(alpha = 0.18f))
+                            .border(1.dp, colors.accent.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .clickable { onSelectServer(fastest) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = t("Быстрейший", "Fastest"),
+                            color = colors.accent,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            if (recentServers.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = t("Недавние:", "Recent:"),
+                        color = colors.textTertiary,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    recentServers.forEach { srv ->
+                        val active = selectedServer?.matchesSelection(srv) == true
+                        val pingMs = displayPingMs(srv.ping, pingProtocol)?.takeIf { it > 0 }
+                        val label = buildString {
+                            append(cleanServerName(srv.name))
+                            if (pingMs != null) append(" · ${pingMs} мс")
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.textPrimary.copy(alpha = 0.05f))
+                                .border(1.dp, if (active) colors.accent else colors.panelBorder, RoundedCornerShape(999.dp))
+                                .clickable { onSelectServer(srv) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) colors.accent else colors.textPrimary,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerInspectorHost(
+    server: Server?,
+    selectedServer: Server?,
+    onDismiss: () -> Unit,
+    onConnect: (Server) -> Unit
+) {
+    var shareQrText by remember { mutableStateOf<String?>(null) }
+    val target = server
+    if (target != null) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val vpnState by VpnManager.state
+        val connected by VpnManager.connectedServer
+        val isThisConnected = vpnState == VpnState.CONNECTED && connected?.matchesSelection(target) == true
+        val isAnyActive = vpnState == VpnState.CONNECTED || vpnState == VpnState.CONNECTING
+        var running by remember(target.pingKey()) { mutableStateOf(false) }
+        var result by remember(target.pingKey()) { mutableStateOf<ServerInspectResult?>(null) }
+
+        fun runProbe() {
+            if (running) return
+            running = true
+            scope.launch {
+                result = try {
+                    ServerInspectorProbe.inspect(
+                        context = context,
+                        server = target,
+                        isConnectedToThisServer = isThisConnected,
+                        isAnyVpnActive = isAnyActive
+                    )
+                } finally {
+                    running = false
+                }
+            }
+        }
+
+        LaunchedEffect(target.pingKey()) {
+            runProbe()
+        }
+
+        val colors = LocalNebulaColors.current
+        val shareText = remember(target.pingKey()) { ServerInspectorProbe.buildServerShareText(target) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = colors.panelFill,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = cleanServerName(target.name),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    val metaLine = buildString {
+                        append(target.protocol.uppercase(Locale.ROOT))
+                        target.network?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.uppercase(Locale.ROOT)) }
+                        target.security?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.uppercase(Locale.ROOT)) }
+                    }
+                    Text(
+                        text = "$metaLine · ${target.host}:${target.port}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                    target.sni?.takeIf { it.isNotBlank() }?.let { sni ->
+                        Text(
+                            text = "SNI: $sni",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        InspectorMetricBox(
+                            label = "TCP",
+                            value = result?.tcpMs?.let { "${it} ms" } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                        InspectorMetricBox(
+                            label = "TTFB",
+                            value = result?.ttfbMs?.let { "${it} ms" } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        InspectorMetricBox(
+                            label = t("Скорость", "Speed"),
+                            value = result?.downloadMbps?.let { String.format(Locale.US, "%.1f Mbps", it) } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                        InspectorMetricBox(
+                            label = "Exit IP",
+                            value = listOfNotNull(result?.exitIp, result?.exitCountry)
+                                .joinToString(" · ")
+                                .ifBlank { "—" },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    result?.error?.takeIf { it.isNotBlank() }?.let { err ->
+                        Text(
+                            text = err,
+                            color = colors.statusError,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { runProbe() },
+                            enabled = !running,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (running) t("Замер...", "Testing...") else t("Тест скорости", "Speed test"),
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { shareQrText = shareText },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("QR-код", maxLines = 1)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val copiedLabel = t("Конфиг скопирован", "Config copied")
+                        OutlinedButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Nimbo Server", shareText))
+                                Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(t("Копировать", "Copy"), maxLines = 1)
+                        }
+                        Button(
+                            onClick = { onConnect(target) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(t("Подключиться", "Connect"), maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(t("Закрыть", "Close"))
+                }
+            }
+        )
+    }
+
+    shareQrText?.let { qrUrl ->
+        QrCodeDisplayBottomSheet(
+            url = qrUrl,
+            onDismiss = { shareQrText = null }
+        )
+    }
+}
+
+@Composable
+private fun InspectorMetricBox(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNebulaColors.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.textPrimary.copy(alpha = 0.05f))
+            .border(1.dp, colors.panelBorder, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            color = colors.textTertiary,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            text = value,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -4292,11 +4922,156 @@ private fun WindowsLinkButton(icon: ImageVector, label: String, onClick: () -> U
     }
 }
 
+internal enum class AndroidQuickFilter {
+    All,
+    Favorites,
+    AdBlock,
+    Bypass
+}
+
+internal enum class AndroidServerCategory {
+    FAVORITES,
+    MIHOMO,
+    ADBLOCK,
+    BYPASS,
+    REGIONS
+}
+
+internal data class AndroidServerSection<T>(
+    val category: AndroidServerCategory,
+    val items: List<T>
+)
+
+internal fun classifyAndroidServerCategory(
+    title: String,
+    isFavorite: Boolean,
+    isMihomoProfile: Boolean
+): AndroidServerCategory = when {
+    isFavorite -> AndroidServerCategory.FAVORITES
+    isMihomoProfile -> AndroidServerCategory.MIHOMO
+    isAndroidAdBlockServer(title) -> AndroidServerCategory.ADBLOCK
+    isAndroidBypassServer(title) -> AndroidServerCategory.BYPASS
+    else -> AndroidServerCategory.REGIONS
+}
+
+internal fun <T> groupAndroidServerSections(
+    items: List<T>,
+    isMihomoProfile: Boolean,
+    isFavorite: (T) -> Boolean,
+    titleOf: (T) -> String
+): List<AndroidServerSection<T>> {
+    val buckets = linkedMapOf<AndroidServerCategory, MutableList<T>>()
+    AndroidServerCategory.entries.forEach { buckets[it] = mutableListOf() }
+    for (item in items) {
+        val cat = classifyAndroidServerCategory(
+            title = titleOf(item),
+            isFavorite = isFavorite(item),
+            isMihomoProfile = isMihomoProfile
+        )
+        buckets.getValue(cat).add(item)
+    }
+    return buckets.entries.mapNotNull { (cat, list) ->
+        if (list.isEmpty()) null else AndroidServerSection(cat, list)
+    }
+}
+
+@Composable
+private fun androidServerCategoryTitle(category: AndroidServerCategory): String = when (category) {
+    AndroidServerCategory.FAVORITES -> t("Избранные", "Favorites")
+    AndroidServerCategory.MIHOMO -> t("Mihomo-группы", "Mihomo groups")
+    AndroidServerCategory.ADBLOCK -> t("Без рекламы", "AdBlock")
+    AndroidServerCategory.BYPASS -> t("Обход LTE", "Bypass")
+    AndroidServerCategory.REGIONS -> t("Европа и регионы", "Regions")
+}
+
+internal fun isAndroidAdBlockServer(title: String): Boolean {
+    val lower = title.lowercase()
+    return listOf("adblock", "ad-block", "ad_block", "ad block", "адблок", "без рекламы", "no ads", "noads")
+        .any { lower.contains(it) }
+}
+
+internal fun isAndroidBypassServer(title: String): Boolean {
+    val lower = title.lowercase()
+    return listOf("обход", "bypass", "whitelist", "white list", "белый список", "lte")
+        .any { lower.contains(it) }
+}
+
+internal fun matchesAndroidQuickFilter(
+    server: Server,
+    title: String,
+    filter: AndroidQuickFilter,
+    pinnedKeys: Set<String>
+): Boolean = when (filter) {
+    AndroidQuickFilter.All -> true
+    AndroidQuickFilter.Favorites -> pinnedKeys.contains(server.pingKey())
+    AndroidQuickFilter.AdBlock -> isAndroidAdBlockServer(title) || isAndroidAdBlockServer(server.name)
+    AndroidQuickFilter.Bypass -> isAndroidBypassServer(title) || isAndroidBypassServer(server.name)
+}
+
+internal fun matchesAndroidServerQuery(title: String, subtitle: String, normalizedQuery: String): Boolean {
+    if (normalizedQuery.isBlank()) return true
+    if (title.lowercase().contains(normalizedQuery) || subtitle.lowercase().contains(normalizedQuery)) return true
+    if (normalizedQuery.contains("adblock") || normalizedQuery.contains("адблок") || normalizedQuery.contains("без рекламы") || normalizedQuery.contains("реклам") || normalizedQuery.contains("no ads")) {
+        return isAndroidAdBlockServer(title)
+    }
+    if (normalizedQuery.contains("обход") || normalizedQuery.contains("bypass") || normalizedQuery.contains("whitelist") || normalizedQuery.contains("белый")) {
+        return isAndroidBypassServer(title)
+    }
+    return false
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AndroidQuickFilterRow(
+    selected: AndroidQuickFilter,
+    onSelect: (AndroidQuickFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val nebulaColors = LocalNebulaColors.current
+    val labels = listOf(
+        AndroidQuickFilter.All to t("Все", "All"),
+        AndroidQuickFilter.Favorites to t("Избранные", "Favorites"),
+        AndroidQuickFilter.AdBlock to t("Без рекламы", "AdBlock"),
+        AndroidQuickFilter.Bypass to t("Обход", "Bypass")
+    )
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        labels.forEach { (filter, label) ->
+            val isSelected = selected == filter
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (isSelected) nebulaColors.accent.copy(alpha = 0.20f) else nebulaColors.panelFill)
+                    .border(
+                        1.dp,
+                        if (isSelected) nebulaColors.accent.copy(alpha = 0.65f) else nebulaColors.panelBorder,
+                        shape
+                    )
+                    .clickable { onSelect(filter) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) nebulaColors.accent else nebulaColors.textSecondary,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WindowsPingPill(
     ping: Int,
     loading: Boolean,
-    pingDisplayMode: Int = 0
+    pingDisplayMode: Int = 0,
+    onClick: (() -> Unit)? = null
 ) {
     val nebulaColors = LocalNebulaColors.current
     val shownPing = displayPingMs(ping, currentPingProtocol()) ?: -1
@@ -4322,6 +5097,16 @@ private fun WindowsPingPill(
     // Плавно переходим между состояниями: цвет и значение не "дёргаются".
     val pingColor by animateColorAsState(targetPingColor, animationSpec = tween(300), label = "ping_pill_color")
 
+    val pingClickModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick
+        )
+    } else {
+        Modifier
+    }
+
     if (pingDisplayMode == 2) {
         val dotColor by animateColorAsState(targetPingColor, animationSpec = tween(300), label = "ping_dot_color")
         if (showLoading) {
@@ -4332,6 +5117,7 @@ private fun WindowsPingPill(
                     .size(10.dp)
                     .clip(CircleShape)
                     .background(dotColor)
+                    .then(pingClickModifier)
             )
         }
     } else {
@@ -4340,6 +5126,7 @@ private fun WindowsPingPill(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
                 .background(backgroundColor)
+                .then(pingClickModifier)
                 .padding(horizontal = 9.dp, vertical = 4.dp)
         ) {
             // Сначала анимация "идёт пинг", потом плавно проявляется значение.
@@ -5061,6 +5848,7 @@ private fun ColumnScope.GeneralSettingsSection(
     val nebulaColors = LocalNebulaColors.current
     var autoConnect by remember { mutableStateOf(preferencesManager.autoConnect) }
     var autoReconnect by remember { mutableStateOf(preferencesManager.autoReconnect) }
+    var autoFailover by remember { mutableStateOf(preferencesManager.autoFailoverEnabled) }
     var disconnectOnLock by remember { mutableStateOf(preferencesManager.disconnectOnLock) }
     var connectOnUnlock by remember { mutableStateOf(preferencesManager.connectOnUnlock) }
     var showSpeed by remember { mutableStateOf(preferencesManager.showSpeed) }
@@ -5086,6 +5874,7 @@ private fun ColumnScope.GeneralSettingsSection(
     ConnectionStabilityCard(
         autoConnect = autoConnect,
         autoReconnect = autoReconnect,
+        autoFailover = autoFailover,
         disconnectOnLock = disconnectOnLock,
         connectOnUnlock = connectOnUnlock,
         onAutoConnectChange = {
@@ -5095,6 +5884,10 @@ private fun ColumnScope.GeneralSettingsSection(
         onAutoReconnectChange = {
             autoReconnect = it
             preferencesManager.autoReconnect = it
+        },
+        onAutoFailoverChange = {
+            autoFailover = it
+            preferencesManager.autoFailoverEnabled = it
         },
         onDisconnectOnLockChange = {
             disconnectOnLock = it
@@ -8205,10 +8998,12 @@ private fun SettingsActionTile(
 private fun ConnectionStabilityCard(
     autoConnect: Boolean,
     autoReconnect: Boolean,
+    autoFailover: Boolean = false,
     disconnectOnLock: Boolean,
     connectOnUnlock: Boolean,
     onAutoConnectChange: (Boolean) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
+    onAutoFailoverChange: (Boolean) -> Unit = {},
     onDisconnectOnLockChange: (Boolean) -> Unit,
     onConnectOnUnlockChange: (Boolean) -> Unit
 ) {
@@ -8280,6 +9075,16 @@ private fun ConnectionStabilityCard(
                 checked = autoReconnect,
                 onCheckedChange = onAutoReconnectChange,
                 icon = Icons.Default.Restore
+            )
+            SettingsToggleRow(
+                title = t("Авто-переключение при сбое", "Auto-failover on drop"),
+                subtitle = t(
+                    "При обрыве переключается на лучший резервный узел того же класса",
+                    "Switches to the best backup node of the same class when a connection drops"
+                ),
+                checked = autoFailover,
+                onCheckedChange = onAutoFailoverChange,
+                icon = Icons.Default.Sync
             )
             SettingsToggleRow(
                 title = t("Пауза при выключении экрана", "Pause when screen turns off"),

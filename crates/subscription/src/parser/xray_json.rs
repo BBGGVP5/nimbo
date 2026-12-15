@@ -348,15 +348,23 @@ fn parse_outbound(outbound: &Value, item_index: usize) -> Option<Server> {
 }
 
 fn stable_server_id(server: &Server) -> String {
+    let identity = protocol_identity(&server.protocol);
     if let Some(host_uuid) = server
         .host_uuid
         .as_deref()
         .filter(|value| !value.trim().is_empty())
     {
-        return fingerprint(&format!("xray-json:host:{host_uuid}"));
+        let template = server
+            .xray_json_template_uuid
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("");
+        return fingerprint(&format!(
+            "xray-json:host:{host_uuid}:{template}:{identity}:{}",
+            server.name
+        ));
     }
 
-    let identity = protocol_identity(&server.protocol);
     if let Some(template_uuid) = server
         .xray_json_template_uuid
         .as_deref()
@@ -532,6 +540,47 @@ fn parse_hysteria2(
     let port = port_from_value(settings.get("port")?)?;
     let hysteria = stream_settings.and_then(|stream| stream.get("hysteriaSettings"));
     let tls = stream_settings.and_then(|stream| stream.get("tlsSettings"));
+    let finalmask_val = stream_settings.and_then(|stream| stream.get("finalmask"));
+    let finalmask = finalmask_val.map(ToString::to_string);
+    let quic_params = finalmask_val.and_then(|fm| fm.get("quicParams"));
+    let udp_hop = quic_params.and_then(|q| q.get("udpHop"));
+    let (obfs, obfs_password) = finalmask_val
+        .and_then(|fm| fm.get("udp"))
+        .and_then(Value::as_array)
+        .and_then(|arr| {
+            arr.iter().find_map(|entry| {
+                let kind = entry.get("type").and_then(Value::as_str)?;
+                if kind.eq_ignore_ascii_case("salamander") {
+                    let pass = entry
+                        .get("settings")
+                        .and_then(|s| s.get("password"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                    Some((Some("salamander".to_string()), pass))
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or((None, None));
+    let ports = udp_hop
+        .and_then(|h| h.get("ports"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let hop_interval = udp_hop
+        .and_then(|h| h.get("interval"))
+        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+    let up_mbps = quic_params
+        .and_then(|q| q.get("brutalUp").or_else(|| q.get("up")))
+        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+    let down_mbps = quic_params
+        .and_then(|q| q.get("brutalDown").or_else(|| q.get("down")))
+        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+    let congestion = quic_params
+        .and_then(|q| q.get("congestion"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
     let password = hysteria
         .and_then(|value| value.get("auth"))
         .and_then(Value::as_str)
@@ -565,8 +614,14 @@ fn parse_hysteria2(
             sni,
             alpn,
             insecure,
-            obfs: None,
-            obfs_password: None,
+            obfs,
+            obfs_password,
+            finalmask,
+            ports,
+            hop_interval,
+            up_mbps,
+            down_mbps,
+            congestion,
         }),
         address,
         port,
@@ -668,12 +723,24 @@ fn build_stream(stream_settings: Option<&Value>) -> StreamSettings {
     let mode = xhttp
         .and_then(|v| v.get("mode"))
         .and_then(|v| v.as_str())
-        .map(str::to_string);
+        .map(str::to_string)
+        .or_else(|| {
+            grpc.and_then(|v| v.get("multiMode"))
+                .and_then(Value::as_bool)
+                .and_then(|multi| multi.then(|| "multi".to_string()))
+        });
     let extra = xhttp.and_then(|v| v.get("extra")).map(|v| v.to_string());
     let service_name = grpc
-        .and_then(|v| v.get("serviceName"))
+        .and_then(|v| v.get("serviceName").or_else(|| v.get("service_name")))
         .and_then(|v| v.as_str())
         .map(str::to_string);
+    let authority = grpc
+        .and_then(|v| v.get("authority"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let allow_insecure = tls
+        .and_then(|v| v.get("allowInsecure"))
+        .and_then(Value::as_bool);
     let header_type = tcp
         .and_then(|v| v.get("header"))
         .and_then(|v| v.get("type"))
@@ -695,6 +762,8 @@ fn build_stream(stream_settings: Option<&Value>) -> StreamSettings {
         extra,
         header_type,
         service_name,
+        authority,
+        allow_insecure,
     }
 }
 

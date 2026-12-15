@@ -22,41 +22,43 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
     let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
 
     let stream = StreamSettings {
-        network: q
-            .get("type")
-            .map(|s| s.as_str())
+        network: query_param(&q, &["type", "network"])
+            .as_deref()
             .and_then(Network::from_xray_str)
             .unwrap_or_default(),
-        security: q
-            .get("security")
-            .map(|s| s.as_str())
+        security: query_param(&q, &["security"])
+            .as_deref()
             .and_then(Security::from_xray_str)
             .unwrap_or_default(),
-        host: q.get("host").cloned(),
-        path: q.get("path").map(|s| url_decode(s)),
-        sni: q.get("sni").cloned(),
-        fingerprint: q.get("fp").cloned(),
-        alpn: q
-            .get("alpn")
-            .map(|s| s.split(',').map(|x| x.to_string()).collect()),
-        public_key: q.get("pbk").cloned(),
-        short_id: q.get("sid").cloned(),
-        spider_x: q.get("spx").cloned(),
-        mode: q.get("mode").cloned(),
-        extra: q.get("extra").map(|s| url_decode(s)),
-        header_type: q.get("headerType").cloned(),
-        service_name: q.get("serviceName").map(|s| url_decode(s)),
+        host: query_param(&q, &["host", "h"]),
+        path: query_param(&q, &["path"]).map(|s| url_decode(&s)),
+        sni: query_param(&q, &["sni", "servername", "server_name", "peer"]),
+        fingerprint: query_param(&q, &["fp", "fingerprint"]),
+        alpn: query_param(&q, &["alpn"]).map(|s| {
+            s.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect()
+        }),
+        public_key: query_param(&q, &["pbk", "publickey", "public_key"]),
+        short_id: query_param(&q, &["sid", "shortid", "short_id"]),
+        spider_x: query_param(&q, &["spx", "spiderx", "spider_x"]),
+        mode: query_param(&q, &["mode"]),
+        extra: query_param(&q, &["extra"]).map(|s| url_decode(&s)),
+        header_type: query_param(&q, &["headerType", "header_type"]),
+        service_name: query_param(&q, &["serviceName", "service_name", "servicename"])
+            .map(|s| url_decode(&s)),
+        authority: query_param(&q, &["authority"]),
+        allow_insecure: query_param(&q, &["allowInsecure", "allow_insecure", "insecure"])
+            .map(|v| matches!(v.as_str(), "1" | "true" | "TRUE" | "True" | "yes")),
     };
 
     let cfg = VlessConfig {
         address: host.to_string(),
         port,
         uuid: uuid.clone(),
-        flow: q.get("flow").cloned().filter(|s| !s.is_empty()),
-        encryption: q
-            .get("encryption")
-            .cloned()
-            .unwrap_or_else(|| "none".into()),
+        flow: query_param(&q, &["flow"]),
+        encryption: query_param(&q, &["encryption"]).unwrap_or_else(|| "none".into()),
         stream,
     };
 

@@ -33,6 +33,10 @@ struct VmessRaw {
     alpn: String,
     #[serde(default)]
     fp: String,
+    #[serde(default)]
+    authority: String,
+    #[serde(default, rename = "serviceName", alias = "service_name")]
+    service_name: String,
     #[serde(
         default,
         rename = "serverDescription",
@@ -76,11 +80,17 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
         _ => 0,
     };
 
+    let network = Network::from_xray_str(&raw.net).unwrap_or_default();
+    let path_opt = opt(raw.path);
     let stream = StreamSettings {
-        network: Network::from_xray_str(&raw.net).unwrap_or_default(),
+        network,
         security: Security::from_xray_str(&raw.tls).unwrap_or_default(),
         host: opt(raw.host),
-        path: opt(raw.path),
+        path: if network == Network::Grpc && !raw.service_name.is_empty() {
+            None
+        } else {
+            path_opt.clone()
+        },
         sni: opt(raw.sni),
         fingerprint: opt(raw.fp),
         alpn: if raw.alpn.is_empty() {
@@ -89,6 +99,14 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
             Some(raw.alpn.split(',').map(|s| s.to_string()).collect())
         },
         header_type: opt(raw.header_type),
+        service_name: opt(raw.service_name).or_else(|| {
+            if network == Network::Grpc {
+                path_opt
+            } else {
+                None
+            }
+        }),
+        authority: opt(raw.authority),
         ..Default::default()
     };
 

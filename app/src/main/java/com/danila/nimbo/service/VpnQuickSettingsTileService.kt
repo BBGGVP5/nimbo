@@ -11,12 +11,82 @@ import android.util.Log
 import com.danila.nimbo.QuickConnectActivity
 import com.danila.nimbo.R
 import com.danila.nimbo.model.Server
+import com.danila.nimbo.network.displayPingMs
 import com.danila.nimbo.vpn.MyVpnService
 import com.danila.nimbo.vpn.VpnManager
+import com.danila.nimbo.vpn.VpnRecoveryStatus
 import com.danila.nimbo.vpn.VpnState
 import com.danila.nimbo.utils.PreferencesManager
 import kotlinx.coroutines.*
 import androidx.compose.runtime.snapshotFlow
+
+internal data class TilePresentation(
+    val state: Int,
+    val label: String,
+    val subtitle: String
+)
+
+internal object VpnTilePresentation {
+    fun resolve(
+        vpnState: VpnState,
+        connectedServer: Server?,
+        autoSelected: Boolean,
+        autoServerName: String? = null,
+        targetServer: Server? = null,
+        lastSelectedServer: Server? = null,
+        lastConnectedServerName: String = "",
+        recoveryStatus: VpnRecoveryStatus = VpnRecoveryStatus.IDLE,
+        hasError: Boolean = false,
+        pingProtocol: Int = 0,
+        isRu: Boolean = true
+    ): TilePresentation {
+        val tileState = when (vpnState) {
+            VpnState.CONNECTED -> Tile.STATE_ACTIVE
+            VpnState.DISCONNECTED -> Tile.STATE_INACTIVE
+            VpnState.CONNECTING -> Tile.STATE_UNAVAILABLE
+        }
+        val activeName = connectedServer?.name
+            ?: autoServerName?.takeIf { autoSelected && it.isNotBlank() }
+            ?: lastConnectedServerName.takeIf { it.isNotBlank() }
+        val targetName = targetServer?.name
+            ?: connectedServer?.name
+            ?: lastSelectedServer?.name
+            ?: autoServerName?.takeIf { it.isNotBlank() }
+
+        val label = when (vpnState) {
+            VpnState.CONNECTED -> activeName ?: "Nimbo"
+            VpnState.CONNECTING -> targetName ?: if (isRu) "Подключение..." else "Connecting..."
+            VpnState.DISCONNECTED -> "Nimbo"
+        }
+
+        val subtitle = when {
+            recoveryStatus == VpnRecoveryStatus.WAITING_FOR_NETWORK ->
+                if (isRu) "Ожидание сети" else "Waiting for network"
+            recoveryStatus == VpnRecoveryStatus.RETRYING ->
+                if (isRu) "Переподключение..." else "Reconnecting..."
+            hasError && vpnState == VpnState.DISCONNECTED ->
+                if (isRu) "Ошибка · удерживайте для выбора" else "Connection failed · hold to open"
+            vpnState == VpnState.CONNECTED -> {
+                val pingMs = displayPingMs(connectedServer?.ping, pingProtocol)?.takeIf { it > 0 }
+                val autoTag = if (autoSelected) (if (isRu) "Авто" else "Auto") else null
+                when {
+                    pingMs != null && autoTag != null -> "$autoTag · $pingMs ${if (isRu) "мс" else "ms"}"
+                    pingMs != null -> "$pingMs ${if (isRu) "мс" else "ms"}"
+                    autoTag != null -> if (isRu) "Авто · Подключено" else "Auto · Connected"
+                    else -> if (isRu) "Подключено" else "Connected"
+                }
+            }
+            vpnState == VpnState.CONNECTING ->
+                if (isRu) "Подключение..." else "Connecting..."
+            lastSelectedServer != null ->
+                if (isRu) "Готов · ${lastSelectedServer.name}" else "Ready · ${lastSelectedServer.name}"
+            else ->
+                if (isRu) "Отключено" else "Disconnected"
+        }
+
+        return TilePresentation(state = tileState, label = label, subtitle = subtitle)
+    }
+}
 
 class VpnQuickSettingsTileService : TileService() {
 
@@ -52,8 +122,18 @@ class VpnQuickSettingsTileService : TileService() {
     private fun startStateObserver() {
         observer?.cancel()
         observer = scope.launch {
-            snapshotFlow { listOf(VpnManager.state.value, VpnManager.connectedServer.value?.name,
-                VpnManager.recoveryStatus.value, VpnManager.lastConnectionError.value) }.collect {
+            snapshotFlow {
+                listOf(
+                    VpnManager.state.value,
+                    VpnManager.connectedServer.value?.name,
+                    VpnManager.connectedServer.value?.ping,
+                    VpnManager.autoSelection.value.selected,
+                    VpnManager.autoSelection.value.serverName,
+                    VpnManager.selectedServer?.selectionKey(),
+                    VpnManager.recoveryStatus.value,
+                    VpnManager.lastConnectionError.value != null
+                )
+            }.collect {
                 updateTileState()
             }
         }
@@ -146,9 +226,30 @@ class VpnQuickSettingsTileService : TileService() {
         val profiles = preferencesManager.loadProfiles()
         if (profiles.isEmpty()) return null
 
-        val lastProfileUrl = preferencesManager.loadLastSelectedProfileUrl()
-        val profile = profiles.find { it.url == lastProfileUrl } ?: profiles.firstOrNull()
+        val allServers = profiles.flatMap { it.servers }
+        if (allServers.isEmpty()) return null
 
+        val pinnedKeys = preferencesManager.getPinnedServerKeys()
+        val bestPinned = allServers
+            .asSequence()
+            .filter { (it.pingKey() in pinnedKeys || it.selectionKey() in pinnedKeys) && (it.ping ?: -1) > 0 }
+            .minByOrNull { it.ping ?: Int.MAX_VALUE }
+        if (bestPinned != null) {
+            preferencesManager.saveLastSelectedServer(bestPinned)
+            return bestPinned
+        }
+
+        val bestOverall = allServers
+            .asSequence()
+            .filter { (it.ping ?: -1) > 0 }
+            .minByOrNull { it.ping ?: Int.MAX_VALUE }
+        if (bestOverall != null) {
+            preferencesManager.saveLastSelectedServer(bestOverall)
+            return bestOverall
+        }
+
+        val lastProfileUrl = preferencesManager.loadLastSelectedProfileUrl()
+        val profile = profiles.find { it.url == lastProfileUrl } ?: profiles.firstOrNull { it.servers.isNotEmpty() } ?: profiles.firstOrNull()
         server = profile?.servers?.firstOrNull()
 
         server?.let {
@@ -200,43 +301,35 @@ class VpnQuickSettingsTileService : TileService() {
 
     private fun updateTileState() {
         val tile = qsTile ?: return
-        val state = VpnManager.state.value
+        val autoProgress = VpnManager.autoSelection.value
+        val isRu = preferencesManager.appLanguage != "en"
+        val presentation = VpnTilePresentation.resolve(
+            vpnState = VpnManager.state.value,
+            connectedServer = VpnManager.connectedServer.value,
+            autoSelected = autoProgress.selected,
+            autoServerName = autoProgress.serverName,
+            targetServer = VpnManager.selectedServer ?: preferencesManager.loadLastSelectedServer(),
+            lastSelectedServer = preferencesManager.loadLastSelectedServer() ?: VpnManager.selectedServer,
+            lastConnectedServerName = preferencesManager.lastConnectedServerName,
+            recoveryStatus = VpnManager.recoveryStatus.value,
+            hasError = VpnManager.lastConnectionError.value != null,
+            pingProtocol = preferencesManager.pingProtocol,
+            isRu = isRu
+        )
 
-        tile.state = when (state) {
-            VpnState.CONNECTED -> Tile.STATE_ACTIVE
-            VpnState.DISCONNECTED -> Tile.STATE_INACTIVE
-            VpnState.CONNECTING -> Tile.STATE_UNAVAILABLE
-        }
-
-        val selectedServerName = VpnManager.connectedServer.value?.name
-            ?: preferencesManager.lastConnectedServerName.takeIf { it.isNotBlank() }
-
-        tile.label = when (state) {
-            VpnState.CONNECTED -> selectedServerName ?: "Nimbo"
-            VpnState.CONNECTING -> "Подключение..."
-            VpnState.DISCONNECTED -> "Nimbo"
-        }
+        tile.state = presentation.state
+        tile.label = presentation.label
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val en = preferencesManager.appLanguage == "en"
-            tile.subtitle = when {
-                VpnManager.recoveryStatus.value == com.danila.nimbo.vpn.VpnRecoveryStatus.WAITING_FOR_NETWORK -> if(en) "Waiting for network" else "Ожидание сети"
-                VpnManager.lastConnectionError.value != null && state == VpnState.DISCONNECTED -> if(en) "Connection failed · hold to open" else "Ошибка · удерживайте для выбора"
-                state == VpnState.CONNECTED -> if(en) "Connected" else "Подключено"
-                state == VpnState.CONNECTING -> if(en) "Connecting" else "Подключение"
-                else -> if(en) "Disconnected" else "Отключено"
-            }
+            tile.subtitle = presentation.subtitle
         }
 
-        run {
-            tile.icon = android.graphics.drawable.Icon.createWithResource(
-                this,
-                R.drawable.nimbo_cloud
-            )
-        }
+        tile.icon = android.graphics.drawable.Icon.createWithResource(
+            this,
+            R.drawable.nimbo_cloud
+        )
 
         tile.updateTile()
-
     }
 }
 

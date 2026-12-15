@@ -132,6 +132,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _activePingKeys = MutableStateFlow<Set<String>>(emptySet())
     val activePingKeys: StateFlow<Set<String>> = _activePingKeys.asStateFlow()
 
+    private val _pingProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+    val pingProgress: StateFlow<Pair<Int, Int>?> = _pingProgress.asStateFlow()
+
     private val _topNotification = MutableStateFlow<com.danila.nimbo.ui.components.NotificationData?>(null)
     val topNotification: StateFlow<com.danila.nimbo.ui.components.NotificationData?> = _topNotification.asStateFlow()
 
@@ -964,6 +967,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pingJob = viewModelScope.launch {
             _isPinging.value = true
             _activePingKeys.value = servers.map { it.pingMeasurementKey() }.toSet()
+            var completedCount = 0
+            val totalCount = servers.size
+            _pingProgress.value = if (totalCount > 0) 0 to totalCount else null
             try {
                 if (!silent) showTopNotification(userText("Nimbo Ping: проверка…", "Nimbo Ping: checking…"), com.danila.nimbo.ui.components.NotificationType.PING)
                 val targets = servers.map { server ->
@@ -981,6 +987,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         if (isCurrentPingRun(runId)) {
                             updateServersPings(mapOf(key to value))
                             _activePingKeys.update { it - key }
+                            completedCount = (completedCount + 1).coerceAtMost(totalCount)
+                            _pingProgress.value = completedCount to totalCount
+                        }
+                    },
+                    measureBatch = { batch, onResult ->
+                        NimboNodePing.measureBatch(getApplication(), batch, settings.testUrl, settings.timeoutMs) { key, value ->
+                            if (isCurrentPingRun(runId)) {
+                                onResult(key, value)
+                            }
                         }
                     }
                 )
@@ -991,6 +1006,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 if (isCurrentPingRun(runId)) {
                     _activePingKeys.value = emptySet()
+                    _pingProgress.value = null
                     _isPinging.value = false
                     maybePersistPingCache(force = true)
                 }
@@ -1170,8 +1186,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pingRunGuard.cancel()
         pingJob?.cancel()
         pingJob = null
+        NimboNodePing.cancelActive()
         synchronized(pendingPingsLock) { pendingPings.clear() }
         _activePingKeys.value = emptySet()
+        _pingProgress.value = null
         _isPinging.value = false
         Log.d("MainViewModel", "Active ping cancelled")
     }
@@ -2365,19 +2383,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (currentIndex != -1) {
                     val existingProfile = _profilesState.value[currentIndex]
 
-                    // Сохраняем кэшированный пинг из старых серверов по стабильному ключу.
-                    val oldServerPings = existingProfile.servers.associateBy { it.pingMeasurementKey() }
-
-                    val updatedServers = parsed.map { server ->
-                        val uniqueKey = server.pingMeasurementKey()
-                        val oldServer = oldServerPings[uniqueKey]
-                        // Сохраняем последний известный пинг до следующей проверки.
-                        if (oldServer?.ping != null && oldServer.ping >= 0) {
-                            server.copy(ping = oldServer.ping, pingTimestamp = oldServer.pingTimestamp)
-                        } else {
-                            server
-                        }
-                    }
+                    // Сохраняем кэшированный пинг для неизменённых серверов (даже при переименовании).
+                    val updatedServers = mergePreservedServerPings(existingProfile.servers, parsed)
 
                     val effectiveExpireTime = result.expireTime
 
@@ -2711,5 +2718,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         
         // Сохраняем новый порядок ID
         preferencesManager.saveDeviceOrder(current.map { it.id })
+    }
+}
+
+/**
+ * Сохраняет измеренный пинг при обновлении подписки для серверов, чьи
+ * параметры подключения не изменились (даже если панель переименовала сервер).
+ */
+internal fun mergePreservedServerPings(
+    existingServers: List<Server>,
+    parsedServers: List<Server>
+): List<Server> {
+    if (existingServers.isEmpty()) return parsedServers
+    val oldByMeasurement = existingServers.associateBy { it.pingMeasurementKey() }
+    val oldByConnection = existingServers
+        .filterNot { it.isRemoteTemplateServer() }
+        .groupBy { it.pingKey() }
+        .filterValues { it.size == 1 }
+        .mapValues { it.value.single() }
+    return parsedServers.map { server ->
+        val matched = oldByMeasurement[server.pingMeasurementKey()]
+            ?: if (!server.isRemoteTemplateServer()) oldByConnection[server.pingKey()] else null
+        val ping = matched?.ping
+        if (ping != null && ping >= 0) {
+            server.copy(ping = ping, pingTimestamp = matched.pingTimestamp)
+        } else {
+            server
+        }
     }
 }

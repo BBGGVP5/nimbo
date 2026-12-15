@@ -3,11 +3,13 @@
 package com.danila.nimbo.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.*
@@ -226,11 +228,37 @@ fun NimboSubscriptionHeader(title: String, subtitle: String, expanded: Boolean,
     }
 }
 
+@Composable
+fun NimboSignalBars(level: Int, tint: Color, modifier: Modifier = Modifier) {
+    val active = level.coerceIn(0, 3)
+    val inactive = LocalNebulaColors.current.textSecondary.copy(alpha = 0.25f)
+    Row(
+        modifier = modifier.height(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        for (i in 1..3) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height((i * 4).dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(if (i <= active) tint else inactive)
+            )
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
     onSelect: () -> Unit, onOpenMenu: () -> Unit,
-    menu: @Composable () -> Unit, ping: @Composable () -> Unit, flag: String = "") {
+    menu: @Composable () -> Unit, ping: @Composable () -> Unit, flag: String = "",
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
+    onInspect: (() -> Unit)? = null,
+    signalLevel: Int = 0,
+    categoryBadge: String? = null) {
     val colors = LocalNebulaColors.current
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.fillMaxWidth()
@@ -238,7 +266,7 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
         .combinedClickable(onClick = onSelect, onLongClick = onOpenMenu,
             onLongClickLabel = t("Действия с сервером", "Server actions"))
         .semantics { this.selected = selected; role = Role.RadioButton }
-        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Surface(modifier = Modifier.weight(1f).heightIn(min = 56.dp), color = Color.Transparent) {
             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,14 +280,72 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
                             color = if (selected) colors.accent else colors.textPrimary)
                         menu()
                     }
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
-                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                        if (!categoryBadge.isNullOrBlank()) {
+                            Surface(
+                                color = colors.accent.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = categoryBadge,
+                                    color = colors.accent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+        if (signalLevel > 0) {
+            NimboSignalBars(
+                level = signalLevel,
+                tint = when {
+                    selected -> colors.accent
+                    signalLevel >= 3 -> Color(0xFF4ADE80)
+                    signalLevel == 2 -> Color(0xFFFBBF24)
+                    else -> Color(0xFFF87171)
+                },
+                modifier = Modifier.padding(end = 4.dp)
+            )
+        }
         Surface(color = Color.Transparent, shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)) {
-            Box(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { ping() }
+            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)) {
+            Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { ping() }
+        }
+        if (onInspect != null) {
+            IconButton(
+                onClick = onInspect,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = t("Инспектор сервера", "Server inspector"),
+                    tint = colors.textSecondary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+        if (onToggleFavorite != null) {
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = t("Избранное", "Favorite"),
+                    tint = if (isFavorite) colors.accent else colors.textSecondary.copy(alpha = 0.65f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

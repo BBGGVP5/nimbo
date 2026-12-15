@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +63,8 @@ import com.danila.nimbo.vpn.ConnectionFailure
 fun ConnectionErrorDialog(
     failure: ConnectionFailure,
     onDismiss: () -> Unit,
-    onCopied: (String) -> Unit = {}
+    onCopied: (String) -> Unit = {},
+    onOpenRouting: (() -> Unit)? = null
 ) {
     val colors = LocalNebulaColors.current
     val context = LocalContext.current
@@ -126,6 +128,12 @@ fun ConnectionErrorDialog(
                     color = body,
                     style = MaterialTheme.typography.bodyMedium
                 )
+
+                if (onOpenRouting != null) {
+                    TextButton(onClick = onOpenRouting, modifier = Modifier.fillMaxWidth()) {
+                        Text(t("Открыть маршрутизацию", "Open routing settings"))
+                    }
+                }
 
                 if (failure.technical.isNotBlank()) {
                     Spacer(Modifier.height(14.dp))

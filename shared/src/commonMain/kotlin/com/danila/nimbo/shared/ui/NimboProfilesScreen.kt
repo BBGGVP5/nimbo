@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,12 +55,28 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var favoritesOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var quickFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NimboQuickFilter.ALL) }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(state.activeProfileName) { mutableStateOf(false) }
-    val visibleServers = remember(state.servers, query, favoritesOnly, state.favoriteServerIds, state.serverSort, state.favoritesFirst) {
-        filterAndSortServers(state, query, favoritesOnly)
+    val collapsedCategories = remember { mutableStateMapOf<NimboServerCategory, Boolean>() }
+    var recentIdsRaw by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val recentIds = remember(recentIdsRaw) { recentIdsRaw.split('\n').filter { it.isNotBlank() } }
+    val onSelectServerWithRecent: (String) -> Unit = { serverId ->
+        recentIdsRaw = (listOf(serverId) + recentIds.filterNot { it == serverId }).take(3).joinToString("\n")
+        actions.onSelectServer(serverId)
     }
-    val showServers = expanded || query.isNotBlank() || favoritesOnly
+    val favoritesOnly = quickFilter == NimboQuickFilter.FAVORITES
+    val visibleServers = remember(state.servers, query, quickFilter, state.favoriteServerIds, state.serverSort, state.favoritesFirst) {
+        filterAndSortServers(state, query, quickFilter)
+    }
+    val showCategories = quickFilter == NimboQuickFilter.ALL && visibleServers.isNotEmpty()
+    val sections = remember(visibleServers, state.favoriteServerIds, showCategories) {
+        if (showCategories) groupSharedServerSections(visibleServers, state.favoriteServerIds) else emptyList()
+    }
+    val useCategoryGrouping = showCategories && (
+        sections.size >= 2 ||
+            sections.any { it.category == NimboServerCategory.FAVORITES || it.category == NimboServerCategory.MIHOMO }
+        )
+    val showServers = expanded || query.isNotBlank() || quickFilter != NimboQuickFilter.ALL
     var searchFocused by remember { mutableStateOf(false) }
     NimboPullRefresh(state.profileRefreshing, state.profileCount > 0 && !searchFocused,
         actions.onRefreshProfile, Modifier.fillMaxSize()) {
@@ -69,7 +87,9 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
     ) {
         item {
             NimboPageHeading("Профили", if (state.profileCount == 0) "Добавьте первую подписку" else serverCountLabel(state.serverCount)) {
-                NimboIconButton(NimboIconName.FAVORITE, Modifier.size(44.dp), selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly })
+                NimboIconButton(NimboIconName.FAVORITE, Modifier.size(44.dp), selected = favoritesOnly, onClick = {
+                    quickFilter = if (favoritesOnly) NimboQuickFilter.ALL else NimboQuickFilter.FAVORITES
+                })
                 Spacer(Modifier.width(8.dp))
                 NimboIconButton(NimboIconName.ADD, Modifier.size(44.dp), onClick = actions.onAddProfile)
             }
@@ -89,22 +109,108 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
         if (state.profileCount == 0) {
             item { NimboAddProfileCard(actions) }
         } else {
-            item { NimboSubscriptionHeader(state, actions, showServers) { expanded = !showServers; if (!expanded) { query = ""; favoritesOnly = false } } }
+            item { NimboSubscriptionHeader(state, actions, showServers) { expanded = !showServers; if (!expanded) { query = ""; quickFilter = NimboQuickFilter.ALL } } }
             if (showServers) {
                 item {
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NimboServerSort.entries.forEach { sort -> NimboPill(sort.title, selected = state.serverSort == sort.key,
-                            onClick = { actions.onSetAppearance("serverSort", sort.key) }) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NimboQuickFilter.entries.forEach { filter ->
+                                NimboPill(filter.title, selected = quickFilter == filter, onClick = { quickFilter = filter })
+                            }
+                        }
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NimboServerSort.entries.forEach { sort -> NimboPill(sort.title, selected = state.serverSort == sort.key,
+                                onClick = { actions.onSetAppearance("serverSort", sort.key) }) }
+                        }
                     }
                 }
-                if (query.isBlank() && !favoritesOnly) item { AutoFastestCard(state.servers, state.pingInProgress,
+                if (query.isBlank() && quickFilter == NimboQuickFilter.ALL) item { AutoFastestCard(state.servers, state.pingInProgress,
                     actions.onConnectFastest, autoSelected = state.activeServerId == "nimbo:auto") }
+                if (visibleServers.isNotEmpty()) {
+                    item(key = "shared-health-recent") {
+                        val pingProtocol = LocalNimboPingProtocol.current
+                        val onlineCount = visibleServers.count { (it.ping ?: -1) >= 0 && !it.pingInProgress }
+                        val best = visibleServers.filter { (it.ping ?: -1) >= 0 && !it.pingInProgress }.minByOrNull { it.ping ?: Int.MAX_VALUE }
+                        val recentServers = recentIds.mapNotNull { id -> state.servers.firstOrNull { it.id == id } }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val summary = if (best != null && best.ping != null) {
+                                "Доступно $onlineCount/${visibleServers.size} · Лучший: ${withoutFlagEmoji(best.name)} (${pingDisplayLabel(best.ping, false, pingProtocol)})"
+                            } else {
+                                "Серверов: ${visibleServers.size} · Запустите пинг"
+                            }
+                            BasicText(
+                                text = summary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NimboBodyStyle.copy(color = NimboPalette.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            if (recentServers.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BasicText("Недавние:", style = NimboBodyStyle.copy(color = NimboPalette.TextTertiary, fontSize = 11.sp))
+                                    recentServers.forEach { srv ->
+                                        NimboPill(
+                                            withoutFlagEmoji(srv.name),
+                                            selected = srv.selected,
+                                            onClick = { onSelectServerWithRecent(srv.id) },
+                                            textSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (visibleServers.isEmpty()) item {
                     NimboSurface(Modifier.fillMaxWidth()) { BasicText(if (favoritesOnly) "В избранном пока пусто" else "По запросу ничего не найдено", style = NimboBodyStyle) }
                 }
-                items(count = visibleServers.size, key = { visibleServers[it].id }) { index ->
-                    val server = visibleServers[index]
-                    ProfileServerCard(server, server.id in state.favoriteServerIds, actions.onSelectServer, actions.onToggleFavorite, actions.onPingServer)
+                if (useCategoryGrouping) {
+                    sections.forEach { section ->
+                        val catExpanded = query.isNotBlank() || collapsedCategories[section.category] != true
+                        item(key = "cat-header-${section.category.name}") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { collapsedCategories[section.category] = catExpanded }
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                BasicText(
+                                    text = "${section.category.title} · ${section.servers.size}",
+                                    modifier = Modifier.weight(1f),
+                                    style = NimboBodyStyle.copy(
+                                        color = NimboPalette.TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                )
+                                BasicText(
+                                    text = if (catExpanded) "▾" else "▸",
+                                    style = NimboBodyStyle.copy(color = NimboPalette.TextTertiary, fontSize = 13.sp)
+                                )
+                            }
+                        }
+                        if (catExpanded) {
+                            items(
+                                count = section.servers.size,
+                                key = { "cat-${section.category.name}-${section.servers[it].id}" }
+                            ) { index ->
+                                val server = section.servers[index]
+                                ProfileServerCard(server, server.id in state.favoriteServerIds, onSelectServerWithRecent, actions.onToggleFavorite, actions.onPingServer)
+                            }
+                        }
+                    }
+                } else {
+                    items(count = visibleServers.size, key = { visibleServers[it].id }) { index ->
+                        val server = visibleServers[index]
+                        ProfileServerCard(server, server.id in state.favoriteServerIds, onSelectServerWithRecent, actions.onToggleFavorite, actions.onPingServer)
+                    }
                 }
             }
         }
@@ -112,11 +218,53 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
     }
 }
 
-internal fun filterAndSortServers(state: NimboUiState, query: String, favoritesOnly: Boolean): List<NimboServerUi> {
+internal enum class NimboQuickFilter(val title: String) {
+    ALL("Все"),
+    FAVORITES("Избранные"),
+    ADBLOCK("Без рекламы"),
+    BYPASS("Обход")
+}
+
+private fun isSharedAdBlockServer(name: String): Boolean {
+    val lower = name.lowercase()
+    return listOf("adblock", "ad-block", "ad_block", "ad block", "адблок", "без рекламы", "no ads", "noads")
+        .any { lower.contains(it) }
+}
+
+private fun isSharedBypassServer(name: String): Boolean {
+    val lower = name.lowercase()
+    return listOf("обход", "bypass", "whitelist", "white list", "белый список", "lte")
+        .any { lower.contains(it) }
+}
+
+private fun matchesSharedServerSearch(server: NimboServerUi, value: String): Boolean {
+    if (value.isEmpty()) return true
+    if (server.name.contains(value, true) || server.description.contains(value, true) || server.connectionLabel.contains(value, true)) {
+        return true
+    }
+    val lower = value.lowercase()
+    if (lower.contains("adblock") || lower.contains("адблок") || lower.contains("без рекламы") || lower.contains("реклам") || lower.contains("no ads")) {
+        return isSharedAdBlockServer(server.name)
+    }
+    if (lower.contains("обход") || lower.contains("bypass") || lower.contains("whitelist") || lower.contains("белый")) {
+        return isSharedBypassServer(server.name)
+    }
+    return false
+}
+
+internal fun filterAndSortServers(state: NimboUiState, query: String, favoritesOnly: Boolean): List<NimboServerUi> =
+    filterAndSortServers(state, query, if (favoritesOnly) NimboQuickFilter.FAVORITES else NimboQuickFilter.ALL)
+
+internal fun filterAndSortServers(state: NimboUiState, query: String, filter: NimboQuickFilter): List<NimboServerUi> {
     val value = query.trim()
-    return sortServers(state.servers.filter { !favoritesOnly || it.id in state.favoriteServerIds }.filter {
-        value.isEmpty() || it.name.contains(value, true) || it.description.contains(value, true) || it.connectionLabel.contains(value, true)
-    }, state.serverSort, state.favoriteServerIds, state.favoritesFirst)
+    return sortServers(state.servers.filter {
+        when (filter) {
+            NimboQuickFilter.ALL -> true
+            NimboQuickFilter.FAVORITES -> it.id in state.favoriteServerIds
+            NimboQuickFilter.ADBLOCK -> isSharedAdBlockServer(it.name)
+            NimboQuickFilter.BYPASS -> isSharedBypassServer(it.name)
+        }
+    }.filter { matchesSharedServerSearch(it, value) }, state.serverSort, state.favoriteServerIds, state.favoritesFirst)
 }
 
 /**
@@ -232,15 +380,74 @@ internal fun ProfileServerCard(
                 onClick = { onToggleFavorite(server.id) })
         }
         val description: @Composable (Modifier) -> Unit = { modifier ->
-            BasicText(server.description.ifBlank { server.connectionLabel }, modifier.clipToBounds(),
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = NimboBodyStyle.copy(fontSize = 11.sp, lineHeight = 15.sp))
+            val categoryBadge = when {
+                isSharedAdBlockServer(server.name) -> "AdBlock"
+                isSharedBypassServer(server.name) -> "LTE"
+                else -> null
+            }
+            Row(
+                modifier = modifier.clipToBounds(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                BasicText(
+                    server.description.ifBlank { server.connectionLabel },
+                    Modifier.weight(1f, fill = false),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NimboBodyStyle.copy(fontSize = 11.sp, lineHeight = 15.sp)
+                )
+                if (categoryBadge != null) {
+                    BasicText(
+                        categoryBadge,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(NimboPalette.Accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        style = NimboBodyStyle.copy(color = NimboPalette.Accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    )
+                }
+            }
         }
+        val pingProtocol = LocalNimboPingProtocol.current
+        val signalLevel = pingSignalLevel(pingDisplayValue(server.ping, pingProtocol), server.pingInProgress).coerceAtMost(3)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val stackFooter = maxWidth < (280 * LocalDensity.current.fontScale).dp
             val latency: @Composable () -> Unit = {
-                Box(Modifier.testTag("server-latency-${server.id}")) {
-                    NimboPingBadge(server, selected = server.selected)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (signalLevel > 0) {
+                        Row(
+                            modifier = Modifier.height(11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            val activeColor = if (server.selected) NimboPalette.Accent else when (signalLevel) {
+                                3 -> Color(0xFF4ADE80)
+                                2 -> Color(0xFFFBBF24)
+                                else -> Color(0xFFF87171)
+                            }
+                            for (bar in 1..3) {
+                                Box(
+                                    Modifier
+                                        .width(2.5.dp)
+                                        .height((bar * 3.5f).dp)
+                                        .clip(RoundedCornerShape(1.dp))
+                                        .background(if (bar <= signalLevel) activeColor else NimboPalette.TextSecondary.copy(alpha = 0.25f))
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .testTag("server-latency-${server.id}")
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = { onPing(server.id) })
+                    ) {
+                        NimboPingBadge(server, selected = server.selected)
+                    }
                 }
             }
             if (stackFooter) {
@@ -289,4 +496,39 @@ internal fun sortServers(
     }
     if (!favoritesFirst || favorites.isEmpty()) return ordered
     return ordered.sortedByDescending { it.id in favorites }
+}
+
+internal enum class NimboServerCategory(val title: String) {
+    FAVORITES("Избранные"),
+    MIHOMO("Mihomo-группы"),
+    ADBLOCK("Без рекламы"),
+    BYPASS("Обход LTE"),
+    REGIONS("Европа и регионы")
+}
+
+internal data class NimboServerSection(
+    val category: NimboServerCategory,
+    val servers: List<NimboServerUi>
+)
+
+internal fun groupSharedServerSections(
+    servers: List<NimboServerUi>,
+    favoriteIds: Set<String>
+): List<NimboServerSection> {
+    val buckets = linkedMapOf<NimboServerCategory, MutableList<NimboServerUi>>()
+    NimboServerCategory.entries.forEach { buckets[it] = mutableListOf() }
+    for (server in servers) {
+        val cat = when {
+            server.id in favoriteIds -> NimboServerCategory.FAVORITES
+            server.protocol.contains("mihomo", ignoreCase = true) ||
+                server.connectionLabel.contains("mihomo", ignoreCase = true) -> NimboServerCategory.MIHOMO
+            isSharedAdBlockServer(server.name) -> NimboServerCategory.ADBLOCK
+            isSharedBypassServer(server.name) -> NimboServerCategory.BYPASS
+            else -> NimboServerCategory.REGIONS
+        }
+        buckets.getValue(cat).add(server)
+    }
+    return buckets.entries.mapNotNull { (cat, list) ->
+        if (list.isEmpty()) null else NimboServerSection(cat, list)
+    }
 }

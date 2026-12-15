@@ -19,6 +19,8 @@ data class Server(
     @SerializedName("path") val path: String? = null,
     @SerializedName("hostHeader") val hostHeader: String? = null,
     @SerializedName("serviceName") val serviceName: String? = null,
+    @SerializedName("grpcAuthority") val grpcAuthority: String? = null,
+    @SerializedName("grpcMultiMode") val grpcMultiMode: Boolean? = null,
     /**
      * Шифрование VLESS. Обычно "none", но панели с постквантовым обменом
      * присылают строку вида "mlkem768x25519plus.random.0rtt...." — без неё
@@ -58,6 +60,7 @@ data class Server(
     @SerializedName("hysteriaUp") val hysteriaUp: String? = null,
     @SerializedName("hysteriaDown") val hysteriaDown: String? = null,
     @SerializedName("hysteriaCongestion") val hysteriaCongestion: String? = null,
+    @SerializedName("hysteriaFinalMask") val hysteriaFinalMask: String? = null,
 
     // NaiveProxy. The native client is started as a sidecar and exposes a
     // loopback SOCKS endpoint consumed by Xray.
@@ -191,6 +194,8 @@ data class Server(
             hostHeader?.lowercase().orEmpty(),
             path.orEmpty(),
             serviceName.orEmpty(),
+            grpcAuthority.orEmpty(),
+            grpcMultiMode?.toString().orEmpty(),
             sni?.lowercase().orEmpty(),
             fingerprint?.lowercase().orEmpty(),
             publicKey.orEmpty(),
@@ -199,6 +204,7 @@ data class Server(
             hysteriaObfsPassword.orEmpty(),
             hysteriaPorts.orEmpty(),
             hysteriaHopInterval.orEmpty(),
+            hysteriaFinalMask.orEmpty(),
             naiveUsername.orEmpty(),
             naiveTransport?.lowercase().orEmpty(),
             trustTunnelLink?.substringBefore('#').orEmpty()

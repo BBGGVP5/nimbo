@@ -209,12 +209,12 @@ def main():
         return subprocess.check_output([args.go, *arguments], cwd=cwd, env=environment, text=True)
     # The merged LibXray graph follows its own reviewed Go toolchain. The
     # standalone Mihomo --stage-only path above retains pins['toolchain'].
-    if go('env', 'GOVERSION').strip() != 'go1.27.4':
+    if go('env', 'GOVERSION').strip() != 'go1.27.5':
         raise RuntimeError('Existing pinned Go toolchain required')
     dependencies.mkdir(parents=True, exist_ok=True)
     pin_root = dependencies / 'pin-download'
     pin_root.mkdir(exist_ok=True)
-    (pin_root / 'go.mod').write_text('module nimbo/sourcepins\n\ngo 1.27.4\n', encoding='utf-8')
+    (pin_root / 'go.mod').write_text('module nimbo/sourcepins\n\ngo 1.27.5\n', encoding='utf-8')
     verified = []
     for pin in (pins, pins['protobuf'], pins['singTun'], pins['netlink']):
         metadata = json.loads(go('mod', 'download', '-json', pin['module'] + '@' + pin['version'], cwd=pin_root))

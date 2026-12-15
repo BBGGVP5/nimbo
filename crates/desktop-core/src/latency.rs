@@ -12,6 +12,19 @@ pub(crate) struct PingRoute {
 }
 
 impl PingRoute {
+    pub fn credentials(&self) -> (&str, &str) {
+        (&self.username, &self.password)
+    }
+
+    pub fn from_port(server_id: String, port: u16) -> Self {
+        Self {
+            server_id,
+            port,
+            username: uuid::Uuid::new_v4().to_string(),
+            password: uuid::Uuid::new_v4().to_string(),
+        }
+    }
+
     pub fn prepare(server: &Server, config: &mut Value) -> Result<Self, String> {
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
             .map_err(|_| "Cannot allocate Nimbo Ping route")?;
@@ -30,7 +43,7 @@ impl PingRoute {
         Ok(route)
     }
 
-    fn install(&self, server: &Server, config: &mut Value) -> Result<(), String> {
+    pub(crate) fn install(&self, server: &Server, config: &mut Value) -> Result<(), String> {
         // Random tags avoid collisions with provider templates/modules. Build the
         // outbound from the prepared server, not a template's potentially foreign
         // proxy/balancer. AWG/Naive already contain their owned local SOCKS route.

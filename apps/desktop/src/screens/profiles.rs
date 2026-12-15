@@ -16,7 +16,10 @@ use eframe::egui::{
 
 use crate::flags;
 use crate::i18n::{ru_plural, Lang};
-use crate::model::{Action, AppView, Busy, Screen, ServerRow, SubscriptionRow};
+use crate::model::{
+    Action, AppView, Busy, PrefField, PrefsPatch, Screen, ServerQuickFilter, ServerRow,
+    SubscriptionRow,
+};
 use crate::screens::routing::mix;
 use crate::screens::scroll_page;
 use crate::theme::{self, Theme};
@@ -48,13 +51,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let top = ui.cursor().top();
     let width = ui.available_width();
     let favorites = favorites(ui.ctx());
-    let fav_only_id = egui::Id::unique("profiles-favorites-only");
-    let fav_only = ui
-        .ctx()
-        .data_mut(|d| *d.get_persisted_mut_or_default::<bool>(fav_only_id));
+    let fav_only = app.server_quick_filter == ServerQuickFilter::Favorites;
 
-    // `.page-title` + `.page-subtitle` (constant plural words, like React).
+    // `.page-title` + `.page-subtitle` (correct Russian plurals).
     let servers_total: usize = app.subscriptions.iter().map(|row| row.servers).sum();
+    let subs_total = app.subscriptions.len();
     text(
         ui,
         x0,
@@ -66,12 +67,19 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         -0.98,
         width,
     );
-    let subtitle = format!(
-        "{servers_total} {} · {} {}",
-        lang.tr("серверов", "servers"),
-        app.subscriptions.len(),
-        lang.tr("подписок", "subscriptions")
-    );
+    let subtitle = if lang.is_ru() {
+        format!(
+            "{servers_total} {} · {subs_total} {}",
+            ru_plural(servers_total as u64, "сервер", "сервера", "серверов"),
+            ru_plural(subs_total as u64, "подписка", "подписки", "подписок")
+        )
+    } else {
+        format!(
+            "{servers_total} {} · {subs_total} {}",
+            if servers_total == 1 { "server" } else { "servers" },
+            if subs_total == 1 { "subscription" } else { "subscriptions" }
+        )
+    };
     text(
         ui,
         x0,
@@ -100,7 +108,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         star,
         ICON_STAR,
         20.0,
-        p.text_secondary,
+        if fav_only { p.accent_ice } else { p.text_secondary },
         star_fill,
         head_stroke,
         12,
@@ -112,8 +120,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     })
     .clicked()
     {
-        ui.ctx()
-            .data_mut(|d| *d.get_persisted_mut_or_default::<bool>(fav_only_id) = !fav_only);
+        app.server_quick_filter = if fav_only {
+            ServerQuickFilter::All
+        } else {
+            ServerQuickFilter::Favorites
+        };
     }
     if icon_button(
         ui,
@@ -163,7 +174,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         p.text_secondary,
     );
     let hint = lang.tr("Поиск серверов...", "Search servers...");
-    text_input(
+    let search_resp = text_input(
         ui,
         Rect::from_min_max(
             Pos2::new(x0 + 48.0, y + 1.0),
@@ -174,6 +185,10 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         theme::sans(14.0, 400),
         &theme,
     );
+    if app.focus_search {
+        search_resp.request_focus();
+        app.focus_search = false;
+    }
     if !app.search.is_empty() {
         let clear =
             Rect::from_center_size(Pos2::new(x0 + width - 28.0, y + 22.0), Vec2::splat(32.0));
@@ -191,42 +206,83 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             app.search.clear();
         }
     }
-    y += 44.0 + 27.0;
+    y += 44.0 + 12.0;
+    y = quick_filter_bar(ui, app, actions, x0, y, width) + 18.0;
 
     let needle = app.search.trim().to_lowercase();
+    let has_filter = !needle.is_empty() || app.server_quick_filter != ServerQuickFilter::All;
     let subs = app.subscriptions.clone();
+    let draggable = subs.len() > 1 && !has_filter;
+    let drag_id = egui::Id::unique("profiles-drag-sub");
+    let dragged_url: Option<String> = if draggable {
+        ui.ctx().data_mut(|d| d.get_temp(drag_id))
+    } else {
+        ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+        None
+    };
+    let mut card_rects: Vec<(String, Rect)> = Vec::with_capacity(subs.len());
     let mut drawn = 0;
     for sub in &subs {
-        let mut servers: Vec<ServerRow> = app
-            .servers
-            .iter()
-            .filter(|server| server.subscription == sub.name)
-            .cloned()
-            .collect();
-        if fav_only {
-            servers.retain(|server| favorites.contains(&server.id));
-            if servers.is_empty() {
-                continue;
-            }
-        }
-        let all_count = servers.len();
-        if !needle.is_empty() {
-            servers.retain(|server| {
-                format!("{} {}", server.name, server.protocol)
-                    .to_lowercase()
-                    .contains(&needle)
-            });
-            if servers.is_empty() {
-                continue;
-            }
+        let (all_count, servers) =
+            filter_and_sort_servers(app, sub, &favorites, app.server_quick_filter, &needle);
+        if has_filter && servers.is_empty() {
+            continue;
         }
         if drawn > 0 {
             y += 16.0;
         }
+        let card_top = y;
+        let is_dragged = dragged_url.as_deref() == Some(sub.url.as_str());
         y = profile_card(
-            ui, app, actions, sub, &servers, all_count, &needle, &favorites, x0, y, width,
+            ui,
+            app,
+            actions,
+            sub,
+            &servers,
+            all_count,
+            !has_filter,
+            draggable,
+            is_dragged,
+            &favorites,
+            x0,
+            card_top,
+            width,
         );
+        if draggable {
+            card_rects.push((
+                sub.url.clone(),
+                Rect::from_min_max(Pos2::new(x0, card_top), Pos2::new(x0 + width, y)),
+            ));
+        }
         drawn += 1;
+    }
+    if let Some(dragged) = dragged_url {
+        if let Some(pointer_pos) = ui.ctx().pointer_latest_pos() {
+            if let Some(indicator_y) = insertion_indicator_y(pointer_pos.y, &card_rects) {
+                ui.painter().line_segment(
+                    [Pos2::new(x0, indicator_y), Pos2::new(x0 + width, indicator_y)],
+                    Stroke::new(2.0, p.accent),
+                );
+            }
+            if !ui.input(|i| i.pointer.primary_down()) {
+                ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+                let all_urls: Vec<String> = subs.iter().map(|s| s.url.clone()).collect();
+                if let Some(next_urls) =
+                    compute_reordered_urls(&all_urls, &dragged, pointer_pos.y, &card_rects)
+                {
+                    actions.push(Action::ReorderSubs(next_urls));
+                }
+            }
+        } else if !ui.input(|i| i.pointer.primary_down()) {
+            ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+        }
+    }
+    if drawn == 0 && !subs.is_empty() {
+        y = empty_filtered_profiles(ui, app, x0, y, width);
+    }
+    if !app.mihomo.groups.is_empty() {
+        y += 16.0;
+        y = mihomo_groups_card(ui, app, actions, x0, y, width);
     }
     ui.allocate_rect(
         Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x0 + width, y + 24.0)),
@@ -242,7 +298,9 @@ fn profile_card(
     sub: &SubscriptionRow,
     servers: &[ServerRow],
     all_count: usize,
-    needle: &str,
+    show_auto: bool,
+    draggable: bool,
+    is_dragged: bool,
     favorites: &HashSet<String>,
     x0: f32,
     top: f32,
@@ -257,16 +315,18 @@ fn profile_card(
         .data_mut(|d| *d.get_persisted_mut_or_default::<bool>(collapsed_id));
     let ix = x0 + 17.0;
     let iw = width - 34.0;
+    let row_scale = (app.settings.prefs.servers_ui_scale as f32 / 100.0).clamp(0.85, 1.25);
+    let row_h = (78.0 * row_scale).round();
 
     // Height first, so the card background goes under its content.
     let rows_h = if collapsed {
         0.0
     } else {
-        let auto = if needle.is_empty() { 62.0 + 4.0 } else { 0.0 };
+        let auto = if show_auto { 62.0 + 4.0 } else { 0.0 };
         let list = if servers.is_empty() {
             51.0
         } else {
-            servers.len() as f32 * 78.0
+            servers.len() as f32 * row_h
         };
         14.0 + 13.0 + auto + list
     };
@@ -279,7 +339,10 @@ fn profile_card(
         card,
         CornerRadius::same(18),
         p.surface,
-        Stroke::new(1.0, p.border),
+        Stroke::new(
+            if is_dragged { 1.5 } else { 1.0 },
+            if is_dragged { p.accent_ice } else { p.border },
+        ),
         StrokeKind::Inside,
     );
 
@@ -290,9 +353,38 @@ fn profile_card(
         Sense::click(),
     );
 
-    // Head: logo, name + server count, disclosure / info / menu buttons.
+    // Head: optional drag handle, logo, name + server count, disclosure / info / menu buttons.
     let head_top = top + 17.0;
-    let logo = Rect::from_min_size(Pos2::new(ix, head_top + 5.0), Vec2::splat(38.0));
+    let drag_offset = if draggable { 18.0 } else { 0.0 };
+    if draggable {
+        let grip = Rect::from_min_size(Pos2::new(ix - 2.0, head_top + 10.0), Vec2::new(16.0, 28.0));
+        let grip_resp = ui
+            .interact(grip, ui.scope_id().with(("profile-grip", &sub.url)), Sense::drag())
+            .on_hover_cursor(if is_dragged {
+                egui::CursorIcon::Grabbing
+            } else {
+                egui::CursorIcon::Grab
+            })
+            .on_hover_text(lang.tr("Перетащите для сортировки", "Drag to reorder"));
+        let dot_color = if grip_resp.hovered() || is_dragged {
+            p.accent_ice
+        } else {
+            p.text_secondary
+        };
+        let cx = grip.center().x;
+        let cy = grip.center().y;
+        for dy in [-5.0_f32, 0.0, 5.0] {
+            for dx in [-2.5_f32, 2.5] {
+                ui.painter()
+                    .circle_filled(Pos2::new(cx + dx, cy + dy), 1.3, dot_color);
+            }
+        }
+        if grip_resp.drag_started() {
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::unique("profiles-drag-sub"), sub.url.clone()));
+        }
+    }
+    let logo = Rect::from_min_size(Pos2::new(ix + drag_offset, head_top + 5.0), Vec2::splat(38.0));
     ui.painter().rect(
         logo,
         CornerRadius::same(12),
@@ -302,10 +394,10 @@ fn profile_card(
     );
     let initials: String = sub.name.chars().take(2).collect::<String>().to_uppercase();
     centered_text(ui, logo.center(), &initials, theme::sans(12.0, 800), p.text);
-    let name_w = iw - 50.0 - 150.0;
+    let name_w = iw - 50.0 - drag_offset - 150.0;
     text(
         ui,
-        ix + 50.0,
+        ix + 50.0 + drag_offset,
         head_top + 4.0,
         19.6,
         &sub.name,
@@ -328,7 +420,7 @@ fn profile_card(
     };
     text(
         ui,
-        ix + 50.0,
+        ix + 50.0 + drag_offset,
         head_top + 27.0,
         15.95,
         &meta,
@@ -497,22 +589,32 @@ fn profile_card(
     // Footer: hairline, Ping / Refresh small ghost buttons, fetched-at stamp.
     hline(ui, ix, ix + iw, footer_top, p.border);
     let pinging = app.busy == Some(Busy::Ping);
+    let ping_label = if pinging {
+        match app.ping_progress {
+            Some((done, total)) if total > 0 => {
+                format!("{} ({done}/{total})", lang.tr("Отмена", "Cancel"))
+            }
+            _ => lang.tr("Отмена", "Cancel").to_owned(),
+        }
+    } else {
+        lang.tr("Пинг", "Ping").to_owned()
+    };
     let ping = small_button(
         ui,
         ("profile-ping", &sub.url),
         ix,
         footer_top + 11.0,
         ICON_PING,
-        if pinging {
-            lang.tr("Отмена", "Cancel")
-        } else {
-            lang.tr("Пинг", "Ping")
-        },
+        &ping_label,
         &theme,
-        true,
+        pinging || !servers.is_empty(),
     );
-    if ping.clicked() && !servers.is_empty() {
-        actions.push(Action::PingAll);
+    if ping.clicked() {
+        if pinging {
+            actions.push(Action::CancelPing);
+        } else if !servers.is_empty() {
+            actions.push(Action::PingSubscription(sub.url.clone()));
+        }
     }
     let refreshing = app.busy == Some(Busy::Subscription);
     let refresh = small_button(
@@ -546,7 +648,7 @@ fn profile_card(
         let list_top = footer_top + 55.0 + 14.0;
         hline(ui, ix, ix + iw, list_top, p.border);
         let mut ry = list_top + 13.0;
-        if needle.is_empty() {
+        if show_auto {
             auto_row(
                 ui,
                 app,
@@ -570,16 +672,22 @@ fn profile_card(
                 iw,
             );
         }
-        for server in servers {
-            server_row(
-                ui,
-                app,
-                actions,
-                server,
-                favorites,
-                Rect::from_min_size(Pos2::new(ix, ry), Vec2::new(iw, 78.0)),
-            );
-            ry += 78.0;
+        for (idx, server) in servers.iter().enumerate() {
+            let row_rect = Rect::from_min_size(Pos2::new(ix, ry), Vec2::new(iw, row_h));
+            if ui.is_rect_visible(row_rect) {
+                let next_active = servers.get(idx + 1).is_some_and(|next| next.active);
+                let show_divider = idx + 1 < servers.len() && !server.active && !next_active;
+                server_row(
+                    ui,
+                    app,
+                    actions,
+                    server,
+                    favorites,
+                    show_divider,
+                    row_rect,
+                );
+            }
+            ry += row_h;
         }
     }
 
@@ -666,7 +774,11 @@ fn auto_row(
     } else if let Some((server, ping)) =
         active.and_then(|server| server.ping_ms.map(|ping| (server, ping)))
     {
-        let number = latency_number(ping);
+        let number = latency_number_for(
+            ping,
+            &app.settings.latency_protocol,
+            &app.settings.prefs.latency_display_format,
+        );
         if lang.is_ru() {
             format!("Сейчас: {} · {number} мс", server.name)
         } else {
@@ -699,6 +811,7 @@ fn server_row(
     actions: &mut Vec<Action>,
     server: &ServerRow,
     favorites: &HashSet<String>,
+    show_divider: bool,
     rect: Rect,
 ) {
     let theme = &app.theme;
@@ -720,21 +833,24 @@ fn server_row(
             rect,
             CornerRadius::same(12),
             p.surface_strong,
-            Stroke::new(1.0, p.accent),
-            StrokeKind::Inside,
-        );
-        ui.painter().rect_stroke(
-            rect.shrink(1.0),
-            CornerRadius::same(11),
-            Stroke::new(1.0, p.accent),
+            Stroke::new(1.5, p.accent),
             StrokeKind::Inside,
         );
     } else if response.hovered() {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(12), alpha(p.text, 0.03));
     }
+    if show_divider {
+        hline(
+            ui,
+            rect.left() + 15.0,
+            rect.right() - 15.0,
+            rect.bottom() - 1.0,
+            p.border,
+        );
+    }
     let tile = Rect::from_min_size(
-        Pos2::new(rect.left() + 15.0, rect.top() + 20.0),
+        Pos2::new(rect.left() + 15.0, rect.top() + (rect.height() - 38.0) / 2.0),
         Vec2::splat(38.0),
     );
     ui.painter()
@@ -748,21 +864,40 @@ fn server_row(
     );
 
     let check_w = if server.active { 23.0 } else { 0.0 };
-    let latency = latency_label(server.ping_ms);
+    let latency = latency_label_for(
+        server.ping_ms,
+        &app.settings.latency_protocol,
+        &app.settings.prefs.latency_display_format,
+    );
+    let latency_color = server
+        .ping_ms
+        .map(|raw| {
+            let ms = scaled_latency_ms(raw, &app.settings.latency_protocol);
+            if ms < 100 {
+                Color32::from_rgb(0x7b, 0xe0, 0x84)
+            } else if ms < 250 {
+                Color32::from_rgb(0xf5, 0xc0, 0x40)
+            } else {
+                Color32::from_rgb(0xff, 0x80, 0x80)
+            }
+        })
+        .unwrap_or(p.text_secondary);
     let latency_galley = layout(
         ui,
         &latency,
         theme::sans(11.0, 400),
-        p.text_secondary,
+        latency_color,
         0.0,
         f32::INFINITY,
     );
     let right = select.right() - 8.0 - check_w;
-    let copy_w = right - latency_galley.size().x - 13.0 - (rect.left() + 66.0);
+    let bars_w = 18.0;
+    let copy_w = (right - latency_galley.size().x - bars_w - 22.0 - (rect.left() + 66.0)).max(60.0);
+    let text_top = rect.top() + ((rect.height() - 44.0) * 0.5).max(8.0);
     text(
         ui,
         rect.left() + 66.0,
-        rect.top() + 17.0,
+        text_top,
         20.3,
         &server.name,
         theme::sans(14.0, 550),
@@ -774,7 +909,7 @@ fn server_row(
     text(
         ui,
         rect.left() + 66.0,
-        rect.top() + 43.0,
+        text_top + 24.0,
         17.4,
         &detail,
         theme::sans(12.0, 400),
@@ -783,10 +918,40 @@ fn server_row(
         copy_w,
     );
     let lx = right - latency_galley.size().x;
-    put(ui, Pos2::new(lx, rect.top() + 32.0), 13.0, latency_galley);
+    let bars_rect = Rect::from_min_size(
+        Pos2::new(lx - 22.0, rect.top() + (rect.height() - 12.0) / 2.0),
+        Vec2::new(14.0, 12.0),
+    );
+    paint_signal_bars(
+        ui,
+        bars_rect,
+        server.ping_ms,
+        &app.settings.latency_protocol,
+        theme,
+    );
+    let ping_btn = Rect::from_min_size(
+        Pos2::new(lx - 6.0, rect.top() + (rect.height() - 26.0) / 2.0),
+        Vec2::new(latency_galley.size().x + 12.0, 26.0),
+    );
+    let ping_resp = ui
+        .interact(
+            ping_btn,
+            ui.scope_id().with(("server-ping", &server.id)),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(lang.tr("Проверить пинг сервера", "Ping server"));
+    if ping_resp.hovered() {
+        ui.painter()
+            .rect_filled(ping_btn, CornerRadius::same(8), alpha(p.accent, 0.14));
+    }
+    put(ui, Pos2::new(lx, ping_btn.top() + 5.0), 13.0, latency_galley);
+    if ping_resp.clicked() {
+        actions.push(Action::PingServer(server.id.clone()));
+    }
     if server.active {
         // "✓" (13 px text): Golos has no U+2713, so it is stroked.
-        let c = Pos2::new(select.right() - 13.0, rect.top() + 39.0);
+        let c = Pos2::new(select.right() - 13.0, rect.center().y);
         ui.painter().add(egui::Shape::line(
             vec![
                 c + Vec2::new(-4.0, 0.0),
@@ -797,7 +962,7 @@ fn server_row(
         ));
     }
     let star_rect = Rect::from_min_size(
-        Pos2::new(rect.right() - 39.0, rect.top() + 21.0),
+        Pos2::new(rect.right() - 39.0, rect.top() + (rect.height() - 36.0) / 2.0),
         Vec2::new(32.0, 36.0),
     );
     let fav = favorites.contains(&server.id);
@@ -822,7 +987,46 @@ fn server_row(
     if star.clicked() {
         toggle_favorite(ui.ctx(), &server.id);
     }
-    if response.clicked() {
+    response.context_menu(|ui| {
+        if ui
+            .button(lang.tr("Подключиться", "Connect"))
+            .clicked()
+        {
+            actions.push(Action::ConnectServer(server.id.clone()));
+            ui.close();
+        }
+        if ui
+            .button(lang.tr("Проверить пинг", "Ping server"))
+            .clicked()
+        {
+            actions.push(Action::PingServer(server.id.clone()));
+            ui.close();
+        }
+        if ui
+            .button(lang.tr("Инспектор и тест скорости", "Inspector & speed test"))
+            .clicked()
+        {
+            actions.push(Action::InspectServer(server.id.clone()));
+            ui.close();
+        }
+        let fav_label = if fav {
+            lang.tr("Убрать из избранного", "Remove from favorites")
+        } else {
+            lang.tr("В избранное", "Add to favorites")
+        };
+        if ui.button(fav_label).clicked() {
+            toggle_favorite(ui.ctx(), &server.id);
+            ui.close();
+        }
+        if ui
+            .button(lang.tr("Копировать название", "Copy name"))
+            .clicked()
+        {
+            actions.push(Action::Copy(server.name.clone()));
+            ui.close();
+        }
+    });
+    if response.clicked() && !ping_resp.clicked() && !star.clicked() {
         actions.push(Action::ConnectServer(server.id.clone()));
     }
 }
@@ -1000,6 +1204,121 @@ pub(crate) fn toggle_favorite(ctx: &egui::Context, id: &str) {
     });
 }
 
+pub(crate) fn recent_servers(ctx: &egui::Context) -> Vec<String> {
+    ctx.data_mut(|d| {
+        d.get_persisted_mut_or_default::<Vec<String>>(egui::Id::unique("nimbo.recent_servers"))
+            .clone()
+    })
+}
+
+pub(crate) fn record_recent_server(ctx: &egui::Context, id: &str) {
+    if id.trim().is_empty() {
+        return;
+    }
+    ctx.data_mut(|d| {
+        let list =
+            d.get_persisted_mut_or_default::<Vec<String>>(egui::Id::unique("nimbo.recent_servers"));
+        list.retain(|existing| existing != id);
+        list.insert(0, id.to_owned());
+        list.truncate(3);
+    });
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ServerCategory {
+    Favorites,
+    AdBlock,
+    Bypass,
+    Regions,
+}
+
+impl ServerCategory {
+    pub fn title(self, lang: Lang) -> &'static str {
+        match self {
+            ServerCategory::Favorites => lang.tr("Избранные", "Favorites"),
+            ServerCategory::AdBlock => lang.tr("Без рекламы", "AdBlock"),
+            ServerCategory::Bypass => lang.tr("Обход LTE", "Bypass"),
+            ServerCategory::Regions => lang.tr("Европа и регионы", "Regions"),
+        }
+    }
+}
+
+pub(crate) fn group_desktop_servers(
+    servers: &[ServerRow],
+    favorites: &HashSet<String>,
+) -> Vec<(ServerCategory, Vec<ServerRow>)> {
+    let mut favs = Vec::new();
+    let mut adblock = Vec::new();
+    let mut bypass = Vec::new();
+    let mut regions = Vec::new();
+    for srv in servers {
+        if favorites.contains(&srv.id) {
+            favs.push(srv.clone());
+        } else if crate::model::is_adblock_server(&srv.name) {
+            adblock.push(srv.clone());
+        } else if crate::model::is_bypass_server(&srv.name) {
+            bypass.push(srv.clone());
+        } else {
+            regions.push(srv.clone());
+        }
+    }
+    let mut out = Vec::new();
+    for (cat, list) in [
+        (ServerCategory::Favorites, favs),
+        (ServerCategory::AdBlock, adblock),
+        (ServerCategory::Bypass, bypass),
+        (ServerCategory::Regions, regions),
+    ] {
+        if !list.is_empty() {
+            out.push((cat, list));
+        }
+    }
+    out
+}
+
+pub(crate) fn paint_signal_bars(
+    ui: &Ui,
+    rect: Rect,
+    ping_ms: Option<u64>,
+    latency_proto: &str,
+    theme: &Theme,
+) {
+    let p = theme.palette;
+    let (active_bars, active_color) = match ping_ms {
+        Some(raw) => {
+            let ms = scaled_latency_ms(raw, latency_proto);
+            if ms < 100 {
+                (3, Color32::from_rgb(0x7b, 0xe0, 0x84))
+            } else if ms < 250 {
+                (2, Color32::from_rgb(0xf5, 0xc0, 0x40))
+            } else {
+                (1, Color32::from_rgb(0xff, 0x80, 0x80))
+            }
+        }
+        None => (0, alpha(p.text_secondary, 0.35)),
+    };
+    let bar_w = 3.0;
+    let gap = 2.0;
+    let base_x = rect.left();
+    for i in 0..3 {
+        let h = match i {
+            0 => (rect.height() * 0.42).max(4.0),
+            1 => (rect.height() * 0.70).max(6.0),
+            _ => rect.height().max(8.0),
+        };
+        let bar = Rect::from_min_size(
+            Pos2::new(base_x + i as f32 * (bar_w + gap), rect.bottom() - h),
+            Vec2::new(bar_w, h),
+        );
+        let color = if i < active_bars {
+            active_color
+        } else {
+            alpha(p.text_secondary, 0.25)
+        };
+        ui.painter().rect_filled(bar, CornerRadius::same(1), color);
+    }
+}
+
 /// "VLESS · TCP · REALITY" — protocol label plus transport when it is known.
 pub(crate) fn server_detail(app: &AppView, server: &ServerRow) -> String {
     match app
@@ -1010,6 +1329,332 @@ pub(crate) fn server_detail(app: &AppView, server: &ServerRow) -> String {
         Some(transport) => format!("{} · {transport}", server.protocol),
         None => server.protocol.clone(),
     }
+}
+
+/// Filter subscription servers by URL/name, quick-filter chip, search aliases, and sort order.
+pub(crate) fn filter_and_sort_servers(
+    app: &AppView,
+    sub: &SubscriptionRow,
+    favorites: &HashSet<String>,
+    filter: ServerQuickFilter,
+    needle: &str,
+) -> (usize, Vec<ServerRow>) {
+    let mut servers: Vec<ServerRow> = app
+        .servers
+        .iter()
+        .filter(|server| {
+            if !server.subscription_url.is_empty() && !sub.url.is_empty() {
+                server.subscription_url == sub.url
+            } else {
+                server.subscription == sub.name
+            }
+        })
+        .cloned()
+        .collect();
+    let all_count = servers.len();
+    servers.retain(|server| filter.matches(server, favorites));
+    if !needle.is_empty() {
+        servers.retain(|server| server.matches_search(needle));
+    }
+    match app.settings.prefs.servers_sorting.as_str() {
+        "latency" | "ping" => {
+            servers.sort_by_key(|s| (!favorites.contains(&s.id), s.ping_ms.unwrap_or(u64::MAX)));
+        }
+        "name" => {
+            servers.sort_by(|a, b| {
+                (!favorites.contains(&a.id))
+                    .cmp(&!favorites.contains(&b.id))
+                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            });
+        }
+        _ => {
+            servers.sort_by_key(|s| !favorites.contains(&s.id));
+        }
+    }
+    (all_count, servers)
+}
+
+/// Shared filter & sort strip used by both Profiles and Servers screens.
+pub(crate) fn quick_filter_bar(
+    ui: &mut Ui,
+    app: &mut AppView,
+    actions: &mut Vec<Action>,
+    x0: f32,
+    y: f32,
+    width: f32,
+) -> f32 {
+    let theme = &app.theme;
+    let p = theme.palette;
+    let lang = app.lang;
+    let mut cx = x0;
+    let mut cy = y;
+    let right_limit = x0 + width;
+
+    for filter in ServerQuickFilter::ALL {
+        let label = filter.label(lang);
+        let active = app.server_quick_filter == filter;
+        let color = if active { p.accent_ice } else { p.text_secondary };
+        let galley = layout(ui, label, theme::sans(11.5, 600), color, 0.0, f32::INFINITY);
+        let pill_w = galley.size().x + 22.0;
+        if cx + pill_w > right_limit && cx > x0 {
+            cx = x0;
+            cy += 34.0;
+        }
+        let rect = Rect::from_min_size(Pos2::new(cx, cy), Vec2::new(pill_w, 28.0));
+        let resp = ui
+            .interact(
+                rect,
+                ui.scope_id().with(("quick-filter", filter as u8)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let (fill, stroke) = if active {
+            (alpha(p.accent, 0.16), alpha(p.accent, 0.55))
+        } else if resp.hovered() {
+            (alpha(p.text, 0.08), theme::border_strong(theme))
+        } else {
+            (p.surface, p.border)
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(14),
+            fill,
+            Stroke::new(1.0, stroke),
+            StrokeKind::Inside,
+        );
+        put(ui, Pos2::new(rect.left() + 11.0, rect.top() + 6.0), 16.0, galley);
+        if resp.clicked() {
+            app.server_quick_filter = filter;
+        }
+        cx += pill_w + 8.0;
+    }
+
+    let sort_key = app.settings.prefs.servers_sorting.as_str();
+    let sorts = [
+        ("default", lang.tr("По порядку", "Default")),
+        ("latency", lang.tr("По пингу", "By ping")),
+        ("name", lang.tr("По имени", "By name")),
+    ];
+    let sort_widths: Vec<f32> = sorts
+        .iter()
+        .map(|(_, label)| {
+            layout(ui, label, theme::sans(11.0, 500), p.text_secondary, 0.0, f32::INFINITY)
+                .size()
+                .x
+                + 18.0
+        })
+        .collect();
+    let sort_total: f32 = sort_widths.iter().sum::<f32>() + 12.0;
+    let mut sx = if cx + sort_total + 12.0 <= right_limit {
+        right_limit - sort_total
+    } else {
+        cy += 34.0;
+        x0
+    };
+    for ((key, label), pill_w) in sorts.into_iter().zip(sort_widths) {
+        let active = sort_key == key || (key == "default" && sort_key != "latency" && sort_key != "ping" && sort_key != "name");
+        let color = if active { p.text } else { p.text_secondary };
+        let galley = layout(ui, label, theme::sans(11.0, 500), color, 0.0, f32::INFINITY);
+        let rect = Rect::from_min_size(Pos2::new(sx, cy + 1.0), Vec2::new(pill_w, 26.0));
+        let resp = ui
+            .interact(rect, ui.scope_id().with(("sort-pill", key)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let fill = if active {
+            p.surface_strong
+        } else if resp.hovered() {
+            alpha(p.text, 0.06)
+        } else {
+            Color32::TRANSPARENT
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(13),
+            fill,
+            Stroke::new(1.0, if active { theme::border_strong(theme) } else { p.border }),
+            StrokeKind::Inside,
+        );
+        put(ui, Pos2::new(rect.left() + 9.0, rect.top() + 5.0), 16.0, galley);
+        if resp.clicked() && !active {
+            actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                PrefField::ServersSorting(key.to_owned()),
+            )));
+        }
+        sx += pill_w + 6.0;
+    }
+    cy + 28.0
+}
+
+fn empty_filtered_profiles(
+    ui: &mut Ui,
+    app: &mut AppView,
+    x0: f32,
+    top: f32,
+    width: f32,
+) -> f32 {
+    let theme = app.theme.clone();
+    let p = theme.palette;
+    let lang = app.lang;
+    let card = Rect::from_min_size(Pos2::new(x0, top), Vec2::new(width, 132.0));
+    ui.painter().rect(
+        card,
+        CornerRadius::same(18),
+        p.surface,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    centered_text(
+        ui,
+        Pos2::new(card.center().x, card.top() + 42.0),
+        lang.tr("Ничего не найдено", "Nothing found"),
+        theme::sans(15.0, 600),
+        p.text,
+    );
+    let btn_rect = Rect::from_center_size(
+        Pos2::new(card.center().x, card.top() + 86.0),
+        Vec2::new(168.0, 34.0),
+    );
+    let resp = ui
+        .interact(btn_rect, ui.scope_id().with("reset-filters"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    ui.painter().rect(
+        btn_rect,
+        CornerRadius::same(10),
+        if resp.hovered() {
+            alpha(p.accent, 0.2)
+        } else {
+            p.surface_strong
+        },
+        Stroke::new(1.0, theme::border_strong(&theme)),
+        StrokeKind::Inside,
+    );
+    centered_text(
+        ui,
+        btn_rect.center(),
+        lang.tr("Сбросить фильтры", "Reset filters"),
+        theme::sans(12.5, 600),
+        p.text,
+    );
+    if resp.clicked() {
+        app.search.clear();
+        app.server_quick_filter = ServerQuickFilter::All;
+    }
+    card.bottom()
+}
+
+fn mihomo_groups_card(
+    ui: &mut Ui,
+    app: &AppView,
+    actions: &mut Vec<Action>,
+    x0: f32,
+    top: f32,
+    width: f32,
+) -> f32 {
+    let theme = &app.theme;
+    let p = theme.palette;
+    let lang = app.lang;
+    let ix = x0 + 17.0;
+    let iw = width - 34.0;
+    let mut cy = top + 46.0;
+
+    // Pre-measure height needed for group chips.
+    let mut rows_layout = Vec::new();
+    for group in app.mihomo.groups.iter().take(6) {
+        let mut gx = ix;
+        let mut group_chips = Vec::new();
+        cy += 22.0;
+        for choice in group.choices.iter().take(18) {
+            let galley = layout(ui, choice, theme::sans(11.0, 500), p.text, 0.0, 180.0);
+            let w = (galley.size().x + 20.0).min(iw);
+            if gx + w > ix + iw && gx > ix {
+                gx = ix;
+                cy += 30.0;
+            }
+            group_chips.push((choice.clone(), Rect::from_min_size(Pos2::new(gx, cy), Vec2::new(w, 26.0))));
+            gx += w + 6.0;
+        }
+        cy += 34.0;
+        rows_layout.push((group, group_chips));
+    }
+
+    let card = Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x0 + width, cy + 10.0));
+    ui.painter().rect(
+        card,
+        CornerRadius::same(18),
+        p.surface,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    text(
+        ui,
+        ix,
+        top + 16.0,
+        20.0,
+        lang.tr("Группы прокси (Mihomo)", "Proxy groups (Mihomo)"),
+        theme::sans(14.0, 600),
+        p.text,
+        0.0,
+        iw,
+    );
+    for (group, chips) in rows_layout {
+        let header_y = chips
+            .first()
+            .map(|(_, r)| r.top() - 20.0)
+            .unwrap_or(top + 46.0);
+        text(
+            ui,
+            ix,
+            header_y,
+            16.0,
+            &format!("{} · {}", group.group, group.kind),
+            theme::sans(11.5, 600),
+            p.text_secondary,
+            0.0,
+            iw,
+        );
+        for (choice, rect) in chips {
+            let selected = group.current.as_deref() == Some(choice.as_str());
+            let resp = ui
+                .interact(
+                    rect,
+                    ui.scope_id().with(("mihomo-choice", &group.profile_id, &group.group, &choice)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let (fill, stroke) = if selected {
+                (alpha(p.accent, 0.18), p.accent)
+            } else if resp.hovered() {
+                (alpha(p.text, 0.08), theme::border_strong(theme))
+            } else {
+                (p.surface_strong, p.border)
+            };
+            ui.painter().rect(
+                rect,
+                CornerRadius::same(10),
+                fill,
+                Stroke::new(1.0, stroke),
+                StrokeKind::Inside,
+            );
+            text(
+                ui,
+                rect.left() + 10.0,
+                rect.top() + 5.0,
+                16.0,
+                &choice,
+                theme::sans(11.0, if selected { 600 } else { 500 }),
+                if selected { p.accent_ice } else { p.text },
+                0.0,
+                rect.width() - 20.0,
+            );
+            if resp.clicked() && !selected {
+                actions.push(Action::SelectMihomoGroupNode {
+                    profile_id: group.profile_id.clone(),
+                    group: group.group.clone(),
+                    name: choice,
+                });
+            }
+        }
+    }
+    card.bottom()
 }
 
 // ---------------------------------------------------------------- formatting
@@ -1108,16 +1753,41 @@ fn fetched_label(value: i64, lang: Lang) -> String {
     }
 }
 
-/// `LatencyDisplay` with the default `nimbo` probe: "≈12 ms" estimate, "—" without data.
-pub(crate) fn latency_label(ping: Option<u64>) -> String {
+/// Scale raw Nimbo Ping only for `"nimbo"` (or empty default); raw for other protocols.
+pub(crate) fn scaled_latency_ms(raw: u64, protocol: &str) -> u64 {
+    if protocol.is_empty() || protocol.eq_ignore_ascii_case("nimbo") {
+        (raw as f64 / 3.3).round().max(1.0) as u64
+    } else {
+        raw
+    }
+}
+
+pub(crate) fn latency_number_for(raw: u64, protocol: &str, format: &str) -> String {
+    let scaled = if format.eq_ignore_ascii_case("raw") {
+        raw
+    } else {
+        scaled_latency_ms(raw, protocol)
+    };
+    if (protocol.is_empty() || protocol.eq_ignore_ascii_case("nimbo"))
+        && !format.eq_ignore_ascii_case("raw")
+    {
+        format!("≈{scaled}")
+    } else {
+        scaled.to_string()
+    }
+}
+
+pub(crate) fn latency_label_for(ping: Option<u64>, protocol: &str, format: &str) -> String {
     match ping {
-        Some(value) => format!("{} ms", latency_number(value)),
+        Some(value) => format!("{} ms", latency_number_for(value, protocol, format)),
         None => "—".into(),
     }
 }
 
-fn latency_number(raw: u64) -> String {
-    format!("≈{}", (raw as f64 / 3.3).round() as u64)
+/// `LatencyDisplay` with the default `nimbo` probe: "≈12 ms" estimate, "—" without data.
+#[allow(dead_code)]
+pub(crate) fn latency_label(ping: Option<u64>) -> String {
+    latency_label_for(ping, "nimbo", "ms")
 }
 
 fn civil(epoch_millis: i64) -> (i64, u32, u32) {
@@ -1266,7 +1936,7 @@ pub(crate) fn icon_button(
 
 /// `.signal-btn--sm.signal-btn--ghost` of the profile footer: 44 px, icon 16 + 10/600 label.
 #[allow(clippy::too_many_arguments)]
-fn small_button(
+pub(crate) fn small_button(
     ui: &mut Ui,
     salt: impl std::hash::Hash + std::fmt::Debug,
     x: f32,
@@ -1383,7 +2053,7 @@ pub(crate) fn paint_flag(ui: &Ui, rect: Rect, name: &str, radius: u8, fallback: 
     }
 }
 
-fn paint_cross(ui: &Ui, center: Pos2, half: f32, color: Color32) {
+pub(crate) fn paint_cross(ui: &Ui, center: Pos2, half: f32, color: Color32) {
     let stroke = Stroke::new(1.8, color);
     ui.painter().line_segment(
         [center - Vec2::splat(half), center + Vec2::splat(half)],
@@ -1430,9 +2100,10 @@ fn paint_star_filled(ui: &Ui, rect: Rect, color: Color32) {
     crate::icons::paint(ui, ICON_SERVER_STAR, rect, color);
 }
 
-fn sub_dialogs(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+pub(crate) fn sub_dialogs(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let lang = app.lang;
     let theme = app.theme.clone();
+    server_inspector_dialog(ui, app, actions);
     if let Some(mut draft) = app.extras.sub_settings.clone() {
         let mut save = false;
         let closed = crate::widgets::universal_dialog(
@@ -1548,5 +2219,269 @@ fn sub_dialogs(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         if closed {
             app.extras.sub_info = None;
         }
+    }
+}
+
+fn server_inspector_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+    let Some(mut state) = app.extras.server_inspector.clone() else {
+        return;
+    };
+    let lang = app.lang;
+    let theme = app.theme.clone();
+    let p = theme.palette;
+    let mut should_close = false;
+    let closed = crate::widgets::universal_dialog(
+        ui.ctx(),
+        "server-inspector-dialog",
+        &theme,
+        &state.meta.name,
+        480.0,
+        |ui, close| {
+            let endpoint = if state.meta.port > 0 {
+                format!(
+                    "{}:{} · {} · {} ({})",
+                    state.meta.host,
+                    state.meta.port,
+                    state.meta.protocol,
+                    state.meta.transport,
+                    state.meta.security
+                )
+            } else {
+                format!("{} · {}", state.meta.protocol, state.meta.transport)
+            };
+            ui.label(
+                egui::RichText::new(endpoint)
+                    .font(crate::theme::sans(12.0, 500))
+                    .color(p.text_secondary),
+            );
+            if let Some(sni) = &state.meta.sni {
+                ui.label(
+                    egui::RichText::new(format!("SNI: {sni}"))
+                        .font(FontId::monospace(11.0))
+                        .color(p.text_secondary),
+                );
+            }
+            ui.add_space(6.0);
+
+            let report = state.report.as_ref();
+            let tcp_val = report
+                .and_then(|r| r.tcp_ms)
+                .map(|ms| format!("{ms} ms"))
+                .unwrap_or_else(|| "—".into());
+            let ttfb_val = report
+                .and_then(|r| r.ttfb_ms)
+                .map(|ms| format!("{ms} ms"))
+                .unwrap_or_else(|| "—".into());
+            let dl_val = report
+                .and_then(|r| r.download_mbps)
+                .map(|v| format!("{v:.1} Mbps"))
+                .unwrap_or_else(|| "—".into());
+            let exit_val = match (
+                report.and_then(|r| r.exit_ip.as_deref()),
+                report.and_then(|r| r.exit_country.as_deref()),
+            ) {
+                (Some(ip), Some(cc)) => format!("{ip} ({cc})"),
+                (Some(ip), None) => ip.to_owned(),
+                (None, Some(cc)) => cc.to_owned(),
+                _ => "—".into(),
+            };
+            ui.columns(2, |cols| {
+                for (col_idx, label, value) in [
+                    (0, "TCP", tcp_val),
+                    (1, "TTFB", ttfb_val),
+                    (0, lang.tr("Скорость ↓", "Download ↓"), dl_val),
+                    (1, lang.tr("Выходной IP", "Exit IP"), exit_val),
+                ] {
+                    cols[col_idx].group(|ui| {
+                        ui.label(
+                            egui::RichText::new(label)
+                                .font(crate::theme::sans(10.5, 500))
+                                .color(p.text_secondary),
+                        );
+                        ui.label(
+                            egui::RichText::new(value)
+                                .font(FontId::monospace(12.5))
+                                .color(p.text),
+                        );
+                    });
+                }
+            });
+
+            if let Some(err) = &state.error {
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(err)
+                        .font(crate::theme::sans(11.5, 400))
+                        .color(p.amber),
+                );
+            }
+
+            if state.show_qr {
+                ui.add_space(8.0);
+                if let Ok(code) = qrcode::QrCode::new(state.meta.share_text.as_bytes()) {
+                    let qr_w = code.width();
+                    let size = 164.0_f32;
+                    let (qr_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(size + 16.0), Sense::hover());
+                    ui.painter()
+                        .rect_filled(qr_rect, CornerRadius::same(10), Color32::WHITE);
+                    let cell = size / qr_w as f32;
+                    let origin = qr_rect.min + Vec2::splat(8.0);
+                    for y in 0..qr_w {
+                        for x in 0..qr_w {
+                            if code[(x, y)] == qrcode::Color::Dark {
+                                let module = Rect::from_min_size(
+                                    origin + Vec2::new(x as f32 * cell, y as f32 * cell),
+                                    Vec2::splat(cell.ceil()),
+                                );
+                                ui.painter()
+                                    .rect_filled(module, CornerRadius::ZERO, Color32::BLACK);
+                            }
+                        }
+                    }
+                }
+            }
+
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                let speed_label = if state.testing {
+                    lang.tr("Замер…", "Testing…")
+                } else {
+                    lang.tr("Тест скорости", "Speed test")
+                };
+                if crate::widgets::primary_button(ui, &theme, speed_label, !state.testing)
+                    .clicked()
+                {
+                    actions.push(Action::RunServerSpeedTest(state.meta.id.clone()));
+                }
+                if crate::widgets::secondary_button(
+                    ui,
+                    &theme,
+                    if state.show_qr {
+                        lang.tr("Скрыть QR", "Hide QR")
+                    } else {
+                        "QR"
+                    },
+                )
+                .clicked()
+                {
+                    state.show_qr = !state.show_qr;
+                }
+                if crate::widgets::secondary_button(
+                    ui,
+                    &theme,
+                    lang.tr("Копировать", "Copy"),
+                )
+                .clicked()
+                {
+                    actions.push(Action::Copy(state.meta.share_text.clone()));
+                }
+                if crate::widgets::secondary_button(
+                    ui,
+                    &theme,
+                    lang.tr("Подключиться", "Connect"),
+                )
+                .clicked()
+                {
+                    actions.push(Action::ConnectServer(state.meta.id.clone()));
+                    *close = true;
+                    should_close = true;
+                }
+                if crate::widgets::secondary_button(ui, &theme, lang.tr("Закрыть", "Close"))
+                    .clicked()
+                {
+                    *close = true;
+                    should_close = true;
+                }
+            });
+        },
+    );
+    if closed || should_close {
+        actions.push(Action::CloseServerInspector);
+        app.extras.server_inspector = None;
+    } else {
+        app.extras.server_inspector = Some(state);
+    }
+}
+
+pub(crate) fn compute_reordered_urls(
+    urls: &[String],
+    dragged: &str,
+    pointer_y: f32,
+    card_rects: &[(String, Rect)],
+) -> Option<Vec<String>> {
+    if !urls.iter().any(|u| u == dragged) || card_rects.len() < 2 {
+        return None;
+    }
+    let remaining: Vec<&String> = urls.iter().filter(|u| u.as_str() != dragged).collect();
+    let insert_at = remaining
+        .iter()
+        .filter(|url| {
+            card_rects
+                .iter()
+                .find(|(u, _)| u == url.as_str())
+                .is_some_and(|(_, r)| r.center().y < pointer_y)
+        })
+        .count();
+    let mut next: Vec<String> = remaining.into_iter().cloned().collect();
+    next.insert(insert_at, dragged.to_owned());
+    if next == urls {
+        None
+    } else {
+        Some(next)
+    }
+}
+
+fn insertion_indicator_y(pointer_y: f32, card_rects: &[(String, Rect)]) -> Option<f32> {
+    if card_rects.is_empty() {
+        return None;
+    }
+    for (idx, (_, rect)) in card_rects.iter().enumerate() {
+        if pointer_y <= rect.center().y {
+            return Some(if idx == 0 {
+                rect.top() - 8.0
+            } else {
+                (card_rects[idx - 1].1.bottom() + rect.top()) * 0.5
+            });
+        }
+    }
+    card_rects.last().map(|(_, rect)| rect.bottom() + 8.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scaled_latency_applies_only_to_nimbo() {
+        assert_eq!(scaled_latency_ms(330, "nimbo"), 100);
+        assert_eq!(scaled_latency_ms(330, ""), 100);
+        assert_eq!(scaled_latency_ms(330, "tcp"), 330);
+        assert_eq!(latency_label_for(Some(330), "nimbo", "ms"), "≈100 ms");
+        assert_eq!(latency_label_for(Some(330), "tcp", "ms"), "330 ms");
+        assert_eq!(latency_label_for(None, "nimbo", "ms"), "—");
+    }
+
+    #[test]
+    fn reorders_subscription_urls_by_drop_position() {
+        let urls = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
+        let rects = vec![
+            ("a".to_owned(), Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(100.0, 100.0))),
+            ("b".to_owned(), Rect::from_min_max(Pos2::new(0.0, 116.0), Pos2::new(100.0, 216.0))),
+            ("c".to_owned(), Rect::from_min_max(Pos2::new(0.0, 232.0), Pos2::new(100.0, 332.0))),
+        ];
+        assert_eq!(compute_reordered_urls(&urls, "a", 60.0, &rects), None);
+        assert_eq!(
+            compute_reordered_urls(&urls, "a", 200.0, &rects),
+            Some(vec!["b".to_owned(), "a".to_owned(), "c".to_owned()])
+        );
+        assert_eq!(
+            compute_reordered_urls(&urls, "a", 320.0, &rects),
+            Some(vec!["b".to_owned(), "c".to_owned(), "a".to_owned()])
+        );
+        assert_eq!(
+            compute_reordered_urls(&urls, "c", 10.0, &rects),
+            Some(vec!["c".to_owned(), "a".to_owned(), "b".to_owned()])
+        );
     }
 }

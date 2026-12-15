@@ -49,10 +49,10 @@ pub fn prepare(target: &str) {
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src-tauri/resources/mihomo");
         let manifest = json(&root, &format!("{platform}/build-manifest.json"));
         assert_eq!(manifest["apiVersion"], 1);
-        assert_eq!(manifest["coreVersion"], "v1.19.34");
+        assert_eq!(manifest["coreVersion"], "v1.19.35");
         assert_eq!(
             manifest["coreCommit"],
-            "0455d0d28c4526937380505153e65a843d8612e8"
+            "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"
         );
         assert_eq!(
             manifest["target"],
@@ -62,7 +62,7 @@ pub fn prepare(target: &str) {
                 _ => "windows/amd64",
             }
         );
-        let prefix = if platform == "windows-x64" {
+        let prefix = if platform == "windows-x64" && manifest["builderSHA256"].as_str().is_none() {
             String::new()
         } else {
             format!("{platform}/")
