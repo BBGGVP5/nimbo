@@ -49,6 +49,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_AUTO_RECONNECT = "auto_reconnect"
         private const val KEY_AUTO_FAILOVER = "auto_failover_enabled"
+        private const val KEY_GROUP_SERVERS_BY_CATEGORY = "group_servers_by_category"
         private const val KEY_RECENT_SERVER_KEYS = "recent_server_keys"
         private const val KEY_VPN_CONNECTION_DESIRED = "vpn_connection_desired"
         private const val KEY_VPN_PAUSED_BY_SCREEN = "vpn_paused_by_screen"
@@ -280,6 +281,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     val serviceStatusOnHomeState = mutableStateOf(sharedPreferences.getBoolean(KEY_SERVICE_STATUS_ON_HOME, true))
     val tlsFragmentState = mutableStateOf(sharedPreferences.getBoolean(KEY_TLS_FRAGMENT, false))
     val showSubscriptionLogoState = mutableStateOf(sharedPreferences.getBoolean(KEY_SHOW_SUBSCRIPTION_LOGO, true))
+    val groupServersByCategoryState = mutableStateOf(sharedPreferences.getBoolean(KEY_GROUP_SERVERS_BY_CATEGORY, false))
     val subscriptionThemeSpecState = mutableStateOf(sharedPreferences.getString(KEY_SUBSCRIPTION_THEME_SPEC, null))
     val notificationHistoryState = mutableStateOf(getNotificationHistory())
     val useSubscriptionThemeState = mutableStateOf(sharedPreferences.getBoolean(KEY_USE_SUBSCRIPTION_THEME, false))
@@ -2860,6 +2862,13 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     var autoFailoverEnabled: Boolean
         get() = sharedPreferences.getBoolean(KEY_AUTO_FAILOVER, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_AUTO_FAILOVER, value).apply()
+
+    var groupServersByCategory: Boolean
+        get() = sharedPreferences.getBoolean(KEY_GROUP_SERVERS_BY_CATEGORY, false)
+        set(value) {
+            sharedPreferences.edit().putBoolean(KEY_GROUP_SERVERS_BY_CATEGORY, value).apply()
+            groupServersByCategoryState.value = value
+        }
 
     fun getRecentServerKeys(): List<String> {
         val raw = sharedPreferences.getString(KEY_RECENT_SERVER_KEYS, null).orEmpty()

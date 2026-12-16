@@ -225,7 +225,7 @@ private fun applyUpdateChange(key: String, value: String) {
 private fun applyAppearanceChange(key: String, value: String) {
     if (key !in setOf("themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
             "showSpeedWidget", "showMemoryWidget", "settingsAdvanced", "serverSort", "favoritesFirst",
-            "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout",
+            "groupServersByCategory", "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout",
             "homeWidgets", "homeWidgetSizes", "homeWidgetLayoutMode", "homeWidgetDensity",
             "homeMapGlobe", "resetHomeWidgets")) return
     val defaults = NSUserDefaults.standardUserDefaults
@@ -296,6 +296,7 @@ private fun applyAppearanceChange(key: String, value: String) {
         elementStyle = "glass",
         serverSort = appearanceText("serverSort", "subscription"),
         favoritesFirst = appearanceFlag("favoritesFirst", true),
+        groupServersByCategory = appearanceFlag("groupServersByCategory", false),
         connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
         homeLayout = loadHomeLayout(),
         homeWidgets = loadHomeWidgets(),
@@ -948,6 +949,7 @@ fun NimboUpdateIosUiState(
         elementStyle = "glass",
         serverSort = appearanceText("serverSort", "subscription"),
         favoritesFirst = appearanceFlag("favoritesFirst", true),
+        groupServersByCategory = appearanceFlag("groupServersByCategory", false),
         connectStyle = appearanceText("connectStyle", "classic").takeIf { it in setOf("classic", "compact") } ?: "classic",
         homeLayout = loadHomeLayout(),
         homeWidgets = loadHomeWidgets(),

@@ -399,6 +399,8 @@ pub struct AppPreferences {
     pub servers_ui_scale: u32,
     #[serde(default)]
     pub servers_proxy_only_button: bool,
+    #[serde(default)]
+    pub servers_group_by_category: bool,
 }
 
 fn default_show_speed_chart() -> bool {
@@ -592,6 +594,7 @@ impl Default for AppPreferences {
             zapret_path: String::new(),
             servers_ui_scale: default_servers_ui_scale(),
             servers_proxy_only_button: false,
+            servers_group_by_category: false,
         }
     }
 }

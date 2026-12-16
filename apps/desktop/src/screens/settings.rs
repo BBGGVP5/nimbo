@@ -3383,6 +3383,15 @@ fn servers_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             "",
             Ctl::Toggle(prefs.servers_proxy_only_button),
         ),
+        row(
+            Some("settings-list"),
+            lang.tr("Группировать серверы по категориям", "Group servers by category"),
+            lang.tr(
+                "Разделять список на Избранные, Без рекламы, Обход и регионы",
+                "Split list into Favorites, AdBlock, Bypass, and regions",
+            ),
+            Ctl::Toggle(prefs.servers_group_by_category),
+        ),
     ];
     match rows_card(ui, &theme, "servers-settings", &rows) {
         Some(RowEvent::Choice(0, i)) => {
@@ -3398,6 +3407,9 @@ fn servers_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         }
         Some(RowEvent::Toggle(1, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
             PrefField::ServersProxyOnlyButton(on),
+        ))),
+        Some(RowEvent::Toggle(2, on)) => actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+            PrefField::ServersGroupByCategory(on),
         ))),
         _ => {}
     }

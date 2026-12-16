@@ -35,6 +35,7 @@ enum NimboBackup {
         "com.nimbo.appearance.connectStyle",
         "com.nimbo.appearance.serverSort",
         "com.nimbo.appearance.favoritesFirst",
+        "com.nimbo.appearance.groupServersByCategory",
         "com.nimbo.appearance.pingOnLaunch",
         "com.nimbo.appearance.pingAfterRefresh",
         "com.nimbo.appearance.refreshOnLaunch",

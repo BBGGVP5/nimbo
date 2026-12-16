@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 private enum ServerQuickFilter: String, CaseIterable, Identifiable {
     case all = "Все"
@@ -30,6 +31,7 @@ struct ProfilesContainerView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
+    @AppStorage("com.nimbo.appearance.groupServersByCategory") private var groupServersByCategory = false
     @State private var importText = ""
     @State private var fullConfiguration = try? NimboConfigurationStore.shared.loadFullConfiguration()
     @State private var activeProfile = try? NimboSubscriptionRepository.shared.loadProfile()
@@ -261,7 +263,7 @@ struct ProfilesContainerView: View {
         } label: {
             HStack(spacing: 8) {
                 Text("\(title) · \(count)")
-                    .nimboFont(12, weight: .semibold, relativeTo: .caption)
+                    .nimboFont(12, relativeTo: .caption, weight: .semibold)
                     .foregroundStyle(NimboNative.secondary)
                 Spacer(minLength: 0)
                 Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
@@ -299,7 +301,7 @@ struct ProfilesContainerView: View {
                     ForEach(ServerQuickFilter.allCases) { filter in
                         Button { quickFilter = filter } label: {
                             Text(filter.rawValue)
-                                .nimboFont(12, weight: .semibold, relativeTo: .caption)
+                                .nimboFont(12, relativeTo: .caption, weight: .semibold)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(quickFilter == filter ? NimboNative.accent.opacity(0.22) : NimboNative.raised, in: Capsule())
@@ -310,7 +312,7 @@ struct ProfilesContainerView: View {
                     ForEach(ServerSortMode.allCases) { mode in
                         Button { sortMode = mode } label: {
                             Text(mode.rawValue)
-                                .nimboFont(12, weight: .semibold, relativeTo: .caption)
+                                .nimboFont(12, relativeTo: .caption, weight: .semibold)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(sortMode == mode ? NimboNative.ink.opacity(0.14) : NimboNative.raised, in: Capsule())
@@ -330,14 +332,14 @@ struct ProfilesContainerView: View {
         let items = filteredServers(for: profile)
         return HStack(spacing: 8) {
             Text("Серверов: \(items.count)/\(profile.servers.count)")
-                .nimboFont(12, weight: .medium, relativeTo: .caption)
+                .nimboFont(12, relativeTo: .caption, weight: .medium)
                 .foregroundStyle(NimboNative.secondary)
             Spacer(minLength: 0)
             Button {
                 NotificationCenter.default.post(name: Notification.Name("com.nimbo.action.ping-all"), object: nil)
             } label: {
                 Text("Пинг всех")
-                    .nimboFont(12, weight: .semibold, relativeTo: .caption)
+                    .nimboFont(12, relativeTo: .caption, weight: .semibold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(NimboNative.raised, in: Capsule())
@@ -347,7 +349,7 @@ struct ProfilesContainerView: View {
                 NotificationCenter.default.post(name: Notification.Name("com.nimbo.action.connect-fastest"), object: nil)
             } label: {
                 Text("Быстрейший")
-                    .nimboFont(12, weight: .semibold, relativeTo: .caption)
+                    .nimboFont(12, relativeTo: .caption, weight: .semibold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(NimboNative.accent.opacity(0.18), in: Capsule())
@@ -367,12 +369,12 @@ struct ProfilesContainerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     Text("Недавние:")
-                        .nimboFont(11, weight: .semibold, relativeTo: .caption2)
+                        .nimboFont(11, relativeTo: .caption2, weight: .semibold)
                         .foregroundStyle(NimboNative.secondary)
                     ForEach(recents) { srv in
                         Button { Task { await select(srv) } } label: {
                             Text(srv.name)
-                                .nimboFont(11, weight: .medium, relativeTo: .caption2)
+                                .nimboFont(11, relativeTo: .caption2, weight: .medium)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(NimboNative.raised, in: Capsule())
@@ -470,7 +472,7 @@ struct ProfilesContainerView: View {
 
     private func groupedSections(for profile: NimboSubscriptionProfile) -> [ServerCategoryGroup] {
         let items = filteredServers(for: profile)
-        guard quickFilter == .all && items.count > 1 else { return [] }
+        guard groupServersByCategory && quickFilter == .all && items.count > 1 else { return [] }
         let favs = favoriteIDs
         var favoritesGroup: [NimboSubscriptionServer] = []
         var adblockGroup: [NimboSubscriptionServer] = []
@@ -631,7 +633,7 @@ private struct NimboServerInspectorSheet: View {
                         .nimboFont(13, relativeTo: .caption)
                         .foregroundStyle(NimboNative.secondary)
                     if !server.transport.isEmpty || !server.security.isEmpty {
-                        Text("Транспорт: \(server.transport.ifEmpty { "tcp" }) · Безопасность: \(server.security.ifEmpty { "none" })")
+                        Text("Транспорт: \(server.transport.ifEmpty("tcp")) · Безопасность: \(server.security.ifEmpty("none"))")
                             .nimboFont(13, relativeTo: .caption)
                             .foregroundStyle(NimboNative.secondary)
                     }

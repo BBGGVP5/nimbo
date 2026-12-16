@@ -80,7 +80,8 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         .iter()
         .filter_map(|id| servers.iter().find(|s| &s.id == id).cloned())
         .collect();
-    let use_sections = app.server_quick_filter == ServerQuickFilter::All
+    let use_sections = app.settings.prefs.servers_group_by_category
+        && app.server_quick_filter == ServerQuickFilter::All
         && !servers.is_empty()
         && {
             let secs = group_desktop_servers(&servers, &favorites);

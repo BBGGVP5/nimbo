@@ -4016,6 +4016,7 @@ private fun WindowsProfilesList(
     var pinnedServerKeys by remember(serverUiVersion) { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
     val collapsedCategories = remember { mutableStateMapOf<String, Boolean>() }
     val showSubscriptionLogo by preferencesManager.showSubscriptionLogoState
+    val groupServersByCategory by preferencesManager.groupServersByCategoryState
     var inspectedServer by remember(serverUiVersion) { mutableStateOf<Server?>(null) }
     val recentKeys = remember(selectedServer, serverUiVersion) { preferencesManager.getRecentServerKeys() }
     val allProfileServers = remember(visibleProfiles) {
@@ -4106,7 +4107,7 @@ private fun WindowsProfilesList(
             val isMihomoProfile = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
             val (favs, rest) = servers.partition { pinnedServerKeys.contains(it.second.serverKey) }
             val orderedServers = favs + rest
-            val sections = if (quickFilter == AndroidQuickFilter.All) {
+            val sections = if (groupServersByCategory && quickFilter == AndroidQuickFilter.All) {
                 groupAndroidServerSections(
                     items = orderedServers,
                     isMihomoProfile = isMihomoProfile,
@@ -4114,7 +4115,7 @@ private fun WindowsProfilesList(
                     titleOf = { it.second.title }
                 )
             } else emptyList()
-            val useCategoryGrouping = quickFilter == AndroidQuickFilter.All && (
+            val useCategoryGrouping = groupServersByCategory && quickFilter == AndroidQuickFilter.All && (
                 sections.size >= 2 ||
                     sections.any { it.category == AndroidServerCategory.FAVORITES || it.category == AndroidServerCategory.MIHOMO }
                 )
@@ -5953,6 +5954,17 @@ private fun ColumnScope.GeneralSettingsSection(
             },
             icon = Icons.Default.Speed
         )
+        val groupByCategoryGeneral by preferencesManager.groupServersByCategoryState
+        SettingsToggleRow(
+            title = t("Группировать серверы по категориям", "Group servers by category"),
+            subtitle = t(
+                "Разделять профили на Избранные, Без рекламы, Обход и регионы",
+                "Split profiles into Favorites, AdBlock, Bypass, and regions"
+            ),
+            checked = groupByCategoryGeneral,
+            onCheckedChange = { preferencesManager.groupServersByCategory = it },
+            icon = Icons.Default.Category
+        )
         SettingsToggleRow(
             title = t("График скорости сети", "Network speed chart"),
             subtitle = t("Показывать upload/download на главной во время подключения", "Show upload/download on Home while connected"),
@@ -6301,8 +6313,19 @@ private fun ColumnScope.SubscriptionsSettingsSection(
                 pingOnUpdate = it
                 preferencesManager.pingOnUpdate = it
             },
-            showDivider = false,
             icon = Icons.Default.Speed
+        )
+        val groupByCategorySubs by preferencesManager.groupServersByCategoryState
+        SettingsToggleRow(
+            title = t("Группировать серверы по категориям", "Group servers by category"),
+            subtitle = t(
+                "Разделять профили на Избранные, Без рекламы, Обход и регионы",
+                "Split profiles into Favorites, AdBlock, Bypass, and regions"
+            ),
+            checked = groupByCategorySubs,
+            onCheckedChange = { preferencesManager.groupServersByCategory = it },
+            showDivider = false,
+            icon = Icons.Default.Category
         )
     }
 

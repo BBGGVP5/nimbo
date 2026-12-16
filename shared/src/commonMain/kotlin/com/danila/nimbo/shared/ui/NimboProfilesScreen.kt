@@ -68,7 +68,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
     val visibleServers = remember(state.servers, query, quickFilter, state.favoriteServerIds, state.serverSort, state.favoritesFirst) {
         filterAndSortServers(state, query, quickFilter)
     }
-    val showCategories = quickFilter == NimboQuickFilter.ALL && visibleServers.isNotEmpty()
+    val showCategories = state.groupServersByCategory && quickFilter == NimboQuickFilter.ALL && visibleServers.isNotEmpty()
     val sections = remember(visibleServers, state.favoriteServerIds, showCategories) {
         if (showCategories) groupSharedServerSections(visibleServers, state.favoriteServerIds) else emptyList()
     }

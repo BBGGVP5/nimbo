@@ -314,6 +314,14 @@ private fun SubscriptionPage(state: NimboUiState, actions: NimboUiActions) {
             actions.onSetAppearance("refreshOnLaunch", it.toString())
         }
         SettingsDivider()
+        AppearanceToggle(
+            "Группировать серверы по категориям",
+            state.groupServersByCategory,
+            info = "Избранные, Без рекламы, Обход и регионы в списке профилей"
+        ) {
+            actions.onSetAppearance("groupServersByCategory", it.toString())
+        }
+        SettingsDivider()
         SettingsRow(NimboIconName.CLOUD, "Настройки подписки", "Обновление, описание и адрес источника",
             showDivider = true, onClick = actions.onOpenProfileSettings)
         SettingsRow(NimboIconName.REFRESH, "Обновить сейчас", "Перечитать список серверов у панели", onClick = actions.onRefreshProfile)
