@@ -70,27 +70,33 @@ internal fun NimboSettingsScreen(state: NimboUiState, actions: NimboUiActions) {
                             value = state.updateStatus.takeIf { it.isNotBlank() }, onClick = { tab = SettingsTab.UPDATES })
                     }
                 }
-                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(false to "Простой", true to "Расширенный").forEach { (advanced, title) ->
-                        Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .clip(nimboStyledShape(14.dp))
-                            .background(if (state.settingsAdvanced == advanced) NimboPalette.SurfaceStrong else NimboPalette.Surface)
-                            .selectable(state.settingsAdvanced == advanced, role = Role.RadioButton) {
-                                if (state.settingsAdvanced != advanced) actions.onSetAppearance("settingsAdvanced", advanced.toString())
-                            }.padding(10.dp), contentAlignment = Alignment.Center) {
-                            BasicText(title, style = NimboBodyStyle.copy(color = NimboPalette.Text,
-                                fontWeight = if (state.settingsAdvanced == advanced) FontWeight.Bold else FontWeight.Normal))
+                NimboSurface(Modifier.fillMaxWidth(), cornerRadius = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NimboIcon(NimboIconName.SEARCH, Modifier.size(18.dp), NimboPalette.TextTertiary)
+                        BasicTextField(query, { query = it }, modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                            .semantics { contentDescription = "Поиск настроек" }, singleLine = true,
+                            textStyle = NimboBodyStyle.copy(color = NimboPalette.Text), cursorBrush = SolidColor(NimboPalette.Accent),
+                            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) BasicText("Поиск настроек", style = NimboBodyStyle)
+                                inner()
+                            } })
+                        if (query.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) { query = "" }
+                                    .semantics { contentDescription = "Очистить поиск" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BasicText("✕", style = NimboBodyStyle.copy(color = NimboPalette.TextTertiary, fontSize = 14.sp))
+                            }
                         }
                     }
-                }
-                NimboSurface(Modifier.fillMaxWidth(), cornerRadius = 14.dp) {
-                    BasicTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                        .semantics { contentDescription = "Поиск настроек" }, singleLine = true,
-                        textStyle = NimboBodyStyle.copy(color = NimboPalette.Text), cursorBrush = SolidColor(NimboPalette.Accent),
-                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) BasicText("Поиск настроек", style = NimboBodyStyle)
-                            inner()
-                        } })
                 }
                 val destinations = buildList {
                     actions.onOpenCoreSettings?.let { open ->
@@ -124,7 +130,7 @@ internal fun NimboSettingsScreen(state: NimboUiState, actions: NimboUiActions) {
                         actions.onOpenNetworkCheck))
                     add(SettingsDestination("Помощь", "Диагностика", NimboIconName.INFO,
                         "Готовность установки и отчёт об ошибке", "журнал логи report logs", false, actions.onOpenDiagnostics))
-                }.filter { matchesSettingsEntry(query, "${it.title} ${it.subtitle.orEmpty()} ${it.keywords}", it.advanced, state.settingsAdvanced) }
+                }.filter { matchesSettingsEntry(query, "${it.title} ${it.subtitle.orEmpty()} ${it.keywords}", it.advanced, true) }
                 if (destinations.isEmpty()) BasicText("Ничего не найдено. Попробуйте другое название.", style = NimboBodyStyle)
                 destinations.groupBy { it.group }.forEach { (group, entries) ->
                     SettingsSection(group) {

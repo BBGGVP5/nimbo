@@ -15,8 +15,11 @@ struct NimboTabBar: View {
     @AppStorage("com.nimbo.appearance.accentHex") private var accentHex = "E8E8E8"
     @AppStorage("com.nimbo.appearance.seasonalTheme") private var seasonalTheme = "default"
     @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var tabGlassNamespace
 
     private var expanded: Bool { dynamicTypeSize >= .xxxLarge || textScale > 1.15 }
+    private var barShape: RoundedRectangle { RoundedRectangle(cornerRadius: expanded ? 28 : 34, style: .continuous) }
+    private var opaqueChrome: Bool { reduceTransparency || contrast == .increased }
 
     private var customAccent: UInt32? {
         let hex = accentHex.replacingOccurrences(of: "#", with: "").uppercased()
@@ -33,7 +36,10 @@ struct NimboTabBar: View {
     private var activeAccent: UInt32? { customAccent ?? seasonalAccent }
 
     private var selectedFill: Color {
-        guard let hex = activeAccent else { return NimboNative.ink.opacity(0.12) }
+        guard let hex = activeAccent else {
+            if opaqueChrome { return NimboNative.ink.opacity(0.12) }
+            return colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.08)
+        }
         return Color(red: Double((hex >> 16) & 255) / 255,
                      green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
@@ -80,7 +86,7 @@ struct NimboTabBar: View {
             }
         }
         .padding(5)
-        .background { barBackground }
+        .modifier(NimboTabBarGlassModifier(shape: barShape, opaque: opaqueChrome, colorScheme: colorScheme))
         .frame(maxWidth: 680)
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -89,12 +95,13 @@ struct NimboTabBar: View {
 
     private var tabs: some View {
         ForEach(NimboTab.navigationTabs) { tab in
+            let isSelected = selection.navigationTab == tab
             Button {
                 select(tab)
             } label: {
                 VStack(spacing: 4) {
                     Image(systemName: tab.symbol)
-                        .font(.system(size: 20, weight: .regular))
+                        .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
                         .frame(width: 24, height: 24)
                         .accessibilityHidden(true)
                     Text(tab.title).nimboFont(11, relativeTo: .caption2, weight: .semibold)
@@ -105,37 +112,85 @@ struct NimboTabBar: View {
                 .padding(.horizontal, 3)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .foregroundStyle(selection.navigationTab == tab ? selectedInk : NimboNative.secondary)
-                .background(selection.navigationTab == tab ? selectedFill : .clear,
-                            in: RoundedRectangle(cornerRadius: 24))
+                .foregroundStyle(isSelected ? selectedInk : NimboNative.secondary)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(selectedFill)
+                            .overlay {
+                                if activeAccent == nil && !opaqueChrome {
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                        .strokeBorder(
+                                            Color.white.opacity(colorScheme == .dark ? 0.22 : 0.65),
+                                            lineWidth: 0.75
+                                        )
+                                }
+                            }
+                            .matchedGeometryEffect(id: "nimbo.tab.selection", in: tabGlassNamespace)
+                    }
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(tab.title))
-            .accessibilityAddTraits(selection.navigationTab == tab ? [.isSelected] : [])
+            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             .accessibilityIdentifier("nimbo.tab.\(tab.rawValue)")
         }
     }
 
     private func select(_ tab: NimboTab) {
         guard tab != selection else { return }
-        withAnimation(reduceMotion || !navIconMotion ? nil : .easeOut(duration: 0.18)) {
+        withAnimation(reduceMotion || !navIconMotion ? nil : .spring(response: 0.32, dampingFraction: 0.80)) {
             selection = tab
         }
         if haptics { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
     }
+}
 
-    @ViewBuilder private var barBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 34)
-        if reduceTransparency || contrast == .increased {
-            shape.fill(NimboNative.panel)
+private struct NimboTabBarGlassModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let opaque: Bool
+    let colorScheme: ColorScheme
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if opaque {
+            content
+                .background(NimboNative.panel, in: shape)
                 .overlay(shape.strokeBorder(NimboNative.border, lineWidth: 1))
+        } else if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 4) {
+                content
+                    .glassEffect(.regular.interactive(), in: shape)
+            }
         } else {
-            // Keep the floating material without Liquid Glass's dynamic graph.
-            // The iOS 27.2 launch watchdog sample stopped in that graph; this is
-            // a compatibility fallback, not proof of the phone's root cause.
-            shape.fill(.regularMaterial)
-                .overlay(shape.strokeBorder(NimboNative.border, lineWidth: 1))
+            content
+                .background {
+                    shape.fill(.ultraThinMaterial)
+                        .overlay {
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.45),
+                                        .clear
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        }
+                        .overlay(
+                            shape.strokeBorder(
+                                Color.white.opacity(colorScheme == .dark ? 0.18 : 0.55),
+                                lineWidth: 0.75
+                            )
+                        )
+                        .overlay(shape.strokeBorder(NimboNative.border.opacity(0.45), lineWidth: 0.5))
+                }
+                .shadow(
+                    color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10),
+                    radius: 14,
+                    y: 6
+                )
         }
     }
 }

@@ -475,32 +475,15 @@ struct NimboMapHomeView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(NimboNative.panel.opacity(0.92), in: Capsule())
-                    .overlay(Capsule().strokeBorder(NimboNative.border, lineWidth: 1))
+                    .nimboLiquidGlass(in: Capsule(), interactive: true)
                 }
                 .buttonStyle(.plain)
                 .padding(10)
                 .accessibilityLabel(isGlobe ? "Переключить на плоскую карту" : "Переключить на 3D-шар")
             }
             .overlay(alignment: .bottomTrailing) {
-                VStack(spacing: 6) {
-                    mapControlButton(systemImage: "plus", label: isGlobe ? "Раскрыть плоскую карту" : "Приблизить карту") {
-                        zoomMapByButton(zoomIn: true, base: base)
-                    }
-                    mapControlButton(systemImage: "minus", label: isGlobe ? "Режим 3D-шара" : "Отдалить карту") {
-                        zoomMapByButton(zoomIn: false, base: base)
-                    }
-                    if userViewport != nil || isGlobe {
-                        mapControlButton(systemImage: "scope", label: "Вернуть к маршруту") {
-                            if isGlobe {
-                                centerGlobeOnRoute(animated: true)
-                            } else {
-                                userViewport = nil
-                            }
-                        }
-                    }
-                }
-                .padding(10)
+                mapZoomControls(base: base)
+                    .padding(10)
             }
         }
         .frame(minHeight: 280, maxHeight: .infinity)
@@ -518,13 +501,37 @@ struct NimboMapHomeView: View {
         }
     }
 
+    @ViewBuilder private func mapZoomControls(base: NimboMapViewport) -> some View {
+        let stack = VStack(spacing: 6) {
+            mapControlButton(systemImage: "plus", label: isGlobe ? "Раскрыть плоскую карту" : "Приблизить карту") {
+                zoomMapByButton(zoomIn: true, base: base)
+            }
+            mapControlButton(systemImage: "minus", label: isGlobe ? "Режим 3D-шара" : "Отдалить карту") {
+                zoomMapByButton(zoomIn: false, base: base)
+            }
+            if userViewport != nil || isGlobe {
+                mapControlButton(systemImage: "scope", label: "Вернуть к маршруту") {
+                    if isGlobe {
+                        centerGlobeOnRoute(animated: true)
+                    } else {
+                        userViewport = nil
+                    }
+                }
+            }
+        }
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 6) { stack }
+        } else {
+            stack
+        }
+    }
+
     private func mapControlButton(systemImage: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .semibold))
                 .frame(width: 34, height: 34)
-                .background(NimboNative.panel.opacity(0.92), in: Circle())
-                .overlay(Circle().strokeBorder(NimboNative.border, lineWidth: 1))
+                .nimboLiquidGlass(in: Circle(), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -686,8 +693,7 @@ struct NimboMapHomeView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(NimboNative.panel, in: Capsule())
-        .overlay(Capsule().strokeBorder(NimboNative.border, lineWidth: 1))
+        .nimboLiquidGlass(in: Capsule(), interactive: false)
         .accessibilityElement(children: .combine)
     }
 

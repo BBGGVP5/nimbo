@@ -1,5 +1,6 @@
 package com.danila.nimbo.shared.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +47,9 @@ internal fun WidgetsSettingsPage(
 
     fun saveSlots(next: List<List<String>>) {
         actions.onSetAppearance("homeWidgets", encodeSharedHomeWidgets(encodeSharedHomeWidgetSlots(next)))
+        val flat = next.flatten()
+        actions.onSetAppearance("showSpeedWidget", ("speed" in flat).toString())
+        actions.onSetAppearance("showMemoryWidget", ("memory" in flat).toString())
     }
 
     fun saveSize(id: String, size: String) {
@@ -158,7 +168,7 @@ internal fun WidgetsSettingsPage(
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable(role = Role.Button) {
-                                    actions.onSetAppearance("homeWidgets", encodeSharedHomeWidgets(presetSlots))
+                                    saveSlots(parseSharedHomeWidgetSlots(presetSlots))
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
@@ -316,8 +326,141 @@ internal fun WidgetsSettingsPage(
                             }
                         }
                     }
+
+                    SharedWidgetPreview(spec.id, accent)
                 }
                 if (index < SHARED_HOME_WIDGET_CATALOG.lastIndex) SettingsDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedWidgetPreview(id: String, accent: Color) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NimboPalette.Control)
+            .border(1.dp, NimboPalette.Border, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        when (id) {
+            "subscriptions" -> {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicText(
+                            "Nimbo Premium · 151 / 186 ГБ",
+                            style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BasicText("26 дн.", style = NimboBodyStyle.copy(fontSize = 10.sp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(NimboPalette.Border)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.78f)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                    }
+                }
+            }
+            "timer" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText("ВРЕМЯ СЕССИИ", style = NimboBodyStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
+                    BasicText("00:42:17", style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                }
+            }
+            "network" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText("СЕТЬ · Защищено", style = NimboBodyStyle.copy(color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                    BasicText("DNS · AdBlock · TUN", style = NimboBodyStyle.copy(fontSize = 10.sp))
+                }
+            }
+            "speed" -> {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicText("↓ 12.6 МБ/с   ↑ 2.1 МБ/с", style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                        BasicText("график + трафик", style = NimboBodyStyle.copy(color = accent, fontSize = 10.sp))
+                    }
+                    Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+                        val pts = listOf(0.72f, 0.58f, 0.65f, 0.34f, 0.48f, 0.20f, 0.30f, 0.12f)
+                        val w = size.width
+                        val h = size.height
+                        val step = w / (pts.size - 1)
+                        val line = Path()
+                        val fill = Path()
+                        pts.forEachIndexed { i, yNorm ->
+                            val x = i * step
+                            val y = h * yNorm
+                            if (i == 0) {
+                                line.moveTo(x, y)
+                                fill.moveTo(x, h)
+                                fill.lineTo(x, y)
+                            } else {
+                                line.lineTo(x, y)
+                                fill.lineTo(x, y)
+                            }
+                        }
+                        fill.lineTo(w, h)
+                        fill.close()
+                        drawPath(fill, Brush.verticalGradient(listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.02f))))
+                        drawPath(line, color = accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                        val lastX = (pts.size - 1) * step
+                        val lastY = h * pts.last()
+                        drawCircle(color = accent, radius = 2.5.dp.toPx(), center = Offset(lastX, lastY))
+                    }
+                }
+            }
+            "memory" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText("Память · 28 МБ", style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                    BasicText("пик окна · 34 МБ", style = NimboBodyStyle.copy(fontSize = 10.sp))
+                }
+            }
+            "server" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText("NL-01 · Amsterdam", style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                    BasicText("12 мс · VLESS", style = NimboBodyStyle.copy(color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
+                }
+            }
+            else -> {
+                BasicText("Предпросмотр недоступен", style = NimboBodyStyle.copy(fontSize = 10.sp))
             }
         }
     }

@@ -9,7 +9,8 @@ sys.path.insert(0, str(IOS / 'build/universal-redesign/python-deps'))
 from tree_sitter import Language, Parser
 import tree_sitter_swift
 PARSER = Parser(Language(tree_sitter_swift.language()))
-CHANGED = {'Nimbo/NimboTabBar.swift', 'Nimbo/ProfilesContainerView.swift',
+CHANGED = {'Nimbo/NimboTabBar.swift', 'Nimbo/NimboNativeDesign.swift',
+           'Nimbo/NimboMapHomeView.swift', 'Nimbo/ProfilesContainerView.swift',
            'Nimbo/NimboQrScannerView.swift', 'Nimbo/RootView.swift'}
 
 def read(name):
@@ -159,18 +160,25 @@ class FinalNativeRoutes(unittest.TestCase):
         self.assertLess(storage.index('importFullConfiguration(fullConfiguration)'), storage.index('for (key, raw) in payload.settings'))
         self.assertIn('guard settingKeys.contains(key) else { continue }', storage)
 
-    def test_navigation_keeps_material_and_opaque_fallback_without_liquid_glass(self):
-        sources = {p.name: p.read_text(encoding='utf-8-sig') for p in (IOS/'Nimbo').glob('*.swift')}
-        self.assertEqual({name for name, text in sources.items() if '.regularMaterial' in text}, {'NimboTabBar.swift'})
-        self.assertFalse(any('.glassEffect(' in text for text in sources.values()),
-                         'Avoid the optional Liquid Glass graph implicated by the first-scene watchdog sample')
+    def test_navigation_uses_liquid_glass_with_material_and_opaque_fallback(self):
         nav = read('Nimbo/NimboTabBar.swift')
-        for guard in ['reduceTransparency || contrast == .increased', '.regularMaterial']:
-            self.assertIn(guard, nav)
-        background = nav.split('private var barBackground:', 1)[1].split('/// Wide iPad', 1)[0]
-        self.assertLess(background.index('shape.fill(NimboNative.panel)'), background.index('.regularMaterial'))
-        self.assertIn('shape.strokeBorder(NimboNative.border, lineWidth: 1)', background)
+        for token in ['reduceTransparency || contrast == .increased', '#available(iOS 26.0, *)',
+                      'GlassEffectContainer', '.glassEffect(', '.ultraThinMaterial',
+                      'matchedGeometryEffect', 'NimboNative.panel', 'NimboNative.border']:
+            self.assertIn(token, nav)
+        modifier = nav.split('private struct NimboTabBarGlassModifier', 1)[1].split('/// Wide iPad', 1)[0] if '/// Wide iPad' in nav.split('private struct NimboTabBarGlassModifier', 1)[1] else nav.split('private struct NimboTabBarGlassModifier', 1)[1]
+        self.assertLess(modifier.index('NimboNative.panel'), modifier.index('.glassEffect('))
+        self.assertLess(modifier.index('.glassEffect('), modifier.index('.ultraThinMaterial'))
         self.assertNotIn('refraction', nav, 'The retired preference must not control accessibility fallback')
+        design = read('Nimbo/NimboNativeDesign.swift')
+        for token in ['func nimboLiquidGlass', '#available(iOS 26.0, *)', '.glassEffect(',
+                      'reduceTransparency || contrast == .increased', '.ultraThinMaterial']:
+            self.assertIn(token, design)
+        map_view = read('Nimbo/NimboMapHomeView.swift')
+        self.assertIn('.nimboLiquidGlass(in: Capsule(), interactive: true)', map_view)
+        self.assertIn('.nimboLiquidGlass(in: Circle(), interactive: true)', map_view)
+        self.assertIn('.nimboLiquidGlass(in: Capsule(), interactive: false)', map_view)
+        self.assertIn('GlassEffectContainer', map_view)
 
     def test_changed_sources_parse(self):
         for file in CHANGED:

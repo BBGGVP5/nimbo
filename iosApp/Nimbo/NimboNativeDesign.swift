@@ -63,6 +63,58 @@ extension View {
             .toolbarBackground(NimboNative.canvas, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
     }
+
+    func nimboLiquidGlass<S: InsettableShape>(in shape: S, interactive: Bool = false) -> some View {
+        modifier(NimboLiquidGlassModifier(shape: shape, interactive: interactive))
+    }
+}
+
+private struct NimboLiquidGlassModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var colorScheme
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            content
+                .background(NimboNative.panel, in: shape)
+                .overlay(shape.strokeBorder(NimboNative.border, lineWidth: 1))
+        } else if #available(iOS 26.0, *) {
+            content
+                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            content
+                .background {
+                    shape.fill(.ultraThinMaterial)
+                        .overlay {
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.45),
+                                        .clear
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        }
+                        .overlay(
+                            shape.strokeBorder(
+                                Color.white.opacity(colorScheme == .dark ? 0.18 : 0.55),
+                                lineWidth: 0.75
+                            )
+                        )
+                        .overlay(shape.strokeBorder(NimboNative.border.opacity(0.45), lineWidth: 0.5))
+                }
+                .shadow(
+                    color: .black.opacity(colorScheme == .dark ? 0.30 : 0.10),
+                    radius: 10,
+                    y: 4
+                )
+        }
+    }
 }
 
 struct NimboPage<Content: View>: View {
