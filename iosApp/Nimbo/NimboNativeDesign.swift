@@ -83,7 +83,7 @@ private struct NimboLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                 .overlay(shape.strokeBorder(NimboNative.border, lineWidth: 1))
         } else if #available(iOS 26.0, *) {
             content
-                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+                .glassEffect(.regular.interactive(interactive), in: shape)
         } else {
             content
                 .background {

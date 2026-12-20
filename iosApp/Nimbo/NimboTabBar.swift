@@ -140,7 +140,7 @@ struct NimboTabBar: View {
 
     private func select(_ tab: NimboTab) {
         guard tab != selection else { return }
-        withAnimation(reduceMotion || !navIconMotion ? nil : .spring(response: 0.32, dampingFraction: 0.80)) {
+        withAnimation(reduceMotion || !navIconMotion ? nil : .spring(response: 0.22, dampingFraction: 0.92)) {
             selection = tab
         }
         if haptics { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }

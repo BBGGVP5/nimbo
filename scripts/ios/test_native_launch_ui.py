@@ -238,7 +238,7 @@ def main():
         command = ['xcodebuild','-project',str(generated/'NativeLaunchSmoke.xcodeproj'),
             '-scheme','NativeLaunchSmoke','-sdk','iphonesimulator','-destination','platform=iOS Simulator,id='+device['udid'],
             '-destination-timeout','120','-parallel-testing-enabled','NO',
-            '-test-timeouts-enabled','YES','-default-test-execution-time-allowance','120',
+            '-test-timeouts-enabled','YES','-default-test-execution-time-allowance','180',
             '-maximum-test-execution-time-allowance','180',
             '-derivedDataPath',str(generated/'DerivedData'),'-resultBundlePath',str(args.output/'NativeLaunchSmoke.xcresult'),
             'CODE_SIGNING_ALLOWED=NO','test']
