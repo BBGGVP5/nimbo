@@ -483,12 +483,19 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
         || (fixture.view.settings.home_view_map
             && fixture.view.settings.prefs.home_map_globe
-            && matches!(
-                fixture.view.status.state,
-                ConnState::Connected | ConnState::Connecting
-            ));
+            && matches!(fixture.view.status.state, ConnState::Connected | ConnState::Connecting));
+    let mut harness = shell_harness(fixture);
+    if continuous {
+        harness.run_steps(2);
+    } else {
+        harness.run();
+    }
+    harness.snapshot(name);
+}
+
+fn shell_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     let snaps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
-    let mut harness = Harness::builder()
+    Harness::builder()
         .with_size(egui::vec2(1244.0, 820.0))
         .with_accessibility_check(false)
         .with_options(egui_kittest::SnapshotOptions::default().output_path(snaps))
@@ -499,13 +506,7 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
                 crate::app::shell_ui(ui, &mut state.view, &mut state.actions);
             },
             fixture,
-        );
-    if continuous {
-        harness.run_steps(2);
-    } else {
-        harness.run();
-    }
-    harness.snapshot(name);
+        )
 }
 
 fn fixture(mode: ThemeMode, lang: Lang, screen: Screen, seasonal: bool) -> Fixture {
@@ -671,7 +672,7 @@ fn requests_dns_opens_and_closes_the_inspector_in_a_narrow_window() {
 fn telegram_proxy_is_opt_in_and_only_shares_a_running_endpoint() {
     use egui_kittest::kittest::Queryable;
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Home, false);
-    f.view.home_bypass_open = true;
+    f.view.screen = Screen::Zapret;
     f.view.bypass.zapret2_installed = true;
     let mut app = harness(f);
     app.run();
@@ -693,6 +694,92 @@ fn telegram_proxy_is_opt_in_and_only_shares_a_running_endpoint() {
     app.get_by_label("Открыть Telegram").click();
     app.run();
     assert!(matches!(app.state().actions.last(), Some(Action::OpenTelegramProxy)));
+}
+
+#[test]
+fn network_tools_go_back_to_settings() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Settings, false);
+    f.view.settings_page = Some(SettingsPage::NetworkCheck);
+    f.view.network_check.ran = true;
+    let mut app = harness(f);
+    app.run();
+    app.set_size(egui::vec2(320.0, 570.0));
+    app.run();
+    let copy = app.get_by_label("Скопировать отчёт").rect();
+    let run = app.get_by_label("Проверить снова").rect();
+    assert!(copy.left() > 0.0 && run.right() < 320.0 && copy.bottom() < run.top());
+    app.get_by_label("Пинг").click();
+    app.run();
+    app.get_by_label("Назад").click();
+    app.run();
+    assert_eq!(app.state().view.settings_page, None);
+}
+
+#[test]
+fn requests_expand_and_restore_the_list() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
+    connected(&mut f.view);
+    f.view.stats_tab = StatsTab::Connections;
+    let mut app = harness(f);
+    app.run();
+    let grip = app.get_by_label("Ширина списка").rect().center();
+    let end = grip - egui::vec2(80.0, 0.0);
+    app.hover_at(grip);
+    app.run();
+    app.drag_at(grip);
+    app.run();
+    app.hover_at(end);
+    app.run();
+    app.drop_at(end);
+    app.run();
+    assert!(app.get_by_label("Ширина списка").rect().center().x < grip.x - 60.0);
+    app.get_by_label("Развернуть сведения").click();
+    app.run();
+    assert!(app.query_by_label("1.1.1.1:53").is_none());
+    app.get_by_label("Показать список").click();
+    app.run();
+    assert!(app.query_by_label("1.1.1.1:53").is_some());
+}
+
+#[test]
+fn desktop_menu_expands_at_default_width_and_restores_workspace() {
+    use egui_kittest::kittest::Queryable;
+    let mut app = shell_harness(fixture(ThemeMode::Dark, Lang::Ru, Screen::Profiles, false));
+    app.set_size(egui::vec2(1100.0, 620.0));
+    app.run();
+    app.get_by_label("Развернуть панель").click();
+    app.run();
+    app.get_by_label("Свернуть панель").click();
+    app.run();
+    app.get_by_label("Развернуть рабочую область").click();
+    app.run();
+    assert!(app.state().view.workspace_expanded);
+    app.get_by_label("Показать меню").click();
+    app.run();
+    assert!(!app.state().view.workspace_expanded);
+    let label = Screen::Zapret.label(Lang::Ru);
+    app.get_by_label(label).hover();
+    app.run_steps(25);
+    let button = app.get_by_role_and_label(egui::Role::Button, label);
+    button.get_by_role(egui::Role::Tooltip).get_by_label(label);
+    button.click();
+    app.run();
+    assert!(matches!(app.state().actions.last(), Some(Action::Navigate(Screen::Zapret))));
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+fn desktop_shell_zapret() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Zapret, false);
+    f.view.bypass.strategy_id = "zapret2_auto".into();
+    f.view.bypass.zapret2_installed = true;
+    f.view.bypass.zapret2_strategy = Some("multisplit");
+    f.view.bypass.active = true;
+    f.view.bypass.telegram_running = true;
+    f.view.settings.prefs.zapret2_telegram = true;
+    shell_snapshot("desktop_shell_zapret", f);
 }
 
 #[test]

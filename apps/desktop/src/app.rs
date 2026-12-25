@@ -1655,10 +1655,10 @@ impl NimboApp {
                                 "No tested strategy could reach both YouTube and Discord")),
                             _ => None,
                         } {
-                            self.view.home_bypass_open = true;
+                            self.view.screen = Screen::Zapret;
                             self.view.push_toast(message, ToastKind::Error);
                         } else if error == "ZAPRET_NOT_INSTALLED" {
-                            self.view.home_bypass_open = true;
+                            self.view.screen = Screen::Zapret;
                             self.view.push_toast(
                                 self.view.lang.tr(
                                     "Zapret не найден: нажмите «Установить Zapret» или выберите встроенную стратегию",
@@ -1921,6 +1921,9 @@ impl NimboApp {
                     let session = cross_sync::cross_sync_cancel(self.handle.state(), &self.sync);
                     self.apply_sync_session(session);
                     self.view.sync_pairing = None;
+                }
+                if screen == Screen::Settings {
+                    self.view.settings_page = None;
                 }
                 self.view.screen = screen;
                 match screen {
@@ -3216,8 +3219,12 @@ impl NimboApp {
         let ui = &mut child;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         sidebar_brand(ui, &theme, view);
-        // .signal-rail-nav: 4 px top padding + 4 px gap; items 46 px every 52 px.
         ui.add_space(9.0);
+        // Keep the complete menu and status chip visible at the minimum window height.
+        let compact = ui.available_height() < 630.0;
+        let gap = if compact { 2.0 } else { 6.0 };
+        let divider = if compact { 7.0 } else { 21.0 };
+        let item_h = ((ui.available_height() - 48.0 - 3.0 * divider) / Screen::NAV.len() as f32 - gap).clamp(28.0, 46.0);
         let notifications = view
             .notifications
             .iter()
@@ -3227,7 +3234,7 @@ impl NimboApp {
             .count();
         for screen in Screen::NAV {
             if screen.has_sidebar_divider_before() {
-                ui.add_space(7.0);
+                ui.add_space(if compact { 3.0 } else { 7.0 });
                 let (sep, _) = ui.allocate_exact_size(
                     Vec2::new(ui.available_width(), 1.0),
                     egui::Sense::hover(),
@@ -3240,20 +3247,16 @@ impl NimboApp {
                     CornerRadius::ZERO,
                     theme.palette.border,
                 );
-                ui.add_space(13.0);
+                ui.add_space(if compact { 3.0 } else { 13.0 });
             }
-            let selected = view.screen.nav_parent() == screen
-                && !(view.screen == Screen::Statistics
-                    && view.stats_tab != model::StatsTab::Traffic)
-                && !(view.screen == Screen::Settings
-                    && view.settings_page == Some(model::SettingsPage::NetworkCheck));
+            let selected = view.screen.nav_parent() == screen;
             let badge =
                 (screen == Screen::Notifications && notifications > 0).then_some(notifications);
-            let response = nav_item(ui, &theme, selected, screen.label(lang), screen, badge);
+            let response = nav_item(ui, &theme, selected, screen.label(lang), screen, badge, item_h);
             if response.clicked() {
                 actions.push(Action::Navigate(screen));
             }
-            ui.add_space(6.0);
+            ui.add_space(gap);
         }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             nav_status(ui, &theme, view);
@@ -3286,11 +3289,12 @@ impl NimboApp {
             .interact(mark, egui::Id::NULL.with("rail-expand"), egui::Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(lang.tr("Развернуть панель", "Expand sidebar"));
+        expand_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.tr("Развернуть панель", "Expand sidebar")));
         if expand_resp.hovered() {
             painter.rect_filled(mark, CornerRadius::same(10), theme.palette.surface_strong);
         }
         if expand_resp.clicked() {
-            view.sidebar_collapsed = false;
+            view.sidebar_collapsed = Some(false);
         }
         icons::paint(
             ui,
@@ -3306,6 +3310,7 @@ impl NimboApp {
             })
             .count();
         let mut y = rect.top() + 90.0;
+        let step = ((rect.height() - 90.0 - 48.0 - 8.0) / Screen::NAV.len() as f32).clamp(32.0, 52.0);
         for screen in Screen::NAV {
             if screen.has_sidebar_divider_before() {
                 painter.rect_filled(
@@ -3320,7 +3325,7 @@ impl NimboApp {
             }
             let item = Rect::from_min_size(
                 egui::pos2(rect.left() + 10.0, y + 1.0),
-                Vec2::new(55.0, 46.0),
+                Vec2::new(55.0, step - 6.0),
             );
             let response = ui
                 .interact(
@@ -3330,11 +3335,7 @@ impl NimboApp {
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(screen.label(lang));
-            let selected = view.screen.nav_parent() == screen
-                && !(view.screen == Screen::Statistics
-                    && view.stats_tab != model::StatsTab::Traffic)
-                && !(view.screen == Screen::Settings
-                    && view.settings_page == Some(model::SettingsPage::NetworkCheck));
+            let selected = view.screen.nav_parent() == screen;
             if selected {
                 painter.rect(
                     item,
@@ -3403,7 +3404,7 @@ impl NimboApp {
             if response.clicked() {
                 actions.push(Action::Navigate(screen));
             }
-            y += 52.0;
+            y += step;
         }
         painter.rect_filled(
             Rect::from_min_max(
@@ -3481,7 +3482,17 @@ impl NimboApp {
         };
         // React hides the workspace crumb at ≤480 px and the profile name below 960 px.
         let window_width = ui.ctx().content_rect().width();
-        if window_width > 480.0 {
+        if window_width >= 960.0 {
+            let label = if view.workspace_expanded {
+                lang.tr("Показать меню", "Show navigation")
+            } else {
+                lang.tr("Развернуть рабочую область", "Expand workspace")
+            };
+            if widgets::expand_button(&mut child, &theme, view.workspace_expanded, label).clicked() {
+                view.workspace_expanded = !view.workspace_expanded;
+            }
+        }
+        if width > 520.0 {
             child.label(crumb(
                 lang.tr("Рабочее пространство", "Workspace"),
                 400,
@@ -3508,14 +3519,14 @@ impl NimboApp {
             .or_else(|| view.active_server().map(|row| row.subscription.clone()));
         child.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
-            if theme_button(ui, &theme).clicked() {
+            if theme_button(ui, &theme).on_hover_text(lang.tr("Сменить тему", "Change theme")).clicked() {
                 actions.push(Action::ToggleTheme);
             }
-            if bell_button(ui, &theme).clicked() {
+            if bell_button(ui, &theme).on_hover_text(Screen::Notifications.label(lang)).clicked() {
                 actions.push(Action::Navigate(Screen::Notifications));
             }
             if let Some(name) = profile.filter(|_| window_width >= 960.0) {
-                ui.label(crumb(&name, 400, theme.palette.text_secondary));
+                ui.add(egui::Label::new(crumb(&name, 400, theme.palette.text_secondary)).truncate()).on_hover_text(name);
             }
         });
     }
@@ -3689,6 +3700,7 @@ impl NimboApp {
                 (egui::Key::Num7, Screen::Notifications),
                 (egui::Key::Num8, Screen::Sync),
                 (egui::Key::Num9, Screen::Settings),
+                (egui::Key::Num0, Screen::Zapret),
             ] {
                 if input.consume_key(egui::Modifiers::COMMAND, key) {
                     navigate = Some(screen);
@@ -3861,38 +3873,42 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
             .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
     }
     let body = ui.available_rect_before_wrap();
-    // React `desktop-shell.css`: ≥1200 px full sidebar, 960–1199 px a 76 px icon
-    // rail, below 960 px no sidebar and a four-item bottom bar.
-    let mode = match ShellMode::for_width(body.width()) {
-        ShellMode::Wide if view.sidebar_collapsed => ShellMode::Rail,
-        other => other,
+    let mode = match (ShellMode::for_width(body.width()), view.sidebar_collapsed) {
+        (ShellMode::Narrow, _) => ShellMode::Narrow,
+        (_, Some(true)) => ShellMode::Rail,
+        (_, Some(false)) => ShellMode::Wide,
+        (default, None) => default,
     };
-    let central_rect = match mode {
-        ShellMode::Narrow => {
-            let bar = Rect::from_min_max(
-                egui::pos2(body.left(), body.bottom() - 68.0),
-                body.right_bottom(),
-            );
-            bottom_nav(ui, view, actions, bar);
-            Rect::from_min_max(body.min, egui::pos2(body.right(), bar.top()))
-        }
-        ShellMode::Rail | ShellMode::Wide => {
-            let nav_width = if mode == ShellMode::Rail { 76.0 } else { 220.0 };
-            let nav_rect = Rect::from_min_size(body.min, Vec2::new(nav_width, body.height()));
-            let mut nav_ui = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(nav_rect)
-                    .layout(Layout::top_down(Align::Min)),
-            );
-            if mode == ShellMode::Rail {
-                NimboApp::nav_rail(view, &mut nav_ui, actions);
-            } else {
-                NimboApp::nav(view, &mut nav_ui, actions);
+    let central_rect = if view.workspace_expanded && mode != ShellMode::Narrow {
+        body
+    } else {
+        match mode {
+            ShellMode::Narrow => {
+                let bar = Rect::from_min_max(
+                    egui::pos2(body.left(), body.bottom() - 68.0),
+                    body.right_bottom(),
+                );
+                bottom_nav(ui, view, actions, bar);
+                Rect::from_min_max(body.min, egui::pos2(body.right(), bar.top()))
             }
-            Rect::from_min_max(
-                egui::pos2(nav_rect.right(), body.top()),
-                body.right_bottom(),
-            )
+            ShellMode::Rail | ShellMode::Wide => {
+                let nav_width = if mode == ShellMode::Rail { 76.0 } else { 220.0 };
+                let nav_rect = Rect::from_min_size(body.min, Vec2::new(nav_width, body.height()));
+                let mut nav_ui = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(nav_rect)
+                        .layout(Layout::top_down(Align::Min)),
+                );
+                if mode == ShellMode::Rail {
+                    NimboApp::nav_rail(view, &mut nav_ui, actions);
+                } else {
+                    NimboApp::nav(view, &mut nav_ui, actions);
+                }
+                Rect::from_min_max(
+                    egui::pos2(nav_rect.right(), body.top()),
+                    body.right_bottom(),
+                )
+            }
         }
     };
 
@@ -4265,12 +4281,13 @@ fn nav_item(
     label: &str,
     screen: Screen,
     badge: Option<usize>,
+    height: f32,
 ) -> egui::Response {
     // React `.signal-nav-item`: 46 px, radius 12, padding 10, 20 px icon,
     // 12 px label (500, active 650), active fill = card + 1 px border.
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 46.0), egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
     if selected {
         ui.painter().rect(
             rect,
@@ -4339,6 +4356,7 @@ fn nav_icon(screen: Screen) -> &'static str {
         Screen::Widgets => "4fdd22d8",
         Screen::Profiles | Screen::Servers | Screen::Mihomo => "b79d9af9",
         Screen::Statistics => "eb56aae6",
+        Screen::Zapret => "settings-zap",
         Screen::Routing => "f851eac4",
         Screen::Modules => "4fdd22d8",
         Screen::Applications => "b35d4553",
@@ -4411,13 +4429,15 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme, view: &mut AppView) {
             egui::Id::NULL.with("sidebar-collapse"),
             egui::Sense::click(),
         )
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(view.lang.tr("Свернуть панель", "Collapse sidebar"));
+    collapse_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, view.lang.tr("Свернуть панель", "Collapse sidebar")));
     if collapse_resp.hovered() {
         ui.painter()
             .rect_filled(collapse, CornerRadius::same(6), theme.palette.surface_strong);
     }
     if collapse_resp.clicked() {
-        view.sidebar_collapsed = true;
+        view.sidebar_collapsed = Some(true);
     }
     icons::paint(
         ui,
@@ -4620,12 +4640,14 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
         Screen::Home => Screen::Home,
         Screen::Profiles | Screen::Servers | Screen::Mihomo => Screen::Profiles,
         Screen::Statistics => Screen::Statistics,
+        Screen::Zapret => Screen::Zapret,
         _ => Screen::Settings,
     };
     let items = [
         Screen::Home,
         Screen::Profiles,
         Screen::Statistics,
+        Screen::Zapret,
         Screen::Settings,
     ];
     let inner = Rect::from_min_max(
@@ -4644,7 +4666,8 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
                 egui::Id::NULL.with(("bottom-nav", screen as u8)),
                 egui::Sense::click(),
             )
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(screen.label(view.lang));
         let selected = owner == screen;
         if selected {
             painter.rect_filled(item, CornerRadius::same(12), theme.palette.surface_strong);
@@ -4663,7 +4686,7 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
             egui::pos2(item.center().x, icon.bottom() + 4.0),
             Align2::CENTER_TOP,
             screen.label(view.lang),
-            theme::sans(11.0, 400),
+            theme::sans(if width < 73.0 { 9.0 } else { 11.0 }, 400),
             color,
         );
         response.widget_info(|| {

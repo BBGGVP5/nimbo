@@ -288,6 +288,8 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, palette.on_accent());
     visuals.widgets.active.bg_stroke = Stroke::new(1.0, palette.accent);
     style.visuals = visuals;
+    style.interaction.tooltip_delay = 0.18;
+    style.interaction.show_tooltips_only_when_still = false;
     style.spacing.item_spacing = egui::vec2(10.0, 8.0);
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
     style.spacing.interact_size.y = 36.0;

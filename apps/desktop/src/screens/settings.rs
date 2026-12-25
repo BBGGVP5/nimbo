@@ -22,7 +22,13 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     if app.settings_page != Some(SettingsPage::NetworkCheck) {
         ui.data_mut(|d| d.remove::<bool>(network_opened_id()));
     }
-    scroll_page(ui, "settings", |ui| match app.settings_page {
+    // A subpage must not inherit the hub's scroll offset (or hide its back button).
+    if app.settings_page.is_some() && ui.input_mut(|input|
+        input.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft)) {
+        app.settings_page = None;
+    }
+    let scroll_id = format!("settings-{:?}", app.settings_page);
+    scroll_page(ui, &scroll_id, |ui| match app.settings_page {
         Some(page) => detail(ui, app, actions, page),
         None => hub(ui, app, actions),
     });
@@ -220,6 +226,7 @@ fn button_at(
             Sense::hover()
         },
     );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     let (fill, stroke, color) = match kind {
         ButtonKind::Primary => (
             theme.palette.accent,
@@ -1120,10 +1127,12 @@ fn detail_header(ui: &mut Ui, theme: &Theme, lang: Lang, title: &str) -> bool {
     let top = ui.cursor().top();
     let width = ui.available_width();
     ui.allocate_exact_size(Vec2::new(width, 105.0), Sense::hover());
-    let label = lang.tr("Настройки", "Settings");
+    let label = lang.tr("Назад", "Back");
     let w = 11.0 + 17.0 + 7.0 + text_width(ui, label, sans(12.0, 500), 0.0) + 12.0;
     let back = Rect::from_min_size(egui::pos2(left, top), Vec2::new(w, 36.0));
-    let response = ui.interact(back, ui.scope_id().with("settings-back"), Sense::click());
+    let response = ui.interact(back, ui.scope_id().with("settings-back"), Sense::click())
+        .on_hover_text(lang.tr("Назад к настройкам", "Back to settings"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let hovered = response.hovered();
     ui.painter().rect(
         back,
@@ -1167,10 +1176,6 @@ fn detail_header(ui: &mut Ui, theme: &Theme, lang: Lang, title: &str) -> bool {
 }
 
 fn detail(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, page: SettingsPage) {
-    if page == SettingsPage::NetworkCheck {
-        network_check_page(ui, app, actions);
-        return;
-    }
     let theme = app.theme.clone();
     let lang = app.lang;
     ui.spacing_mut().item_spacing = Vec2::ZERO;
@@ -1199,7 +1204,7 @@ fn detail(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, page: Setti
         SettingsPage::Latency => latency_page(ui, app, actions),
         SettingsPage::Backup => backup_page(ui, app, actions),
         SettingsPage::Updates => updates_page(ui, app, actions),
-        SettingsPage::NetworkCheck => {}
+        SettingsPage::NetworkCheck => network_check_page(ui, app, actions),
     }
     ui.add_space(32.0);
     if back {
@@ -4871,38 +4876,7 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
         _ => NetTool::Check,
     };
 
-    // Header + tabs: wrap subtitle cleanly on narrow screens.
-    let sub_text = lang.tr(
-        "Белые списки, пинг и скорость через текущее подключение.",
-        "Allowlists, ping and speed through the current connection.",
-    );
-    let sub_galley = {
-        let mut layout = job(sub_text, sans(13.0, 400), p.text_secondary, 0.0);
-        layout.wrap.max_width = width;
-        ui.painter().layout_job(layout)
-    };
-    let sub_h = sub_galley.size().y;
-    let header_extra = (sub_h - 19.0).max(0.0);
-    let (_, _) = ui.allocate_exact_size(Vec2::new(width, 187.0 + header_extra), Sense::hover());
-    eyebrow(
-        ui,
-        left,
-        top + 10.0,
-        lang.tr("Инструменты Nimbo", "Nimbo tools"),
-        p.text_secondary,
-    );
-    text_at(
-        ui,
-        left,
-        top + 42.5,
-        lang.tr("Проверка сети", "Network check"),
-        display(28.0, 650),
-        p.text,
-        -0.98,
-    );
-    ui.painter()
-        .galley(egui::pos2(left, top + 69.0), sub_galley, p.text_secondary);
-
+    ui.allocate_exact_size(Vec2::new(width, 70.0), Sense::hover());
     // `.network-tabs`: surface, radius 16, padding 4, gap 4; tabs 40 px, 13/600.
     let tabs = [
         (NetTool::Check, lang.tr("Проверка", "Check")),
@@ -4915,7 +4889,7 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
         .collect();
     let strip_w = (10.0 + widths.iter().sum::<f32>() + 4.0 * (tabs.len() - 1) as f32).min(width);
     let strip = Rect::from_min_size(
-        egui::pos2(left, top + 113.0 + header_extra),
+        egui::pos2(left, top),
         Vec2::new(strip_w, 50.0),
     );
     ui.painter().rect(
@@ -4939,7 +4913,8 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
             rect,
             ui.scope_id().with(("network-tab", index)),
             Sense::click(),
-        );
+        ).on_hover_text(*label);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, *key == tool, *label));
         if active {
             ui.painter()
                 .rect_filled(rect, CornerRadius::same(12), p.accent);
@@ -5018,7 +4993,9 @@ fn hero(ui: &mut Ui, theme: &Theme, left: f32, width: f32, hero: &Hero) -> Rect 
         hero.busy,
     );
     eyebrow(ui, x + 17.0, y + 7.5, hero.eyebrow, p.text_secondary);
-    let title_size = if width < 520.0 { 32.0 } else { 40.0 };
+    let base_size = if width < 520.0 { 28.0 } else { 36.0 };
+    let title_w = text_width(ui, hero.title, display(base_size, 650), 0.0);
+    let title_size = (base_size * (inner_w / title_w.max(1.0)).min(1.0)).max(15.0);
     text_clipped(
         ui,
         x,
@@ -5109,7 +5086,8 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         )
     };
 
-    let narrow_foot = width < 520.0 && report && !busy;
+    let narrow_foot = width < 550.0 && report && !busy;
+    let stacked = width < 360.0 && report && !busy;
     let foot = hero(
         ui,
         theme,
@@ -5121,7 +5099,7 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
             detail: &detail,
             tone,
             busy,
-            extra: if narrow_foot { 88.0 } else { 58.0 },
+            extra: if stacked { 140.0 } else if narrow_foot { 88.0 } else { 58.0 },
         },
     );
     let buttons_top = if narrow_foot {
@@ -5156,7 +5134,7 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
     } else {
         lang.tr("Проверить", "Check")
     };
-    let run_width = button_width(ui, run_label);
+    let run_width = if stacked { foot.width() } else { button_width(ui, run_label) };
     let run = Rect::from_min_size(
         egui::pos2(foot.right() - run_width, buttons_top),
         Vec2::new(run_width, 44.0),
@@ -5186,8 +5164,9 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         };
         let copy_width = button_width(ui, label);
         let copy = Rect::from_min_size(
-            egui::pos2(run.left() - 8.0 - copy_width, buttons_top),
-            Vec2::new(copy_width, 44.0),
+            if stacked { egui::pos2(foot.left(), buttons_top - 52.0) }
+            else { egui::pos2(run.left() - 8.0 - copy_width, buttons_top) },
+            Vec2::new(if stacked { foot.width() } else { copy_width }, 44.0),
         );
         if button_at(
             ui,
@@ -5225,7 +5204,7 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         ("telemetry", lang.tr("Статистика", "Analytics")),
         ("infra", lang.tr("Инфраструктура", "Infrastructure")),
     ];
-    let cols = if ui.ctx().content_rect().width() < 760.0 {
+    let cols = if width < 720.0 {
         1
     } else {
         2

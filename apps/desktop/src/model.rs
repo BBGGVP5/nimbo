@@ -17,6 +17,7 @@ pub enum Screen {
     Profiles,
     Servers,
     Statistics,
+    Zapret,
     Routing,
     Modules,
     Applications,
@@ -30,12 +31,13 @@ pub enum Screen {
 impl Screen {
     /// The destinations of the sidebar and router.
     #[cfg(test)]
-    pub const ALL: [Screen; 13] = [
+    pub const ALL: [Screen; 14] = [
         Screen::Home,
         Screen::Widgets,
         Screen::Profiles,
         Screen::Servers,
         Screen::Statistics,
+        Screen::Zapret,
         Screen::Routing,
         Screen::Modules,
         Screen::Applications,
@@ -46,10 +48,11 @@ impl Screen {
         Screen::Mihomo,
     ];
 
-    pub const NAV: [Screen; 9] = [
+    pub const NAV: [Screen; 10] = [
         Screen::Home,
         Screen::Profiles,
         Screen::Statistics,
+        Screen::Zapret,
         Screen::Routing,
         Screen::Modules,
         Screen::Applications,
@@ -64,6 +67,7 @@ impl Screen {
             Screen::Widgets => lang.tr("Виджеты", "Widgets"),
             Screen::Profiles => lang.tr("Профили", "Profiles"),
             Screen::Servers => lang.tr("Профили", "Profiles"),
+            Screen::Zapret => if cfg!(windows) { "Zapret" } else { lang.tr("Обход", "Bypass") },
             Screen::Statistics => lang.tr("Статистика", "Statistics"),
             Screen::Routing => lang.tr("Маршрутизация", "Routing"),
             Screen::Modules => lang.tr("Модули", "Modules"),
@@ -106,6 +110,7 @@ impl Screen {
             Screen::Profiles => "profiles",
             Screen::Servers => "servers",
             Screen::Statistics => "statistics",
+            Screen::Zapret => "zapret",
             Screen::Routing => "routing",
             Screen::Modules => "modules",
             Screen::Applications => "applications",
@@ -124,6 +129,7 @@ impl Screen {
             "profiles" | "subscriptions" => Some(Screen::Profiles),
             "servers" => Some(Screen::Servers),
             "statistics" => Some(Screen::Statistics),
+            "zapret" => Some(Screen::Zapret),
             "routing" => Some(Screen::Routing),
             "modules" => Some(Screen::Modules),
             "applications" | "apps" => Some(Screen::Applications),
@@ -1160,9 +1166,9 @@ pub struct AppView {
     /// State of the settings / profiles / mihomo / routing parity tools.
     pub extras: ExtrasView,
     pub bypass: BypassView,
-    pub home_bypass_open: bool,
     pub ping_progress: Option<(usize, usize)>,
-    pub sidebar_collapsed: bool,
+    pub sidebar_collapsed: Option<bool>,
+    pub workspace_expanded: bool,
     pub notifications_seen_seq: u64,
     pub server_quick_filter: ServerQuickFilter,
     pub focus_search: bool,
@@ -1221,9 +1227,9 @@ impl AppView {
             mihomo_name: String::new(),
             extras: ExtrasView::default(),
             bypass: BypassView::default(),
-            home_bypass_open: false,
             ping_progress: None,
-            sidebar_collapsed: false,
+            sidebar_collapsed: None,
+            workspace_expanded: false,
             notifications_seen_seq: 0,
             server_quick_filter: ServerQuickFilter::All,
             focus_search: false,

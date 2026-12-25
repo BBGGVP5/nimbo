@@ -52,7 +52,7 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
             pos2(strip.left() + index as f32 * (width + 6.0), strip.top()),
             vec2(width, 42.0),
         );
-        let response = btn(ui, ink, rect, label, tab == index, label);
+        let response = btn(ui, ink, rect, label, tab == index, label).on_hover_text(label);
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, true, tab == index, label)
         });
@@ -60,6 +60,7 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
             tab = index;
             set_memory_string(ui, "requests-tab", index.to_string());
             set_memory_flag(ui, "requests-inspector-open", false);
+            set_memory_flag(ui, "requests-full-width", false);
         }
     }
     ui.add_space(12.0);
@@ -179,8 +180,9 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
 
     let visible_height = ui.clip_rect().bottom() - ui.cursor().top() - 18.0;
     let area = block(ui, visible_height.clamp(370.0, 1200.0));
-    let (list_rect, detail_rect) = if wide {
-        let split = area.left() + (area.width() - PANEL_GAP) * 0.41;
+    let expanded = wide && selected.is_some() && memory_flag(ui, "requests-full-width", false);
+    let (list_rect, detail_rect) = if wide && !expanded {
+        let split = splitter(ui, area, ink, lang);
         (
             Rect::from_min_max(area.min, pos2(split, area.bottom())),
             Rect::from_min_max(pos2(split + PANEL_GAP, area.top()), area.max),
@@ -190,7 +192,7 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
     };
 
     let show_compact_details = inspector_open;
-    if wide || !show_compact_details {
+    if !expanded && (wide || !show_compact_details) {
         surface(ui, ink, list_rect, 18);
         let rect = list_rect.shrink(8.0);
         if rows.is_empty() {
@@ -249,7 +251,38 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
     // On a narrow window the list click opens the inspector on the next frame.
     if wide || show_compact_details {
         surface(ui, ink, detail_rect, 18);
-        let rect = detail_rect.shrink(16.0);
+        let mut rect = detail_rect.shrink(16.0);
+        if wide && selected.is_some() {
+            let label = if expanded {
+                lang.tr("Показать список", "Show list")
+            } else {
+                lang.tr("Развернуть сведения", "Expand details")
+            };
+            let mut controls = panel_ui(
+                ui,
+                Rect::from_min_size(rect.left_top(), vec2(rect.width(), 34.0)),
+                "requests-pane-controls",
+            );
+            controls.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::widgets::expand_button(ui, &app.theme, expanded, label).clicked() {
+                    set_memory_flag(ui, "requests-full-width", !expanded);
+                }
+                let text =
+                    ui.painter()
+                        .layout_no_wrap(label.to_string(), super::sans(12.0, 400), ink.dim);
+                let (bounds, response) =
+                    ui.allocate_exact_size(vec2(text.size().x, 34.0), egui::Sense::click());
+                ui.painter()
+                    .galley(bounds.center() - text.size() / 2.0, text, ink.dim);
+                if response
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    set_memory_flag(ui, "requests-full-width", !expanded);
+                }
+            });
+            rect.min.y += 39.0;
+        }
         let mut detail = panel_ui(ui, rect, "requests-detail-pane");
         egui::ScrollArea::vertical()
             .id_salt(("requests-detail", &selection))
@@ -275,6 +308,54 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
     }
 }
 
+fn splitter(ui: &mut Ui, area: Rect, ink: &Ink, lang: Lang) -> f32 {
+    let id = egui::Id::unique("requests-list-fraction");
+    let available = area.width() - PANEL_GAP;
+    let clamp = |w: f32| w.clamp(250.0, available - 340.0);
+    let ratio = ui.data_mut(|d| *d.get_persisted_mut_or(id, 0.41_f32));
+    let mut width = clamp(available * ratio);
+    let hit = Rect::from_min_size(
+        pos2(area.left() + width, area.top()),
+        vec2(PANEL_GAP, area.height()),
+    );
+    let response = ui
+        .interact(hit, id, egui::Sense::click_and_drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal)
+        .on_hover_text(lang.tr(
+            "Потяните для изменения ширины. Двойной щелчок сбросит размер.",
+            "Drag to resize. Double-click to reset.",
+        ));
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Splitter,
+            true,
+            lang.tr("Ширина списка", "List width"),
+        )
+    });
+    if response.double_clicked() {
+        width = clamp(available * 0.41);
+        ui.data_mut(|d| d.insert_persisted(id, 0.41_f32));
+    } else if response.dragged() {
+        width = clamp(width + response.drag_delta().x);
+        ui.data_mut(|d| d.insert_persisted(id, width / available));
+    }
+    let split = area.left() + width;
+    let grip = Rect::from_center_size(
+        pos2(split + PANEL_GAP / 2.0, area.center().y),
+        vec2(4.0, 46.0),
+    );
+    ui.painter().rect_filled(
+        grip,
+        CornerRadius::same(2),
+        if response.dragged() || response.hovered() {
+            ink.accent
+        } else {
+            ink.strong
+        },
+    );
+    split
+}
+
 fn panel_ui(ui: &mut Ui, rect: Rect, id: &str) -> Ui {
     let mut child = ui.new_child(
         egui::UiBuilder::new()
@@ -295,6 +376,7 @@ fn filter_button(ui: &mut Ui, ink: &Ink, selected: bool, label: &str) -> bool {
     } else {
         button
     })
+    .on_hover_text(label)
     .clicked()
 }
 
@@ -406,7 +488,7 @@ fn inspector(
     );
     ui.add_space(8.0);
     let mut details = memory_flag(ui, "requests-details", false);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         for (value, label) in [
             (false, lang.tr("Хронология", "Timeline")),
             (true, lang.tr("Сведения", "Details")),

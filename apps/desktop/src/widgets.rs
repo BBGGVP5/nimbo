@@ -5,6 +5,27 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, Rect, RichText, Sense, S
 use crate::model::ToastKind;
 use crate::theme::{display_family, Theme};
 
+/// Corner brackets point outwards when expanding, inwards when restoring.
+pub fn expand_button(ui: &mut Ui, theme: &Theme, expanded: bool, label: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let p = theme.palette;
+    if response.hovered() || expanded {
+        ui.painter().rect_filled(rect, CornerRadius::same(9), p.surface_strong);
+    }
+    let stroke = Stroke::new(1.7, if response.hovered() { p.text } else { p.text_secondary });
+    for x in [-1.0, 1.0] {
+        for y in [-1.0, 1.0] {
+            let corner = rect.center() + egui::vec2(x, y) * if expanded { 2.5 } else { 7.0 };
+            let length = if expanded { 5.0 } else { -5.0 };
+            ui.painter().line_segment([corner, corner + egui::vec2(x * length, 0.0)], stroke);
+            ui.painter().line_segment([corner, corner + egui::vec2(0.0, y * length)], stroke);
+        }
+    }
+    response
+}
+
 pub fn card<R>(ui: &mut Ui, theme: &Theme, add: impl FnOnce(&mut Ui) -> R) -> R {
     // React `.universal-surface`: surface fill, 1 px border, radius 18.
     let resp = egui::Frame::new()

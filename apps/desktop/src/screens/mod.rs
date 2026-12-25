@@ -14,6 +14,7 @@ pub mod settings;
 pub mod statistics;
 pub mod sync;
 pub mod widgets_page;
+pub mod zapret;
 
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 
@@ -27,6 +28,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         Screen::Profiles => profiles::show(ui, app, actions),
         Screen::Servers => servers::show(ui, app, actions),
         Screen::Statistics => statistics::show(ui, app, actions),
+        Screen::Zapret => zapret::show(ui, app, actions),
         Screen::Routing => routing::show(ui, app, actions),
         Screen::Modules => modules::show(ui, app, actions),
         Screen::Applications => applications::show(ui, app, actions),
@@ -139,16 +141,25 @@ fn friendly_error_en(code: &str) -> String {
 }
 
 pub fn scroll_page<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::ScrollArea::vertical()
+    // Put the scrollbar in the outer page margin, clear of right-aligned controls.
+    let width = ui.available_width();
+    let gutter = (ui.clip_rect().right() - ui.max_rect().right()).clamp(0.0, 14.0);
+    let mut bounds = ui.available_rect_before_wrap();
+    bounds.max.x += gutter;
+    let mut viewport = ui.new_child(egui::UiBuilder::new().max_rect(bounds));
+    viewport.spacing_mut().scroll.bar_width = 7.0;
+    let result = egui::ScrollArea::vertical()
         .id_salt(id)
         .auto_shrink([false, false])
         .scroll_source(
             egui::scroll_area::ScrollSource::SCROLL_BAR
                 | egui::scroll_area::ScrollSource::MOUSE_WHEEL,
         )
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        .show(&mut viewport, |ui| {
+            ui.set_width(width);
             add(ui)
-        })
-        .inner
+        });
+    bounds.max.x -= gutter;
+    ui.advance_cursor_after_rect(bounds);
+    result.inner
 }

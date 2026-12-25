@@ -381,7 +381,8 @@ impl Bp {
 
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let ink = Ink::new(&app.theme);
-    scroll_page(ui, "statistics", |ui| {
+    let scroll_id = format!("statistics-{:?}", app.stats_tab);
+    scroll_page(ui, &scroll_id, |ui| {
         activity_nav(ui, app, &ink, actions);
         match app.stats_tab {
             StatsTab::Traffic => traffic_page(ui, app, &ink, actions),
@@ -440,7 +441,7 @@ fn activity_nav(ui: &mut Ui, app: &mut AppView, ink: &Ink, actions: &mut Vec<Act
         let content = 18.0 + icon_gap + text_width(ui, label, &style);
         let width = if narrow { equal } else { 12.0 + content + 12.0 };
         let rect = Rect::from_min_size(pos2(x, row.top()), vec2(width, 44.0));
-        let response = click(ui, rect, ("activity", label));
+        let response = click(ui, rect, ("activity", label)).on_hover_text(label);
         let active = app.stats_tab == tab;
         let color = if active || response.hovered() {
             ink.text
