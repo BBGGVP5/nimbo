@@ -26,6 +26,7 @@ private struct ServerCategoryGroup: Identifiable {
 
 struct ProfilesContainerView: View {
     var bottomInset: CGFloat = 0
+    var openServerList = false
     @EnvironmentObject private var vpn: VpnController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -89,6 +90,12 @@ struct ProfilesContainerView: View {
                 if bottomInset > 0 { Color.clear.frame(height: bottomInset).accessibilityHidden(true) }
             }
             .nimboSheetStyle()
+            .onChange(of: openServerList) { expand in
+                if expand { serversExpanded = true }
+            }
+            .onAppear {
+                if openServerList { serversExpanded = true }
+            }
             .interactiveDismissDisabled(isWorking)
             .navigationTitle("Профили")
             .toolbar {

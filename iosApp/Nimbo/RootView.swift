@@ -9,6 +9,8 @@ struct RootView: View {
     @EnvironmentObject private var vpn: VpnController
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showProfiles = false
+    @State private var expandServersOnOpen = false
+    @ObservedObject private var quickAction = NimboQuickAction.shared
     @State private var bottomBarHeight: CGFloat = 74
     @State private var keyboardVisible = false
     @State private var contentSafeBottom: CGFloat = 0
@@ -67,6 +69,12 @@ struct RootView: View {
 
     var body: some View {
         lifecycleLayer
+            .task(id: quickAction.hasPendingServerPicker) {
+                if quickAction.takeServerPicker() {
+                    expandServersOnOpen = true
+                    showProfiles = true
+                }
+            }
             .sheet(isPresented: $showOnDemandSettings) {
                 NavigationStack { NimboOnDemandSettingsView().environmentObject(vpn) }
             }
@@ -366,8 +374,11 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .nimboOpenSync)) { _ in
                 showSync = true
             }
-            .sheet(isPresented: $showProfiles, onDismiss: synchronizeComposeState) {
-                ProfilesContainerView().environmentObject(vpn)
+            .sheet(isPresented: $showProfiles, onDismiss: {
+                expandServersOnOpen = false
+                synchronizeComposeState()
+            }) {
+                ProfilesContainerView(openServerList: expandServersOnOpen).environmentObject(vpn)
             }
             .sheet(isPresented: $showDiagnostics) {
                 DiagnosticsView().environmentObject(vpn)

@@ -34,6 +34,10 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: com.nimbo.choose-server
+            UIApplicationShortcutItemTitle: Сменить сервер
+            UIApplicationShortcutItemIconSymbolName: arrow.triangle.2.circlepath
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSLocalNetworkUsageDescription: >-
