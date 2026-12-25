@@ -233,6 +233,9 @@ fn populated(view: &mut AppView) {
                 ),
                 server_name: Some("Amsterdam · NL-01".into()),
                 server_protocol: Some("VLESS".into()),
+                first_seen_ms: NOW_MILLIS - 85_000,
+                last_seen_ms: NOW_MILLIS,
+                ..Default::default()
             },
             model::ConnectionRow {
                 id: "2".into(),
@@ -245,6 +248,8 @@ fn populated(view: &mut AppView) {
                 route: "direct".into(),
                 rule: "geoip:private".into(),
                 process: "xray".into(),
+                first_seen_ms: NOW_MILLIS - 110_000,
+                last_seen_ms: NOW_MILLIS,
                 ..Default::default()
             },
         ],
@@ -608,10 +613,86 @@ fn desktop_statistics_traffic() {
 #[test]
 fn desktop_statistics_connections() {
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
-    populated(&mut f.view);
+    connected(&mut f.view);
+    f.view.stats.connections_updated_ms = Some(NOW_MILLIS);
     f.view.stats_tab = StatsTab::Connections;
     f.view.stats_range = StatsRange::Month;
     snapshot("desktop_statistics_connections", f);
+}
+
+#[test]
+fn request_history_retains_first_observation_and_tracks_reused_endpoints() {
+    let mut stats = StatsView::default();
+    let tcp = model::ConnectionRow { id: "endpoint".into(), protocol: "TCP".into(), remote_port: 853, ..Default::default() };
+    let udp = model::ConnectionRow { protocol: "UDP".into(), remote_port: 0, ..tcp.clone() };
+    stats.observe_connections(vec![tcp.clone(), udp.clone()], 100);
+    stats.observe_connections(vec![tcp.clone()], 200);
+    assert_eq!(stats.connections[0].first_seen_ms, 100);
+    assert_eq!(stats.connections[0].last_seen_ms, 200);
+    assert!(stats.connections[0].is_dns_connection());
+    assert_eq!(stats.recent_connections[0].disappeared_ms, Some(200));
+    assert!(!stats.recent_connections[0].is_dns_connection());
+
+    stats.observe_connections(vec![tcp, udp], 300);
+    assert_eq!(stats.connections[1].first_seen_ms, 300);
+    assert_eq!(stats.recent_connections[0].first_seen_ms, 100);
+    stats.clear_connections();
+    assert!(stats.connections.is_empty() && stats.recent_connections.is_empty());
+}
+
+#[test]
+fn requests_dns_opens_and_closes_the_inspector_in_a_narrow_window() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Statistics, false);
+    connected(&mut f.view);
+    f.view.stats_tab = StatsTab::Connections;
+    let mut app = harness(f);
+    app.set_size(egui::vec2(420.0, 760.0));
+    app.run();
+    app.get_by_label("DNS").click();
+    app.run();
+    assert!(app.query_by_label("api.telegram.org:443").is_none());
+
+    app.get_by_label("1.1.1.1:53").click();
+    app.run();
+    app.get_by_label("Сведения").click();
+    app.run();
+    assert!(app.query_by_label("Источник").is_some());
+
+    app.get_by_label("← К списку").click();
+    app.run();
+    assert!(app.query_by_label("Сведения").is_none());
+    assert!(app.query_by_label("1.1.1.1:53").is_some());
+}
+
+#[test]
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn telegram_proxy_is_opt_in_and_only_shares_a_running_endpoint() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Home, false);
+    f.view.home_bypass_open = true;
+    f.view.bypass.zapret2_installed = true;
+    let mut app = harness(f);
+    app.run();
+    assert!(app.query_by_label("Открыть Telegram").is_none());
+    app.get_by_label("Прокси Telegram · Zapret 2").click();
+    app.run();
+    let f = app.state_mut();
+    let Action::PatchPreferences(patch) = f.actions.pop().unwrap() else { panic!("expected preference") };
+    model::apply_patch(&mut f.view.settings.prefs, &patch);
+    assert!(f.view.settings.prefs.zapret2_telegram);
+    assert_eq!(f.view.settings.prefs.bypass_strategy, "zapret2_auto");
+    f.view.bypass.strategy_id = "zapret2_auto".into();
+    f.view.bypass.active = true;
+    f.view.bypass.telegram_running = true;
+    app.run();
+    app.get_by_label("Копировать ссылку").click();
+    app.run();
+    assert!(matches!(app.state().actions.last(), Some(Action::Copy(link)) if link == "tg://socks?server=127.0.0.1&port=20818"));
+    app.get_by_label("Открыть Telegram").click();
+    app.run();
+    assert!(matches!(app.state().actions.last(), Some(Action::OpenTelegramProxy)));
 }
 
 #[test]

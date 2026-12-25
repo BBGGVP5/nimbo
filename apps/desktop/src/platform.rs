@@ -68,18 +68,22 @@ pub struct DesktopPlatform {
     sink: EguiSink,
     ctx: Mutex<Option<egui::Context>>,
     tray_dirty: AtomicBool,
+    window_in_tray: AtomicBool,
     quit: AtomicBool,
 }
 
 impl DesktopPlatform {
     pub fn new() -> anyhow::Result<Arc<Self>> {
+        let state = AppState::load()?;
+        let starts_in_tray = state.read(|snapshot| snapshot.preferences.start_minimized);
         Ok(Arc::new(Self {
-            state: AppState::load()?,
+            state,
             resource_dir: resolve_resource_dir(),
             cache_dir: resolve_cache_dir(),
             sink: EguiSink::new(),
             ctx: Mutex::new(None),
             tray_dirty: AtomicBool::new(true),
+            window_in_tray: AtomicBool::new(starts_in_tray),
             quit: AtomicBool::new(false),
         }))
     }
@@ -103,6 +107,15 @@ impl DesktopPlatform {
 
     pub fn quit_requested(&self) -> bool {
         self.quit.load(Ordering::SeqCst)
+    }
+
+    pub fn window_in_tray(&self) -> bool {
+        self.window_in_tray.load(Ordering::Relaxed)
+    }
+
+    pub fn hide_in_tray(&self, ctx: &egui::Context) {
+        self.window_in_tray.store(true, Ordering::Relaxed);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
     }
 }
 
@@ -137,6 +150,7 @@ impl Platform for DesktopPlatform {
     }
 
     fn show_main_window(&self) {
+        self.window_in_tray.store(false, Ordering::Relaxed);
         if let Some(ctx) = self
             .ctx
             .lock()

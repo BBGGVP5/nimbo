@@ -15,6 +15,8 @@ pub mod cross_sync;
 pub mod diagnostic_template;
 pub mod diagnostics;
 pub mod dpi_bypass;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod zapret2;
 pub mod helper;
 pub mod helper_linux;
 pub mod latency;

@@ -394,7 +394,7 @@ impl StatsTab {
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
             StatsTab::Traffic => lang.tr("Статистика", "Statistics"),
-            StatsTab::Connections => lang.tr("Соединения", "Connections"),
+            StatsTab::Connections => lang.tr("Запросы", "Requests"),
             StatsTab::Logs => lang.tr("Логи", "Logs"),
         }
     }
@@ -426,6 +426,9 @@ pub struct ConnectionRow {
     pub process_path: Option<String>,
     pub server_name: Option<String>,
     pub server_protocol: Option<String>,
+    pub first_seen_ms: u64,
+    pub last_seen_ms: u64,
+    pub disappeared_ms: Option<u64>,
 }
 
 impl ConnectionRow {
@@ -448,19 +451,8 @@ impl ConnectionRow {
             })
     }
 
-    /// `processDetail`: compact executable path, or the matched rule.
-    pub fn process_detail(&self) -> String {
-        match self.process_path.as_deref().map(str::trim) {
-            Some(path) if !path.is_empty() => {
-                let parts: Vec<&str> = path.split(['\\', '/']).filter(|p| !p.is_empty()).collect();
-                if parts.len() <= 2 {
-                    path.to_owned()
-                } else {
-                    format!("...\\{}", parts[parts.len() - 2..].join("\\"))
-                }
-            }
-            _ => self.rule.clone(),
-        }
+    pub fn is_dns_connection(&self) -> bool {
+        matches!(self.remote_port, 53 | 853)
     }
 }
 
@@ -602,8 +594,9 @@ pub struct StatsView {
     pub down_bps: f64,
     pub month_period: String,
     pub connections: Vec<ConnectionRow>,
-    /// Local time (`HH:MM:SS`) of the last connections poll.
-    pub connections_updated: Option<String>,
+    pub recent_connections: Vec<ConnectionRow>,
+    pub connections_updated_ms: Option<u64>,
+    pub connections_failed: bool,
     pub logs: Vec<LogRow>,
     /// Download/upload speed samples of the running session (oldest first).
     pub speed_history: Vec<SpeedSample>,
@@ -623,6 +616,43 @@ pub struct StatsView {
     /// Rules of the active routing profile (Connections → Rules).
     pub rules: Vec<RuleRow>,
     pub rules_loaded: bool,
+}
+
+impl StatsView {
+    pub fn observe_connections(&mut self, mut rows: Vec<ConnectionRow>, now_ms: u64) {
+        let mut previous: std::collections::HashMap<_, _> = self
+            .connections
+            .drain(..)
+            .map(|row| ((row.id.clone(), row.protocol.clone()), row))
+            .collect();
+        for row in &mut rows {
+            let key = (row.id.clone(), row.protocol.clone());
+            row.first_seen_ms = previous
+                .remove(&key)
+                .map_or(now_ms, |old| old.first_seen_ms);
+            row.last_seen_ms = now_ms.max(row.first_seen_ms);
+        }
+        self.recent_connections.extend(previous.into_values().map(|mut row| {
+            row.disappeared_ms = Some(now_ms.max(row.last_seen_ms));
+            row
+        }));
+        self.recent_connections.sort_unstable_by(|a, b| {
+            b.disappeared_ms
+                .cmp(&a.disappeared_ms)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        self.recent_connections.truncate(200);
+        self.connections = rows;
+        self.connections_updated_ms = Some(now_ms);
+        self.connections_failed = false;
+    }
+
+    pub fn clear_connections(&mut self) {
+        self.connections.clear();
+        self.recent_connections.clear();
+        self.connections_updated_ms = None;
+        self.connections_failed = false;
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1042,6 +1072,9 @@ pub struct BypassView {
     pub active: bool,
     pub running_standalone: bool,
     pub zapret_installed: bool,
+    pub zapret2_installed: bool,
+    pub zapret2_strategy: Option<&'static str>,
+    pub telegram_running: bool,
     pub strategy_id: String,
     pub busy: bool,
 }
@@ -1408,8 +1441,10 @@ pub enum Action {
     CopyRouting(String),
     OpenRoutingFolder,
     ToggleYtDiscordBypass,
+    OpenTelegramProxy,
     SelectBypassStrategy(String),
     DownloadZapret,
+    DownloadZapret2,
     OpenGemini(bool),
     SelectMihomoGroupNode {
         profile_id: String,
@@ -1440,6 +1475,7 @@ pub enum PrefsPatch {
     AutoConnect(bool),
     StartMinimized(bool),
     MinimizeToTray(bool),
+    TrayEconomyMode(bool),
     CheckUpdates(bool),
     PingOnLaunch(bool),
     /// Any other preference field (see [`PrefField`]).
@@ -1504,6 +1540,7 @@ pub fn apply_patch(preferences: &mut AppPreferences, patch: &PrefsPatch) {
         PrefsPatch::AutoConnect(enabled) => preferences.auto_connect_on_launch = *enabled,
         PrefsPatch::StartMinimized(enabled) => preferences.start_minimized = *enabled,
         PrefsPatch::MinimizeToTray(enabled) => preferences.minimize_to_tray = *enabled,
+        PrefsPatch::TrayEconomyMode(enabled) => preferences.tray_economy_mode = *enabled,
         PrefsPatch::CheckUpdates(enabled) => preferences.check_updates_on_launch = *enabled,
         PrefsPatch::PingOnLaunch(enabled) => preferences.ping_on_launch = *enabled,
         PrefsPatch::ConnectionMode(_) => {}
@@ -1534,6 +1571,7 @@ pub enum PrefField {
     HomeWidgetSizes(std::collections::BTreeMap<String, String>),
     DisplayFont(nimbo_desktop_core::state::DisplayFont),
     BypassStrategy(String),
+    ZapretTelegram(bool),
     GeminiRoutingEnabled(bool),
     NavIconMotion(bool),
     ShowSubscriptionLogo(bool),
@@ -1582,6 +1620,12 @@ impl PrefField {
             PrefField::HomeWidgetSizes(v) => p.home_widget_sizes = v.clone(),
             PrefField::DisplayFont(v) => p.display_font = *v,
             PrefField::BypassStrategy(v) => p.bypass_strategy = v.clone(),
+            PrefField::ZapretTelegram(enabled) => {
+                p.zapret2_telegram = *enabled;
+                if *enabled && !p.bypass_strategy.starts_with("zapret2_") {
+                    p.bypass_strategy = "zapret2_auto".into();
+                }
+            }
             PrefField::GeminiRoutingEnabled(v) => p.gemini_routing_enabled = *v,
             PrefField::NavIconMotion(v) => p.nav_icon_motion = *v,
             PrefField::ShowSubscriptionLogo(v) => p.show_subscription_logo = *v,

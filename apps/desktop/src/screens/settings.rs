@@ -1294,6 +1294,21 @@ fn general_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             _ => PrefsPatch::Pref(PrefField::ShowMemoryUsage(on)),
         }));
     }
+    if cfg!(windows) {
+        ui.add_space(12.0);
+        let economy = row(
+            Some("settings-cpu"),
+            lang.tr("Экономичный режим в трее", "Tray economy mode"),
+            lang.tr(
+                "Через 30 секунд освобождает кэши интерфейса. Туннель продолжает работать.",
+                "Releases interface caches after 30 seconds. The tunnel keeps running.",
+            ),
+            Ctl::Toggle(p.tray_economy_mode),
+        );
+        if let Some(RowEvent::Toggle(_, enabled)) = rows_card(ui, &app.theme, "tray-economy", &[economy]) {
+            actions.push(Action::PatchPreferences(PrefsPatch::TrayEconomyMode(enabled)));
+        }
+    }
 }
 
 /// React preset accents (`AppearanceSection`).

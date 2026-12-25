@@ -276,6 +276,7 @@ pub struct AppPreferences {
     pub auto_connect_fastest: bool,
     pub start_minimized: bool,
     pub minimize_to_tray: bool,
+    pub tray_economy_mode: bool,
     pub ping_on_launch: bool,
     pub check_updates_on_launch: bool,
     pub update_channel: UpdateChannel,
@@ -389,6 +390,8 @@ pub struct AppPreferences {
     pub display_font: DisplayFont,
     #[serde(default)]
     pub bypass_yt_discord: bool,
+    #[serde(default)]
+    pub zapret2_telegram: bool,
     #[serde(default = "default_bypass_strategy")]
     pub bypass_strategy: String,
     #[serde(default)]
@@ -529,6 +532,7 @@ impl Default for AppPreferences {
             auto_connect_fastest: false,
             start_minimized: false,
             minimize_to_tray: true,
+            tray_economy_mode: false,
             ping_on_launch: true,
             check_updates_on_launch: true,
             update_channel: UpdateChannel::Beta,
@@ -589,6 +593,7 @@ impl Default for AppPreferences {
             home_widget_sizes: std::collections::BTreeMap::new(),
             display_font: DisplayFont::default(),
             bypass_yt_discord: false,
+            zapret2_telegram: false,
             bypass_strategy: default_bypass_strategy(),
             gemini_routing_enabled: false,
             zapret_path: String::new(),
@@ -745,6 +750,9 @@ pub struct RuntimeState {
     pub bypass_child: Option<Child>,
     pub bypass_proxy_snapshot: Option<SystemProxySnapshot>,
     pub bypass_active: bool,
+    pub zapret2_strategy: Option<&'static str>,
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub(crate) telegram_proxy: Option<crate::zapret2::TelegramProxy>,
     pub system_proxy_snapshot: Option<SystemProxySnapshot>,
     pub tun_snapshot: Option<TunRuntimeSnapshot>,
     pub traffic_samples: VecDeque<TrafficRuntimeSample>,

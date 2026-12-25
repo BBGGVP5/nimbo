@@ -9342,11 +9342,14 @@ pub(crate) fn stop_runtime(state: &AppState) -> Result<(), String> {
             let _ = child.kill();
             let _ = child.wait();
         }
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        drop(runtime.telegram_proxy.take());
         if let Some(mut child) = runtime.bypass_child.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
         runtime.bypass_active = false;
+        runtime.zapret2_strategy = None;
         let bypass_proxy = runtime.bypass_proxy_snapshot.take();
         (
             runtime.tun_snapshot.take(),

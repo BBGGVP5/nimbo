@@ -347,6 +347,16 @@ object NotificationManager {
             )
         }
 
+        if (isConnected) {
+            val switchServer = PendingIntent.getActivity(
+                context,
+                3,
+                Intent(context, com.danila.nimbo.QuickControlsActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, if (isEn) "Change server" else "Сменить сервер", switchServer)
+        }
+
         if (Build.VERSION.SDK_INT >= 36) {
             // Native Live Update, not a window drawn over other applications.
             // Keep the existing ID/channel/actions and honor SystemUI promotion settings.

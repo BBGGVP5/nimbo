@@ -1,7 +1,7 @@
 //! DPI bypass for Discord & YouTube (without spending VPN traffic) + Gemini
 //! routing rules.
 //!
-//! Two backends share one strategy catalog (22 presets):
+//! Local Xray fragmentation and Windows Zapret strategies share one catalog.
 //! - Built-in Xray local DPI fragmentation (`freedom` + `fragment`) that works
 //!   out of the box with zero third-party executables.
 //! - Windows Zapret (`winws.exe` + WinDivert) when installed under
@@ -58,6 +58,7 @@ pub const GEMINI_DOMAINS: &[&str] = &[
 pub enum BypassEngine {
     XrayFragment,
     Zapret,
+    Zapret2,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -70,6 +71,13 @@ pub struct BypassStrategy {
     pub length: &'static str,
     pub interval: &'static str,
     pub winws_args: &'static [&'static str],
+}
+
+pub const ZAPRET2_SUPPORTED: bool = cfg!(all(windows, target_arch = "x86_64"));
+pub const TELEGRAM_PROXY_PORT: u16 = 20818;
+
+pub fn telegram_proxy_link() -> String {
+    format!("tg://socks?server=127.0.0.1&port={TELEGRAM_PROXY_PORT}")
 }
 
 pub const STRATEGIES: &[BypassStrategy] = &[
@@ -425,6 +433,36 @@ pub const STRATEGIES: &[BypassStrategy] = &[
             "--dpi-desync-fooling=ts",
         ],
     },
+    BypassStrategy {
+        id: "zapret2_auto",
+        label_ru: "Zapret 2 · Автоподбор",
+        label_en: "Zapret 2 · Auto",
+        engine: BypassEngine::Zapret2,
+        packets: "",
+        length: "",
+        interval: "",
+        winws_args: &[],
+    },
+    BypassStrategy {
+        id: "zapret2_split",
+        label_ru: "Zapret 2 · Split",
+        label_en: "Zapret 2 · Split",
+        engine: BypassEngine::Zapret2,
+        packets: "",
+        length: "",
+        interval: "",
+        winws_args: &[],
+    },
+    BypassStrategy {
+        id: "zapret2_disorder",
+        label_ru: "Zapret 2 · Disorder",
+        label_en: "Zapret 2 · Disorder",
+        engine: BypassEngine::Zapret2,
+        packets: "",
+        length: "",
+        interval: "",
+        winws_args: &[],
+    },
 ];
 
 pub fn strategy_by_id(id: &str) -> &'static BypassStrategy {
@@ -439,6 +477,9 @@ pub struct BypassStatus {
     pub active: bool,
     pub running_standalone: bool,
     pub zapret_installed: bool,
+    pub zapret2_installed: bool,
+    pub zapret2_strategy: Option<&'static str>,
+    pub telegram_running: bool,
     pub strategy_id: String,
     pub engine: Option<BypassEngine>,
 }
@@ -523,12 +564,13 @@ fn make_bypass_outbound(strategy: &BypassStrategy) -> Value {
 /// built Xray config JSON. Safe & idempotent.
 pub fn apply_runtime_bypass_and_gemini(config: &mut Value, prefs: &AppPreferences) {
     let strategy = strategy_by_id(&prefs.bypass_strategy);
+    let inject_bypass = prefs.bypass_yt_discord && strategy.engine != BypassEngine::Zapret2;
 
     if let Some(outbounds) = config.get_mut("outbounds").and_then(Value::as_array_mut) {
         outbounds.retain(|o| {
             o.get("tag").and_then(Value::as_str) != Some(DIRECT_DPI_BYPASS_TAG)
         });
-        if prefs.bypass_yt_discord {
+        if inject_bypass {
             outbounds.push(make_bypass_outbound(strategy));
         }
     }
@@ -566,7 +608,7 @@ pub fn apply_runtime_bypass_and_gemini(config: &mut Value, prefs: &AppPreference
     // Keep rule 0 (api) first; insert Gemini / YT-Discord rules right after api.
     let insert_at = usize::from(!rules.is_empty());
 
-    if prefs.bypass_yt_discord {
+    if inject_bypass {
         rules.insert(
             insert_at,
             json!({
@@ -628,11 +670,14 @@ pub fn build_standalone_bypass_xray_config(prefs: &AppPreferences, ports: ProxyP
 
 pub fn stop_standalone_bypass(state: &AppState) -> Result<(), String> {
     let proxy_snapshot = state.runtime(|r| {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        drop(r.telegram_proxy.take());
         if let Some(mut child) = r.bypass_child.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
         r.bypass_active = false;
+        r.zapret2_strategy = None;
         r.bypass_proxy_snapshot.take()
     });
     if proxy_snapshot.is_some() {
@@ -641,20 +686,42 @@ pub fn stop_standalone_bypass(state: &AppState) -> Result<(), String> {
     Ok(())
 }
 
-pub fn current_status(state: &AppState) -> BypassStatus {
-    let snapshot = state.snapshot();
-    let strategy = strategy_by_id(&snapshot.preferences.bypass_strategy);
-    let running_standalone = state.runtime(|r| {
-        if let Some(child) = r.bypass_child.as_mut() {
+pub fn standalone_status(state: &AppState) -> (bool, Option<&'static str>, bool) {
+    state.runtime(|r| {
+        let running = if let Some(child) = r.bypass_child.as_mut() {
             matches!(child.try_wait(), Ok(None))
         } else {
             false
-        }
-    });
+        };
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        let telegram = {
+            if !running {
+                drop(r.telegram_proxy.take());
+            }
+            r.telegram_proxy.as_ref().is_some_and(crate::zapret2::TelegramProxy::running)
+        };
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        let telegram = false;
+        (running, r.zapret2_strategy.filter(|_| running), telegram)
+    })
+}
+
+pub fn current_status(state: &AppState) -> BypassStatus {
+    let snapshot = state.snapshot();
+    let strategy = strategy_by_id(&snapshot.preferences.bypass_strategy);
+    let (running_standalone, zapret2_strategy, telegram_running) = standalone_status(state);
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    let zapret2_installed = crate::zapret2::installed();
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    let zapret2_installed = false;
     BypassStatus {
-        active: snapshot.preferences.bypass_yt_discord,
+        active: snapshot.preferences.bypass_yt_discord
+            && (strategy.engine != BypassEngine::Zapret2 || zapret2_strategy.is_some()),
         running_standalone,
         zapret_installed: find_zapret_exe(&snapshot.preferences.zapret_path).is_some(),
+        zapret2_installed,
+        zapret2_strategy,
+        telegram_running,
         strategy_id: strategy.id.to_owned(),
         engine: Some(strategy.engine),
     }
@@ -665,6 +732,19 @@ pub async fn apply_bypass_state(
     state: &AppState,
     enable: bool,
 ) -> Result<BypassStatus, String> {
+    static APPLY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _operation = APPLY.lock().await;
+    let strategy = strategy_by_id(&state.read(|s| s.preferences.bypass_strategy.clone()));
+    if enable && strategy.engine == BypassEngine::Zapret2 {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            crate::zapret2::start(state, strategy.id).await?;
+            return Ok(current_status(state));
+        }
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        return Err("Zapret 2 requires Windows x64".into());
+    }
+
     state.transaction(|s| {
         s.preferences.bypass_yt_discord = enable;
         Ok(())
@@ -699,6 +779,7 @@ async fn start_standalone_bypass(
     stop_standalone_bypass(state)?;
 
     match strategy.engine {
+        BypassEngine::Zapret2 => unreachable!("Zapret 2 has its own startup path"),
         BypassEngine::Zapret => {
             #[cfg(windows)]
             {
@@ -763,6 +844,13 @@ async fn start_standalone_bypass(
             Ok(())
         }
     }
+}
+
+pub async fn download_zapret2() -> Result<PathBuf, String> {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    return crate::zapret2::install().await;
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    Err("Zapret 2 requires Windows x64".into())
 }
 
 /// Downloads the latest official `Flowseal/zapret-discord-youtube` archive into
@@ -851,10 +939,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_contains_22_unique_strategies() {
-        assert_eq!(STRATEGIES.len(), 22);
+    fn catalog_contains_unique_strategies() {
         let ids: std::collections::HashSet<&str> = STRATEGIES.iter().map(|s| s.id).collect();
-        assert_eq!(ids.len(), 22);
+        assert_eq!(ids.len(), STRATEGIES.len());
+    }
+
+    #[test]
+    fn standalone_zapret2_does_not_create_direct_rules_inside_the_vpn() {
+        let prefs = AppPreferences {
+            bypass_strategy: "zapret2_auto".into(),
+            bypass_yt_discord: true,
+            ..AppPreferences::default()
+        };
+        let mut config = json!({
+            "outbounds": [{"tag": "proxy"}],
+            "routing": {"rules": [{"outboundTag": "proxy"}]}
+        });
+        let original = config.clone();
+        apply_runtime_bypass_and_gemini(&mut config, &prefs);
+        assert_eq!(config, original);
     }
 
     #[test]

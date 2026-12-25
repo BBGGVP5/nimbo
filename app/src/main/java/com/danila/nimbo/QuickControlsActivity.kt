@@ -53,12 +53,12 @@ class QuickControlsActivity : ComponentActivity() {
                 customGradientColor3 = Color(prefs.customGradientColor3), customGradientCount = prefs.customGradientCount
             ) {
                 val en = prefs.appLanguage == "en"
-                var favoritesOnly by remember { mutableStateOf(true) }
+                val favorites = remember { prefs.getPinnedServerKeys() }
+                var favoritesOnly by remember { mutableStateOf(favorites.isNotEmpty()) }
                 var notice by remember { mutableStateOf<String?>(null) }
                 val servers by produceState(emptyList<com.danila.nimbo.model.Server>()) {
                     value = withContext(Dispatchers.IO) { prefs.loadProfiles().flatMap { it.servers }.distinctBy { it.pingKey() } }
                 }
-                val favorites = remember { prefs.getPinnedServerKeys() }
                 val visible = servers.filter { !favoritesOnly || it.pingKey() in favorites }
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

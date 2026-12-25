@@ -3498,6 +3498,7 @@ dependencies = [
  "arboard",
  "base64 0.22.1",
  "dirs 5.0.1",
+ "ipnet",
  "libc",
  "nimbo-device",
  "nimbo-ipc",

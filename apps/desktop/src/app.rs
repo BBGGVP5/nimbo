@@ -71,7 +71,7 @@ enum Msg {
     News(NewsSnapshot),
     Tun(Result<TunInstallStatus, String>),
     Stats(Result<TrafficStats, String>),
-    Connections(Result<Vec<ActiveConnection>, String>),
+    Connections(u64, Result<Vec<ActiveConnection>, String>),
     NetworkCheck(Result<nimbo_desktop_core::network_check::NetworkCheckReport, String>),
     NetPing(Result<nimbo_desktop_core::network_check::NetworkPingReport, String>),
     NetSpeedStage(u64, &'static str, Result<f64, String>),
@@ -127,6 +127,10 @@ pub struct NimboApp {
     /// Stats polls since start; every third one also samples connections for
     /// the per-app estimate (React samples them every 3 s while connected).
     stats_ticks: u32,
+    connections_generation: u64,
+    connections_pending: bool,
+    tray_hidden_since: Option<Instant>,
+    tray_economizing: bool,
     last_sync_poll: Instant,
     last_sub_auto_check: Instant,
     last_failover_check: Instant,
@@ -201,6 +205,10 @@ impl NimboApp {
             last_status: Instant::now() - Duration::from_secs(5),
             last_stats: Instant::now() - Duration::from_secs(5),
             stats_ticks: 0,
+            connections_generation: 0,
+            connections_pending: false,
+            tray_hidden_since: None,
+            tray_economizing: false,
             last_sync_poll: Instant::now() - Duration::from_secs(5),
             last_sub_auto_check: Instant::now(),
             last_failover_check: Instant::now(),
@@ -276,7 +284,16 @@ impl NimboApp {
         self.last_state_revision = state.revision();
         let status = commands::get_status(state);
         let snapshot = state.snapshot();
-        self.view.status = status_view(&status, &snapshot, self.view.lang);
+        let next_status = status_view(&status, &snapshot, self.view.lang);
+        if next_status.state != self.view.status.state
+            || next_status.server_id != self.view.status.server_id
+            || next_status.mode != self.view.status.mode
+        {
+            self.view.stats.clear_connections();
+            self.connections_generation = self.connections_generation.wrapping_add(1);
+            self.connections_pending = false;
+        }
+        self.view.status = next_status;
         self.view.settings.connection_mode = snapshot.connection_mode;
         self.view.settings.ad_blocking = snapshot.preferences.ad_blocking_enabled;
         self.view.servers = server_rows(&snapshot);
@@ -332,6 +349,9 @@ impl NimboApp {
             active: bs.active,
             running_standalone: bs.running_standalone,
             zapret_installed: bs.zapret_installed,
+            zapret2_installed: bs.zapret2_installed,
+            zapret2_strategy: bs.zapret2_strategy,
+            telegram_running: bs.telegram_running,
             strategy_id: bs.strategy_id,
             busy: self.view.bypass.busy,
         };
@@ -580,8 +600,10 @@ impl NimboApp {
     /// Statistics screen additionally refreshes its open tab.
     fn poll_stats(&mut self, now: Instant, ctx: &egui::Context) {
         let connected = self.view.status.state == ConnState::Connected;
-        let on_stats = self.view.screen == Screen::Statistics;
-        let period = if connected {
+        let on_stats = self.view.screen == Screen::Statistics && !self.tray_economizing;
+        let period = if self.tray_economizing {
+            Duration::from_secs(5)
+        } else if connected {
             Duration::from_secs(1)
         } else {
             Duration::from_secs(2)
@@ -791,10 +813,15 @@ impl NimboApp {
         });
     }
 
-    fn refresh_connections(&self, ctx: &egui::Context) {
+    fn refresh_connections(&mut self, ctx: &egui::Context) {
+        if self.connections_pending {
+            return;
+        }
+        self.connections_pending = true;
+        let generation = self.connections_generation;
         let handle = self.handle.clone();
         self.spawn(ctx, async move {
-            Msg::Connections(commands::list_active_connections(handle.state()).await)
+            Msg::Connections(generation, commands::list_active_connections(handle.state()).await)
         });
     }
 
@@ -867,6 +894,7 @@ impl NimboApp {
 
     fn apply_preferences(&mut self, prefs: AppPreferences, ctx: &egui::Context) {
         self.prefs = prefs;
+        self.view.bypass.strategy_id.clone_from(&self.prefs.bypass_strategy);
         let snapshot = self.handle.state().snapshot();
         let theme = resolve_theme(&self.prefs, ctx.system_theme());
         let lang = Lang::resolve(self.prefs.language);
@@ -1023,6 +1051,31 @@ impl NimboApp {
         }
     }
 
+    fn update_tray_economy(&mut self, ctx: &egui::Context, now: Instant) {
+        if !cfg!(windows) || !self.prefs.tray_economy_mode || !self.platform.window_in_tray() {
+            if self.tray_economizing {
+                self.last_stats = now - Duration::from_secs(5);
+            }
+            self.tray_hidden_since = None;
+            self.tray_economizing = false;
+            return;
+        }
+        let hidden_since = *self.tray_hidden_since.get_or_insert(now);
+        if self.tray_economizing || now.duration_since(hidden_since) < Duration::from_secs(30) {
+            return;
+        }
+        self.tray_economizing = true;
+        ctx.forget_all_images();
+        ctx.clear_animations();
+        ctx.memory_mut(|memory| memory.caches = Default::default());
+        #[cfg(windows)]
+        // The current process owns this pseudo-handle. The tunnel runtime stays alive.
+        unsafe {
+            use windows_sys::Win32::System::{ProcessStatus::EmptyWorkingSet, Threading::GetCurrentProcess};
+            EmptyWorkingSet(GetCurrentProcess());
+        }
+    }
+
     fn pump(&mut self, ctx: &egui::Context) {
         for event in tray::poll_events() {
             match event {
@@ -1041,10 +1094,19 @@ impl NimboApp {
         }
 
         let now = Instant::now();
+        self.update_tray_economy(ctx, now);
         if now.duration_since(self.last_status) >= Duration::from_secs(1) {
             self.last_status = now;
             let state = self.handle.state();
             let rev = state.revision();
+            if self.view.bypass.zapret2_strategy.is_some() && !self.view.bypass.busy {
+                let (running, strategy, telegram) =
+                    nimbo_desktop_core::dpi_bypass::standalone_status(state);
+                self.view.bypass.active = strategy.is_some();
+                self.view.bypass.running_standalone = running;
+                self.view.bypass.zapret2_strategy = strategy;
+                self.view.bypass.telegram_running = telegram;
+            }
             if rev != self.last_state_revision {
                 self.refresh_now();
             } else if self.view.status.state == ConnState::Connected {
@@ -1053,7 +1115,7 @@ impl NimboApp {
                     .map(|started| now_secs().saturating_sub(started))
                     .filter(|seconds| *seconds > 0);
             }
-            if self.view.screen == Screen::Home && !self.view.mihomo.busy {
+            if self.view.screen == Screen::Home && !self.view.mihomo.busy && !self.tray_economizing {
                 if let Some((pid, sid)) =
                     nimbo_desktop_core::mihomo_runtime::active_mihomo_session_info(self.handle.state())
                 {
@@ -1550,10 +1612,15 @@ impl NimboApp {
                             active: status.active,
                             running_standalone: status.running_standalone,
                             zapret_installed: status.zapret_installed,
+                            zapret2_installed: status.zapret2_installed,
+                            zapret2_strategy: status.zapret2_strategy,
+                            telegram_running: status.telegram_running,
                             strategy_id: status.strategy_id,
                             busy: false,
                         };
-                        let text = if status.active {
+                        let text = if status.telegram_running {
+                            self.view.lang.tr("Zapret 2 и прокси Telegram включены", "Zapret 2 and Telegram proxy enabled")
+                        } else if status.active {
                             self.view.lang.tr(
                                 "Обход Discord · YouTube включён",
                                 "Discord · YouTube bypass enabled",
@@ -1567,7 +1634,30 @@ impl NimboApp {
                         self.view.push_toast(text, ToastKind::Info);
                     }
                     Err(error) => {
-                        if error == "ZAPRET_NOT_INSTALLED" {
+                        self.refresh_now();
+                        if let Some(message) = match error.as_str() {
+                            "ZAPRET2_NOT_INSTALLED" => Some(self.view.lang.tr(
+                                "Сначала установите Zapret 2", "Install Zapret 2 first")),
+                            "ZAPRET2_ADMIN_REQUIRED" => Some(self.view.lang.tr(
+                                "Для запуска Zapret 2 откройте Nimbo от имени администратора",
+                                "Run Nimbo as administrator to start Zapret 2")),
+                            "ZAPRET2_DISCONNECT_VPN" => Some(self.view.lang.tr(
+                                "Отключите VPN перед запуском Zapret 2",
+                                "Disconnect the VPN before starting Zapret 2")),
+                            "TELEGRAM_BIND_FAILED" => Some(self.view.lang.tr(
+                                "Не удалось открыть порт 20818 для Telegram. Проверьте, свободен ли он.",
+                                "Could not open Telegram port 20818. Check if it is in use.")),
+                            "ZAPRET2_TELEGRAM_NO_MATCH" => Some(self.view.lang.tr(
+                                "Не все проверки прошли. Попробуйте выбрать Split или Disorder вручную.",
+                                "Some checks failed. Try selecting Split or Disorder manually.")),
+                            "ZAPRET2_AUTO_NO_MATCH" => Some(self.view.lang.tr(
+                                "Автоподбор не нашёл стратегию, с которой доступны YouTube и Discord",
+                                "No tested strategy could reach both YouTube and Discord")),
+                            _ => None,
+                        } {
+                            self.view.home_bypass_open = true;
+                            self.view.push_toast(message, ToastKind::Error);
+                        } else if error == "ZAPRET_NOT_INSTALLED" {
                             self.view.home_bypass_open = true;
                             self.view.push_toast(
                                 self.view.lang.tr(
@@ -1596,48 +1686,48 @@ impl NimboApp {
                     Err(error) => screens::backend_error(&mut self.view, error),
                 }
             }
-            Msg::Connections(result) => match result {
-                Ok(connections) => {
-                    self.view.stats.connections = connections
-                        .into_iter()
-                        .map(|row| ConnectionRow {
-                            id: row.id,
-                            protocol: row.protocol,
-                            state: row.state,
-                            source: row.source,
-                            destination: row.destination,
-                            remote_address: row.remote_address,
-                            remote_port: row.remote_port,
-                            route: match row.route {
-                                commands::ActiveConnectionRoute::Proxy => "proxy".into(),
-                                commands::ActiveConnectionRoute::Direct => "direct".into(),
-                                commands::ActiveConnectionRoute::Block => "block".into(),
-                                commands::ActiveConnectionRoute::Unknown => "unknown".into(),
-                            },
-                            rule: row.rule,
-                            process: row.process,
-                            process_path: row.process_path,
-                            server_name: row.server_name,
-                            server_protocol: row.server_protocol,
-                        })
-                        .collect();
-                    let secs = format::local_ms(now_secs() as i64 * 1000).div_euclid(1000);
-                    let day = secs.rem_euclid(86_400);
-                    self.view.stats.connections_updated = Some(format!(
-                        "{:02}:{:02}:{:02}",
-                        day / 3600,
-                        day % 3600 / 60,
-                        day % 60
-                    ));
-                    if self.view.status.state == ConnState::Connected {
+            Msg::Connections(generation, result) => {
+                if generation != self.connections_generation {
+                    return;
+                }
+                self.connections_pending = false;
+                if self.view.status.state != ConnState::Connected {
+                    return;
+                }
+                match result {
+                    Ok(connections) => {
+                        let rows = connections
+                            .into_iter()
+                            .map(|row| ConnectionRow {
+                                id: row.id,
+                                protocol: row.protocol,
+                                state: row.state,
+                                source: row.source,
+                                destination: row.destination,
+                                remote_address: row.remote_address,
+                                remote_port: row.remote_port,
+                                route: match row.route {
+                                    commands::ActiveConnectionRoute::Proxy => "proxy".into(),
+                                    commands::ActiveConnectionRoute::Direct => "direct".into(),
+                                    commands::ActiveConnectionRoute::Block => "block".into(),
+                                    commands::ActiveConnectionRoute::Unknown => "unknown".into(),
+                                },
+                                rule: row.rule,
+                                process: row.process,
+                                process_path: row.process_path,
+                                server_name: row.server_name,
+                                server_protocol: row.server_protocol,
+                                ..ConnectionRow::default()
+                            })
+                            .collect();
+                        self.view
+                            .stats
+                            .observe_connections(rows, news::now_epoch_millis());
                         record_app_traffic(&mut self.view.stats);
                     }
+                    Err(_) => self.view.stats.connections_failed = true,
                 }
-                Err(_) => {
-                    self.view.stats.connections.clear();
-                    self.view.stats.connections_updated = None;
-                }
-            },
+            }
             Msg::Apps(apps) => {
                 self.view.installed_apps = apps
                     .into_iter()
@@ -2948,7 +3038,23 @@ impl NimboApp {
                     screens::backend_error(&mut self.view, error);
                 }
             }
+            Action::OpenTelegramProxy => {
+                if !self.view.bypass.busy
+                    && nimbo_desktop_core::dpi_bypass::standalone_status(self.handle.state()).2
+                {
+                    let link = nimbo_desktop_core::dpi_bypass::telegram_proxy_link();
+                    if platform::open_path(&link).is_err() {
+                        self.view.push_toast(self.view.lang.tr(
+                            "Не удалось открыть Telegram. Скопируйте ссылку или введите адрес вручную.",
+                            "Could not open Telegram. Copy the link or enter the address manually.",
+                        ), ToastKind::Error);
+                    }
+                }
+            }
             Action::ToggleYtDiscordBypass => {
+                if self.view.bypass.busy {
+                    return;
+                }
                 self.view.bypass.busy = true;
                 let enable = !self.view.bypass.active;
                 let handle = self.handle.clone();
@@ -2964,38 +3070,61 @@ impl NimboApp {
                 });
             }
             Action::SelectBypassStrategy(strategy_id) => {
-                let was_active = self.view.bypass.active;
-                self.handle_action(
-                    Action::PatchPreferences(PrefsPatch::Pref(PrefField::BypassStrategy(
-                        strategy_id,
-                    ))),
-                    ctx,
-                );
-                if was_active {
+                if self.view.bypass.busy {
+                    return;
+                }
+                if self.view.bypass.active {
                     self.view.bypass.busy = true;
                     let handle = self.handle.clone();
                     self.spawn(ctx, async move {
-                        Msg::BypassDone(
-                            nimbo_desktop_core::dpi_bypass::apply_bypass_state(
-                                &handle,
-                                handle.state(),
-                                true,
-                            )
-                            .await,
+                        let state = handle.state();
+                        let previous = state.read(|snapshot| {
+                            snapshot.preferences.bypass_strategy.clone()
+                        });
+                        let saved = state.transaction(|snapshot| {
+                            snapshot.preferences.bypass_strategy = strategy_id;
+                            Ok(())
+                        });
+                        if let Err(error) = saved {
+                            return Msg::BypassDone(Err(error));
+                        }
+                        let result = nimbo_desktop_core::dpi_bypass::apply_bypass_state(
+                            &handle, state, true,
                         )
+                        .await;
+                        if result.is_err()
+                            && state.read(|snapshot| snapshot.preferences.bypass_yt_discord)
+                        {
+                            let _ = state.transaction(|snapshot| {
+                                snapshot.preferences.bypass_strategy = previous;
+                                Ok(())
+                            });
+                        }
+                        Msg::BypassDone(result)
                     });
                 } else {
-                    self.refresh_now();
+                    self.handle_action(
+                        Action::PatchPreferences(PrefsPatch::Pref(PrefField::BypassStrategy(
+                            strategy_id,
+                        ))),
+                        ctx,
+                    );
                 }
             }
-            Action::DownloadZapret => {
+            Action::DownloadZapret | Action::DownloadZapret2 => {
+                if self.view.bypass.busy {
+                    return;
+                }
+                let version_two = matches!(action, Action::DownloadZapret2);
                 self.view.bypass.busy = true;
                 let handle = self.handle.clone();
                 self.spawn(ctx, async move {
-                    Msg::ZapretInstalled(
-                        nimbo_desktop_core::dpi_bypass::download_official_zapret(handle.state())
-                            .await,
-                    )
+                    let result = if version_two {
+                        nimbo_desktop_core::dpi_bypass::download_zapret2().await
+                    } else {
+                        nimbo_desktop_core::dpi_bypass::download_official_zapret(handle.state()).await
+                    };
+                    Msg::ZapretInstalled(result)
                 });
             }
             Action::OpenGemini(ai_studio) => {
@@ -3643,6 +3772,9 @@ impl eframe::App for NimboApp {
         if let Some(tray) = &mut self.tray {
             tray.update(tray_snap);
         }
+        if self.platform.window_in_tray() {
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -3664,12 +3796,12 @@ impl eframe::App for NimboApp {
             && ctx.input(|i| i.viewport().close_requested())
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.platform.hide_in_tray(&ctx);
         }
 
         // Skip painting and high-Hz VSync repaints when the window is minimized or 0x0 on Windows;
         // otherwise layout math (e.g. map/globe aspect ratios) runs on degenerate 0x0 rects.
-        let minimized = ctx.input(|i| {
+        let minimized = self.platform.window_in_tray() || ctx.input(|i| {
             i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)
         }) || ui.available_width() < 2.0
             || ui.available_height() < 2.0;

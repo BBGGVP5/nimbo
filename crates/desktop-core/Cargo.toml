@@ -41,6 +41,8 @@ png = "0.17"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
+ipnet = "2"
+reqwest = { workspace = true, features = ["socks"] }
 winreg = "0.55"
 winapi = { version = "0.3", features = ["shellapi", "wingdi", "winuser", "libloaderapi", "winnls"] }
 windows-service = "0.7"

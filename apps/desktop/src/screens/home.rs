@@ -250,7 +250,7 @@ fn home_header_pills(
         "63ce2271",
         *bypass_open,
         p.amber,
-        Some(lang.tr("Выбор стратегии обхода (22)", "Bypass strategies (22)")),
+        Some(lang.tr("Стратегии обхода и прокси Telegram", "Bypass strategies and Telegram proxy")),
     );
     if gear.clicked() {
         *bypass_open = !*bypass_open;
@@ -268,7 +268,7 @@ fn home_header_pills(
     let yt_btn = pill_button(
         ui,
         theme,
-        "Discord · YouTube",
+        if state.bypass.telegram_running { "Discord · YouTube · TG" } else { "Discord · YouTube" },
         state.bypass.active,
         p.accent,
         bypass_dot,
@@ -2563,36 +2563,37 @@ fn home_bypass_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
     let theme = app.theme.clone();
     let lang = app.lang;
     let p = theme.palette;
-    let strategies = nimbo_desktop_core::dpi_bypass::STRATEGIES;
+    use nimbo_desktop_core::dpi_bypass::{BypassEngine, STRATEGIES, ZAPRET2_SUPPORTED};
     let dismissed = widgets::universal_dialog(
         ui.ctx(),
         "home_bypass_dialog",
         &theme,
         lang.tr(
-            "Discord · YouTube без VPN (22 стратегии)",
-            "Discord · YouTube without VPN (22 strategies)",
+            "Обход без VPN",
+            "Bypass without VPN",
         ),
         520.0,
         |ui, close| {
+            let ready = !app.bypass.busy && !matches!(app.busy, Some(Busy::Preferences));
+            let zapret2 = app.bypass.strategy_id.starts_with("zapret2_");
             ui.label(
                 egui::RichText::new(lang.tr(
-                    "Встроенные стратегии Xray работают сразу без сторонних файлов. Для стратегий Zapret нужен winws.exe.",
-                    "Built-in Xray strategies work immediately with zero external files. Zapret strategies use winws.exe on Windows.",
+                    "Discord и YouTube · Xray работает сразу. Для Zapret нужны права администратора.",
+                    "Discord and YouTube · Xray works out of the box. Zapret requires administrator privileges.",
                 ))
                 .font(sans(12.0, 400))
                 .color(p.text_secondary),
             );
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let toggle_lbl = if app.bypass.active {
                     lang.tr("Выключить обход", "Disable bypass")
                 } else {
                     lang.tr("Включить обход", "Enable bypass")
                 };
-                if widgets::primary_button(ui, &theme, toggle_lbl, !app.bypass.busy).clicked() {
+                if widgets::primary_button(ui, &theme, toggle_lbl, ready).clicked() {
                     actions.push(Action::ToggleYtDiscordBypass);
                 }
-                if !app.bypass.zapret_installed && cfg!(windows) {
+                if !zapret2 && !app.bypass.zapret_installed && cfg!(windows) {
                     let dl_lbl = if app.bypass.busy {
                         lang.tr("Загрузка Zapret...", "Downloading Zapret...")
                     } else {
@@ -2601,7 +2602,7 @@ fn home_bypass_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
                     if widgets::secondary_button(ui, &theme, dl_lbl).clicked() && !app.bypass.busy {
                         actions.push(Action::DownloadZapret);
                     }
-                } else if app.bypass.zapret_installed {
+                } else if !zapret2 && app.bypass.zapret_installed {
                     ui.label(
                         egui::RichText::new(lang.tr("● Zapret готов", "● Zapret ready"))
                             .font(sans(11.5, 600))
@@ -2609,12 +2610,67 @@ fn home_bypass_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
                     );
                 }
             });
-            ui.add_space(10.0);
-            egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
-                for s in strategies {
+            if ZAPRET2_SUPPORTED {
+                ui.horizontal_wrapped(|ui| {
+                    if !app.bypass.zapret2_installed {
+                        let label = lang.tr("Установить Zapret 2", "Install Zapret 2");
+                        if ui.add_enabled(!app.bypass.busy, egui::Button::new(label)).clicked() {
+                            actions.push(Action::DownloadZapret2);
+                        }
+                    } else if let Some(strategy) = app.bypass.zapret2_strategy {
+                        ui.label(if strategy.starts_with("multisplit") { "Zapret 2 · Split" } else { "Zapret 2 · Disorder" });
+                    } else {
+                        ui.label(lang.tr("Zapret 2 установлен", "Zapret 2 installed"));
+                    }
+                    if !zapret2 && ui.add_enabled(ready, egui::Button::new(lang.tr("Выбрать Zapret 2", "Select Zapret 2"))).clicked() {
+                        actions.push(Action::SelectBypassStrategy("zapret2_auto".into()));
+                    }
+                });
+                ui.separator();
+                let mut telegram = zapret2 && app.settings.prefs.zapret2_telegram;
+                let checkbox = egui::Checkbox::new(&mut telegram, lang.tr(
+                    "Прокси Telegram · Zapret 2", "Telegram proxy · Zapret 2"));
+                if ui.add_enabled(ready && !app.bypass.active, checkbox)
+                    .on_disabled_hover_text(lang.tr("Сначала выключите обход", "Disable bypass first"))
+                    .changed()
+                {
+                    actions.push(Action::PatchPreferences(PrefsPatch::Pref(PrefField::ZapretTelegram(telegram))));
+                }
+                if app.bypass.telegram_running {
+                    ui.horizontal_wrapped(|ui| {
+                        let port = nimbo_desktop_core::dpi_bypass::TELEGRAM_PROXY_PORT;
+                        ui.colored_label(p.green, format!("SOCKS5 · 127.0.0.1:{port}"));
+                        if ui.add_enabled(ready, egui::Button::new(lang.tr("Открыть Telegram", "Open Telegram"))).clicked() {
+                            actions.push(Action::OpenTelegramProxy);
+                        }
+                        if ui.add_enabled(ready, egui::Button::new(lang.tr("Копировать ссылку", "Copy link"))).clicked() {
+                            actions.push(Action::Copy(nimbo_desktop_core::dpi_bypass::telegram_proxy_link()));
+                        }
+                    });
+                }
+                let hint = if app.bypass.telegram_running {
+                    lang.tr("Подтвердите прокси в Telegram. Перед остановкой отключите его и в Telegram.",
+                        "Confirm the proxy in Telegram. Turn it off there before stopping bypass.")
+                } else if telegram && app.bypass.strategy_id == "zapret2_auto" {
+                    lang.tr("Автоподбор проверит YouTube, Discord и Telegram Web через локальный прокси для Telegram.",
+                        "Auto checks YouTube and Discord, plus Telegram Web via the local Telegram proxy.")
+                } else if telegram {
+                    lang.tr("После запуска откройте Telegram и подтвердите прокси. Поддерживается только TCP.",
+                        "Once started, open Telegram and confirm the proxy. TCP only.")
+                } else if app.bypass.strategy_id == "zapret2_auto" {
+                    lang.tr("Автоподбор проверяет YouTube и Discord по TCP.", "Auto checks YouTube and Discord over TCP.")
+                } else {
+                    lang.tr("Локальный SOCKS5 только для Telegram. Работает без VPN.",
+                        "Local SOCKS5 for Telegram only. Works without a VPN.")
+                };
+                ui.label(egui::RichText::new(hint).font(sans(12.0, 400)).color(p.text_secondary));
+            }
+            let height = (ui.ctx().content_rect().height() - 445.0).clamp(72.0, 260.0);
+            egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                for s in STRATEGIES.iter().filter(|s| s.engine != BypassEngine::Zapret2 || ZAPRET2_SUPPORTED) {
                     let selected = app.bypass.strategy_id == s.id;
                     let label = if lang.is_ru() { s.label_ru } else { s.label_en };
-                    if ui.selectable_label(selected, label).clicked() {
+                    if ui.add_enabled(ready, egui::Button::selectable(selected, label)).clicked() {
                         actions.push(Action::SelectBypassStrategy(s.id.to_owned()));
                     }
                 }
