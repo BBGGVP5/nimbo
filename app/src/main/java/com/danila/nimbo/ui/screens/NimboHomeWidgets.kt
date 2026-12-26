@@ -136,8 +136,8 @@ internal val HOME_WIDGET_CATALOG = listOf(
         id = "server",
         titleRu = "Быстрый выбор сервера",
         titleEn = "Quick server selection",
-        descRu = "Избранное и проверка сети, в режиме карты — сервер и подключение",
-        descEn = "Favorites and network check, or connection controls on the map",
+        descRu = "Избранное, недавние серверы и проверка сети",
+        descEn = "Favorites, recent servers and network check",
         icon = Icons.Default.PowerSettingsNew
     ),
     HomeWidgetSpec(

@@ -36,7 +36,7 @@ class BetaVersionTests(unittest.TestCase):
     def test_stale_platform_versions_and_build_numbers_are_rejected(self):
         mutations = [
             (ANDROID, 'versionName = "1.4.0-beta.2"', 'versionName = "1.3.0"'),
-            (ANDROID, "versionCode = 23", "versionCode = 19"),
+            (ANDROID, "versionCode = 24", "versionCode = 19"),
             (SHARED, 'VERSION = "1.4.0-beta.2"', 'VERSION = "1.4.0"'),
             ("iosApp/project.yml", "NIMBO_DISPLAY_VERSION: 1.4.0-beta.2", "NIMBO_DISPLAY_VERSION: 1.4.0"),
             ("iosApp/project.yml", "CURRENT_PROJECT_VERSION: 194", "CURRENT_PROJECT_VERSION: 181"),
@@ -79,7 +79,7 @@ class BetaVersionTests(unittest.TestCase):
             android = root / ANDROID
             android.write_text(
                 android.read_text(encoding="utf-8-sig").replace(
-                    "versionCode = 23", "versionCode = 24", 1
+                    "versionCode = 24", "versionCode = 25", 1
                 ),
                 encoding="utf-8",
             )

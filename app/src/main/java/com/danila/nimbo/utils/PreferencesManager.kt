@@ -214,8 +214,10 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         private const val KEY_ALLOW_SERVER_SWITCH_WHILE_CONNECTED = "allow_server_switch_while_connected"
         private const val KEY_CONNECT_BUTTON_STYLE = "connect_button_style"
         private const val KEY_CONNECT_BUTTON_SIZE_SCALE = "connect_button_size_scale"
-        private const val KEY_COMPACT_CONNECT_BUTTON = "compact_connect_button"
-        private const val KEY_HOME_MAP_LAYOUT = "home_map_layout"
+        // Legacy map and button flags bypassed the dashboard. Preserve them separately
+        // and remember explicit choices made on the redesigned Home.
+        private const val KEY_COMPACT_CONNECT_BUTTON = "dashboard_compact_connect_button"
+        private const val KEY_HOME_MAP_LAYOUT = "dashboard_start_on_map"
         private const val KEY_HOME_MAP_GLOBE = "home_map_globe"
         private const val KEY_NIMBO_HOME_WIDGETS = "nimbo_home_widgets_v1"
         private const val KEY_HOME_WIDGET_LAYOUT_MODE = "nimbo_home_widget_layout_mode"

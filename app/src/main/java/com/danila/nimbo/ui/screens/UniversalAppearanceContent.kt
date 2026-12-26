@@ -129,11 +129,11 @@ internal fun ColumnScope.UniversalAppearanceContent(
             color = colors.textSecondary, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 4.dp))
         NimboChoiceRow(t("Подключение", "Connection"), selected = !homeMapLayout,
             onClick = { preferences.homeMapLayout = false },
-            subtitle = t("Состояние VPN и быстрый выбор сервера", "VPN status and quick server selection"),
+            subtitle = t("Нажмите на глобус, чтобы открыть карту", "Tap the globe to open the map"),
             leading = { Icon(Icons.Default.PowerSettingsNew, null, Modifier.size(22.dp), tint = colors.textSecondary) })
         NimboChoiceRow(t("Карта и Шар", "Map & Globe"), selected = homeMapLayout,
             onClick = { preferences.homeMapLayout = true },
-            subtitle = t("Карта мира, при отдалении до конца — 3D-шар", "World map that folds into a 3D globe when zoomed out"),
+            subtitle = t("Открывать интерактивную карту сразу", "Start with the interactive map expanded"),
             divider = !homeMapLayout,
             leading = { Icon(Icons.Default.Public, null, Modifier.size(22.dp), tint = colors.textSecondary) })
         if (!homeMapLayout) SettingsSwitch(Icons.Default.PowerSettingsNew,

@@ -1638,7 +1638,9 @@ private fun NimboHomeScreen(
     val showMemory by preferencesManager.memoryMonitoringState
     val serviceStatusOnHome by preferencesManager.serviceStatusOnHomeState
     val compactConnectButton by preferencesManager.compactConnectButtonState
-    val homeMapLayout by preferencesManager.homeMapLayoutState
+    val startOnMap by preferencesManager.homeMapLayoutState
+    var mapExpanded by rememberSaveable(startOnMap) { mutableStateOf(startOnMap) }
+    BackHandler(enabled = mapExpanded) { mapExpanded = false }
     val homeMapGlobe by preferencesManager.homeMapGlobeState
     val savedHomeWidgets by preferencesManager.nimboHomeWidgetsState
     val homeWidgetLayoutMode by preferencesManager.homeWidgetLayoutModeState
@@ -1710,29 +1712,10 @@ private fun NimboHomeScreen(
                 onDismiss = { preferencesManager.seasonalHintDismissed = true }
             )
         }
-        val compactLabel = when {
-            recoveryStatus != VpnRecoveryStatus.IDLE -> instruction
-            vpnState == VpnState.CONNECTED -> t("Отключить · ${formatDuration(connectedSeconds)}", "Disconnect · ${formatDuration(connectedSeconds)}")
-            vpnState == VpnState.CONNECTING -> t("Отменить подключение", "Cancel connection")
-            needsServerChoice -> t("Выбрать сервер", "Choose server")
-            else -> t("Подключить", "Connect")
-        }
-        // Вид «Карта»: карта сверху, под ней карточка сервера и кнопка.
         val mapConnected = vpnState == VpnState.CONNECTED
-        val mapExit = if (homeMapLayout) rememberExitCountry(mapConnected,
+        val mapExit = if (mapExpanded) rememberExitCountry(mapConnected,
             VpnManager.connectedServer.value?.pingMeasurementKey()) else null
         val mapServerCountry = targetServer?.let { serverCountryCode(it) }
-        val mapConnectionControl: @Composable () -> Unit = {
-            if (mapConnected && mapExit != null && mapExit != mapServerCountry) {
-                Text(t("Выход: ", "Exit: ") + (countryFlagEmoji(mapExit)?.plus(" ") ?: "") + countryDisplayName(mapExit),
-                    style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            NimboConnectionControl(vpnState == VpnState.CONNECTED, vpnState == VpnState.CONNECTING,
-                onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = true, statusText = compactLabel)
-        }
-        val dashboard = !homeMapLayout && compactConnectButton
         var pinned by remember(profile?.url) { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
         val togglePin: (String) -> Unit = { key ->
             if (key in pinned) preferencesManager.unpinServer(key) else preferencesManager.pinServer(key)
@@ -1751,8 +1734,34 @@ private fun NimboHomeScreen(
                     connected = mapConnected, showTopDivider = false, modifier = Modifier.fillMaxWidth())
             }
         }
-        if (homeMapLayout) {
-            Spacer(Modifier.height(10.dp))
+        val recovering = recoveryStatus != VpnRecoveryStatus.IDLE
+        val connecting = vpnState == VpnState.CONNECTING
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val statusColor = when {
+                recovering || connecting -> colors.statusConnecting
+                mapConnected -> colors.statusConnected
+                else -> colors.textTertiary
+            }
+            Box(Modifier.size(8.dp).background(statusColor, CircleShape))
+            Text(if (mapConnected) "VPN  ·  ${formatDuration(connectedSeconds)}" else "VPN",
+                style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+        }
+        Spacer(Modifier.height(6.dp))
+        com.danila.nimbo.ui.components.NimboConnectionHeading(when {
+            recovering -> t("Восстановление", "Recovering")
+            mapConnected -> t("Подключено", "Connected")
+            connecting -> t("Подключение…", "Connecting…")
+            profile == null -> t("Начало работы", "Get started")
+            needsServerChoice -> t("Выберите сервер", "Choose a server")
+            else -> t("Не подключено", "Not connected")
+        })
+        if (recovering) Text(instruction, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        if (mapExpanded) {
+            TextButton(onClick = { mapExpanded = false }) {
+                Icon(Icons.Default.KeyboardArrowUp, null)
+                Text(t("Свернуть карту", "Collapse map"))
+            }
             val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
             val animatedMapHeight by animateDpAsState(
                 targetValue = if (homeMapGlobe) 236.dp else flatMapHeight,
@@ -1777,89 +1786,42 @@ private fun NimboHomeScreen(
                 onGlobeModeChange = { preferencesManager.homeMapGlobe = it },
                 modifier = Modifier.fillMaxWidth().height(animatedMapHeight)
             )
-            Spacer(Modifier.height(12.dp))
-            if (profile == null || needsServerChoice || "server" !in homeWidgetOrder) {
-                mapConnectionControl()
-                Spacer(Modifier.height(16.dp))
+            if (mapConnected && mapExit != null && mapExit != mapServerCountry) {
+                Text(t("Выход: ", "Exit: ") + (countryFlagEmoji(mapExit)?.plus(" ") ?: "") + countryDisplayName(mapExit),
+                    style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
             }
-        } else if (dashboard) {
-            val recovering = recoveryStatus != VpnRecoveryStatus.IDLE
-            val connecting = vpnState == VpnState.CONNECTING
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val statusColor = when {
-                    recovering || connecting -> colors.statusConnecting
-                    mapConnected -> colors.statusConnected
-                    else -> colors.textTertiary
-                }
-                Box(Modifier.size(8.dp).background(statusColor, CircleShape))
-                Text(if (mapConnected) "VPN  ·  ${formatDuration(connectedSeconds)}" else "VPN",
-                    style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-            }
-            Spacer(Modifier.height(6.dp))
-            com.danila.nimbo.ui.components.NimboConnectionHeading(when {
-                recovering -> t("Восстановление", "Recovering")
-                mapConnected -> t("Подключено", "Connected")
-                connecting -> t("Подключение…", "Connecting…")
-                profile == null -> t("Начало работы", "Get started")
-                needsServerChoice -> t("Выберите сервер", "Choose a server")
-                else -> t("Не подключено", "Not connected")
-            })
-            if (recovering) Text(instruction, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        } else {
             val height = (LocalConfiguration.current.screenHeightDp * 0.21f).dp.coerceIn(108.dp, 192.dp)
             com.danila.nimbo.shared.ui.NimboDashboardGlobe(mapServerCountry,
                 if (mapConnected) colors.accent else colors.textSecondary,
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().height(height),
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().height(height)
+                    .clickable(onClickLabel = t("Открыть карту", "Open map")) { mapExpanded = true },
                 zone = if (mapConnected) remember { java.util.TimeZone.getDefault().id } else null)
-            if (profile != null && !needsServerChoice) {
-                NimboPanel(Modifier.fillMaxWidth()) {
-                    Box(Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)) { serverBar() }
-                }
-                Spacer(Modifier.height(12.dp))
+        }
+        if (profile != null && !needsServerChoice) {
+            NimboPanel(Modifier.fillMaxWidth()) {
+                Box(Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)) { serverBar() }
             }
-            if ((profile != null && !needsServerChoice) || recovering || connecting || mapConnected) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NimboConnectionControl(mapConnected, connecting, onConnectToggle,
-                        modifier = Modifier.weight(1f), compact = true, prominent = true,
-                        statusText = if (recovering) t("Остановить", "Stop") else null)
-                    if (targetServer != null && !mihomoHome && !connecting && !recovering &&
-                        (!autoProgress.selected || mapConnected)) {
-                        val key = targetServer.pingKey()
-                        HomeFavoriteButton(key in pinned, Modifier.size(54.dp)
-                            .border(1.dp, colors.panelBorder, RoundedCornerShape(14.dp))
-                            .background(colors.controlFill, RoundedCornerShape(14.dp))) { togglePin(key) }
-                    }
+            Spacer(Modifier.height(12.dp))
+        }
+        if ((profile != null && !needsServerChoice) || recovering || connecting || mapConnected) {
+            val compact = compactConnectButton || startOnMap
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NimboConnectionControl(mapConnected, connecting, onConnectToggle,
+                    modifier = Modifier.weight(1f), compact = compact, prominent = true,
+                    statusText = if (!compact) instruction else if (recovering) t("Остановить", "Stop") else null)
+                if (compact && targetServer != null && !mihomoHome && !connecting && !recovering &&
+                    (!autoProgress.selected || mapConnected)) {
+                    val key = targetServer.pingKey()
+                    HomeFavoriteButton(key in pinned, Modifier.size(54.dp)
+                        .border(1.dp, colors.panelBorder, RoundedCornerShape(14.dp))
+                        .background(colors.controlFill, RoundedCornerShape(14.dp))) { togglePin(key) }
                 }
-                Spacer(Modifier.height(10.dp))
             }
-        } else {
-        Spacer(Modifier.height(24.dp))
-        Text("•\u00A0\u00A0" + when {
-                vpnState == VpnState.CONNECTED -> t("ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ", "SECURE CONNECTION")
-                vpnState == VpnState.CONNECTING -> t("УСТАНАВЛИВАЕМ СОЕДИНЕНИЕ", "ESTABLISHING CONNECTION")
-                needsServerChoice -> t("НУЖЕН СОВМЕСТИМЫЙ СЕРВЕР", "COMPATIBLE SERVER NEEDED")
-                else -> t("ГОТОВО К ПОДКЛЮЧЕНИЮ", "READY TO CONNECT")
-            }, modifier = Modifier.fillMaxWidth(), fontSize = 10.sp,
-            textAlign = TextAlign.Center, color = colors.textSecondary)
-        Spacer(Modifier.height(13.dp))
-        com.danila.nimbo.ui.components.NimboConnectionHeading(when {
-            vpnState == VpnState.CONNECTED -> t("Вы подключены", "You are connected")
-            vpnState == VpnState.CONNECTING -> t("Подключение", "Connecting")
-            needsServerChoice -> t("Выберите сервер", "Choose a server")
-            else -> t("Интернет без границ", "Internet without borders")
-        })
-        Text(if (vpnState == VpnState.CONNECTED)
-                t("Ваш трафик идёт через выбранный сервер", "Your traffic goes through the selected server")
-            else if (needsServerChoice) t("Подключение начнётся после выбора совместимого сервера", "Select a compatible server before connecting")
-            else t("Один шаг до защищённого соединения", "One step to a secure connection"),
-            style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 7.dp))
-        Spacer(Modifier.height(22.dp))
-        NimboConnectionControl(vpnState == VpnState.CONNECTED, vpnState == VpnState.CONNECTING,
-            onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = compactConnectButton,
-            statusText = if (compactConnectButton) compactLabel else instruction)
-        Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
         }
         if (profile == null) {
             EmptyHomeProfilePanel(onAction = onAddMethod)
@@ -1904,15 +1866,10 @@ private fun NimboHomeScreen(
                     "server" -> {
                         val serverContent: @Composable (Modifier) -> Unit = { mod ->
                             Column(modifier = mod) {
-                                if (dashboard) {
-                                    HomeServerPicks(profile, targetServer, preferencesManager, pinned, togglePin,
-                                        mihomoHome, cols >= 3, vpnState != VpnState.CONNECTING,
-                                        onSelectServer, onCheckNetwork,
-                                        if (mihomoHome) onOpenMihomoProfiles else ({ onOpenServers(false) }))
-                                } else {
-                                    serverBar()
-                                    if (homeMapLayout) mapConnectionControl()
-                                }
+                                HomeServerPicks(profile, targetServer, preferencesManager, pinned, togglePin,
+                                    mihomoHome, cols >= 3, vpnState != VpnState.CONNECTING,
+                                    onSelectServer, onCheckNetwork,
+                                    if (mihomoHome) onOpenMihomoProfiles else ({ onOpenServers(false) }))
                                 androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3,
                                     enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                                     exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
