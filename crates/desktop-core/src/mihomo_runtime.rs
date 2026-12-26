@@ -52,6 +52,7 @@ fn expected_sha(app: &AppHandle) -> String {
 }
 
 /// Same digest lookup without an `AppHandle` (used by standalone commands).
+#[cfg(any(windows, test))]
 pub(crate) fn expected_sha_portable() -> String {
     expected_sha_in(&[])
 }

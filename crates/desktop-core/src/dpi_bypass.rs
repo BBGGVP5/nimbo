@@ -8,6 +8,7 @@
 //!   `%LOCALAPPDATA%\Nimbo\zapret\` or a user-chosen folder.
 
 use std::path::PathBuf;
+#[cfg(windows)]
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};

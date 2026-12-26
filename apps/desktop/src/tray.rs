@@ -8,6 +8,10 @@ use crate::model::ServerRow;
 use crate::screens::profiles::latency_label_for;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    not(windows),
+    expect(dead_code, reason = "The non-Windows tray returns an empty event list")
+)]
 pub enum TrayEvent {
     Show,
     Toggle,
