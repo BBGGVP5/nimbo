@@ -1,4 +1,28 @@
-# Новый дизайн Nimbo
+# Nimbo 1.4.0 Beta 2
+
+| Windows и Linux | Android |
+|:---:|:---:|
+| <a href="../../apps/desktop/tests/snapshots/desktop_shell_home_new_year.png"><img src="../../apps/desktop/tests/snapshots/desktop_shell_home_new_year.png" width="610" alt="Главная Nimbo с боковой панелью и выбором сервера"></a> | <a href="./1.4.0-beta.2/android.png"><img src="./1.4.0-beta.2/android.png" width="185" alt="Главная Android с глобусом и быстрым выбором сервера"></a> |
+
+Снимки Android сделаны на эмуляторе. Версия для ПК отрисована в тестах интерфейса Rust и egui. Все названия серверов и данные подписок демонстрационные. Нажмите на изображение, чтобы открыть его в полном размере.
+
+## Карта и свёрнутое меню
+
+| Windows и Linux | Android |
+|:---:|:---:|
+| <a href="../../apps/desktop/tests/snapshots/desktop_shell_map_rail.png"><img src="../../apps/desktop/tests/snapshots/desktop_shell_map_rail.png" width="610" alt="Развёрнутая карта и свёрнутая панель"></a> | <a href="./1.4.0-beta.2/map.png"><img src="./1.4.0-beta.2/map.png" width="185" alt="Карта на Android"></a> |
+
+## Быстрый выбор сервера и Zapret 2
+
+| Поиск сервера на ПК | Zapret 2 в Windows |
+|:---:|:---:|
+| ![Поиск сервера](../../apps/desktop/tests/snapshots/desktop_server_picker.png) | ![Параметры Zapret 2](../../apps/desktop/tests/snapshots/desktop_shell_zapret.png) |
+
+[Назад к проекту](../../README.md) · [Что изменилось](../releases/1.4.0-beta.2.md)
+
+---
+
+## Архив · 1.3.0 Beta 1
 
 | Desktop · Windows / Linux | Android | iOS |
 |---|---|---|

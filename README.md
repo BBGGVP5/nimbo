@@ -1,137 +1,84 @@
 <p align="center">
-  <img src="./apps/ui/src-tauri/icons/icon.png" width="104" height="104" alt="Новая закруглённая иконка Nimbo" />
+  <img src="./apps/ui/src-tauri/icons/icon.png" width="88" height="88" alt="Nimbo">
 </p>
 
 <h1 align="center">Nimbo</h1>
-
-<p align="center">VPN-клиент для Android, iOS и desktop с Xray, AmneziaWG и Mihomo.</p>
-
+<p align="center">VPN-клиент для Android, Windows, Linux и iOS</p>
 <p align="center">
-  <a href="https://github.com/BBGGVP5/nimbo/actions">GitHub Actions</a> ·
-  <a href="../../releases">Релизы</a> ·
-  <a href="./docs/build/linux.md">Сборка для Linux</a>
+  <a href="https://github.com/BBGGVP5/nimbo/releases/latest"><strong>Скачать стабильную версию</strong></a> ·
+  <a href="https://github.com/BBGGVP5/nimbo/releases">Все выпуски</a> ·
+  <a href="./docs/previews/README.md">Галерея</a> ·
+  <a href="https://github.com/BBGGVP5/nimbo/actions">Сборки</a>
 </p>
 
-## О проекте
+Nimbo объединяет подписки и отдельные серверы в одном списке. Добавьте свою ссылку или профиль, проверьте задержку и выберите узел. Для подключения понадобятся данные от вашего провайдера.
 
-### Nimbo 1.3.0 Beta 1
+## Что изменилось в 1.4.0 Beta 2
 
-Новый дизайн, переработанная работа VPN-ядра Nimbo, полные YAML-профили и группы Mihomo, AmneziaWG 3.1, блокировка рекламных доменов, обновлённая статистика трафика и новая закруглённая иконка. [Скачать бету](https://github.com/BBGGVP5/nimbo/releases/tag/v1.3.0-beta.1) · [Изменения и ограничения](./docs/releases/1.3.0-beta.1.md).
+| Windows и Linux | Android |
+|:---:|:---:|
+| <a href="./apps/desktop/tests/snapshots/desktop_shell_home_new_year.png"><img src="./apps/desktop/tests/snapshots/desktop_shell_home_new_year.png" width="610" alt="Главная Nimbo с боковой панелью и выбором сервера"></a> | <a href="./docs/previews/1.4.0-beta.2/android.png"><img src="./docs/previews/1.4.0-beta.2/android.png" width="185" alt="Главная Android с глобусом и быстрым выбором сервера"></a> |
 
-### Новый дизайн на desktop, Android и iOS
+На скриншотах показана тестовая версия в новогодней теме. Стабильный выпуск может выглядеть иначе. [Все изменения беты](./docs/releases/1.4.0-beta.2.md)
 
-| Desktop · Windows / Linux | Android | iOS |
-|---|---|---|
-| <a href="./docs/previews/1.3.0-beta.1/desktop-home-device.png"><img src="./docs/previews/1.3.0-beta.1/desktop-home-device.png" width="300" alt="Desktop — Главная" /></a> | <a href="./docs/previews/1.3.0-beta.1/android-home-device.png"><img src="./docs/previews/1.3.0-beta.1/android-home-device.png" width="180" alt="Android — Главная" /></a> | <a href="./docs/previews/1.3.0-beta.1/ios-home-device.png"><img src="./docs/previews/1.3.0-beta.1/ios-home-device.png" width="180" alt="iOS — Главная" /></a> |
-| <a href="./docs/previews/1.3.0-beta.1/desktop-mihomo-device.png"><img src="./docs/previews/1.3.0-beta.1/desktop-mihomo-device.png" width="300" alt="Desktop — Профили / настройки" /></a> | <a href="./docs/previews/1.3.0-beta.1/android-settings-device.png"><img src="./docs/previews/1.3.0-beta.1/android-settings-device.png" width="180" alt="Android — Профили / настройки" /></a> | <a href="./docs/previews/1.3.0-beta.1/ios-settings-device.png"><img src="./docs/previews/1.3.0-beta.1/ios-settings-device.png" width="180" alt="iOS — Профили / настройки" /></a> |
+- **Android.** Статус VPN и выбранный сервер видны на главной. Нажмите на глобус, чтобы открыть карту, или на звезду рядом с кнопкой подключения, чтобы добавить сервер в избранное. Сменить сервер можно и из уведомления.
+- **Windows и Linux.** В боковой панели разделы разбиты на группы. Панель можно свернуть, а название кнопки посмотреть при наведении. На главной нажмите <kbd>Ctrl</kbd> + <kbd>K</kbd> для поиска сервера.
+- **Запросы.** Откройте соединение или DNS-запрос, чтобы изучить подробности. Панель справа можно расширить. Из проверки сети можно вернуться кнопкой «Назад».
+- **Windows.** В разделе Zapret 2 доступны подбор стратегии и настройки локального SOCKS5 для Telegram. В экономичном режиме после 30 секунд в трее клиент освобождает ресурсы интерфейса и сохраняет туннель.
 
-Нажмите на экран, чтобы открыть крупное изображение. [Полная галерея](./docs/previews/README.md).
+## Какую сборку выбрать
 
-Nimbo импортирует подписки с `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `naive+https://` и `naive+quic://`, показывает серверы, измеряет задержку и создаёт конфигурацию подключения. Для NaiveProxy Nimbo запускает официальный нативный клиент как локальный SOCKS-компонент. Интерфейс написан на React, desktop-оболочка и системная логика — на Tauri/Rust.
+| Система | Файл |
+|---|---|
+| Android 10 и новее | Для большинства телефонов подойдёт APK `arm64_v8a`. Если архитектура неизвестна, выберите `universal`. Есть также `armeabi_v7a` и `x86_64`. |
+| Windows | Установщик `.exe` под x64, x86 или ARM64. Для TUN требуется системная служба. |
+| Linux | Пакеты `.deb`, `.rpm` и AppImage под x64 и ARM64. Для x64 есть отдельный установщик. |
+| iOS и iPadOS | IPA для самостоятельной подписи с правами Network Extension. |
 
-Возможности текущей desktop-версии:
+В [релизах](https://github.com/BBGGVP5/nimbo/releases) выбирайте выпуск приложения под свою систему. Технический выпуск `android-deps` содержит библиотеки для сборки. Перед переходом на бету сохраните резервную копию профилей.
 
-- системный proxy, TUN и комбинированный режим;
-- маршрутизация по доменам, IP и приложениям;
-- подписки Remnawave, Marzban, 3x-ui и совместимые форматы;
-- русский и английский интерфейсы, темы, системный трей и журнал туннеля;
-- автоматическая загрузка Xray из официального stable release с проверкой SHA-256.
+## Подключение
 
-## Платформы
+1. Нажмите **+** и добавьте подписку, ссылку на сервер или совместимый профиль. Nimbo поддерживает в том числе VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, AmneziaWG и YAML-профили Mihomo.
+2. Откройте **Серверы**, проверьте задержку и отметьте любимые узлы звёздочкой. Они будут под рукой в быстром выборе.
+3. На главной нажмите **Подключить**. При первом запуске разрешите создание VPN-соединения, если система об этом попросит.
 
-| Платформа | Статус | Форматы релиза |
-|---|---|---|
-| Windows 10/11 x64 | Основная | NSIS setup (`.exe`) |
-| Linux x64 | Экспериментальная | AppImage, DEB, RPM |
-| Linux arm64 | Поддержан Xray runtime; пакет нужно собирать на arm64 Linux | AppImage/DEB/RPM при нативной сборке |
-| Android | Актуальный клиент в `app/` | APK: ARM64, ARMv7, Universal |
-| iOS/iPadOS | Исходники и переподписываемая IPA через GitHub Actions | IPA (нужна подпись и разрешение Network Extension) |
+Если соединение не устанавливается, укажите в [обращении](https://github.com/BBGGVP5/nimbo/issues) версию приложения, ОС, выбранное ядро и код ошибки. Удалите из логов ссылки на подписки, токены и ключи.
 
-Нативный Mihomo packet-flow backend включён в iOS-сборку; успешная сборка IPA и превью дизайна не заменяют проверку VPN-туннеля на физическом устройстве. Такая проверка для этой беты ещё не подтверждена.
+## Сборка из исходников
 
-AppImage подходит большинству дистрибутивов. DEB предназначен для Ubuntu, Debian, Linux Mint и Pop!_OS; RPM — для Fedora, RHEL-подобных систем и openSUSE.
+Основной интерфейс ПК написан на Rust и egui. Android использует Kotlin и Compose, iOS — Swift и общий мобильный код. [Структура проекта](./apps/README.md)
 
-## Структура исходников
+В этой ветке закреплены [Xray 26.12.22](./apps/ui/src-tauri/xray-release.json), [Mihomo 1.19.36](./tools/native/mihomo-core/pins.json) и [AmneziaWG 3.1.20261221](./tools/native/awg-core/go.mod). Скрипты сборки проверяют версии и контрольные суммы нативных компонентов.
 
-```text
-nimbo/
-├── app/              # Актуальный Android-клиент
-├── shared/           # Compose Multiplatform UI и общие модели
-├── iosApp/           # iOS-приложение и Packet Tunnel
-├── apps/
-│   ├── ui/             # Tauri 2 + React desktop-клиент
-│   ├── service/        # Windows-служба для привилегированных операций
-│   └── installer/      # Кастомные установщики Windows/Linux
-├── crates/
-│   ├── device/         # Идентификация устройства
-│   ├── ipc/            # Общие типы IPC
-│   ├── subscription/   # Загрузка и разбор подписок
-│   ├── xray-config/    # Построение конфигурации Xray
-│   └── mihomo/         # Desktop-интеграция Mihomo
-├── docs/
-│   └── build/          # Инструкции по сборке
-└── .github/workflows/  # Проверки и публикация релизов
-```
+### Android
 
-Подробности по границам модулей — в [apps/README.md](./apps/README.md).
-
-Android-проект собирается из корня (`gradlew :app:assembleDebug`). Ему нужен предварительно подготовленный `app/libs/libxray.aar`: большой нативный бинарный файл не включён в Git. Поэтому GitHub-проверка Android пока проверяет исходники и `shared`, а не выпускает APK. iOS IPA собирается workflow `build-ios-unsigned.yml` на macOS; артефакт требует переподписания.
-
-## Требования для разработки
-
-| Инструмент | Версия |
-|---|---:|
-| Rust | 1.80+ |
-| Node.js | 22+ |
-| npm | 10+ |
-| Tauri CLI | ставится локально через `npm ci` |
-
-На Windows для запуска нужен WebView2 Runtime; в актуальных Windows 10/11 он обычно уже есть. Для кастомного Windows-установщика дополнительно нужен NSIS.
-
-## Быстрый старт на Windows
+Нужны JDK 21, Android SDK 37 с Build Tools 37.0.0, Python 3 и GitHub CLI. Выполните в PowerShell из корня репозитория в свежей копии проекта.
 
 ```powershell
-git clone https://github.com/BBGGVP5/nimbo.git
-cd nimbo\apps\ui
-npm ci
-npm run dev
+New-Item -ItemType Directory -Force app/libs | Out-Null
+$version = (Get-Content app/src/main/assets/third_party/libxray.json -Raw | ConvertFrom-Json).version
+gh release download android-deps --pattern "libxray-$version.aar" --output app/libs/libxray.aar
+python tools/release/check-libxray.py
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Сборка готового Windows-установщика с сервисом:
+APK появятся в `app/build/outputs/apk/debug/`. Процесс сборки и проверки подписи описан в [android-apk.yml](./.github/workflows/android-apk.yml).
 
-```powershell
-winget install --id NSIS.NSIS -e
-cd nimbo\apps\ui
-npm ci
-npm run build:installer:current
+### Windows и Linux
+
+Для разработки нужны Rust 1.95 или новее, Go 1.27.5, Python 3 и Node.js 22. На Windows установите Visual Studio Build Tools с компонентами C++ и Windows SDK. Для Linux см. [системные зависимости и упаковку](./docs/build/linux.md).
+
+```sh
+cargo test --locked -p nimbo-desktop -p nimbo-desktop-core -p nimbo-mihomo
+cargo run --locked -p nimbo-desktop
 ```
 
-Готовый файл появится в `target\release\bundle\nsis\`.
+Полный порядок сборки ядер, службы и установщиков приведён в [release.yml](./.github/workflows/release.yml). При ручном запуске с `publish=false` готовые файлы доступны в артефактах GitHub Actions.
 
-## Сборка для Linux
+### iOS
 
-Linux-пакеты собираются нативно в Linux. На компьютере с Windows используйте WSL2 с Ubuntu: это нормальная Linux-среда, а не кросс-сборка из PowerShell. Инструкция с командами и путями к файлам находится в [docs/build/linux.md](./docs/build/linux.md).
-
-## Автоматические релизы
-
-Push в `main` и pull request запускают тесты и frontend-сборки на Windows и Linux. Push тега формата `v*` собирает Windows NSIS setup и Linux AppImage/DEB/RPM, после чего прикладывает файлы к GitHub Release.
-
-```powershell
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-Версия тега должна совпадать с версией в `apps/ui/src-tauri/tauri.conf.json` и workspace `Cargo.toml`.
-Теги с суффиксом `-alpha`, `-beta` или `-rc` автоматически публикуются как prerelease и доступны пользователям канала «Бета»; обычные SemVer-теги попадают в «Стабильный» и «Бета».
-
-## Безопасность и обновления
-
-- Проверка обновлений приложения обращается к списку GitHub Releases проекта `BBGGVP5/nimbo`: стабильный канал исключает prerelease, бета-канал получает и предварительные сборки.
-- Перед запуском установщика Nimbo обязательно сверяет SHA-256 файла с полем `digest` GitHub Release API. Если digest отсутствует или не совпадает, установка блокируется.
-- После проверенной загрузки Nimbo сохраняет отпечаток asset (`id`, размер, `updated_at`, digest). Поэтому `gh release upload <tag> <file> --clobber` повторно уведомит уже обновившихся пользователей даже при неизменной версии; такое уведомление помечается как повторный выпуск с исправлениями и показывает release notes/commit.
-- Windows-установщик сохраняет предыдущие `Nimbo.exe` и `nimbo-svc.exe`, проверяет новую сборку через `--update-health-check` и автоматически восстанавливает `.old`, если TUN, helper или новая сборка не прошли проверку.
-- Xray загружается только при отсутствии локального runtime; перед распаковкой Nimbo сверяет SHA-256 с `.dgst` из официального выпуска XTLS/Xray-core.
-- В production включена Content Security Policy Tauri; удалённые скрипты и произвольные origins не разрешены.
+[Сборка IPA](./.github/workflows/build-ios-unsigned.yml) выполняется на macOS. Для проверки туннеля на устройстве нужна подпись приложения и расширения Packet Tunnel.
 
 ## Лицензия
 

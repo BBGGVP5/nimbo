@@ -1,12 +1,16 @@
 # Приложения Nimbo
 
-В `apps/` лежат исполняемые части проекта. Общая логика, не зависящая от платформы, остаётся в `crates/`.
+| Каталог | Назначение |
+|---|---|
+| [desktop](./desktop/) | Основной клиент Windows и Linux на Rust и egui. Интерфейс, навигация, трей и [снимки экранов для тестов](./desktop/tests/snapshots/). |
+| [service](./service/) | Системная служба и сетевые операции с повышенными правами. |
+| [installer](./installer/) | Установщики для Windows и Linux и скрипты упаковки. |
+| [ui](./ui/) | Прежний интерфейс React и Tauri. Скрипты сборки и нативные ресурсы по-прежнему используются при упаковке. |
+| [app](../app/) | Android-клиент на Kotlin и Compose. |
+| [iosApp](../iosApp/) | Приложение для iOS и расширение Packet Tunnel. |
+| [shared](../shared/) | Общие мобильные модели, правила и компоненты Compose Multiplatform. |
+| [crates](../crates/) | Логика клиента ПК, подписки, IPC и интеграция ядер. |
 
-| Папка | Назначение | Платформа |
-|---|---|---|
-| `ui/` | Основной интерфейс: React frontend и Rust/Tauri backend | Windows, Linux |
-| `service/` | Служба с повышенными правами для сетевых операций | Windows |
-| `installer/` | Отдельная оболочка установщика и скрипты упаковки | Windows, Linux |
-| `../app/` | Актуальный Android-клиент (Gradle-проект в корне репозитория) | Android |
+Для запуска клиента ПК используйте `cargo run --locked -p nimbo-desktop` из корня проекта. Для сборки Android нужна библиотека `app/libs/libxray.aar` из технического выпуска `android-deps`.
 
-Общий Compose Multiplatform-код Android, iOS и desktop находится в `../shared/`. Для Android нужен собранный отдельно `app/libs/libxray.aar`; бинарный файл не хранится в Git.
+[Сборка из исходников](../README.md#сборка-из-исходников) · [Сборка Linux](../docs/build/linux.md) · [Упаковка для ПК](../.github/workflows/release.yml)
