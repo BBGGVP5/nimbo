@@ -13,7 +13,8 @@ permissions:
 jobs:
   ios_session_contracts:
     name: iOS session policy (macOS)
-    runs-on: macos-26
+    # These are host-side Swift policy tests. Keep device builds on Apple Silicon.
+    runs-on: macos-26-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
