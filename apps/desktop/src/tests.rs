@@ -528,6 +528,35 @@ fn desktop_home_connected() {
 }
 
 #[test]
+fn desktop_server_picker() {
+    let mut h = shell_harness(shell_fixture(Screen::Home, false));
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
+    h.snapshot("desktop_server_picker");
+    h.event(egui::Event::Text("Япония".into()));
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(matches!(h.state().actions.last(), Some(Action::SelectServer(id)) if id == "srv-4"));
+}
+
+#[test]
+fn desktop_server_picker_connected() {
+    let mut f = shell_fixture(Screen::Home, false);
+    connected(&mut f.view);
+    let mut h = shell_harness(f);
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
+    h.event(egui::Event::Text("Tokyo".into()));
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(matches!(h.state().actions.last(), Some(Action::ConnectServer(id)) if id == "srv-4"));
+}
+
+#[test]
 fn desktop_home_empty() {
     let f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Home, false);
     snapshot("desktop_home_empty", f);

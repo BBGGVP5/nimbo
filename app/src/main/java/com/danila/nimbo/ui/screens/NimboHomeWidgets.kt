@@ -134,10 +134,10 @@ internal data class HomeWidgetSpec(
 internal val HOME_WIDGET_CATALOG = listOf(
     HomeWidgetSpec(
         id = "server",
-        titleRu = "Сервер и подключение",
-        titleEn = "Server & connection",
-        descRu = "Активный узел, пинг и кнопка подключения на Главной",
-        descEn = "Active node, latency and connect control on Home",
+        titleRu = "Быстрый выбор сервера",
+        titleEn = "Quick server selection",
+        descRu = "Избранное и проверка сети, в режиме карты — сервер и подключение",
+        descEn = "Favorites and network check, or connection controls on the map",
         icon = Icons.Default.PowerSettingsNew
     ),
     HomeWidgetSpec(
@@ -309,7 +309,7 @@ internal fun NimboWidgetsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     HeroChoiceCard(
-                        title = t("Большая кнопка", "Connect Button"),
+                        title = t("Подключение", "Connection"),
                         icon = Icons.Default.PowerSettingsNew,
                         isMap = false,
                         selected = !homeMapLayout,

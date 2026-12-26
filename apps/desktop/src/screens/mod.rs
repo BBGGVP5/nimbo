@@ -38,6 +38,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         Screen::About => about::show(ui, app, actions),
         Screen::Mihomo => mihomo::show(ui, app, actions),
     }
+    home::server_picker(ui.ctx(), app, actions, now_millis);
 }
 
 pub fn page_header(ui: &mut Ui, app: &AppView, title: &str, subtitle: &str) {

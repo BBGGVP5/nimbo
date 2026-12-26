@@ -498,9 +498,10 @@ fn default_home_widget_density() -> String {
 
 pub fn default_home_widgets() -> Vec<String> {
     vec![
-        "connection".into(),
-        "subscriptions".into(),
+        "favorites".into(),
         "speed".into(),
+        "subscriptions".into(),
+        "connection".into(),
     ]
 }
 

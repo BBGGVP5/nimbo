@@ -3492,7 +3492,7 @@ impl NimboApp {
                 view.workspace_expanded = !view.workspace_expanded;
             }
         }
-        if width > 520.0 {
+        if screen != Screen::Home && width > 520.0 {
             child.label(crumb(
                 lang.tr("Рабочее пространство", "Workspace"),
                 400,
@@ -3511,7 +3511,11 @@ impl NimboApp {
         } else {
             screen.label(lang)
         };
-        child.label(crumb(page, 500, theme.palette.text));
+        if screen == Screen::Home {
+            child.label(RichText::new(page).font(theme::sans(24.0, 700)).color(theme.palette.text));
+        } else {
+            child.label(crumb(page, 500, theme.palette.text));
+        }
         let profile = view
             .status
             .subscription_name

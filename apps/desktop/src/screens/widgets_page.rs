@@ -9,7 +9,7 @@ use eframe::egui::{
 
 use crate::model::{Action, AppView, PrefField, PrefsPatch, Screen};
 use crate::screens::home::{
-    encode_widget_slots, parse_widget_cells, parse_widget_slots, resolved_home_widgets,
+    encode_widget_slots, parse_widget_cells, home_slots,
     HOME_WIDGET_IDS,
 };
 use crate::screens::{page_header_actions, scroll_page};
@@ -116,8 +116,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     ui,
                     &theme,
                     card_w,
-                    lang.tr("Большая кнопка", "Classic Connect Button"),
-                    lang.tr("Лаконичный экран с кнопкой подключения", "Minimal screen with a power button"),
+                    lang.tr("Подключение", "Connection"),
+                    lang.tr("Сервер, статус и кнопка подключения", "Server, status and connection button"),
                     false,
                     !app.settings.home_view_map,
                     || {
@@ -175,7 +175,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui.add_space(16.0);
 
         // 3. Quick screen presets with equal-height visual dashboard blueprints
-        let active_widgets = resolved_home_widgets(&app.settings.prefs.home_widgets);
+        let slots = home_slots(app);
+        let active_widgets: Vec<_> = slots.iter().flatten().cloned().collect();
         section_card(ui, &theme, |ui| {
             ui.label(
                 RichText::new(lang.tr("Готовые наборы экрана", "Layout Presets"))
@@ -185,9 +186,9 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui.add_space(12.0);
             let presets: [(&str, &str, &[&str]); 4] = [
                 (
-                    lang.tr("Классика Nimbo", "Nimbo Classic"),
-                    lang.tr("Соединение, подписки и скорость", "Connection, subs & speed"),
-                    &["connection", "subscriptions", "speed"],
+                    lang.tr("Обзор Nimbo", "Nimbo overview"),
+                    lang.tr("Избранное, скорость и подписки", "Favorites, speed and subscriptions"),
+                    &["favorites", "speed", "subscriptions", "connection"],
                 ),
                 (
                     lang.tr("Умная стопка (Nimbo Stack)", "Smart Stack (Nimbo Stack)"),
@@ -214,7 +215,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ];
             let gap = 12.0;
             let card_w = ((ui.available_width() - gap) * 0.5).max(160.0);
-            let current_encoded = encode_widget_slots(&parse_widget_slots(&app.settings.prefs.home_widgets));
+            let current_encoded = encode_widget_slots(&slots);
             for (row_idx, row) in presets.chunks(2).enumerate() {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
@@ -831,6 +832,11 @@ fn preset_blueprint_card(
 
 fn widget_description(id: &str, ru: bool) -> &'static str {
     match id {
+        "favorites" => if ru {
+            "Избранные или недавние серверы и поиск по всем подпискам"
+        } else {
+            "Favorite or recent servers and search across subscriptions"
+        },
         "connection" => if ru {
             "Активный узел, статус туннеля, пинг и быстрый доступ к режимам"
         } else {
@@ -881,6 +887,15 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
 
     let pad = 14.0;
     match id {
+        "favorites" => {
+            let center = rect.center().y;
+            for (offset, code, name) in [(-14., "NL", "Amsterdam"), (14., "FI", "Helsinki")] {
+                let y = center + offset;
+                crate::flags::paint(ui, Rect::from_center_size(Pos2::new(rect.left()+26.,y), Vec2::new(22.,16.)), code);
+                painter.text(Pos2::new(rect.left()+48.,y), egui::Align2::LEFT_CENTER, name, sans(12.,600), p.text);
+                crate::icons::paint(ui,"04cb8151",Rect::from_center_size(Pos2::new(rect.right()-24.,y),Vec2::splat(16.)),p.red);
+            }
+        }
         "connection" => {
             // Left: glowing green dot + node title + protocol/ping
             let dot_c = Pos2::new(rect.left() + pad + 12.0, rect.center().y);
@@ -1125,6 +1140,13 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
 fn paint_widget_glyph(painter: &egui::Painter, c: Pos2, id: &str, col: Color32) {
     let st = Stroke::new(1.5, col);
     match id {
+        "favorites" => {
+            let points = (0..10).map(|i| {
+                let a = i as f32 * std::f32::consts::PI / 5.;
+                c + Vec2::new(a.sin(), -a.cos()) * if i % 2 == 0 { 7. } else { 3.5 }
+            }).collect();
+            painter.add(Shape::closed_line(points, st));
+        }
         "connection" => {
             // Power arc + stem
             let steps = 16;
@@ -1277,26 +1299,24 @@ fn hero_option_card(
             painter.rect(z, CornerRadius::same(3), p.surface, Stroke::new(0.8, p.border), StrokeKind::Inside);
         }
     } else {
-        // Rich miniature Connect Button with soft halo, crisp power symbol and node pill
-        let c = Pos2::new(preview.center().x, preview.center().y - 6.0);
-        painter.circle_filled(c, 26.0, p.accent.gamma_multiply(0.08));
-        painter.circle_filled(c, 19.0, p.accent.gamma_multiply(0.16));
-        painter.circle_filled(c, 15.0, p.surface);
-        painter.circle_stroke(c, 15.0, Stroke::new(1.6, p.accent));
-        paint_widget_glyph(&painter, c, "connection", p.accent);
-
-        // Mini status bar underneath
-        let pill = Rect::from_center_size(
-            Pos2::new(preview.center().x, preview.bottom() - 12.0),
-            Vec2::new(76.0, 12.0),
-        );
-        painter.rect(pill, CornerRadius::same(6), p.surface, Stroke::new(0.8, p.border), StrokeKind::Inside);
-        painter.circle_filled(Pos2::new(pill.left() + 7.0, pill.center().y), 2.0, p.accent);
-        let line = Rect::from_min_size(
-            Pos2::new(pill.left() + 14.0, pill.center().y - 1.5),
-            Vec2::new(48.0, 3.0),
-        );
-        painter.rect_filled(line, CornerRadius::same(1), p.border);
+        let c = preview.center();
+        let width = preview.width().min(250.) * 0.43;
+        let x = c.x - width;
+        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y - 22.), Vec2::new(width * 0.8, 6.)), 3, p.text);
+        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y - 9.), Vec2::new(width, 15.)), 4, p.control);
+        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y + 11.), Vec2::new(width, 13.)), 4, p.accent);
+        let globe = c + Vec2::new(width * 0.6, 8.);
+        let radius = width.min(69.) * 0.45;
+        painter.circle_filled(globe, radius, p.accent.gamma_multiply(0.09));
+        painter.circle_stroke(globe, radius, Stroke::new(1., p.border));
+        for row in -5..=5 {
+            for col in -5..=5 {
+                let v = Vec2::new(col as f32, row as f32) / 5.;
+                if v.length_sq() < 1. {
+                    painter.circle_filled(globe + v * radius, 1., p.text_secondary);
+                }
+            }
+        }
     }
 
     // Selected check indicator top-right of title row

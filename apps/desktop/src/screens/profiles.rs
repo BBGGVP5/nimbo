@@ -61,7 +61,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         x0,
         top,
         35.0,
-        lang.tr("Профили", "Profiles"),
+        Screen::Profiles.label(lang),
         theme::display(28.0, 650),
         p.text,
         -0.98,

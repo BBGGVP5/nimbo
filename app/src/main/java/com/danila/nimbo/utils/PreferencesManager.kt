@@ -350,7 +350,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     val allowServerSwitchWhileConnectedState = mutableStateOf(sharedPreferences.getBoolean(KEY_ALLOW_SERVER_SWITCH_WHILE_CONNECTED, ServerSwitchPolicy.DEFAULT_ENABLED))
     val connectButtonStyleState = mutableStateOf(sharedPreferences.getInt(KEY_CONNECT_BUTTON_STYLE, 0))
     val connectButtonSizeScaleState = mutableStateOf(sharedPreferences.getFloat(KEY_CONNECT_BUTTON_SIZE_SCALE, 1f))
-    val compactConnectButtonState = mutableStateOf(sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false))
+    val compactConnectButtonState = mutableStateOf(sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, true))
     /** Вид главного экрана: false — кнопка (по умолчанию), true — карта. */
     val homeMapLayoutState = mutableStateOf(sharedPreferences.getBoolean(KEY_HOME_MAP_LAYOUT, false))
     /** Свернуть карту в 3D-шар. */
@@ -696,7 +696,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             KEY_ALLOW_SERVER_SWITCH_WHILE_CONNECTED -> allowServerSwitchWhileConnectedState.value = prefs.getBoolean(KEY_ALLOW_SERVER_SWITCH_WHILE_CONNECTED, ServerSwitchPolicy.DEFAULT_ENABLED)
             KEY_CONNECT_BUTTON_STYLE -> connectButtonStyleState.value = prefs.getInt(KEY_CONNECT_BUTTON_STYLE, 0)
             KEY_CONNECT_BUTTON_SIZE_SCALE -> connectButtonSizeScaleState.value = prefs.getFloat(KEY_CONNECT_BUTTON_SIZE_SCALE, 1f)
-            KEY_COMPACT_CONNECT_BUTTON -> compactConnectButtonState.value = prefs.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false)
+            KEY_COMPACT_CONNECT_BUTTON -> compactConnectButtonState.value = prefs.getBoolean(KEY_COMPACT_CONNECT_BUTTON, true)
             KEY_HOME_MAP_LAYOUT -> homeMapLayoutState.value = prefs.getBoolean(KEY_HOME_MAP_LAYOUT, false)
             KEY_HOME_MAP_GLOBE -> homeMapGlobeState.value = prefs.getBoolean(KEY_HOME_MAP_GLOBE, false)
             KEY_NIMBO_HOME_WIDGETS -> nimboHomeWidgetsState.value = parseHomeWidgetsList(prefs.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
@@ -785,7 +785,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         allowServerSwitchWhileConnectedState.value = sharedPreferences.getBoolean(KEY_ALLOW_SERVER_SWITCH_WHILE_CONNECTED, ServerSwitchPolicy.DEFAULT_ENABLED)
         connectButtonStyleState.value = sharedPreferences.getInt(KEY_CONNECT_BUTTON_STYLE, 0)
         connectButtonSizeScaleState.value = sharedPreferences.getFloat(KEY_CONNECT_BUTTON_SIZE_SCALE, 1f)
-        compactConnectButtonState.value = sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false)
+        compactConnectButtonState.value = sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, true)
         homeMapLayoutState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_LAYOUT, false)
         homeMapGlobeState.value = sharedPreferences.getBoolean(KEY_HOME_MAP_GLOBE, false)
         nimboHomeWidgetsState.value = parseHomeWidgetsList(sharedPreferences.getString(KEY_NIMBO_HOME_WIDGETS, DEFAULT_NIMBO_HOME_WIDGETS))
@@ -1826,7 +1826,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
         }
 
     var compactConnectButton: Boolean
-        get() = sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, false)
+        get() = sharedPreferences.getBoolean(KEY_COMPACT_CONNECT_BUTTON, true)
         set(value) {
             sharedPreferences.edit().putBoolean(KEY_COMPACT_CONNECT_BUTTON, value).apply()
             compactConnectButtonState.value = value

@@ -65,10 +65,10 @@ impl Screen {
         match self {
             Screen::Home => lang.tr("Главная", "Home"),
             Screen::Widgets => lang.tr("Виджеты", "Widgets"),
-            Screen::Profiles => lang.tr("Профили", "Profiles"),
-            Screen::Servers => lang.tr("Профили", "Profiles"),
+            Screen::Profiles => lang.tr("Серверы", "Servers"),
+            Screen::Servers => lang.tr("Серверы", "Servers"),
             Screen::Zapret => if cfg!(windows) { "Zapret" } else { lang.tr("Обход", "Bypass") },
-            Screen::Statistics => lang.tr("Статистика", "Statistics"),
+            Screen::Statistics => lang.tr("Активность", "Activity"),
             Screen::Routing => lang.tr("Маршрутизация", "Routing"),
             Screen::Modules => lang.tr("Модули", "Modules"),
             Screen::Applications => lang.tr("По приложениям", "Per app"),

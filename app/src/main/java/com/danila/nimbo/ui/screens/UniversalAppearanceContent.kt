@@ -127,9 +127,9 @@ internal fun ColumnScope.UniversalAppearanceContent(
     SettingsSection(t("Главная", "Home"), Icons.Default.PowerSettingsNew) {
         Text(t("Вид главного экрана", "Home screen layout"), style = MaterialTheme.typography.labelMedium,
             color = colors.textSecondary, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 4.dp))
-        NimboChoiceRow(t("Кнопка", "Button"), selected = !homeMapLayout,
+        NimboChoiceRow(t("Подключение", "Connection"), selected = !homeMapLayout,
             onClick = { preferences.homeMapLayout = false },
-            subtitle = t("Большая кнопка подключения", "Large connect button"),
+            subtitle = t("Состояние VPN и быстрый выбор сервера", "VPN status and quick server selection"),
             leading = { Icon(Icons.Default.PowerSettingsNew, null, Modifier.size(22.dp), tint = colors.textSecondary) })
         NimboChoiceRow(t("Карта и Шар", "Map & Globe"), selected = homeMapLayout,
             onClick = { preferences.homeMapLayout = true },

@@ -117,7 +117,7 @@ fun NimboConnectionIcon(connected: Boolean, connecting: Boolean, modifier: Modif
 @Composable
 fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () -> Unit,
     modifier: Modifier = Modifier, compact: Boolean = false, disconnecting: Boolean = false,
-    statusText: String? = null) {
+    statusText: String? = null, prominent: Boolean = false) {
     val colors = LocalNebulaColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -144,20 +144,21 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
     }
     if (compact) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).then(controlSemantics).nimboBrushableSnowCap(12.dp)
+        val fill = if (prominent) colors.accent else colors.controlFill
+        val ink = if (prominent) contrastingLabel(fill) else colors.textPrimary
+        OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = if (prominent) 54.dp else 48.dp).then(controlSemantics).nimboBrushableSnowCap(12.dp)
             .graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value },
             enabled = !disconnecting, shape = RoundedCornerShape(12.dp),
             interactionSource = interactionSource,
             border = BorderStroke(1.dp, colors.panelBorder),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary,
-                containerColor = colors.controlFill)) {
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink, containerColor = fill)) {
             NimboConnectionIcon(connected, connecting, Modifier.size(22.dp).graphicsLayer {
                 scaleX = motion.iconScale.value; scaleY = motion.iconScale.value
             }, disconnecting)
             if (connecting || disconnecting) {
                 Spacer(Modifier.width(8.dp))
                 CircularProgressIndicator(Modifier.size(18.dp).testTag("connection-progress"),
-                    strokeWidth = 2.dp, color = colors.textPrimary)
+                    strokeWidth = 2.dp, color = ink)
             }
             Spacer(Modifier.width(8.dp))
             Text(statusText ?: label, style = MaterialTheme.typography.labelLarge)

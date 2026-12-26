@@ -12,6 +12,7 @@ internal fun crossSyncProfileLinks(profiles: List<SubscriptionProfile>): List<Sy
     }
     val parents = profiles.filterNot(::native).associateBy { CrossSyncProtocol.canonicalSubscriptionUrl(it.url) }
     return profiles.mapNotNull { profile ->
+        if (com.danila.nimbo.network.LocalServerImport.isLocal(profile.url)) return@mapNotNull null
         val url = if (native(profile)) remote(profile.mihomoParentUrl) ?: remote(profile.mihomoSourceUrl) ?: remote(profile.url)
             else profile.url.trim().takeIf(String::isNotBlank)
         if (url == null || internalUrl(url)) return@mapNotNull null

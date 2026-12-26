@@ -1,10 +1,7 @@
-//! Home in the Signal style of the React shell (`pages/home/SignalHome.tsx`):
-//! page heading, then either the round connect button or the dotted world map
-//! (`preferences.home_view`), then the «Соединение» card next to «Мои подписки».
-//!
-//! Everything is painted at absolute offsets measured from the React
-//! computed-style dumps (`tools/design-parity/react-styles/*-home*.json`), so
-//! the layout does not drift with egui's item spacing.
+//! Connection dashboard, interactive world map and customizable widgets.
+
+mod dashboard;
+pub(super) use dashboard::server_picker;
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -42,7 +39,8 @@ const ICON_CALENDAR: &str = "8a419622";
 const ICON_PING: &str = "d62e2263";
 const ICON_REFRESH: &str = "85cd5bc3";
 
-pub const HOME_WIDGET_IDS: [(&str, &str, &str); 6] = [
+pub const HOME_WIDGET_IDS: [(&str, &str, &str); 7] = [
+    ("favorites", "Быстрый выбор", "Quick picks"),
     ("connection", "Соединение", "Connection"),
     ("subscriptions", "Мои подписки", "My subscriptions"),
     ("speed", "Скорость и график", "Speed & chart"),
@@ -52,23 +50,7 @@ pub const HOME_WIDGET_IDS: [(&str, &str, &str); 6] = [
 ];
 
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
-    let lang = app.lang;
     scroll_page(ui, "home", |ui| {
-        let subtitle = format!(
-            "{} · {}",
-            lang.count(
-                app.servers.len(),
-                ["сервер", "сервера", "серверов"],
-                "server",
-                "servers"
-            ),
-            lang.count(
-                app.subscriptions.len(),
-                ["подписка", "подписки", "подписок"],
-                "subscription",
-                "subscriptions"
-            )
-        );
         let mut quick_actions = Vec::new();
         {
             let header_ctx = HeaderPillsState {
@@ -78,20 +60,13 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
                 bypass: app.bypass.clone(),
                 connected: app.status.state == ConnState::Connected,
             };
-            let title = header_ctx.lang.tr("Главная", "Home");
-            if ui.available_width() < 560.0 {
-                crate::screens::page_header(ui, app, title, &subtitle);
-                ui.horizontal_wrapped(|ui| home_header_pills(ui, &header_ctx, &mut quick_actions));
-            } else {
-                crate::screens::page_header_actions(ui, app, title, &subtitle, |ui| {
-                    home_header_pills(ui, &header_ctx, &mut quick_actions);
-                });
-            }
+            ui.horizontal_wrapped(|ui| {
+                dashboard::search_button(ui, app);
+                home_header_pills(ui, &header_ctx, &mut quick_actions);
+            });
         }
         actions.extend(quick_actions);
-        // `.universal-page-heading` margin: the next block starts 24 px below
-        // the subtitle line box (egui already added its 8 px item spacing).
-        ui.add_space(19.0);
+        ui.add_space(6.0);
         ui.spacing_mut().item_spacing.y = 0.0;
 
         if app.new_year_hint {
@@ -104,10 +79,11 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
             map_view(ui, &ctx, actions);
             ui.add_space(20.0);
         } else {
-            connect_control(ui, &ctx, actions);
+            dashboard::hero(ui, &ctx, actions);
+            ui.add_space(12.0);
         }
 
-        let slots = parse_widget_slots(&app.settings.prefs.home_widgets);
+        let slots = home_slots(app);
         render_home_widgets(ui, &ctx, &slots, actions);
         ui.add_space(24.0);
     });
@@ -159,15 +135,23 @@ pub fn encode_widget_slots(slots: &[Vec<String>]) -> Vec<String> {
         .collect()
 }
 
-pub fn resolved_home_widgets(saved: &[String]) -> Vec<String> {
-    parse_widget_slots(saved).into_iter().flatten().collect()
+/// Upgrade only the former stock layout. Both the editor and home must show the same slots.
+pub fn home_slots(app: &AppView) -> Vec<Vec<String>> {
+    let prefs = &app.settings.prefs;
+    if !app.settings.home_view_map && prefs.home_widget_sizes.is_empty()
+        && prefs.home_widgets == ["connection", "subscriptions", "speed"]
+    {
+        parse_widget_slots(&[])
+    } else {
+        parse_widget_slots(&prefs.home_widgets)
+    }
 }
 
 pub fn default_widget_cells(id: &str) -> (u8, u8) {
     match id {
-        "connection" => (2, 2),
+        "favorites" | "connection" => (2, 2),
         "subscriptions" => (2, 2),
-        "speed" => (2, 1),
+        "speed" => (2, 2),
         "timer" => (2, 1),
         "network" => (2, 1),
         "mihomo_groups" => (4, 1),
@@ -1812,6 +1796,7 @@ fn render_widget_in_rect(
     child.set_clip_rect(clip.intersect(rect));
     let ui = &mut child;
     match widget_id {
+        "favorites" => dashboard::quick_picks(ui, ctx, rect, actions),
         "connection" => {
             if rows >= 2 && cols >= 2 && rect.height() >= 250.0 {
                 connection_card(ui, ctx, actions, rect);
@@ -2747,53 +2732,6 @@ fn fade(color: Color32, alpha: f32) -> Color32 {
 }
 
 // ── Round connect button (`.universal-connect-control`) ─────────────────────
-
-fn connect_control(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
-    let palette = &ctx.theme.palette;
-    // 8 px padding + 176 px button + 12 px gap + caption + 8 px padding, then 20 px margin.
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 243.0), Sense::hover());
-    let center = Pos2::new(rect.center().x, rect.top() + 8.0 + 88.0);
-    let button = Rect::from_center_size(center, Vec2::splat(176.0));
-    let enabled = ctx.can_toggle() || ctx.busy();
-    let response = ui
-        .interact(button, ui.scope_id().with("home-connect"), Sense::click())
-        .on_hover_cursor(if ctx.can_toggle() {
-            egui::CursorIcon::PointingHand
-        } else {
-            egui::CursorIcon::Default
-        });
-    if response.clicked() && ctx.can_toggle() {
-        ctx.toggle(actions);
-    }
-    let painter = ui.painter();
-    // box-shadow: 0 0 0 7px var(--color-bg), 0 0 0 8px var(--color-border).
-    painter.circle_filled(center, 96.0, palette.border);
-    painter.circle_filled(center, 95.0, palette.background);
-    let alpha = if enabled { 1.0 } else { 0.55 };
-    let mut fill = palette.accent;
-    if response.hovered() && ctx.can_toggle() {
-        fill = widgets::lerp_color(fill, palette.background, 0.06);
-    }
-    painter.circle_filled(center, 88.0, fade(fill, alpha));
-    let ink = fade(palette.on_accent(), alpha);
-    state_icon(
-        ui,
-        ctx,
-        Rect::from_center_size(center, Vec2::splat(56.0)),
-        ink,
-    );
-
-    let caption = layout(
-        ui,
-        ctx.action_label(),
-        sans(13.0, 550),
-        palette.text,
-        0.0,
-        f32::INFINITY,
-    );
-    let x = center.x - caption.size().x * 0.5;
-    put(ui, caption, x, button.bottom() + 12.0, 18.85);
-}
 
 /// `ConnectionStateIcon`: power when idle, cloud when connected, a spinner while busy.
 fn state_icon(ui: &Ui, ctx: &Ctx, rect: Rect, color: Color32) {

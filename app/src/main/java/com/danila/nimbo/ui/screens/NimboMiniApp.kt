@@ -1013,6 +1013,7 @@ fun NimboMiniApp(
             when (targetDestination) {
                 MiniDestination.Home -> NimboHomeScreen(
                     onSelectServer = onSelectServerRemembered,
+                    onCheckNetwork = onWhitelistClickRemembered,
                     mainViewModel = mainViewModel,
                     preferencesManager = preferencesManager,
                     selectedServer = selectedServer,
@@ -1585,6 +1586,7 @@ private val MATERIAL_YOU_EMOJI_SPOTS = listOf(
 
 @Composable
 private fun NimboHomeScreen(
+    onCheckNetwork: () -> Unit,
     onSelectServer: (Server) -> Unit,
     mainViewModel: MainViewModel,
     preferencesManager: PreferencesManager,
@@ -1730,6 +1732,25 @@ private fun NimboHomeScreen(
             NimboConnectionControl(vpnState == VpnState.CONNECTED, vpnState == VpnState.CONNECTING,
                 onConnectToggle, modifier = Modifier.fillMaxWidth(), compact = true, statusText = compactLabel)
         }
+        val dashboard = !homeMapLayout && compactConnectButton
+        var pinned by remember(profile?.url) { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
+        val togglePin: (String) -> Unit = { key ->
+            if (key in pinned) preferencesManager.unpinServer(key) else preferencesManager.pinServer(key)
+            pinned = preferencesManager.getPinnedServerKeys()
+        }
+        val mihomoHome = profile != null && com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
+        val serverBar: @Composable () -> Unit = {
+            if (mihomoHome && profile != null) {
+                MihomoHomeSelectedServerBar(profile, preferencesManager, mapConnected, onOpenMihomoProfiles)
+            } else {
+                val pingDisplayMode by preferencesManager.pingDisplayModeState
+                WindowsSelectedServerBar(targetServer, preferencesManager,
+                    onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
+                    onListClick = { onOpenServers(false) }, isPinging = targetPinging,
+                    pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
+                    connected = mapConnected, showTopDivider = false, modifier = Modifier.fillMaxWidth())
+            }
+        }
         if (homeMapLayout) {
             Spacer(Modifier.height(10.dp))
             val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
@@ -1757,7 +1778,61 @@ private fun NimboHomeScreen(
                 modifier = Modifier.fillMaxWidth().height(animatedMapHeight)
             )
             Spacer(Modifier.height(12.dp))
-            if (profile == null || needsServerChoice) { mapConnectionControl(); Spacer(Modifier.height(16.dp)) }
+            if (profile == null || needsServerChoice || "server" !in homeWidgetOrder) {
+                mapConnectionControl()
+                Spacer(Modifier.height(16.dp))
+            }
+        } else if (dashboard) {
+            val recovering = recoveryStatus != VpnRecoveryStatus.IDLE
+            val connecting = vpnState == VpnState.CONNECTING
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val statusColor = when {
+                    recovering || connecting -> colors.statusConnecting
+                    mapConnected -> colors.statusConnected
+                    else -> colors.textTertiary
+                }
+                Box(Modifier.size(8.dp).background(statusColor, CircleShape))
+                Text(if (mapConnected) "VPN  ·  ${formatDuration(connectedSeconds)}" else "VPN",
+                    style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+            }
+            Spacer(Modifier.height(6.dp))
+            com.danila.nimbo.ui.components.NimboConnectionHeading(when {
+                recovering -> t("Восстановление", "Recovering")
+                mapConnected -> t("Подключено", "Connected")
+                connecting -> t("Подключение…", "Connecting…")
+                profile == null -> t("Начало работы", "Get started")
+                needsServerChoice -> t("Выберите сервер", "Choose a server")
+                else -> t("Не подключено", "Not connected")
+            })
+            if (recovering) Text(instruction, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            val height = (LocalConfiguration.current.screenHeightDp * 0.21f).dp.coerceIn(108.dp, 192.dp)
+            com.danila.nimbo.shared.ui.NimboDashboardGlobe(mapServerCountry,
+                if (mapConnected) colors.accent else colors.textSecondary,
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().height(height),
+                zone = if (mapConnected) remember { java.util.TimeZone.getDefault().id } else null)
+            if (profile != null && !needsServerChoice) {
+                NimboPanel(Modifier.fillMaxWidth()) {
+                    Box(Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)) { serverBar() }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if ((profile != null && !needsServerChoice) || recovering || connecting || mapConnected) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NimboConnectionControl(mapConnected, connecting, onConnectToggle,
+                        modifier = Modifier.weight(1f), compact = true, prominent = true,
+                        statusText = if (recovering) t("Остановить", "Stop") else null)
+                    if (targetServer != null && !mihomoHome && !connecting && !recovering &&
+                        (!autoProgress.selected || mapConnected)) {
+                        val key = targetServer.pingKey()
+                        HomeFavoriteButton(key in pinned, Modifier.size(54.dp)
+                            .border(1.dp, colors.panelBorder, RoundedCornerShape(14.dp))
+                            .background(colors.controlFill, RoundedCornerShape(14.dp))) { togglePin(key) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
         } else {
         Spacer(Modifier.height(24.dp))
         Text("•\u00A0\u00A0" + when {
@@ -1815,7 +1890,6 @@ private fun NimboHomeScreen(
                 }
             }
         } else {
-            val mihomoHome = com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
             val dense = homeWidgetDensity == "compact"
 
             NimboInteractiveWidgetBoard(
@@ -1830,21 +1904,14 @@ private fun NimboHomeScreen(
                     "server" -> {
                         val serverContent: @Composable (Modifier) -> Unit = { mod ->
                             Column(modifier = mod) {
-                                if (mihomoHome) {
-                                    MihomoHomeSelectedServerBar(profile, preferencesManager,
-                                        vpnState == VpnState.CONNECTED, onOpenMihomoProfiles)
+                                if (dashboard) {
+                                    HomeServerPicks(profile, targetServer, preferencesManager, pinned, togglePin,
+                                        mihomoHome, cols >= 3, vpnState != VpnState.CONNECTING,
+                                        onSelectServer, onCheckNetwork,
+                                        if (mihomoHome) onOpenMihomoProfiles else ({ onOpenServers(false) }))
                                 } else {
-                                    val pingDisplayMode by preferencesManager.pingDisplayModeState
-                                    WindowsSelectedServerBar(targetServer, preferencesManager,
-                                        onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
-                                        onListClick = { onOpenServers(false) }, isPinging = targetPinging,
-                                        pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
-                                        connected = vpnState == VpnState.CONNECTED,
-                                        showTopDivider = false,
-                                        modifier = Modifier.fillMaxWidth())
-                                }
-                                if (homeMapLayout && cols >= 3) {
-                                    mapConnectionControl()
+                                    serverBar()
+                                    if (homeMapLayout) mapConnectionControl()
                                 }
                                 androidx.compose.animation.AnimatedVisibility(vpnState == VpnState.CONNECTED && serviceStatusOnHome && cols >= 3,
                                     enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
@@ -1927,6 +1994,85 @@ private fun NimboHomeScreen(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun HomeFavoriteButton(favorite: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LocalNebulaColors.current
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
+            if (favorite) t("Убрать из избранного", "Remove favorite") else t("В избранное", "Favorite"),
+            tint = if (favorite) colors.accent else colors.textSecondary)
+    }
+}
+
+@Composable
+private fun HomeServerPicks(
+    profile: SubscriptionProfile,
+    current: Server?,
+    preferences: PreferencesManager,
+    pinned: Set<String>,
+    togglePin: (String) -> Unit,
+    mihomo: Boolean,
+    wide: Boolean,
+    enabled: Boolean,
+    onSelect: (Server) -> Unit,
+    onCheck: () -> Unit,
+    onAll: () -> Unit
+) {
+    val colors = LocalNebulaColors.current
+    val pingMode by preferences.pingDisplayModeState
+    val picks = remember(profile.servers, current, pinned, mihomo) {
+        val hidden = preferences.getHiddenServerKeys()
+        val options = if (mihomo) emptyList() else profile.servers.filterNot {
+            current?.matchesSelection(it) == true || it.pingKey() in hidden
+        }
+        val favorites = options.filter { it.pingKey() in pinned }
+        val recent = preferences.getRecentServerKeys().mapNotNull { key -> options.firstOrNull { it.pingKey() == key } }
+        favorites.ifEmpty { recent }.ifEmpty { options }.take(2)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (wide) {
+                Text(when {
+                    mihomo -> "Mihomo"
+                    picks.any { it.pingKey() in pinned } -> t("Избранное", "Favorites")
+                    else -> t("Быстрый выбор", "Quick picks")
+                }, Modifier.weight(1f), color = colors.textPrimary, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            TextButton(onClick = onAll, modifier = if (wide) Modifier else Modifier.weight(1f)) {
+                Text(if (wide) t("Все серверы", "All servers") else t("Все", "All"),
+                    color = colors.textPrimary, style = MaterialTheme.typography.labelMedium)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp), tint = colors.textSecondary)
+            }
+            IconButton(onClick = onCheck) {
+                Icon(Icons.Default.NetworkCheck, t("Проверка сети", "Network check"), tint = colors.textSecondary)
+            }
+        }
+        for (server in picks) {
+            val key = server.pingKey()
+            val favorite = key in pinned
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
+                .clickable(enabled = enabled) { onSelect(server) }, verticalAlignment = Alignment.CenterVertically) {
+                if (wide) {
+                    com.danila.nimbo.ui.components.NimboServerFlag(extractFlagEmoji(server.name).orEmpty())
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(serverUiTitle(preferences, server), color = colors.textPrimary,
+                        style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(serverSubtitle(server), color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (wide) {
+                    Spacer(Modifier.width(8.dp))
+                    PingValueContent(server.ping ?: -1, pingMode, colors.textSecondary)
+                }
+                HomeFavoriteButton(favorite) { togglePin(key) }
+            }
+        }
     }
 }
 
@@ -2162,7 +2308,7 @@ private fun MihomoHomeSelectedServerBar(
 private fun EmptyHomeProfilePanel(onAction: (AddProfileAction) -> Unit) {
     NimboPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(t("Добавьте первую подписку", "Add your first subscription"),
+            Text(t("Способ импорта", "Import method"),
                 style = MaterialTheme.typography.titleMedium, color = LocalNebulaColors.current.textPrimary)
             Text(t("Импортируйте ссылку, файл или QR-код от вашего провайдера.", "Import a link, file or QR code from your provider."),
                 style = MaterialTheme.typography.bodyMedium, color = LocalNebulaColors.current.textSecondary)
@@ -3004,7 +3150,7 @@ private fun NimboSubscriptionScreen(
     }
 
     val headerTitle = if (useWindowsProfileList) {
-        t("Профили", "Profiles")
+        t("Серверы", "Servers")
     } else {
         currentProfile?.displayName?.ifBlank { t("Профили", "Profiles") }
             ?: t("Профили", "Profiles")
@@ -3018,7 +3164,7 @@ private fun NimboSubscriptionScreen(
             .padding(top = if (showBack) 24.dp else 18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (showBack) {
+            if (showBack || tab == MiniSubscriptionTab.Proxies) {
                 NimboBackButton(onBack = onBack)
                 Spacer(Modifier.width(12.dp))
             }
@@ -3205,7 +3351,7 @@ private fun NimboSubscriptionScreen(
 
         if (showBack) {
             MiniSegmented(
-                left = t("Сервера", "Servers"),
+                left = t("Серверы", "Servers"),
                 right = t("Профили", "Profiles"),
                 leftSelected = tab == MiniSubscriptionTab.Proxies,
                 onLeft = { onTabChange(MiniSubscriptionTab.Proxies) },
@@ -9781,7 +9927,7 @@ private fun NimboBottomControlsBar(
     val colors = LocalNebulaColors.current
     val entries = listOf(
         Triple(MiniDestination.Home, Icons.Default.PowerSettingsNew, t("Главная", "Home")),
-        Triple(MiniDestination.Subscription, Icons.Default.Layers, t("Профили", "Profiles")),
+        Triple(MiniDestination.Subscription, Icons.Default.Dns, t("Серверы", "Servers")),
         Triple(MiniDestination.Connections, Icons.AutoMirrored.Filled.ShowChart, t("Активность", "Activity")),
         Triple(MiniDestination.Settings, Icons.Default.Tune, t("Настройки", "Settings"))
     )
@@ -9849,7 +9995,7 @@ private fun LiquidGlassBottomNavRow(
 ) {
     val items = listOf(
         Triple(MiniDestination.Home, Icons.Default.Home, t("Главная", "Home")),
-        Triple(MiniDestination.Subscription, Icons.Default.Public, t("Профили", "Profiles")),
+        Triple(MiniDestination.Subscription, Icons.Default.Public, t("Серверы", "Servers")),
         Triple(MiniDestination.AppAccess, Icons.Default.Smartphone, t("Приложения", "Apps")),
         Triple(MiniDestination.Settings, Icons.Default.Settings, t("Настройки", "Settings"))
     )
@@ -10247,7 +10393,7 @@ private fun MaterialYouBottomNavRow(
             MiniDestination.Subscription,
             Icons.Default.Public,
             Icons.Outlined.Public,
-            t("Профили", "Profiles")
+            t("Серверы", "Servers")
         ),
         MaterialYouNavEntry(
             MiniDestination.AppAccess,
@@ -11369,11 +11515,13 @@ private fun NimboAddSubscriptionDialog(
                 ?.bufferedReader()?.use { it.readText() }
                 .orEmpty()
             val firstLine = content.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-            url = firstLine.ifBlank { content.trim() }
+            url = if (firstLine.startsWith("https://", true) || firstLine.startsWith("http://", true)) {
+                firstLine
+            } else content.trim()
             if (url.isBlank()) {
                 onNotify(loc("Файл пустой", "File is empty"))
             } else {
-                onNotify(loc("Ссылка загружена из файла", "Link loaded from file"))
+                onNotify(loc("Файл загружен", "File loaded"))
             }
         }.onFailure {
             onNotify(loc("Не удалось прочитать файл", "Could not read file"))
@@ -11400,7 +11548,7 @@ private fun NimboAddSubscriptionDialog(
 
     com.danila.nimbo.ui.components.NebulaMorphicDialog(
         onDismissRequest = onDismiss, title = t("Добавить профиль", "Add profile"),
-        description = t("Подписка или отдельный сервер", "Subscription or a single server"),
+        description = t("Ссылка на подписку или список серверов", "Subscription URL or a list of servers"),
         confirmButtonText = null, cancelButtonText = null, onConfirm = { onAdd(url.trim()) }
     ) {
         OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(),

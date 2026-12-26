@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.danila.nimbo.model.Server
 import com.danila.nimbo.mihomo.MihomoProfiles
+import com.danila.nimbo.network.LocalServerImport
 import com.danila.nimbo.network.LinkParser
 import com.danila.nimbo.network.PingManager
 import com.danila.nimbo.network.PingConfig
@@ -110,7 +111,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun userText(ru: String, en: String): String =
-        if (preferencesManager.appLanguage == "en") en else ru
+        com.danila.nimbo.ui.i18n.loc(ru, en)
 
     private val _profilesState = MutableStateFlow<List<SubscriptionProfile>>(emptyList())
     val profilesState: StateFlow<List<SubscriptionProfile>> = _profilesState.asStateFlow()
@@ -1404,7 +1405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun scheduleSubscriptionParserMigration(force: Boolean = false): Boolean {
         val pendingUrls = SubscriptionParserMigration.pendingUrls(
-            _profilesState.value.filterNot(MihomoProfiles::isMihomo).map { it.url to it.parserRevision }
+            _profilesState.value.filterNot { MihomoProfiles.isMihomo(it) || LocalServerImport.isLocal(it.url) }.map { it.url to it.parserRevision }
         )
         if (pendingUrls.isEmpty()) return false
         if (isVpnActiveForSubscriptionRefresh()) {
@@ -1674,11 +1675,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             profile.themeSpec?.takeIf { it.isNotBlank() }
         }
 
+    private fun addLocalServers(input: String) {
+        viewModelScope.launch {
+            val profile = withContext(Dispatchers.Default) {
+                try {
+                    LocalServerImport.parse(input, userText("Локальные серверы", "Local servers"))
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Parsers may include the supplied credentials in exception messages.
+                    null
+                }
+            }
+            if (profile == null) {
+                showTopNotification(userText("Проверьте ссылку или список серверов", "Check the server link or list"),
+                    com.danila.nimbo.ui.components.NotificationType.ERROR)
+                return@launch
+            }
+            val existing = _profilesState.value
+            if (existing.any { old ->
+                LocalServerImport.isLocal(old.url) && old.servers.size == profile.servers.size &&
+                    old.servers.zip(profile.servers).all { (a, b) ->
+                        a.copy(profileUrl = b.profileUrl, ping = b.ping) == b
+                    }
+            }) {
+                showTopNotification(userText("Этот список уже добавлен", "Already imported"))
+                return@launch
+            }
+            val updated = existing + profile
+            _profilesState.value = updated
+            _serversState.value = updated.flatMap { it.servers }
+            preferencesManager.saveProfiles(updated)
+            if (preferencesManager.getPinnedProfileUrls().size < 3) preferencesManager.pinProfile(profile.url)
+            showTopNotification(userText("Добавлено серверов: ${profile.servers.size}", "Servers added: ${profile.servers.size}"),
+                com.danila.nimbo.ui.components.NotificationType.SUCCESS)
+        }
+    }
+
     fun addSubscription(rawInput: String) {
         Log.d("MainViewModel", "=== addSubscription ===")
         // A TrustTunnel v2 deep link may carry the endpoint's own HTTPS
         // subscription; that URL becomes the refreshable profile source.
-        val rawUrl = com.danila.nimbo.shared.subscription.TrustTunnelLink.subscriptionUrl(rawInput.trim()) ?: rawInput
+        val rawUrl = com.danila.nimbo.shared.subscription.TrustTunnelLink.subscriptionUrl(rawInput.trim()) ?: rawInput.trim()
+        if (!rawUrl.startsWith("https://", true) && !rawUrl.startsWith("http://", true)) {
+            addLocalServers(rawUrl)
+            return
+        }
         Log.d("MainViewModel", "Loading subscription")
         Log.d("MainViewModel", "Current profiles count: ${_profilesState.value.size}")
 
@@ -1755,6 +1797,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshSubscription(url: String, notifyUser: Boolean = true) {
+        if (LocalServerImport.isLocal(url)) {
+            if (notifyUser) showTopNotification(userText("У локального списка нет ссылки для обновления", "Local lists have no refresh URL"))
+            return
+        }
         if (_profilesState.value.any { it.url == url && MihomoProfiles.isMihomo(it) }) {
             val sourceUrl = _profilesState.value.first { it.url == url && MihomoProfiles.isMihomo(it) }
                 .mihomoSourceUrl?.trim()?.takeIf(String::isNotBlank)
@@ -1805,7 +1851,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val snapshot = _profilesState.value
-        val standardUrls = snapshot.filterNot(MihomoProfiles::isMihomo).map { it.url }.distinct()
+        val standardUrls = snapshot.filterNot { MihomoProfiles.isMihomo(it) || LocalServerImport.isLocal(it.url) }
+            .map { it.url }.distinct()
         val mihomoUrls = snapshot.asSequence()
             .filter(MihomoProfiles::isMihomo)
             .mapNotNull { it.mihomoSourceUrl?.trim()?.takeIf(String::isNotBlank) }
@@ -1887,6 +1934,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         allowPostRefreshPing: Boolean = isRefresh,
         forceNetwork: Boolean = false
     ): Job {
+        if (LocalServerImport.isLocal(url)) return Job().apply { complete() }
         subscriptionJobs[url]?.let { existing ->
             if (existing.isActive) return existing
             subscriptionJobs.remove(url, existing)
