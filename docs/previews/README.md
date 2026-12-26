@@ -16,7 +16,13 @@
 
 | Поиск сервера на ПК | Zapret 2 в Windows |
 |:---:|:---:|
-| ![Поиск сервера](../../apps/desktop/tests/snapshots/desktop_server_picker.png) | ![Параметры Zapret 2](../../apps/desktop/tests/snapshots/desktop_shell_zapret.png) |
+| ![Поиск сервера](../../apps/desktop/tests/snapshots/desktop_server_picker.png) | ![Параметры Zapret 2](../../apps/desktop/tests/snapshots/desktop_shell_zapret_new_year.png) |
+
+## Выбор стратегии и проверка сети
+
+| Zapret 1 в узком окне | Доступность адресов |
+|:---:|:---:|
+| ![Поиск стратегий Zapret 1](../../apps/desktop/tests/snapshots/desktop_shell_zapret1.png) | ![Проверка сети](../../apps/desktop/tests/snapshots/desktop_settings_network_check.png) |
 
 [Назад к проекту](../../README.md) · [Что изменилось](../releases/1.4.0-beta.2.md)
 
