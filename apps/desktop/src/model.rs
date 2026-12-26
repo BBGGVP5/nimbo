@@ -1637,6 +1637,21 @@ pub enum PrefField {
     LatencyDisplayFormat(String),
 }
 
+pub fn select_bypass_strategy(prefs: &mut AppPreferences, next: &str) {
+    use nimbo_desktop_core::dpi_bypass::strategy_by_id;
+    let previous = strategy_by_id(&prefs.bypass_strategy);
+    let next = strategy_by_id(next);
+    if previous.engine != next.engine {
+        prefs.recent_bypass_strategies.retain(|id| {
+            let item = strategy_by_id(id);
+            item.id == id && item.engine != previous.engine && item.engine != next.engine
+        });
+        prefs.recent_bypass_strategies.truncate(1);
+        prefs.recent_bypass_strategies.push(previous.id.to_owned());
+    }
+    prefs.bypass_strategy = next.id.to_owned();
+}
+
 impl PrefField {
     pub fn apply(&self, p: &mut AppPreferences) {
         match self {
@@ -1650,11 +1665,11 @@ impl PrefField {
             PrefField::HomeWidgetDensity(v) => p.home_widget_density = v.clone(),
             PrefField::HomeWidgetSizes(v) => p.home_widget_sizes = v.clone(),
             PrefField::DisplayFont(v) => p.display_font = *v,
-            PrefField::BypassStrategy(v) => p.bypass_strategy = v.clone(),
+            PrefField::BypassStrategy(v) => select_bypass_strategy(p, v),
             PrefField::ZapretTelegram(enabled) => {
                 p.zapret2_telegram = *enabled;
                 if *enabled && !p.bypass_strategy.starts_with("zapret2_") {
-                    p.bypass_strategy = "zapret2_auto".into();
+                    select_bypass_strategy(p, "zapret2_auto");
                 }
             }
             PrefField::GeminiRoutingEnabled(v) => p.gemini_routing_enabled = *v,

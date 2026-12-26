@@ -394,6 +394,8 @@ pub struct AppPreferences {
     pub zapret2_telegram: bool,
     #[serde(default = "default_bypass_strategy")]
     pub bypass_strategy: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_bypass_strategies: Vec<String>,
     #[serde(default)]
     pub gemini_routing_enabled: bool,
     #[serde(default)]
@@ -596,6 +598,7 @@ impl Default for AppPreferences {
             bypass_yt_discord: false,
             zapret2_telegram: false,
             bypass_strategy: default_bypass_strategy(),
+            recent_bypass_strategies: Vec::new(),
             gemini_routing_enabled: false,
             zapret_path: String::new(),
             servers_ui_scale: default_servers_ui_scale(),

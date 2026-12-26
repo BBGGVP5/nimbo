@@ -3107,7 +3107,7 @@ impl NimboApp {
                         let previous =
                             state.read(|snapshot| snapshot.preferences.bypass_strategy.clone());
                         let saved = state.transaction(|snapshot| {
-                            snapshot.preferences.bypass_strategy = strategy_id;
+                            model::select_bypass_strategy(&mut snapshot.preferences, &strategy_id);
                             Ok(())
                         });
                         if let Err(error) = saved {
@@ -3121,7 +3121,7 @@ impl NimboApp {
                             && state.read(|snapshot| snapshot.preferences.bypass_yt_discord)
                         {
                             let _ = state.transaction(|snapshot| {
-                                snapshot.preferences.bypass_strategy = previous;
+                                model::select_bypass_strategy(&mut snapshot.preferences, &previous);
                                 Ok(())
                             });
                         }
@@ -3328,12 +3328,9 @@ impl NimboApp {
             widgets::paint_pine_trees(ui, rect, dark, time);
             widgets::paint_snow(ui, rect, theme.snow, time);
         }
-        // React `.app-main`: padding 28 32 40 32 (20 on every side with the icon
-        // rail); the workspace bar is 72 px with a bottom border and the page
-        // heading starts 20 px below it.
-        // Narrow: padding 16 20 (12 px sides below 480 px).
+        // Leave the seasonal garland above the navigation controls.
         let (side, top) = match mode {
-            ShellMode::Wide => (32, 28),
+            ShellMode::Wide => (32, if theme.seasonal { 24 } else { 16 }),
             ShellMode::Rail => (20, 20),
             ShellMode::Narrow if ui.max_rect().width() <= 480.0 => (12, 16),
             ShellMode::Narrow => (20, 16),
@@ -3349,107 +3346,198 @@ impl NimboApp {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 0.0;
                 Self::workspace_bar(view, ui, actions);
-                ui.add_space(20.0);
+                ui.add_space(14.0);
                 ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
                 screens::show(ui, view, actions, news::now_epoch_millis());
             });
     }
 
     fn workspace_bar(view: &mut AppView, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        // React `.parity-workspace-bar`: 72 px, crumbs 12 px, profile name,
-        // notifications link (36 px) and the theme button (44 px).
-        let theme = view.theme.clone();
         let lang = view.lang;
-        let screen = view.screen;
+        let p = view.theme.palette;
         let width = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 72.0), egui::Sense::hover());
-        ui.painter().rect_filled(
-            Rect::from_min_max(
-                egui::pos2(rect.left(), rect.bottom() - 1.0),
-                rect.right_bottom(),
-            ),
-            CornerRadius::ZERO,
-            theme.palette.border,
-        );
-        let content = Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.bottom() - 1.0));
-        let mut child = ui.new_child(
+        let wide = width >= 580.;
+        let (bar, _) = ui.allocate_exact_size(Vec2::new(width, 42.), egui::Sense::hover());
+        let mut left = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(content)
+                .max_rect(bar)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        child.spacing_mut().item_spacing.x = 12.0;
-        let crumb = |text: &str, weight: u16, color: Color32| {
-            RichText::new(text)
-                .font(theme::sans(12.0, weight))
-                .color(color)
-        };
-        // React hides the workspace crumb at ≤480 px and the profile name below 960 px.
-        let window_width = ui.ctx().content_rect().width();
-        if window_width >= 960.0 {
+        left.spacing_mut().item_spacing.x = 3.;
+        let id = egui::Id::unique("navigation-history");
+        let mut history = ui
+            .data(|d| d.get_temp::<ScreenHistory>(id))
+            .unwrap_or_default();
+        history.visit(view.screen);
+        for forward in [false, true] {
+            let enabled = if forward {
+                history.index + 1 < history.pages.len()
+            } else {
+                history.index > 0
+            };
+            let title = if forward {
+                lang.tr("Вперёд", "Forward")
+            } else {
+                lang.tr("Назад", "Back")
+            };
+            let response = left
+                .add_enabled_ui(enabled, |ui| {
+                    let (r, response) =
+                        ui.allocate_exact_size(Vec2::splat(32.), egui::Sense::click());
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, enabled, title)
+                    });
+                    if response.hovered() {
+                        ui.painter().rect_filled(r, 10., p.control);
+                    }
+                    let s = if forward { 1. } else { -1. };
+                    let c = r.center();
+                    let stroke = Stroke::new(1.7, p.text);
+                    for dy in [-5., 5.] {
+                        ui.painter().line_segment(
+                            [c + egui::vec2(-s, dy), c + egui::vec2(4. * s, 0.)],
+                            stroke,
+                        );
+                    }
+                    ui.painter().line_segment(
+                        [c + egui::vec2(-6. * s, 0.), c + egui::vec2(4. * s, 0.)],
+                        stroke,
+                    );
+                    response
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(title)
+                })
+                .inner;
+            if response.clicked() && enabled {
+                history.index = if forward {
+                    history.index + 1
+                } else {
+                    history.index - 1
+                };
+                actions.push(Action::Navigate(history.pages[history.index]));
+            }
+        }
+        ui.data_mut(|d| d.insert_temp(id, history));
+        if ui.ctx().content_rect().width() >= 960. {
             let label = if view.workspace_expanded {
                 lang.tr("Показать меню", "Show navigation")
             } else {
                 lang.tr("Развернуть рабочую область", "Expand workspace")
             };
-            if widgets::expand_button(&mut child, &theme, view.workspace_expanded, label).clicked()
+            if widgets::expand_button(&mut left, &view.theme, view.workspace_expanded, label)
+                .clicked()
             {
                 view.workspace_expanded = !view.workspace_expanded;
             }
         }
-        if screen != Screen::Home && width > 520.0 {
-            child.label(crumb(
-                lang.tr("Рабочее пространство", "Workspace"),
-                400,
-                theme.palette.text_secondary,
-            ));
-            child.label(crumb("/", 400, theme.palette.text_secondary));
-        }
-        let network_check = screen == Screen::Settings
-            && view.settings_page == Some(model::SettingsPage::NetworkCheck);
-        let page = if screen == Screen::Statistics {
-            view.stats_tab.label(lang)
-        } else if screen == Screen::Modules {
-            lang.tr("Маршрутизация", "Routing")
-        } else if network_check {
-            lang.tr("Проверка сети", "Network check")
-        } else {
-            screen.label(lang)
-        };
-        if screen == Screen::Home {
-            child.label(
-                RichText::new(page)
-                    .font(theme::sans(24.0, 700))
-                    .color(theme.palette.text),
-            );
-        } else {
-            child.label(crumb(page, 500, theme.palette.text));
-        }
-        let profile = view
-            .status
-            .subscription_name
-            .clone()
-            .or_else(|| view.active_server().map(|row| row.subscription.clone()));
-        child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            if theme_button(ui, &theme)
-                .on_hover_text(lang.tr("Сменить тему", "Change theme"))
-                .clicked()
-            {
-                actions.push(Action::ToggleTheme);
-            }
-            if bell_button(ui, &theme)
-                .on_hover_text(Screen::Notifications.label(lang))
-                .clicked()
-            {
-                actions.push(Action::Navigate(Screen::Notifications));
-            }
-            if let Some(name) = profile.filter(|_| window_width >= 960.0) {
-                ui.add(
-                    egui::Label::new(crumb(&name, 400, theme.palette.text_secondary)).truncate(),
+        if wide {
+            left.add_space(8.);
+            let profile = view
+                .status
+                .subscription_name
+                .as_deref()
+                .or_else(|| view.active_server().map(|r| r.subscription.as_str()));
+            let title = if view.screen == Screen::Home {
+                Some(view.screen.label(lang))
+            } else {
+                profile
+            };
+            if let Some(title) = title.filter(|t| !t.is_empty()) {
+                let max_width = (width - 465.).clamp(72., 360.);
+                left.add_sized(
+                    [max_width, 32.],
+                    egui::Label::new(
+                        RichText::new(title)
+                            .font(theme::sans(14., 600))
+                            .color(p.text),
+                    )
+                    .truncate(),
                 )
-                .on_hover_text(name);
+                .on_hover_text(title);
             }
-        });
+        }
+        let mut right = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(bar)
+                .layout(Layout::right_to_left(Align::Center)),
+        );
+        right.spacing_mut().item_spacing.x = 6.;
+        if header_icon(
+            &mut right,
+            &view.theme,
+            if view.theme.dark {
+                THEME_ICON_DARK
+            } else {
+                THEME_ICON_LIGHT
+            },
+            lang.tr("Сменить тему", "Change theme"),
+        )
+        .clicked()
+        {
+            actions.push(Action::ToggleTheme);
+        }
+        if header_icon(
+            &mut right,
+            &view.theme,
+            "d7dc632f",
+            Screen::Notifications.label(lang),
+        )
+        .clicked()
+        {
+            actions.push(Action::Navigate(Screen::Notifications));
+        }
+        let title = lang.tr("Поиск сервера", "Find server");
+        let search = if wide {
+            let (r, res) = right.allocate_exact_size(
+                egui::vec2((width * 0.32).clamp(212., 310.), 36.),
+                egui::Sense::click(),
+            );
+            let paint = right.painter();
+            paint.rect(
+                r,
+                12.,
+                p.surface,
+                Stroke::new(1., if res.hovered() { p.accent } else { p.border }),
+                egui::StrokeKind::Inside,
+            );
+            icons::paint(
+                &right,
+                "bd3a8118",
+                Rect::from_center_size(r.left_center() + egui::vec2(19., 0.), Vec2::splat(16.)),
+                p.text_secondary,
+            );
+            paint.text(
+                r.left_center() + egui::vec2(35., 0.),
+                egui::Align2::LEFT_CENTER,
+                title,
+                theme::sans(12.5, 500),
+                p.text_secondary,
+            );
+            let key = Rect::from_center_size(
+                r.right_center() - egui::vec2(33., 0.),
+                egui::vec2(50., 21.),
+            );
+            paint.rect_filled(key, 6., p.control);
+            paint.text(
+                key.center(),
+                egui::Align2::CENTER_CENTER,
+                if cfg!(target_os = "macos") {
+                    "Cmd K"
+                } else {
+                    "Ctrl K"
+                },
+                theme::sans(11., 600),
+                p.text_secondary,
+            );
+            res.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+            res.on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(title)
+        } else {
+            header_icon(&mut right, &view.theme, "bd3a8118", title)
+        };
+        if search.clicked() {
+            screens::home::open_server_picker(ui);
+        }
     }
 
     fn overlays(&mut self, ctx: &egui::Context) {
@@ -4416,56 +4504,60 @@ fn version_label(version: &str) -> String {
     }
 }
 
-fn bell_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
-    // React `.parity-notifications`: 36 px, radius 10, 20 px bell.
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if response.hovered() {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(10), theme.palette.surface_strong);
-    }
-    icons::paint(
-        ui,
-        "d7dc632f",
-        Rect::from_center_size(rect.center(), Vec2::splat(20.0)),
-        theme.palette.text_secondary,
-    );
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Уведомления")
-    });
-    response
+#[derive(Clone, Default)]
+struct ScreenHistory {
+    observed: Option<Screen>,
+    pages: Vec<Screen>,
+    index: usize,
 }
 
-fn theme_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
-    // React `.signal-icon-btn` theme toggle: 44 px, radius 12, 1 px border,
-    // background at 70 %; moon in the dark theme, sun in the light one.
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(44.0), egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let fill = if response.hovered() {
-        theme.palette.surface_strong
-    } else {
-        theme.palette.background.gamma_multiply(0.7)
-    };
+impl ScreenHistory {
+    fn visit(&mut self, screen: Screen) {
+        // Navigation is dispatched after drawing. Ignore redraws of the old page
+        // until the new selection is reflected in the view.
+        if self.observed == Some(screen) {
+            return;
+        }
+        self.observed = Some(screen);
+        if self.pages.get(self.index) == Some(&screen) {
+            return;
+        }
+        if self.pages.is_empty() && screen != Screen::Home {
+            self.pages.push(Screen::Home);
+        }
+        self.pages.truncate(self.index + 1);
+        if self.pages.len() >= 32 {
+            self.pages.remove(0);
+        }
+        self.pages.push(screen);
+        self.index = self.pages.len() - 1;
+    }
+}
+
+fn header_icon(ui: &mut egui::Ui, theme: &Theme, icon: &str, label: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.), egui::Sense::click());
+    let p = theme.palette;
     ui.painter().rect(
         rect,
-        CornerRadius::same(12),
-        fill,
-        Stroke::new(1.0, theme.palette.border),
+        12.,
+        if response.hovered() {
+            p.control
+        } else {
+            p.surface
+        },
+        Stroke::new(1., p.border),
         egui::StrokeKind::Inside,
     );
-    let icon = if theme.dark {
-        THEME_ICON_DARK
-    } else {
-        THEME_ICON_LIGHT
-    };
     icons::paint(
         ui,
         icon,
-        Rect::from_center_size(rect.center(), Vec2::splat(20.0)),
-        theme.palette.text_secondary,
+        Rect::from_center_size(rect.center(), Vec2::splat(18.)),
+        p.text,
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Тема"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(label)
 }
 
 fn nav_status(ui: &mut egui::Ui, theme: &Theme, view: &AppView, rail: bool) -> egui::Response {

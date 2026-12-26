@@ -478,7 +478,7 @@ fn snapshot(name: &str, fixture: Fixture) {
     harness.snapshot(name);
 }
 
-/// Full-window snapshot: title bar, sidebar, breadcrumb and page together.
+/// Full-window snapshot: title bar, sidebar, toolbar and page together.
 fn shell_snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
         || (fixture.view.settings.home_view_map
@@ -1639,4 +1639,95 @@ fn desktop_server_grouping_puts_favorites_adblock_bypass_regions_in_order() {
     assert_eq!(grouped[1].1[0].id, "a");
     assert_eq!(grouped[2].1[0].id, "b");
     assert_eq!(grouped[3].1[0].id, "r");
+}
+
+#[test]
+fn toolbar_navigates_both_ways_and_opens_server_picker() {
+    use egui_kittest::kittest::Queryable;
+    let mut app = shell_harness(shell_fixture(Screen::Settings, false));
+    app.run();
+    app.get_by_role_and_label(egui::Role::Button, "Назад")
+        .click();
+    app.run();
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::Navigate(Screen::Home))
+    ));
+    app.state_mut().view.screen = Screen::Home;
+    app.run();
+    app.get_by_role_and_label(egui::Role::Button, "Вперёд")
+        .click();
+    app.run();
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::Navigate(Screen::Settings))
+    ));
+    app.state_mut().view.screen = Screen::Settings;
+    app.run();
+    app.get_by_role_and_label(egui::Role::Button, "Поиск сервера")
+        .click();
+    app.run();
+    app.event(egui::Event::Text("Япония".into()));
+    app.run();
+    app.key_press(egui::Key::Enter);
+    app.run();
+    assert!(matches!(app.state().actions.last(),Some(Action::SelectServer(id)) if id=="srv-4"));
+}
+
+#[test]
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn zapret_versions_remember_strategies_and_install_independently() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = fixture(ThemeMode::Light, Lang::Ru, Screen::Zapret, false);
+    let prefs = &mut f.view.settings.prefs;
+    for id in ["zapret_alt3", "zapret2_split", "xray_fragment_tls"] {
+        model::select_bypass_strategy(prefs, id);
+    }
+    f.view.bypass.strategy_id = prefs.bypass_strategy.clone();
+    let mut h = shell_harness(f);
+    h.set_size(egui::vec2(710., 730.));
+    h.run();
+    h.get_by_role_and_label(egui::Role::Button, "Zapret 1")
+        .click();
+    h.run();
+    assert!(
+        matches!(h.state().actions.last(),Some(Action::SelectBypassStrategy(id)) if id=="zapret_alt3")
+    );
+    h.state_mut().view.bypass.strategy_id = "zapret_alt3".to_owned();
+    h.run();
+    h.snapshot("desktop_shell_zapret1");
+    h.get_by_label("Установить Zapret 1").click();
+    h.run();
+    assert!(matches!(
+        h.state().actions.last(),
+        Some(Action::DownloadZapret)
+    ));
+    h.get_by_role_and_label(egui::Role::Button, "Zapret 2")
+        .click();
+    h.run();
+    assert!(
+        matches!(h.state().actions.last(),Some(Action::SelectBypassStrategy(id)) if id=="zapret2_split")
+    );
+    h.state_mut().view.bypass.strategy_id = "zapret2_split".to_owned();
+    h.run();
+    h.get_by_label("Установить Zapret 2").click();
+    h.run();
+    assert!(matches!(
+        h.state().actions.last(),
+        Some(Action::DownloadZapret2)
+    ));
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+fn desktop_shell_zapret_new_year() {
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Zapret, true);
+    f.view.bypass.strategy_id = "zapret2_auto".into();
+    f.view.bypass.zapret2_installed = true;
+    f.view.bypass.zapret_installed = true;
+    f.view.bypass.zapret2_strategy = Some("multisplit");
+    f.view.bypass.active = true;
+    f.view.bypass.telegram_running = true;
+    f.view.settings.prefs.zapret2_telegram = true;
+    shell_snapshot("desktop_shell_zapret_new_year", f);
 }

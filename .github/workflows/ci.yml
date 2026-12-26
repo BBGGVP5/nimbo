@@ -146,6 +146,17 @@ jobs:
       - name: Запустить Rust-тесты
         run: cargo test --workspace --all-targets --exclude nimbo-installer
 
+      - name: Сохранить отличия интерфейса при сбое проверки снимков
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-snapshots-${{ runner.os }}
+          path: |
+            apps/desktop/tests/snapshots/**/*.new.png
+            apps/desktop/tests/snapshots/**/*.diff.png
+          if-no-files-found: ignore
+          retention-days: 5
+
       - name: Проверить изолированный Xray ping на настоящем CLI
         if: runner.os == 'Linux'
         run: python3 tools/release/run-native-ping-tests.py

@@ -1,6 +1,7 @@
 //! Connection dashboard, interactive world map and customizable widgets.
 
 mod dashboard;
+pub(crate) use dashboard::open as open_server_picker;
 pub(super) use dashboard::server_picker;
 
 use std::collections::HashMap;
@@ -65,7 +66,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
                 connected: app.status.state == ConnState::Connected,
             };
             ui.horizontal_wrapped(|ui| {
-                dashboard::search_button(ui, app);
                 let map = app.settings.home_view_map;
                 let label = if map {
                     app.lang.tr("Скрыть карту", "Hide map")

@@ -4989,7 +4989,44 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
 
 /// `.network-hero`: surface card, radius 18, padding 28, gap 14. Returns the
 /// rect of the foot row (44 px) so callers can draw actions into it.
+/// One arc per checked host. The inner number is computed from the same
+/// completed report as the list below, never from a running probe.
+fn availability_dial(
+    ui: &Ui,
+    theme: &Theme,
+    center: egui::Pos2,
+    items: &[crate::model::NetworkCheckItemRow],
+) {
+    let paint = ui.painter();
+    let p = theme.palette;
+    let tau = std::f32::consts::TAU;
+    let step = tau / items.len() as f32;
+    paint.circle_filled(center, 41., p.control);
+    let ok = items.iter().filter(|item| item.available).count();
+    for (index, item) in items.iter().enumerate() {
+        let start = step * index as f32 - tau / 4.;
+        let gap = 0.045_f32.min(step * 0.15);
+        let segments = (step * 24.).ceil() as usize;
+        let points = (0..=segments)
+            .map(|i| {
+                let angle = start + gap + (step - gap * 2.) * i as f32 / segments as f32;
+                center + Vec2::angled(angle) * 49.
+            })
+            .collect();
+        let ink = if item.available { p.green } else { p.red };
+        paint.add(egui::Shape::line(points, Stroke::new(6., ink)));
+    }
+    paint.text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        format!("{:.0}%", 100. * ok as f32 / items.len() as f32),
+        sans(20., 700),
+        p.text,
+    );
+}
+
 struct Hero<'a> {
+    availability: &'a [crate::model::NetworkCheckItemRow],
     eyebrow: &'a str,
     title: &'a str,
     detail: &'a str,
@@ -5003,7 +5040,8 @@ fn hero(ui: &mut Ui, theme: &Theme, left: f32, width: f32, hero: &Hero) -> Rect 
     let p = &theme.palette;
     let top = ui.cursor().top();
     let pad = if width < 520.0 { 22.0 } else { 29.0 };
-    let inner_w = (width - pad * 2.0).max(120.0);
+    let show_dial = width >= 500. && !hero.availability.is_empty();
+    let inner_w = (width - pad * 2.0 - if show_dial { 130. } else { 0. }).max(120.0);
     let detail_galley = if hero.detail.is_empty() {
         None
     } else {
@@ -5023,6 +5061,14 @@ fn hero(ui: &mut Ui, theme: &Theme, left: f32, width: f32, hero: &Hero) -> Rect 
         Stroke::new(1.0, p.border),
         egui::StrokeKind::Inside,
     );
+    if show_dial {
+        availability_dial(
+            ui,
+            theme,
+            egui::pos2(rect.right() - pad - 56., rect.top() + 80.),
+            hero.availability,
+        );
+    }
     let x = left + pad;
     let y = top + 29.0;
     net_dot(
@@ -5133,6 +5179,7 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         left,
         width,
         &Hero {
+            availability: if report && !busy { items } else { &[] },
             eyebrow: lang.tr("Состояние сети", "Network status"),
             title: &title,
             detail: &detail,
@@ -5415,6 +5462,7 @@ fn ping_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, w
         left,
         width,
         &Hero {
+            availability: &[],
             eyebrow: lang.tr("Задержка · TCP 443", "Latency · TCP 443"),
             title: &hero_title,
             detail: &hero_detail,
@@ -5723,6 +5771,7 @@ fn speed_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         left,
         width,
         &Hero {
+            availability: &[],
             eyebrow: eyebrow_label,
             title: &hero_title,
             detail: hero_detail,

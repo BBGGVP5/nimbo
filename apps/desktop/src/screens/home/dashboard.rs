@@ -13,39 +13,8 @@ fn picker_id() -> egui::Id {
     egui::Id::unique("nimbo.quick-server")
 }
 
-fn open(ui: &Ui) {
+pub(crate) fn open(ui: &Ui) {
     ui.data_mut(|d| d.insert_temp(picker_id(), Picker::default()));
-}
-
-pub(super) fn search_button(ui: &mut Ui, app: &AppView) {
-    let title = app.lang.tr("Сменить сервер", "Change server");
-    let keys = if cfg!(target_os = "macos") {
-        "Cmd K"
-    } else {
-        "Ctrl K"
-    };
-    let p = app.theme.palette;
-    let label = layout(
-        ui,
-        &format!("{title}    {keys}"),
-        sans(12., 600),
-        p.text,
-        0.,
-        190.,
-    );
-    let (r, resp) = pill_shell(ui, &app.theme, label.size().x + 48., false, p.accent, None);
-    icon(
-        ui,
-        "bd3a8118",
-        r.left() + 12.,
-        r.top() + 8.,
-        16.,
-        p.text_secondary,
-    );
-    put(ui, label, r.left() + 34., r.top(), r.height());
-    if resp.clicked() {
-        open(ui);
-    }
 }
 
 pub(in crate::screens) fn server_picker(
