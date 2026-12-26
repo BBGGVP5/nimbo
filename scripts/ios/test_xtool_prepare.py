@@ -43,7 +43,7 @@ class PrepareTests(unittest.TestCase):
         self.output = self.root / "output with spaces"
         self.project = yaml.safe_load((CANONICAL / "iosApp/project.yml").read_text(encoding="utf-8"))
         # Work on copies of the actual four target source trees and metadata.
-        for name in ("Nimbo", "PacketTunnel", "Shared", "ControlWidget", "LiveActivity", "Branding", "NativeNotices"):
+        for name in ("Nimbo", "PacketTunnel", "Shared", "ControlWidget", "LiveActivity", "Branding", "NativeNotices", "Resources"):
             shutil.copytree(CANONICAL / "iosApp" / name, self.ios / name)
         shutil.copytree(CANONICAL / "assets" / "geo", self.repo / "assets" / "geo")
         self.save_project()

@@ -145,6 +145,11 @@ private fun HomeHeader(state: NimboUiState, actions: NimboUiActions) {
     val fontScale = LocalDensity.current.fontScale
     val controls: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
+                .background(NimboPalette.Surface).semantics { contentDescription = "Проверка сети" }
+                .nimboClickable(onClick = actions.onOpenNetworkCheck), contentAlignment = Alignment.Center) {
+                NimboIcon(NimboIconName.PING, Modifier.size(20.dp))
+            }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
                     .background(NimboPalette.Surface).semantics { contentDescription = "Переключить тему" }

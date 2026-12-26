@@ -77,7 +77,7 @@ internal fun WidgetsSettingsPage(
                     modifier = Modifier.weight(1f)
                 ) { actions.onSetAppearance("homeLayout", "map") }
                 ChoicePill(
-                    title = "Большая кнопка",
+                    title = "Подключение",
                     icon = NimboIconName.POWER,
                     selected = state.homeLayout != "map",
                     accent = accent,

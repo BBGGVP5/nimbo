@@ -24,8 +24,8 @@ enum NimboTab: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .home: "Главная"
-        case .profiles: "Профили"
-        case .stats: "Статистика"
+        case .profiles: "Серверы"
+        case .stats: "Активность"
         case .routing: "Маршруты"
         case .settings: "Настройки"
         case .modules: "Модули"

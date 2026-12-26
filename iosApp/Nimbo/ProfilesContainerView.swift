@@ -97,7 +97,7 @@ struct ProfilesContainerView: View {
                 if openServerList { serversExpanded = true }
             }
             .interactiveDismissDisabled(isWorking)
-            .navigationTitle("Профили")
+            .navigationTitle("Серверы")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") { dismiss() }.frame(minWidth: 44, minHeight: 44).disabled(isWorking)

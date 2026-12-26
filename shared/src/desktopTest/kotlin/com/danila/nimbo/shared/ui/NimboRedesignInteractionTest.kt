@@ -49,12 +49,12 @@ class NimboRedesignInteractionTest {
         }.use { scene ->
             scene.settle()
             val profiles = scene.nodes().first {
-                "Навигация: Профили" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                "Навигация: Серверы" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
             }
             assertTrue(profiles.boundsInRoot.right <= 350f, "Wide navigation belongs in the left rail")
             assertTrue(profiles.config[SemanticsActions.OnClick].action!!.invoke())
             scene.settle()
-            assertTrue("Профили" in scene.texts())
+            assertTrue("Серверы" in scene.texts())
         }
     }
 
@@ -117,6 +117,37 @@ class NimboRedesignInteractionTest {
             }.boundsInRoot
             assertTrue(kotlin.math.abs(power.center.x - 195f) < 2f, "Mobile power belongs at the screen center, not the desktop card's right edge")
             assertTrue(power.width >= 118f)
+        }
+    }
+
+    @Test fun dashboardUsesRealSelectionsAndOpensExpandedServerList() {
+        val calls = mutableListOf<String>()
+        val state = NimboUiState(
+            connectStyle = "compact", profileCount = 1, activeServerId = "one",
+            serverCount = 3, favoriteServerIds = setOf("three"),
+            servers = listOf(NimboServerUi("one", "Amsterdam", "vless", selected = true),
+                NimboServerUi("two", "Paris", "vless"), NimboServerUi("three", "Berlin", "trojan"))
+        )
+        ImageComposeScene(390, 844) {
+            NimboAppShell(NimboScreen.HOME, state, NimboUiActions(
+                onSelectServer = { calls.add(it) }, onToggleVpn = { calls.add("toggle") },
+                onOpenScreen = { calls.add(it) }
+            ), showBottomBar = false)
+        }.use { scene ->
+            scene.settle()
+            fun click(text: String) {
+                val node = scene.nodes().first { n ->
+                    n.config.getOrNull(SemanticsActions.OnClick) != null &&
+                        n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
+                }
+                assertTrue(node.config[SemanticsActions.OnClick].action!!.invoke())
+            }
+            assertTrue("Избранное" in scene.texts())
+            click("Berlin")
+            click("Все серверы  ›")
+            scene.settle()
+            assertEquals(listOf("three", "profiles"), calls)
+            assertTrue("По задержке" in scene.texts(), "Server sort controls should be immediately available")
         }
     }
 

@@ -196,7 +196,8 @@ data class NimboUiState(
     /** Итог последней проверки для подписи под кнопкой. */
     val updateStatus: String = "",
     /** Ход загрузки файла сборки: проценты или итог. */
-    val updateDownloadStatus: String = ""
+    val updateDownloadStatus: String = "",
+    val dashboardZone: String? = null
 )
 
 /** Завершённая сессия подключения для экрана статистики. */
@@ -334,7 +335,9 @@ fun NimboAppShell(
     var internalScreen by remember(initialScreen) { mutableStateOf(initialScreen) }
     val selectedScreen = externalScreen ?: internalScreen
     val backActions = remember { NimboBackActions() }
+    var openServerList by remember { mutableStateOf(false) }
     val routedActions = actions.copy(onOpenScreen = { wireName ->
+        openServerList = selectedScreen == NimboScreen.HOME && wireName == NimboScreen.PROFILES.wireName
         internalScreen = NimboScreen.fromWireName(wireName)
         actions.onOpenScreen(wireName)
     })
@@ -410,7 +413,10 @@ fun NimboAppShell(
                         actions = routedActions,
                         onOpenProfiles = { routedActions.onOpenScreen(NimboScreen.PROFILES.wireName) }
                     )
-                    NimboScreen.PROFILES -> NimboProfilesScreen(state, routedActions)
+                    NimboScreen.PROFILES -> {
+                        NimboProfilesScreen(state, routedActions, openServerList)
+                        androidx.compose.runtime.LaunchedEffect(Unit) { openServerList = false }
+                    }
                     NimboScreen.STATS -> NimboStatsScreen(state, routedActions)
                     NimboScreen.ROUTING -> NimboRoutingScreen(state, routedActions)
                     NimboScreen.MODULES -> NimboModulesScreen(state, routedActions)

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.Composable
@@ -148,19 +149,30 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
         pressed || clickFeedback, enabled = state.navIconMotion)
     val canCancel = state.vpnState == "connecting" || state.vpnState == "preparing"
     val actionEnabled = !state.connectionBusy || canCancel
-    val actionLabel = if (canCancel) "Отменить подключение" else if (connected) "Отключить" else if (state.connectionBusy) "Подождите…" else "Подключить"
+    val add = state.servers.isEmpty() && !connected && !state.connectionBusy
+    val actionLabel = if (add) "Добавить подписку" else if (canCancel) "Отменить подключение" else if (connected) "Отключить" else if (state.connectionBusy) "Подождите…" else "Подключить"
     val toggle = {
         clickFeedback = true
         clickFeedbackKey++
         if (state.servers.isEmpty() && !connected && !canCancel) actions.onAddProfile() else actions.onToggleVpn()
     }
+    val selected = state.servers.firstOrNull { it.id == state.activeServerId }
+        ?: state.servers.firstOrNull { it.selected }
+    val openServers = { actions.onOpenScreen(NimboScreen.PROFILES.wireName) }
+    val name = selected?.name ?: state.activeServerName
+    val country = remember(name) { dashboardCountry(name) }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(if (connected) NimboPalette.Accent else NimboPalette.TextTertiary))
-            BasicText(if (connected) "VPN АКТИВЕН" else "ВАШЕ СОЕДИНЕНИЕ",
-                style = NimboBodyStyle.copy(fontSize = 10.sp, textAlign = TextAlign.Center))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(when {
+                connected -> NimboPalette.Green
+                state.connectionBusy -> NimboPalette.Amber
+                state.vpnState == "failed" -> NimboPalette.Red
+                else -> NimboPalette.TextTertiary
+            }))
+            BasicText(if (connected) "VPN  ·  ${state.connectionDuration}" else "VPN",
+                style = NimboBodyStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val density = LocalDensity.current
             val measurer = rememberTextMeasurer()
@@ -173,15 +185,41 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
             val fit = if (widestWord > available) (available / widestWord).coerceAtMost(1f) * .98f else 1f
             BasicText(state.connectionTitle, Modifier.fillMaxWidth(), style = titleStyle.copy(fontSize = 25.sp * fit, lineHeight = 31.sp * fit))
         }
-        Spacer(Modifier.height(5.dp))
-        BasicText(when {
-            connected -> "Ваш трафик идёт через выбранный сервер"
-            canCancel -> "Нажмите кнопку, чтобы отменить подключение"
-            state.connectionBusy -> "Дождитесь завершения операции"
-            state.vpnState == "failed" -> "Проверьте сеть или выберите другой сервер"
-            else -> "Один шаг до подключения"
-        }, style = NimboBodyStyle.copy(fontSize = 12.sp, textAlign = TextAlign.Center))
-        Spacer(Modifier.height(24.dp))
+        if (state.connectStyle == "compact") {
+            NimboDashboardGlobe(country, if (connected) NimboPalette.Accent else NimboPalette.TextSecondary,
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().height(166.dp),
+                zone = if (connected) state.dashboardZone else null)
+        } else Spacer(Modifier.height(12.dp))
+        if (state.servers.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(18.dp))
+                .background(NimboPalette.Surface).border(1.dp, NimboPalette.Border, RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClick = openServers)
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (LocalDensity.current.fontScale <= 1.3f) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(NimboPalette.Soft),
+                        contentAlignment = Alignment.Center) {
+                        if (country != null) BasicText(country, style = NimboSectionTitleStyle.copy(fontSize = 13.sp))
+                        else NimboIcon(NimboIconName.SITE, Modifier.size(19.dp), NimboPalette.TextSecondary)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BasicText(withoutFlagEmoji(name).ifBlank { "Выберите сервер" }, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, style = NimboSectionTitleStyle.copy(fontSize = 15.sp))
+                    BasicText(listOfNotNull(state.activeProfileName.takeIf { state.profileCount > 0 },
+                        selected?.connectionLabel).filter(String::isNotBlank).joinToString(" · "),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = NimboBodyStyle.copy(fontSize = 11.sp))
+                    if (selected != null && LocalDensity.current.fontScale > 1.3f) NimboPingBadge(selected, quiet = true)
+                }
+                if (selected != null) {
+                    if (LocalDensity.current.fontScale <= 1.3f) NimboPingBadge(selected, quiet = true)
+                    val favorite = selected.id in state.favoriteServerIds
+                    NimboIconButton(if (favorite) NimboIconName.FAVORITE else NimboIconName.FAVORITE_OFF,
+                        Modifier.size(44.dp), selected = favorite, onClick = { actions.onToggleFavorite(selected.id) })
+                } else BasicText("›", style = NimboSectionTitleStyle)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         if (state.connectStyle == "compact") {
             val fill = NimboPalette.Accent
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
@@ -195,10 +233,10 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
                 .clickable(enabled = actionEnabled, role = Role.Button,
                     interactionSource = interactionSource, indication = null, onClick = toggle)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val ink = if (fill.luminance() > .5f) Color(0xFF202020) else Color.White
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                val ink = if (fill.luminance() > .179f) Color.Black else Color.White
                 NimboConnectionGlyph(motion, ink, Modifier.size(24.dp))
-                BasicText(actionLabel, Modifier.weight(1f), style = NimboBodyStyle.copy(
+                BasicText(actionLabel, Modifier.weight(1f, fill = false), style = NimboBodyStyle.copy(
                     color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
             }
         } else {
@@ -220,38 +258,48 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        if (state.vpnState == "preparing" || state.vpnState == "connecting") {
+        if (canCancel) {
+            Spacer(Modifier.height(8.dp))
             NimboBusyCaption(NimboBusyKind.CONNECTION, rotate = state.navIconMotion)
-        } else {
-            BasicText(when {
-                connected -> listOf(state.connectionDuration, "Нажмите, чтобы отключить").filter(String::isNotBlank).joinToString(" · ")
-                state.vpnState == "disconnecting" -> "Дождитесь отключения"
-                else -> "Нажмите, чтобы подключиться"
-            },
-                style = NimboBodyStyle.copy(fontSize = 11.sp, textAlign = TextAlign.Center))
+        } else if (state.connectStyle != "compact") {
+            BasicText(actionLabel, Modifier.padding(top = 8.dp), style = NimboBodyStyle)
         }
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(NimboPalette.Border))
-        val selected = state.servers.firstOrNull { it.id == state.activeServerId || it.selected }
-        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp)
-            .clickable(role = Role.Button) { actions.onOpenScreen(NimboScreen.PROFILES.wireName) }
-            .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(NimboPalette.Soft), contentAlignment = Alignment.Center) {
-                NimboIcon(NimboIconName.SITE, Modifier.size(19.dp), NimboPalette.TextSecondary)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BasicText(withoutFlagEmoji(selected?.name ?: state.activeServerName), style = NimboBodyStyle.copy(color = NimboPalette.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp))
-                BasicText(listOf(state.activeProfileName.takeIf { state.profileCount > 0 }, selected?.connectionLabel).filterNotNull().joinToString(" · "),
-                    style = NimboBodyStyle.copy(fontSize = 11.sp))
-                if (selected != null && LocalDensity.current.fontScale > 1.3f) NimboPingBadge(selected, quiet = true)
-            }
-            if (selected != null && LocalDensity.current.fontScale <= 1.3f) NimboPingBadge(selected, quiet = true)
-            BasicText("›", style = NimboSectionTitleStyle)
+        if (state.connectStyle == "compact" && state.servers.size > 1) {
+            DashboardPicks(state, actions, openServers)
         }
         if (state.vpnState == "failed" && !state.errorMessage.isNullOrBlank()) {
             BasicText(state.errorMessage, style = NimboBodyStyle.copy(color = NimboPalette.Red))
             NimboLinkButton(NimboIconName.LOGS, "Открыть диагностику", actions.onOpenDiagnostics)
+        }
+    }
+}
+
+@Composable
+private fun DashboardPicks(state: NimboUiState, actions: NimboUiActions, openServers: () -> Unit) {
+    val alternatives = remember(state.servers, state.activeServerId) {
+        state.servers.filterNot { it.selected || it.id == state.activeServerId }
+    }
+    val favorites = remember(alternatives, state.favoriteServerIds) { alternatives.filter { it.id in state.favoriteServerIds } }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(if (favorites.isEmpty()) "Другие серверы" else "Избранное", Modifier.weight(1f),
+            style = NimboSectionTitleStyle.copy(fontSize = 16.sp))
+        BasicText("Все серверы  ›", Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = openServers)
+            .padding(vertical = 12.dp), style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 12.sp))
+    }
+    favorites.ifEmpty { alternatives }.take(2).forEach { server ->
+        val favorite = server.id in state.favoriteServerIds
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .clickable(enabled = !state.connectionBusy, role = Role.Button) { actions.onSelectServer(server.id) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText(withoutFlagEmoji(server.name), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = NimboSectionTitleStyle.copy(fontSize = 14.sp))
+                BasicText(server.connectionLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = NimboBodyStyle.copy(fontSize = 11.sp))
+            }
+            NimboPingBadge(server, quiet = true)
+            NimboIconButton(if (favorite) NimboIconName.FAVORITE else NimboIconName.FAVORITE_OFF,
+                Modifier.size(44.dp), selected = favorite, onClick = { actions.onToggleFavorite(server.id) })
         }
     }
 }

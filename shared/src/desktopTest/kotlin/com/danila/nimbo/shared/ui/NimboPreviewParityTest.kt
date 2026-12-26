@@ -20,7 +20,7 @@ class NimboPreviewParityTest {
     private val fixture = NimboUiState(
         vpnState = "connected", appearance = NimboAppearance(themeMode = "dark"),
         profileCount = 1, serverCount = 2, activeProfileName = "NebulaGuard",
-        activeServerName = "Амстердам", activeServerId = "nl", connectionDuration = "00:24:18",
+        dashboardZone = "Europe/Moscow", activeServerName = "Амстердам", activeServerId = "nl", connectionDuration = "00:24:18",
         servers = listOf(NimboServerUi("nl", "Амстердам", "vless", security = "reality", selected = true, ping = 106),
             NimboServerUi("de", "Франкфурт — резервный сервер", "trojan", ping = 80)),
         profileTrafficUsed = 118, profileTrafficTotal = 200, profileTrafficLabel = "118 / 200 ГБ",
@@ -101,7 +101,7 @@ class NimboPreviewParityTest {
             scene.settle()
             save("1280-desktop-home-with-rail", scene.png())
             assertTrue(scene.nodes().any {
-                "Навигация: Профили" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                "Навигация: Серверы" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
             })
         }
     }

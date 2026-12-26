@@ -7,8 +7,8 @@ enum class NimboScreen(
     val glyph: String
 ) {
     HOME("home", "Главная", "Главная", "ϟ"),
-    PROFILES("profiles", "Профили", "Профили", "◉"),
-    STATS("stats", "Статистика", "Статистика", "▤"),
+    PROFILES("profiles", "Серверы", "Серверы", "◉"),
+    STATS("stats", "Активность", "Активность", "▤"),
     SETTINGS("settings", "Настройки", "Настройки", "⚙"),
 
     /**

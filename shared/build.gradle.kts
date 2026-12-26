@@ -9,6 +9,22 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
+// Embed the same public-domain land grid in the static iOS framework and Android.
+// The dashboard can draw on the first frame without file I/O or a location request.
+val globeSource = layout.buildDirectory.dir("generated/nimboGlobe")
+val generateGlobe by tasks.registering {
+    val mapFile = rootProject.layout.projectDirectory.file("assets/geo/nimbo-world-map.json")
+    inputs.file(mapFile)
+    outputs.dir(globeSource)
+    doLast {
+        val map = groovy.json.JsonSlurper().parse(mapFile.asFile) as Map<*, *>
+        val data = groovy.json.JsonOutput.toJson(map.filterKeys { it == "land" || it == "countries" || it == "grid" || it == "timezones" })
+        val file = globeSource.get().file("NimboGlobeData.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package com.danila.nimbo.shared.ui\ninternal const val globeData = \"\"\"$data\"\"\"\n")
+    }
+}
+
 kotlin {
     val iosOnlyBuild = providers.gradleProperty("nimboIosOnly").orNull == "true"
 
@@ -47,6 +63,7 @@ kotlin {
     }
 
     sourceSets {
+        commonMain { kotlin.srcDir(generateGlobe) }
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)

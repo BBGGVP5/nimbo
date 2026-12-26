@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
+internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, openServerList: Boolean = false) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var quickFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NimboQuickFilter.ALL) }
-    var expanded by androidx.compose.runtime.saveable.rememberSaveable(state.activeProfileName) { mutableStateOf(false) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(state.activeProfileName) { mutableStateOf(openServerList) }
     val collapsedCategories = remember { mutableStateMapOf<NimboServerCategory, Boolean>() }
     var recentIdsRaw by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val recentIds = remember(recentIdsRaw) { recentIdsRaw.split('\n').filter { it.isNotBlank() } }
@@ -86,7 +86,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            NimboPageHeading("Профили", if (state.profileCount == 0) "Добавьте первую подписку" else serverCountLabel(state.serverCount)) {
+            NimboPageHeading(NimboScreen.PROFILES.title, if (state.profileCount == 0) "Добавьте первую подписку" else serverCountLabel(state.serverCount)) {
                 NimboIconButton(NimboIconName.FAVORITE, Modifier.size(44.dp), selected = favoritesOnly, onClick = {
                     quickFilter = if (favoritesOnly) NimboQuickFilter.ALL else NimboQuickFilter.FAVORITES
                 })
