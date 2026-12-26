@@ -3,7 +3,7 @@ module nimbo/awgcore
 go 1.27.5
 
 require (
-	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
+	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261221
 	golang.org/x/crypto v0.42.0
 )
 

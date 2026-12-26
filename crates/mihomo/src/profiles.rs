@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
 pub const WIRE_API: u32 = 1;
-pub const CORE_VERSION: &str = "v1.19.35";
-pub const CORE_COMMIT: &str = "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0";
+pub const CORE_VERSION: &str = "v1.19.36";
+pub const CORE_COMMIT: &str = "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

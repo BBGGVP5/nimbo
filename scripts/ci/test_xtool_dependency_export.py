@@ -54,7 +54,7 @@ class ExportFixture:
             'apple_slices': 'iphoneos-arm64', 'swift_awg_link_check': 'iphoneos-arm64',
             'libxray_version': '26.10.31', 'libxray_commit': 'a' * 40,
             'libxray_source_sha256': 'b' * 64, 'xray_version': '26.10.31',
-            'awg_version': 'v3.1.20261116', 'mihomo_version': 'v1.19.34',
+            'awg_version': 'v3.1.20261221', 'mihomo_version': 'v1.19.34',
             'naive_version': '150.0.7871.63', 'cronet_go_commit': 'c' * 40,
             'go_version': 'go1.27.4',
         }

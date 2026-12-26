@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class StickyPatchTests(unittest.TestCase):
     def test_router_patch_is_exact_and_keeps_normal_strategy(self):
-        source = '\tcase "leastping":\n\t\treturn &Balancer{\n\t\t\tselectors:   br.OutboundSelector,\n\t\t\tstrategy:    &LeastPingStrategy{},'
+        source = '\tcase "leastping":\n\t\treturn &Balancer{\n\t\t\tselectors:   br.OutboundSelector,\n\t\t\tstrategy:    &LeastPingStrategy{ctx: ctx, observatory: observer},'
         output = patch_router(source)
-        self.assertIn('var strategy BalancingStrategy = &LeastPingStrategy{}', output)
+        self.assertIn('var strategy BalancingStrategy = &LeastPingStrategy{ctx: ctx, observatory: observer}', output)
         for condition in ['br.Tag == "nimbo-auto-sticky-v1"', 'len(br.OutboundSelector) == 1',
                           'br.OutboundSelector[0] == "proxy/"', 'br.FallbackTag == "proxy/0"']:
             self.assertIn(condition, output)

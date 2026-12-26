@@ -60,11 +60,16 @@ func TestNimboStickyExactOptIn(t *testing.T) {
 		{"nimbo-auto-sticky-v1", "proxy/", "direct", false},
 	} {
 		rule := &BalancingRule{Tag: c.tag, Strategy: "leastping", OutboundSelector: []string{c.selector}, FallbackTag: c.fallback}
-		balancer, err := rule.Build(nil, nil)
+		ctx := context.Background()
+		observer := &nimboStickyObserver{}
+		balancer, err := rule.Build(ctx, nil, observer)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, sticky := balancer.strategy.(*nimboStickyStrategy)
+		selected, sticky := balancer.strategy.(*nimboStickyStrategy)
+		if sticky && (selected.ctx != ctx || selected.observatory != observer) {
+			t.Fatal("lost upstream context or observer")
+		}
 		if sticky != c.sticky {
 			t.Fatalf("%+v: wrong strategy", c)
 		}

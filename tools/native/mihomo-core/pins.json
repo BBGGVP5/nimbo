@@ -1,11 +1,11 @@
 {
   "apiVersion": 1,
   "module": "github.com/metacubex/mihomo",
-  "version": "v1.19.35",
-  "commit": "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0",
-  "sum": "h1:rXnZaSUqbnq4DJ30zrYkatcN+y25HvyuRJJHy/OJKU0=",
-  "goModSum": "h1:B7or9q8LTWmJOzSKeThOWFKMVIyzaSYP7vSFAD+llPw=",
-  "sourceZipSHA256": "1a131d6580b0346aea793843bae68cd8a75fc9e50883c2cb13cc3eb1874cc9ca",
+  "version": "v1.19.36",
+  "commit": "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0",
+  "sum": "h1:5HTrhw5wjyQJP2QHD/e2lM1KfPJjlOnXpr3sbbjLDxU=",
+  "goModSum": "h1:8+3JZN20UyjjkKsU8/1eAPiz5zlfVxBWhfnmllE20Ac=",
+  "sourceZipSHA256": "c7ed4e2c6f0d71386a179a83b497b32feb7dd5dfad6363b85cee191e96499d5d",
   "toolchain": "go1.27.5",
   "protobuf": {
     "module": "github.com/metacubex/protobuf-go",

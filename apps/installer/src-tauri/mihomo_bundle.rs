@@ -49,10 +49,10 @@ pub fn prepare(target: &str) {
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src-tauri/resources/mihomo");
         let manifest = json(&root, &format!("{platform}/build-manifest.json"));
         assert_eq!(manifest["apiVersion"], 1);
-        assert_eq!(manifest["coreVersion"], "v1.19.35");
+        assert_eq!(manifest["coreVersion"], "v1.19.36");
         assert_eq!(
             manifest["coreCommit"],
-            "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"
+            "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0"
         );
         assert_eq!(
             manifest["target"],

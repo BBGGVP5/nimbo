@@ -3,8 +3,8 @@ module nimbo/trusttunnelcore
 go 1.27.5
 
 require (
-	github.com/metacubex/mihomo v1.19.35
-	github.com/metacubex/sing v0.5.9
+	github.com/metacubex/mihomo v1.19.36
+	github.com/metacubex/sing v0.5.11
 	github.com/metacubex/tls v0.1.9
 )
 
@@ -31,7 +31,7 @@ require (
 	github.com/metacubex/quic-go v0.61.1-0.20260727080200-2548683b76f4 // indirect
 	github.com/metacubex/randv2 v0.2.0 // indirect
 	github.com/metacubex/restls-client-go v0.1.9 // indirect
-	github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84 // indirect
+	github.com/metacubex/tfo-go v0.0.0-20261223020103-e3b22b78be54 // indirect
 	github.com/metacubex/utls v1.9.0-alpha.1 // indirect
 	github.com/miekg/dns v1.1.63 // indirect
 	github.com/mroth/weightedrand/v2 v2.1.0 // indirect

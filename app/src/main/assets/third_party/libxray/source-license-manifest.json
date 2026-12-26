@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "scope": "Modules compiled into the four-ABI merged Android LibXray AAR",
-  "libXrayVersion": "26.11.9",
-  "aarSHA256": "04c3365bb921542190505f3afd6bb4dd5627c13dab7d704ed86e91f2b0c9d141",
+  "libXrayVersion": "26.12.22",
+  "aarSHA256": "27efcd6b413a9991e8c91308d4d66d33104c924c9b4bee50d551e76a2267fe6a",
   "goVersion": "go1.27.5",
-  "goModSHA256": "7089c2911e93f6b8049b89d199353e1de80c7316eff0e793c1f1e99fe1b96053",
-  "goSumSHA256": "9e01fbae5df7e6c8cecda1783a32204c52d19cab1a689cae0ac4068a23b1776b",
-  "verifiedSourceManifestSHA256": "ee46b541821e1118481af282cad27f7ef97079e94d34f85cea894cbeb810d399",
+  "goModSHA256": "cd2888b3dfaa2cc0d746803770bce9051e5bca97048420a66e3be6ccdbe4fa43",
+  "goSumSHA256": "d26ece7d7b4a18f0e69af97174e14fdada8af68e9a5e336299621585b27bbf3c",
+  "verifiedSourceManifestSHA256": "07c73f76908bb5cd53d2c0fd31b5c2ca7f6783a50d6b361cf5298cf3012e35ed",
   "modules": [
     {
       "module": "github.com/RyuaNerin/go-krypto",
@@ -54,33 +54,33 @@
       "sum": "h1:UgafRPGMam5ySHfRkhthMqOFA6IFoeF3D7mWIDLjG5A=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_andybalholm_brotli@v1.2.7/LICENSE",
-          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
-        },
-        {
           "path": "licenses/modules/github.com_andybalholm_brotli@v1.2.7/flate/LICENSE",
           "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        },
+        {
+          "path": "licenses/modules/github.com_andybalholm_brotli@v1.2.7/LICENSE",
+          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
         }
       ]
     },
     {
       "module": "github.com/apernet/quic-go",
-      "version": "v0.63.1-0.20261004180939-a10df75c260c",
+      "version": "v0.65.1-0.20261109005002-2895f039137a",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:cxK8qTA0YCsj68A7zLYDCfPgMTOyt3ePkHh+oXEmYU0=",
+      "sum": "h1:uCIlOCbXUtBkFk47HxIkQieCkV+zKv5VCDawLtj3Pkc=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_apernet_quic-go@v0.63.1-0.20261004180939-a10df75c260c/LICENSE",
-          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
+          "path": "licenses/modules/github.com_apernet_quic-go@v0.65.1-0.20261109005002-2895f039137a/assets/LICENSE.md",
+          "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c"
         },
         {
-          "path": "licenses/modules/github.com_apernet_quic-go@v0.63.1-0.20261004180939-a10df75c260c/assets/LICENSE.md",
-          "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c"
+          "path": "licenses/modules/github.com_apernet_quic-go@v0.65.1-0.20261109005002-2895f039137a/LICENSE",
+          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
         }
       ]
     },
@@ -192,29 +192,29 @@
     },
     {
       "module": "github.com/enfein/mieru/v3",
-      "version": "v3.40.0",
+      "version": "v3.41.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:J4M+g7YWi4eU2rYKPvEE3IdY8VB8Kw4xuybLCf+h6PU=",
+      "sum": "h1:B3+ZC2Hy0MoUmBvHlXOHz6REkYMRrYxEahaMg1nYhVY=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.40.0/LICENSE",
-          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
-        },
-        {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.40.0/internal/deque/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.41.0/internal/deque/LICENSE",
           "sha256": "33b7614d6cb1f09eb73b72656228375212267f74ea4719768dc8aef5aad288a7"
         },
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.40.0/pkg/log/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.41.0/LICENSE",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        },
+        {
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.41.0/pkg/log/LICENSE",
           "sha256": "51a0c9ec7f8b7634181b8d4c03e5b5d204ac21d6e72f46c313973424664b2e6b"
         },
         {
-          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.40.0/pkg/socks5/LICENSE",
+          "path": "licenses/modules/github.com_enfein_mieru_v3@v3.41.0/pkg/socks5/LICENSE",
           "sha256": "1827290f11d53a54d744cd21550fc18a2562cbdafd3056476b15f239e7254ecb"
         }
       ]
@@ -590,57 +590,57 @@
     },
     {
       "module": "github.com/klauspost/compress",
-      "version": "v1.20.3",
+      "version": "v1.20.4",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=",
+      "sum": "h1:dD0v/bvxtjCBqQu6sx1TNWkalEY5lNTIe+HY9w8TeNI=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/LICENSE",
-          "sha256": "0d9e582ee4bff57bf1189c9e514e6da7ce277f9cd3bc2d488b22fbb39a6d87cf"
-        },
-        {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/gzhttp/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/gzhttp/LICENSE",
           "sha256": "2252a5b1e2b1d3663b53ea77051b8ed065cb9270a3d1174d5d6ead8a2de051b6"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/internal/lz4ref/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/internal/lz4ref/LICENSE",
           "sha256": "6a358d2540ca14048f02d366f23787c0a480157e58f058113f0e27168dd4e447"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/internal/snapref/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/internal/snapref/LICENSE",
           "sha256": "f69f157b0be75da373605dbc8bbf142e8924ee82d8f44f11bcaf351335bf98cf"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/s2/LICENSE",
-          "sha256": "08683b14bda8ae3538abf19e1879e853a39e3b8276a8d673363b529d15a61c1a"
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/LICENSE",
+          "sha256": "0d9e582ee4bff57bf1189c9e514e6da7ce277f9cd3bc2d488b22fbb39a6d87cf"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/s2/cmd/internal/filepathx/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/s2/cmd/internal/filepathx/LICENSE",
           "sha256": "8582c87d9a6baa28f7827c5205b7d16c3179bc794ebd4c7cc287c49a89b7eaa1"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/s2/cmd/internal/readahead/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/s2/cmd/internal/readahead/LICENSE",
           "sha256": "10fa24a602fde465db603cd5d546e37e33642a73cd24ddf5910be81724fec8b2"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/snappy/AUTHORS",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/s2/LICENSE",
+          "sha256": "08683b14bda8ae3538abf19e1879e853a39e3b8276a8d673363b529d15a61c1a"
+        },
+        {
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/snappy/AUTHORS",
           "sha256": "f6f3821e64460346c1ed1a15fb32b94ad241617276b60726c1350ca315309463"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/snappy/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/snappy/LICENSE",
           "sha256": "f69f157b0be75da373605dbc8bbf142e8924ee82d8f44f11bcaf351335bf98cf"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/snappy/xerial/LICENSE",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/snappy/xerial/LICENSE",
           "sha256": "d4ff111fa30ac75e28dca3868de957a3b73ff50b76bc4b8fe5c3a1f008d26703"
         },
         {
-          "path": "licenses/modules/github.com_klauspost_compress@v1.20.3/zstd/internal/xxhash/LICENSE.txt",
+          "path": "licenses/modules/github.com_klauspost_compress@v1.20.4/zstd/internal/xxhash/LICENSE.txt",
           "sha256": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c"
         }
       ]
@@ -1081,12 +1081,12 @@
       "sum": "h1:OF3TUGKdHRrRMp7nb0Pa72QYwKPol9NqSy2yTcP2Sog=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_jls-quic-go@v0.0.0-20260727080412-732f2fc9a34d/LICENSE",
-          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
-        },
-        {
           "path": "licenses/modules/github.com_metacubex_jls-quic-go@v0.0.0-20260727080412-732f2fc9a34d/assets/LICENSE.md",
           "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c"
+        },
+        {
+          "path": "licenses/modules/github.com_metacubex_jls-quic-go@v0.0.0-20260727080412-732f2fc9a34d/LICENSE",
+          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
         }
       ]
     },
@@ -1143,7 +1143,7 @@
     },
     {
       "module": "github.com/metacubex/mihomo",
-      "version": "v1.19.35",
+      "version": "v1.19.36",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
@@ -1153,20 +1153,19 @@
       "sum": "",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.35/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.36/LICENSE",
           "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
         },
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.35/transport/hysteria/conns/faketcp/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.36/transport/hysteria/conns/faketcp/LICENSE",
           "sha256": "efeb1f4690b9c00796d4304271e95e0a1a5468f40808771d70ef921777163ffc"
         },
         {
-          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.35/transport/kcptun/LICENSE.md",
+          "path": "licenses/modules/github.com_metacubex_mihomo@v1.19.36/transport/kcptun/LICENSE.md",
           "sha256": "0013dccd233c44fdf6878ed92e23b230be685b5477cef0e821ad113b7e583783"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/dependencies/mihomo",
-      "replacementVersion": "(devel)"
+      "replacement": "dependencies/mihomo"
     },
     {
       "module": "github.com/metacubex/mipstack",
@@ -1199,6 +1198,23 @@
         {
           "path": "licenses/modules/github.com_metacubex_mlkem@v0.1.0/LICENSE",
           "sha256": "22975ebe413674bc619428a26e53412013dccffa69e2f27100dbd8d946fde287"
+        }
+      ]
+    },
+    {
+      "module": "github.com/metacubex/naiveproxy-go",
+      "version": "v0.0.0-20261223031852-b6ff08cb6b1f",
+      "compiledABIs": [
+        "armeabi-v7a",
+        "arm64-v8a",
+        "x86",
+        "x86_64"
+      ],
+      "sum": "h1:fXUh1r7F5fVrORUSgWqytHOOowb4viQbTGAdvmtRyM8=",
+      "notices": [
+        {
+          "path": "licenses/modules/github.com_metacubex_naiveproxy-go@v0.0.0-20261223031852-b6ff08cb6b1f/LICENSE",
+          "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
         }
       ]
     },
@@ -1248,12 +1264,12 @@
       "sum": "h1:7oX6CpHVqoUXNyyt0MTuO5ywd1qVe1S1t3jXWMW7bYc=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_quic-go@v0.61.1-0.20260727080200-2548683b76f4/LICENSE",
-          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
-        },
-        {
           "path": "licenses/modules/github.com_metacubex_quic-go@v0.61.1-0.20260727080200-2548683b76f4/assets/LICENSE.md",
           "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c"
+        },
+        {
+          "path": "licenses/modules/github.com_metacubex_quic-go@v0.61.1-0.20260727080200-2548683b76f4/LICENSE",
+          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
         }
       ]
     },
@@ -1297,51 +1313,51 @@
     },
     {
       "module": "github.com/metacubex/sevenzip",
-      "version": "v1.6.4",
+      "version": "v1.6.6-alpha.1",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:OIL+DeOeSAbKNsjqxcYUMiarRmX6Kaxakb0GT7E9Oik=",
+      "sum": "h1:xEmbVEH6xkTDmxluj9E164xT7SW+21rr1xaS3yegcYE=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_sevenzip@v1.6.4/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_sevenzip@v1.6.6-alpha.1/LICENSE",
           "sha256": "4135898ee98985c6084e6d8304930b010dec1b395083074ae455ae20ca207d9a"
         }
       ]
     },
     {
       "module": "github.com/metacubex/sing",
-      "version": "v0.5.9",
+      "version": "v0.5.11",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:R4JVFIHnkbRsvvrZs/sYAdoZ9K/P6DqlD8ZoSQAejFs=",
+      "sum": "h1:V+vCoZprTG1nUN++2g+ES2nJz3SjsQWmhiOkxkqwoik=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_sing@v0.5.9/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_sing@v0.5.11/LICENSE",
           "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
         }
       ]
     },
     {
       "module": "github.com/metacubex/sing-mux",
-      "version": "v0.3.12",
+      "version": "v0.3.14",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:80jrJsGgRW7ZHpJCRpwJhG3yzT5muEHIWjaOsDJZ2wE=",
+      "sum": "h1:9zVoa7TtpwUwi5Jm5f4hYpXSWP2au+om/nb9Z047TJs=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_sing-mux@v0.3.12/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_sing-mux@v0.3.14/LICENSE",
           "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
         }
       ]
@@ -1413,8 +1429,7 @@
           "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/dependencies/sing-tun",
-      "replacementVersion": "(devel)"
+      "replacement": "dependencies/sing-tun"
     },
     {
       "module": "github.com/metacubex/sing-vmess",
@@ -1469,34 +1484,34 @@
     },
     {
       "module": "github.com/metacubex/ssh",
-      "version": "v0.1.0",
+      "version": "v0.1.1",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:iGfr99qk/eMHzUnQ/0bTxXT8+8SWqLSHBWDHoAhngzw=",
+      "sum": "h1:G/GI1Fzybs97LP2KIn8NOpxLvLgAJ/FnUiyHWdSILRw=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_ssh@v0.1.0/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_ssh@v0.1.1/LICENSE",
           "sha256": "22975ebe413674bc619428a26e53412013dccffa69e2f27100dbd8d946fde287"
         }
       ]
     },
     {
       "module": "github.com/metacubex/tfo-go",
-      "version": "v0.0.0-20261026151606-08d83ec08c84",
+      "version": "v0.0.0-20261223020103-e3b22b78be54",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:mWjqcMU28lJ1+J9lkk/INJ1TIJbYvtarrsYiLlmEo48=",
+      "sum": "h1:q2YKMXxFNHbdlhKW1M53j/YOcDqIkzgKjNco41gtKco=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_tfo-go@v0.0.0-20261026151606-08d83ec08c84/LICENSE",
+          "path": "licenses/modules/github.com_metacubex_tfo-go@v0.0.0-20261223020103-e3b22b78be54/LICENSE",
           "sha256": "092daaeb0ef37d1e9870febdaa8e2e19f263128bf4351f811bd5181d0f4a1081"
         }
       ]
@@ -1530,12 +1545,12 @@
       "sum": "h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_metacubex_utls@v1.9.0-alpha.1/LICENSE",
-          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
-        },
-        {
           "path": "licenses/modules/github.com_metacubex_utls@v1.9.0-alpha.1/dicttls/LICENSE",
           "sha256": "ac089a3cb515b32ba1c8c2b401646527f55815a9022013693d515f2e2e4fb6ec"
+        },
+        {
+          "path": "licenses/modules/github.com_metacubex_utls@v1.9.0-alpha.1/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
         }
       ]
     },
@@ -1579,21 +1594,21 @@
     },
     {
       "module": "github.com/miekg/dns",
-      "version": "v1.1.73",
+      "version": "v1.1.74",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:uhT8nJxmTrPJYClxVxTCX+CVn6qnzSiybRk72Z6DgrE=",
+      "sum": "h1:L8cDl5Wp6b/17P0GWzWj1kikjJZ1iGhoqSwcxpM1Vok=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_miekg_dns@v1.1.73/AUTHORS",
+          "path": "licenses/modules/github.com_miekg_dns@v1.1.74/AUTHORS",
           "sha256": "74a7b790488334d8a15bb0349ef1ceed3d4bb107f1c175460d5049217f0b5b89"
         },
         {
-          "path": "licenses/modules/github.com_miekg_dns@v1.1.73/LICENSE",
+          "path": "licenses/modules/github.com_miekg_dns@v1.1.74/LICENSE",
           "sha256": "f200ff9bad73385db2ed81e23ee2c1fe069eb5776e17fae4ee85ad0a9e1361a5"
         }
       ]
@@ -1702,17 +1717,17 @@
     },
     {
       "module": "github.com/pierrec/lz4/v4",
-      "version": "v4.1.27",
+      "version": "v4.1.30",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:+PhzhWDrjRj89TH2sw43nE3+4+W8lSxIuQadEHZyjUk=",
+      "sum": "h1:cchX8N2DVP668WkElI9QMwVyoNabLkq1LofDHFeIrdg=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_pierrec_lz4_v4@v4.1.27/LICENSE",
+          "path": "licenses/modules/github.com_pierrec_lz4_v4@v4.1.30/LICENSE",
           "sha256": "6a358d2540ca14048f02d366f23787c0a480157e58f058113f0e27168dd4e447"
         }
       ]
@@ -1865,12 +1880,12 @@
       "sum": "h1:Mi/DuaTxHeNIQ9g1ylZicAqa6Cb9wkHRiNtQH9uZ7Ts=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b/LICENSE",
-          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
-        },
-        {
           "path": "licenses/modules/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b/dicttls/LICENSE",
           "sha256": "ac089a3cb515b32ba1c8c2b401646527f55815a9022013693d515f2e2e4fb6ec"
+        },
+        {
+          "path": "licenses/modules/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
         }
       ]
     },
@@ -1907,8 +1922,7 @@
           "sha256": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/dependencies/netlink",
-      "replacementVersion": "(devel)"
+      "replacement": "dependencies/netlink"
     },
     {
       "module": "github.com/samber/lo",
@@ -2031,17 +2045,17 @@
     },
     {
       "module": "github.com/ulikunitz/xz",
-      "version": "v0.5.15",
+      "version": "v0.5.17",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=",
+      "sum": "h1:flR0y/x1hgM8EGV1AW3Xll6T413G0glV8UfBwR617V4=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_ulikunitz_xz@v0.5.15/LICENSE",
+          "path": "licenses/modules/github.com_ulikunitz_xz@v0.5.17/LICENSE",
           "sha256": "701cbcc144a7c865b072f27547e66ddbf17ac44a3bd21f71149ace02518f107c"
         }
       ]
@@ -2147,8 +2161,7 @@
           "sha256": "992cf88a505936a11bd0fff17b7842abd9411e8da41fd69f22f47ae915e9d198"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/source",
-      "replacementVersion": "(devel)"
+      "replacement": "source"
     },
     {
       "module": "github.com/xtls/reality",
@@ -2173,21 +2186,29 @@
     },
     {
       "module": "github.com/xtls/xray-core",
-      "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+      "version": "v1.260327.1-0.20261222153708-cb0b20ee851d",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:p2uoadP+ulClbJ9dn+QioF2SfBqRly6VoKJosHqwcRo=",
+      "sum": "h1:fKiNm8MvviHMyYHbkBGort9bV0C5zzbIeDYP7h1Inaw=",
       "notices": [
         {
-          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/LICENSE",
+          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261222153708-cb0b20ee851d/common/http2/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        },
+        {
+          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261222153708-cb0b20ee851d/common/http2/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+        },
+        {
+          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261222153708-cb0b20ee851d/LICENSE",
           "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
         },
         {
-          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/transport/internet/masque/connectip/LICENSE",
+          "path": "licenses/modules/github.com_xtls_xray-core@v1.260327.1-0.20261222153708-cb0b20ee851d/transport/internet/masque/connectip/LICENSE",
           "sha256": "8bcbabf56e2d09741d209292f583cc1d0fe3c894040a03b972a656da87beeddf"
         }
       ]
@@ -2304,21 +2325,21 @@
     },
     {
       "module": "golang.org/x/crypto",
-      "version": "v0.58.0",
+      "version": "v0.61.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:COkYLr4k7nDI4r6QtMML2AfzeIswWHAJthLS6K/M/54=",
+      "sum": "h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU=",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_crypto@v0.58.0/LICENSE",
+          "path": "licenses/modules/golang.org_x_crypto@v0.61.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_crypto@v0.58.0/PATENTS",
+          "path": "licenses/modules/golang.org_x_crypto@v0.61.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
@@ -2363,7 +2384,7 @@
     },
     {
       "module": "golang.org/x/mobile",
-      "version": "v0.0.0-20261011034528-197770444867",
+      "version": "v0.0.0-20261210021432-8278c22f72ca",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
@@ -2373,97 +2394,96 @@
       "sum": "",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_mobile@v0.0.0-20261011034528-197770444867/LICENSE",
+          "path": "licenses/modules/golang.org_x_mobile@v0.0.0-20261210021432-8278c22f72ca/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_mobile@v0.0.0-20261011034528-197770444867/PATENTS",
+          "path": "licenses/modules/golang.org_x_mobile@v0.0.0-20261210021432-8278c22f72ca/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/build-tools/x-mobile",
-      "replacementVersion": "(devel)"
+      "replacement": "build-tools/x-mobile"
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.62.0",
+      "version": "v0.65.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
+      "sum": "h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_net@v0.62.0/LICENSE",
+          "path": "licenses/modules/golang.org_x_net@v0.65.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_net@v0.62.0/PATENTS",
+          "path": "licenses/modules/golang.org_x_net@v0.65.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
     },
     {
       "module": "golang.org/x/sync",
-      "version": "v0.24.0",
+      "version": "v0.25.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA=",
+      "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_sync@v0.24.0/LICENSE",
+          "path": "licenses/modules/golang.org_x_sync@v0.25.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_sync@v0.24.0/PATENTS",
+          "path": "licenses/modules/golang.org_x_sync@v0.25.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
     },
     {
       "module": "golang.org/x/sys",
-      "version": "v0.49.0",
+      "version": "v0.51.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=",
+      "sum": "h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_sys@v0.49.0/LICENSE",
+          "path": "licenses/modules/golang.org_x_sys@v0.51.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_sys@v0.49.0/PATENTS",
+          "path": "licenses/modules/golang.org_x_sys@v0.51.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
     },
     {
       "module": "golang.org/x/text",
-      "version": "v0.43.0",
+      "version": "v0.45.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=",
+      "sum": "h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs=",
       "notices": [
         {
-          "path": "licenses/modules/golang.org_x_text@v0.43.0/LICENSE",
+          "path": "licenses/modules/golang.org_x_text@v0.45.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/modules/golang.org_x_text@v0.43.0/PATENTS",
+          "path": "licenses/modules/golang.org_x_text@v0.45.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
@@ -2525,25 +2545,25 @@
     },
     {
       "module": "google.golang.org/grpc",
-      "version": "v1.85.0",
+      "version": "v1.86.0",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=",
+      "sum": "h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=",
       "notices": [
         {
-          "path": "licenses/modules/google.golang.org_grpc@v1.85.0/AUTHORS",
+          "path": "licenses/modules/google.golang.org_grpc@v1.86.0/AUTHORS",
           "sha256": "627c695f80fdac6412d66e6ad4160a4acb41923ca7ee3fd7e112e105f0ff46b9"
         },
         {
-          "path": "licenses/modules/google.golang.org_grpc@v1.85.0/LICENSE",
+          "path": "licenses/modules/google.golang.org_grpc@v1.86.0/LICENSE",
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         },
         {
-          "path": "licenses/modules/google.golang.org_grpc@v1.85.0/NOTICE.txt",
+          "path": "licenses/modules/google.golang.org_grpc@v1.86.0/NOTICE.txt",
           "sha256": "693ff28ec216d5112ac1bbfe64ef539005867d1c7bd427b57d579683293b947f"
         }
       ]
@@ -2568,8 +2588,7 @@
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/dependencies/protobuf",
-      "replacementVersion": "(devel)"
+      "replacement": "dependencies/protobuf"
     },
     {
       "module": "gopkg.in/yaml.v2",
@@ -2615,17 +2634,17 @@
     },
     {
       "module": "lukechampine.com/blake3",
-      "version": "v1.4.1",
+      "version": "v1.5.3",
       "compiledABIs": [
         "armeabi-v7a",
         "arm64-v8a",
         "x86",
         "x86_64"
       ],
-      "sum": "h1:I3Smz7gso8w4/TunLKec6K2fn+kyKtDxr/xcQEN84Wg=",
+      "sum": "h1:q4Ru9Zisjt/knP3KQYuk63VDPnREbSOA6cuL6UwrDlI=",
       "notices": [
         {
-          "path": "licenses/modules/lukechampine.com_blake3@v1.4.1/LICENSE",
+          "path": "licenses/modules/lukechampine.com_blake3@v1.5.3/LICENSE",
           "sha256": "7a576402565d51f9c0c7ee5a639aa91d49ed1a54c21a8d0b56f0d25e72d8b2f1"
         }
       ]
@@ -2641,8 +2660,7 @@
       ],
       "sum": "",
       "notices": [],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/adapters/mihomo-core",
-      "replacementVersion": "(devel)",
+      "replacement": "adapters/mihomo-core",
       "repositoryOwned": true
     },
     {
@@ -2656,8 +2674,7 @@
       ],
       "sum": "",
       "notices": [],
-      "replacement": "C:/Users/Danila/AndroidStudioProjects/Nimbo/artifacts/mihomo-android-native-20261215-225106-72cbc964/adapters/trusttunnel-core",
-      "replacementVersion": "(devel)",
+      "replacement": "adapters/trusttunnel-core",
       "repositoryOwned": true
     }
   ],

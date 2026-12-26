@@ -5,13 +5,13 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "26.11.9"
-COMMIT = "5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3"
-SOURCE_SHA = "10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8"
-CORE = "v1.260327.1-0.20261109052709-676eaf66f8f0"
+VERSION = "26.12.22"
+COMMIT = "6088b4e52f1e65f3e708c4db1ab9998d23fe2d2e"
+SOURCE_SHA = "95ff372c35c6cc16198d420ae55690176b1489785dae404b98408e0dcfb751d5"
+CORE = "v1.260327.1-0.20261222153708-cb0b20ee851d"
 # Desktop downloads release assets, so it must follow a tag that still exists
 # upstream; mobile builds from the reviewed commit via Go modules.
-DESKTOP_VERSION = "26.11.9"
+DESKTOP_VERSION = "26.12.22"
 
 
 class CoreRefreshTests(unittest.TestCase):
@@ -46,8 +46,8 @@ class CoreRefreshTests(unittest.TestCase):
 
     def test_other_release_lines_are_not_downgraded_or_replaced_by_alpha(self):
         mihomo = json.loads((ROOT / "tools/native/mihomo-core/pins.json").read_text(encoding="utf-8-sig"))
-        self.assertEqual(mihomo["version"], "v1.19.35")
-        for name, version in (("amneziawg", "v3.1.20261116"), ("naiveproxy", "v154.0.8037.49-5")):
+        self.assertEqual(mihomo["version"], "v1.19.36")
+        for name, version in (("amneziawg", "v3.1.20261221"), ("naiveproxy", "v154.0.8037.49-5")):
             metadata = json.loads((ROOT / f"app/src/main/assets/third_party/{name}.json").read_text(encoding="utf-8-sig"))
             self.assertEqual(metadata["version"], version)
 

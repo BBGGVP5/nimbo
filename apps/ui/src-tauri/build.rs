@@ -89,7 +89,7 @@ fn prepare_awg() {
     );
     assert_eq!(
         metadata["version"].as_str(),
-        Some("v3.1.20261116"),
+        Some("v3.1.20261221"),
         "AWG version mismatch"
     );
     assert_eq!(

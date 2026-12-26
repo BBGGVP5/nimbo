@@ -50,7 +50,7 @@ def main():
     selected = sys.argv[1:] or list(TARGETS)
     version = json.loads((ROOT / "apps/ui/package.json").read_text())["version"]
     xray_release = json.loads((ROOT / "apps/ui/src-tauri/xray-release.json").read_text())
-    assert xray_release["version"] == "26.11.9", "Unexpected desktop core pin"
+    assert xray_release["version"] == "26.12.22", "Unexpected desktop core pin"
     for platform in selected:
         target, arch, expected_machine = TARGETS[platform]
         windows = platform.startswith("windows")
@@ -59,7 +59,7 @@ def main():
         installer = ROOT / f"target/release/bundle/custom/{family}/NimboSetup_{version}_{arch}{suffix}"
         awg = ROOT / f"apps/ui/src-tauri/resources/awg/{platform}/nimbo-awg{suffix}"
         manifest = json.loads(Path(str(awg) + ".manifest.json").read_text())
-        assert manifest["target"] == target and manifest["version"] == "v3.1.20261116"
+        assert manifest["target"] == target and manifest["version"] == "v3.1.20261221"
         awg_bytes = awg.read_bytes()
         assert hashlib.sha256(awg_bytes).hexdigest() == manifest["sha256"], "AWG digest mismatch"
         parts = [("AWG", awg_bytes)]

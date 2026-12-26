@@ -43,8 +43,8 @@ fn main() {
         return; // old proxy-only artifact is never elevated into a new TUN owner
     }
     assert_eq!(m["apiVersion"], 1);
-    assert_eq!(m["coreVersion"], "v1.19.35");
-    assert_eq!(m["coreCommit"], "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0");
+    assert_eq!(m["coreVersion"], "v1.19.36");
+    assert_eq!(m["coreCommit"], "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0");
     assert_eq!(
         m["target"],
         if platform == "linux-x64" {

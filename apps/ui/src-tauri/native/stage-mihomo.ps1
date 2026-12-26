@@ -7,7 +7,7 @@ $binary=Join-Path $core '.build/bin/nimbo-mihomo.exe'
 $pinsPath=Join-Path $core 'pins.json'
 $manifest=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 $pins=Get-Content -Raw -LiteralPath $pinsPath | ConvertFrom-Json
-if ($pins.version -ne 'v1.19.35' -or $pins.commit -ne 'af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0' -or $pins.apiVersion -ne 1) {throw 'Unexpected source pin'}
+if ($pins.version -ne 'v1.19.36' -or $pins.commit -ne 'd3dadabf36a8bc9b957f3b023e2b41d47cc17cd0' -or $pins.apiVersion -ne 1) {throw 'Unexpected source pin'}
 if ($manifest.apiVersion -ne 1 -or $manifest.coreVersion -ne $pins.version -or $manifest.coreCommit -ne $pins.commit -or $manifest.target -ne 'windows/amd64' -or $manifest.toolchain -notmatch 'go1\.27\.5 windows/amd64') {throw 'Unexpected helper build identity'}
 foreach ($pair in @(@($binary,$manifest.sha256),@((Join-Path $core 'go.mod'),$manifest.goModSHA256),@((Join-Path $core 'go.sum'),$manifest.goSumSHA256),@($pinsPath,$manifest.pinsSHA256))) {
  if ((Get-FileHash -LiteralPath $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pair[1]) {throw 'Source/build hash mismatch; ask native owner to rebuild, never download a binary'}

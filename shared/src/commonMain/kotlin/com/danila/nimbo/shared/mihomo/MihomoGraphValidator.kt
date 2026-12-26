@@ -15,13 +15,13 @@ data class MihomoIssue(
 )
 
 /**
- * Bounded preflight against v1.19.35, NOT native configuration validation. Does not resolve
+ * Bounded preflight against v1.19.36, NOT native configuration validation. Does not resolve
  * providers, expand dynamic groups, check protocol options, rules, DNS or dialer-proxy graphs.
  * An empty issue list never establishes that a configuration can run.
  */
 object MihomoGraphValidator {
-    const val upstreamVersion: String = "v1.19.35"
-    const val upstreamCommit: String = "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"
+    const val upstreamVersion: String = "v1.19.36"
+    const val upstreamCommit: String = "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0"
 
     // GLOBAL is intentionally absent: upstream permits an explicitly declared GLOBAL group.
     private val policies = setOf("DIRECT", "REJECT", "REJECT-DROP", "COMPATIBLE", "PASS", "PASS-RULE")

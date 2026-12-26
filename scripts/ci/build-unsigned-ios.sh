@@ -393,9 +393,9 @@ contains_live_activity=true
 requires_resigning=true
 requires_network_extension_entitlement=true
 resignable=true
-libxray_version=26.11.9
-libxray_source_sha256=10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8
-awg_version=v3.1.20261116
+libxray_version=26.12.22
+libxray_source_sha256=95ff372c35c6cc16198d420ae55690176b1489785dae404b98408e0dcfb751d5
+awg_version=v3.1.20261221
 go_runtime_archives_per_slice=1
 MANIFEST
 cat "${ROOT_DIR}/iosApp/Vendor/libxray-build-info.txt" >> "${ARTIFACT_DIR}/build-manifest.txt"

@@ -1,13 +1,13 @@
 {
-  "version": "26.11.9",
-  "tag": "v26.11.9",
-  "source": "https://github.com/XTLS/Xray-core/releases/tag/v26.11.9",
+  "version": "26.12.22",
+  "tag": "v26.12.22",
+  "source": "https://github.com/XTLS/Xray-core/releases/tag/v26.12.22",
   "prerelease": false,
   "geo": {
     "source": "https://github.com/Loyalsoldier/v2ray-rules-dat",
     "urls": {
-      "geoip.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202605022234/geoip.dat",
-      "geosite.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202605012242/geosite.dat"
+      "geoip.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202612252203/geoip.dat",
+      "geosite.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202612252203/geosite.dat"
     }
   },
   "assets": [
@@ -16,11 +16,11 @@
       "arch": "x86",
       "target": "i686-unknown-linux-gnu",
       "archive": "Xray-linux-32.zip",
-      "sha256": "225343a01db48e23c1d3091e7fa45971b0d12c20943927846a4a87da374e384d",
+      "sha256": "7278989980b02dabd7935bfa43de8a970b5f3cd5695df80b69dbf20953bdb774",
       "files": {
-        "xray": "1b4a106aa7ba65ebf092db22ec817263f59089897e2b737a965635b9fe287451",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray": "2a875283b86f9c0713838d024e05993b830b546589d93d51be3f3a5616f7717c",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     },
     {
@@ -28,11 +28,11 @@
       "arch": "x86_64",
       "target": "x86_64-unknown-linux-gnu",
       "archive": "Xray-linux-64.zip",
-      "sha256": "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
+      "sha256": "70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e",
       "files": {
-        "xray": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray": "1c5640ac2686869b34620ced0677c46482279bd371fb290dc4bade4a5fec7fcd",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     },
     {
@@ -40,11 +40,11 @@
       "arch": "aarch64",
       "target": "aarch64-unknown-linux-gnu",
       "archive": "Xray-linux-arm64-v8a.zip",
-      "sha256": "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
+      "sha256": "8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6",
       "files": {
-        "xray": "c2d1e66a130556d32089adcf38202fcb6f9027e41fb456cc2cda9a5fabdc093a",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray": "8c93d7893cbd54510232fa30c3e0a53282b1b531bc949f077976f86ee473bd42",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     },
     {
@@ -52,11 +52,11 @@
       "arch": "x86",
       "target": "i686-pc-windows-msvc",
       "archive": "Xray-windows-32.zip",
-      "sha256": "a5b6d456688612b678d2d528626d192972c96e645ae4e1e7fbb2566421f60bce",
+      "sha256": "032816b84bd5405bbab7035c40ad21f2e8668b83faf0d1a7adc35e5482c22adc",
       "files": {
-        "xray.exe": "dd09bb020fdcdb9b9f135ec8c65740b99416f65b4cc43710dd5218df178c8e91",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray.exe": "d74faee16289616ac7f7e3db302a0d6825a889b745b732da5a139357fb486038",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     },
     {
@@ -64,11 +64,11 @@
       "arch": "x86_64",
       "target": "x86_64-pc-windows-msvc",
       "archive": "Xray-windows-64.zip",
-      "sha256": "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
+      "sha256": "911102b2e68f91e38c44a54081657c25c586a1f4119a809b68e24c2e382a369d",
       "files": {
-        "xray.exe": "1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray.exe": "ae822a90c80378365c4656b6606b3f226d36aa7cd4c1255c37fb8f031fcab3eb",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     },
     {
@@ -76,11 +76,11 @@
       "arch": "aarch64",
       "target": "aarch64-pc-windows-msvc",
       "archive": "Xray-windows-arm64-v8a.zip",
-      "sha256": "9fdd48ff890e54ffdc37f92df9037c940fe4d4f914755b70cc644b97e9678a83",
+      "sha256": "7617ed02a0cbe8c1257d042b3adc0ce480df148fbd60dce72259341e606811db",
       "files": {
-        "xray.exe": "8aa488d8520e8fe1f73891bfeffd70d621567544546fff935d6795f2b64cb8ba",
-        "geoip.dat": "a405080a7cf35e3b024730a072937c0dc971e870da7d6616efba3caa693ca60a",
-        "geosite.dat": "cba83c8bb6803b96ef642de5a4fef3fcff00979220e0a3d1995be7e4042684b0"
+        "xray.exe": "5e77064687a93750903f51d5c2686bc6f3530014fd5c09696f50020a35c82977",
+        "geoip.dat": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+        "geosite.dat": "97d21e2974f5003e82a87371094a6c4250c17ea532e20037abfca982071b31b6"
       }
     }
   ]

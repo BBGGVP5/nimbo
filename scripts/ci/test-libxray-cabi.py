@@ -58,7 +58,7 @@ def main():
         return result.get("data")
 
     version = invoke("xrayVersion")["version"]
-    assert version == "26.11.9", version
+    assert version == "26.12.22", version
     invoke("xrayVersion", version=1, success=False)
     invoke("runXrayFromJson", {"configJSON": "{}"}, success=False)
     invoke("runXray", {"configJSON": "{}"}, success=False)
@@ -74,7 +74,7 @@ def main():
     assert response(library.NimboAWGStart(b"{}"))["ok"] is False
     for reconnect in range(8):
         awg = response(library.NimboAWGStart(awg_request))
-        assert awg["ok"] and awg["port"] > 0 and awg["version"] == "v3.1.20261116", awg
+        assert awg["ok"] and awg["port"] > 0 and awg["version"] == "v3.1.20261221", awg
         try:
             assert response(library.NimboAWGStart(awg_request))["ok"] is False
             assert response(library.NimboAWGStats())["running"] is True

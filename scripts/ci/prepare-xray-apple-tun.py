@@ -8,8 +8,8 @@ import shutil
 import subprocess
 from prepare_xray_sticky import apply_sticky_patch
 
-PIN = dict(module="github.com/xtls/xray-core", version="v1.260327.1-0.20261109052709-676eaf66f8f0",
-           sum="h1:p2uoadP+ulClbJ9dn+QioF2SfBqRly6VoKJosHqwcRo=")
+PIN = dict(module="github.com/xtls/xray-core", version="v1.260327.1-0.20261222153708-cb0b20ee851d",
+           sum="h1:fKiNm8MvviHMyYHbkBGort9bV0C5zzbIeDYP7h1Inaw=")
 HASH = "d39b824ae9572e49f6ce2958c07739226d841257f955f15b74a59567f8d6504a"
 
 

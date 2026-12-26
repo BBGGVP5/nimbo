@@ -2,21 +2,21 @@
   "builderSHA256": "41b30d163b622a7597d313828b3084eeef50e4f5c7428e9c3106e5183ac72f93",
   "acceptanceSHA256": "efda3706fd5d8c6d01e53669f173ed81a035478b091b454b5c29599890f8ab64",
   "apiVersion": 1,
-  "coreVersion": "v1.19.35",
-  "coreCommit": "af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0",
+  "coreVersion": "v1.19.36",
+  "coreCommit": "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0",
   "toolchain": "go version go1.27.5 windows/amd64",
   "target": "windows/amd64",
-  "sha256": "0864e73837c5bdee88a3a0993b35dbd595a3be37b8ce6c601b5ed2530effa529",
-  "goModSHA256": "6ced5520f05d9fe22c1f951df154ad361af473df6603a284910061c10e9bf997",
-  "goSumSHA256": "6e788b06a17aff5d560c748c3b09bdc95b3c952574b6d7b0582b2f1ac2382a93",
-  "pinsSHA256": "6a925d357d488720cd84a506fffdce49720012fc1d50286911e9822a4f51a472",
-  "effectiveModSHA256": "02caf129ef2c605ffbb417819c386ee35ec895380637ead03aeeb234ffe7b7cb",
+  "sha256": "3a5b1690d322ae6e80b590bffd3fccbb8d6c6a14359c15ab8e37d314c09bc874",
+  "goModSHA256": "0519f03219d4fb3a632b73725e3c4c2d47b01d4103896a2cc1aa4a17edc4b368",
+  "goSumSHA256": "391cc47d76face4be61b88912c94ff214c5a1077368916b113c7aea44b1bf5e1",
+  "pinsSHA256": "1fcb204af5834f70fe4e0d0162d4aa8c046d6faac32c12af3dc07463535dda3b",
+  "effectiveModSHA256": "dffa1dca11947f0d7ce0858f28674b83610c5e22bd25b4c038c6d0fdfba96cb7",
   "lifecyclePatchSHA256": "813cb7270731694bbea2f25f77d15b15c6b107d4c963f201ed4d0324995c7fd5",
   "realityPatchSHA256": "a9cbaa2055b43c0ca1e6fe0eb5af6009e0257dc12e76754e61a015e5f66f3e2a",
   "ruleJournalPatchSHA256": "66f63436d89f380a82ef58f6e0447b826861f1a72bd8ea97776c24f7d1a3a9c6",
   "singTunJournalPatchSHA256": "6de32f3cfd140096f6c15e603a9f8bcddf9dc7c8409daa2a960ea660c138b63e",
   "netlinkIdentityPatchSHA256": "be1a030b449a69caec8b0c6409448a0f77fc15d53640c615757f239618b5c39b",
-  "sourceLicenseManifestSHA256": "9926e9ef8ffd1c4a807da4d5131a15eac43a107b23b71de518f341c93b987c80",
+  "sourceLicenseManifestSHA256": "8677545cbdca92c29327b7d6488e824147ef2d762232be367e641de9ad578a31",
   "sourceFiles": [
     {
       "path": "ad_blocking.go",
@@ -120,11 +120,11 @@
     },
     {
       "path": "go.mod",
-      "sha256": "6ced5520f05d9fe22c1f951df154ad361af473df6603a284910061c10e9bf997"
+      "sha256": "0519f03219d4fb3a632b73725e3c4c2d47b01d4103896a2cc1aa4a17edc4b368"
     },
     {
       "path": "go.sum",
-      "sha256": "6e788b06a17aff5d560c748c3b09bdc95b3c952574b6d7b0582b2f1ac2382a93"
+      "sha256": "391cc47d76face4be61b88912c94ff214c5a1077368916b113c7aea44b1bf5e1"
     },
     {
       "path": "hardening_test.go",
@@ -164,7 +164,7 @@
     },
     {
       "path": "mobile.go",
-      "sha256": "23c9f218dc09f236627126cf4a710d5d8362f4db26eb0b726c2928a3bfc1f3de"
+      "sha256": "07fc954664d64a1c1d98c54ce32a5001b1158c4afb817f5df4276bcd6359e3a0"
     },
     {
       "path": "mobile_dns.go",
@@ -184,7 +184,7 @@
     },
     {
       "path": "mobile_test.go",
-      "sha256": "43497d8c669e563b1932fdd27e4818be35f011d1862d3f00582afce02b6f5047"
+      "sha256": "8d4e8854c5f59c1bf798acbb089f42f4565ee9fc8b73bf9cbabb1f3e555cfb09"
     },
     {
       "path": "mobile_tun_android.go",
@@ -220,7 +220,7 @@
     },
     {
       "path": "pins.json",
-      "sha256": "6a925d357d488720cd84a506fffdce49720012fc1d50286911e9822a4f51a472"
+      "sha256": "1fcb204af5834f70fe4e0d0162d4aa8c046d6faac32c12af3dc07463535dda3b"
     },
     {
       "path": "platform.go",
@@ -256,7 +256,7 @@
     },
     {
       "path": "runtime.go",
-      "sha256": "7fcf5178d3f4718833d97f96fb6774da631b0107301857812f14cc87fae2d9cd"
+      "sha256": "f25d430485040aa2b845419bf013f8cb5d49405c61e248c205b13cf5f838114e"
     },
     {
       "path": "runtime_memory.go",
@@ -306,5 +306,5 @@
   "windowsTunOwnership": "exclusive-adapter-rollback-v1",
   "nativeTunCompiled": true,
   "desktopAdmission": "privileged native entry only; service/UI acceptance required",
-  "archiveSHA256": "34feb14a1c1b08393618c80c0dae17c1ec192b4ae7e80dd9dd1ae7341c69cf73"
+  "archiveSHA256": "9f6c6c06e786c90f93d94a927d817cf46cb31381ef8430f27f03c1cc7bac0b07"
 }

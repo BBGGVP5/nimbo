@@ -36,9 +36,9 @@ android {
         applicationId = "com.danila.nimbo"
         minSdk = 29
         targetSdk = 37
-        versionCode = 24
+        versionCode = 25
         versionName = "1.4.0-beta.2"
-        buildConfigField("String", "LIBXRAY_VERSION", "\"26.11.9\"")
+        buildConfigField("String", "LIBXRAY_VERSION", "\"26.12.22\"")
 
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

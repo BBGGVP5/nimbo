@@ -93,12 +93,12 @@ pub fn prepare() {
     );
     assert_eq!(
         metadata["coreVersion"].as_str(),
-        Some("v1.19.35"),
+        Some("v1.19.36"),
         "Mihomo pin mismatch"
     );
     assert_eq!(
         metadata["coreCommit"].as_str(),
-        Some("af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0"),
+        Some("d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0"),
         "Mihomo commit mismatch"
     );
     assert_eq!(

@@ -1,5 +1,5 @@
 {
-  "version": "v3.1.20261116",
+  "version": "v3.1.20261221",
   "target": "aarch64-pc-windows-msvc",
-  "sha256": "9d64886efed6b02e696452a13466549d69e1b33e93af5a7b597f65ceb218b953"
+  "sha256": "cabaa22bcef5e4d888f0e8e4c38d6cc82841d2966236a87e0b41e405bf4a8b1a"
 }

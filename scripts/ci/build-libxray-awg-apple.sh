@@ -3,10 +3,10 @@ set -euo pipefail
 
 # Compile upstream API3, AWG, diagnostics and Mihomo V1 in ONE package main.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-LIBXRAY_COMMIT=5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3
-LIBXRAY_SOURCE_SHA256=10b0c62e4a69db89ba9a7dd155980dbd912d49b1c3dd7a1f93de2fededf90ca8
+LIBXRAY_COMMIT=6088b4e52f1e65f3e708c4db1ab9998d23fe2d2e
+LIBXRAY_SOURCE_SHA256=95ff372c35c6cc16198d420ae55690176b1489785dae404b98408e0dcfb751d5
 GO_VERSION=go1.27.5
-AWG_VERSION=v3.1.20261116
+AWG_VERSION=v3.1.20261221
 BRIDGE_DIR="${ROOT_DIR}/iosApp/GoBridge"
 AWG_DIR="${ROOT_DIR}/tools/native/awg-core"
 MIHOMO_DIR="${ROOT_DIR}/tools/native/mihomo-core"
@@ -58,7 +58,7 @@ cp go.mod go.sum "${WORK_DIR}/verify/"
   go mod verify
 )
 [[ "$(go list -m -f '{{.Version}}' github.com/amnezia-vpn/amneziawg-go/v3)" == "${AWG_VERSION}" ]]
-[[ "$(go list -m -f '{{.Version}}' github.com/metacubex/mihomo)" == 'v1.19.35' ]]
+[[ "$(go list -m -f '{{.Version}}' github.com/metacubex/mihomo)" == 'v1.19.36' ]]
 python3 "${ROOT_DIR}/scripts/ci/prepare-xray-apple-tun.py" --dependency-dir "${WORK_DIR}/xray-apple"
 go test -mod=readonly -race -count=1 -timeout=90s -run '^TestNimboBorrowedDescriptorReconnect$' github.com/xtls/xray-core/proxy/tun
 go test -mod=readonly -race -count=1 -timeout=120s -run '^TestNimboSticky' github.com/xtls/xray-core/app/router github.com/xtls/xray-core/app/observatory
@@ -154,7 +154,7 @@ xcodebuild "${XCFRAMEWORK_ARGS[@]}" -output "${WORK_DIR}/LibXray.xcframework"
 rm -rf "${DESTINATION}"
 ditto "${WORK_DIR}/LibXray.xcframework" "${DESTINATION}"
 {
-  echo 'libxray_version=26.11.9'
+  echo 'libxray_version=26.12.22'
   echo "libxray_commit=${LIBXRAY_COMMIT}"
   echo "libxray_source_sha256=${LIBXRAY_SOURCE_SHA256}"
   echo "awg_version=${AWG_VERSION}"
@@ -168,7 +168,7 @@ ditto "${WORK_DIR}/LibXray.xcframework" "${DESTINATION}"
   echo 'cronet_ios_compat=pinned-unused-kqueue-feature-init'
   shasum -a 256 "${ROOT_DIR}/tools/native/naive-apple-compat/"*.py "${ROOT_DIR}/tools/native/naive-apple-compat/"*.cc
   echo 'naive_ios_device_acceptance=required'
-  echo 'xray_version=26.11.9'
+  echo 'xray_version=26.12.22'
   echo 'xray_apple_tun_ownership=upstream-duplicate-cloexec'
   echo 'nimbo_auto_strategy=sticky-v1-generated-config-only'
   echo 'native_sticky_router_observatory_race_tests=passed'
@@ -178,7 +178,7 @@ ditto "${WORK_DIR}/LibXray.xcframework" "${DESTINATION}"
     "${ROOT_DIR}/tools/native/xray-apple-tun/descriptor_darwin_test.go"
   echo 'native_api3_awg_contract_test=passed'
   echo 'native_mihomo_v1_contract_test=passed'
-  echo 'mihomo_version=v1.19.35'
+  echo 'mihomo_version=v1.19.36'
   echo 'mihomo_ios_tun=public-packet-flow-source-linked-device-unverified'
   echo "apple_slices=${SELECTED_SLICES}"
   echo "swift_awg_link_check=${SELECTED_SLICES}"
@@ -189,4 +189,4 @@ ditto "${WORK_DIR}/LibXray.xcframework" "${DESTINATION}"
 } > "${ROOT_DIR}/iosApp/Vendor/libxray-build-info.txt"
 cp "${WORK_DIR}/mihomo-dependencies/mihomo-source-verification.json" \
   "${ROOT_DIR}/iosApp/Vendor/mihomo-source-verification.json"
-echo "Prepared single-runtime LibXray 26.11.9 / AWG ${AWG_VERSION} / Mihomo V1 bridge; iOS Mihomo public packet-flow linked; device acceptance remains required"
+echo "Prepared single-runtime LibXray 26.12.22 / AWG ${AWG_VERSION} / Mihomo V1 bridge; iOS Mihomo public packet-flow linked; device acceptance remains required"

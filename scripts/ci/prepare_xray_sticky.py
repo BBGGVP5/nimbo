@@ -9,8 +9,8 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[2]
 PINNED_HASHES = {
-    'app/router/config.go': 'fcb133c67d62538e40b7ac747a865127b4ad9fae2ea9bae4859089d94a679af2',
-    'app/observatory/observer.go': '13695e0edc373d198afe7b423b83ae7f19b9cad666856be4d3cf647040a2f434',
+    'app/router/config.go': '67a3ed83b4da7d07e4eabe7188d1bc7fa894416c811497602e6c725aa296efaf',
+    'app/observatory/observer.go': 'd9369a9f6636899b6cba7657561237ca57ae1611f33403d818f1b8e3a18e2111',
 }
 COPY_TARGETS = {
     'policy.go': 'app/router/nimbo_sticky_policy.go',
@@ -29,12 +29,12 @@ def replace_once(source, old, new):
 
 def patch_router(source):
     return replace_once(source,
-        '\tcase "leastping":\n\t\treturn &Balancer{\n\t\t\tselectors:   br.OutboundSelector,\n\t\t\tstrategy:    &LeastPingStrategy{},',
+        '\tcase "leastping":\n\t\treturn &Balancer{\n\t\t\tselectors:   br.OutboundSelector,\n\t\t\tstrategy:    &LeastPingStrategy{ctx: ctx, observatory: observer},',
         '\tcase "leastping":\n'
-        '\t\tvar strategy BalancingStrategy = &LeastPingStrategy{}\n'
+        '\t\tvar strategy BalancingStrategy = &LeastPingStrategy{ctx: ctx, observatory: observer}\n'
         '\t\t// Nimbo-generated Auto only; ordinary/provider leastPing is unchanged.\n'
         '\t\tif br.Tag == "nimbo-auto-sticky-v1" && len(br.OutboundSelector) == 1 && br.OutboundSelector[0] == "proxy/" && br.FallbackTag == "proxy/0" {\n'
-        '\t\t\tstrategy = &nimboStickyStrategy{}\n'
+        '\t\t\tstrategy = &nimboStickyStrategy{LeastPingStrategy: LeastPingStrategy{ctx: ctx, observatory: observer}}\n'
         '\t\t}\n'
         '\t\treturn &Balancer{\n\t\t\tselectors:   br.OutboundSelector,\n\t\t\tstrategy:    strategy,')
 
