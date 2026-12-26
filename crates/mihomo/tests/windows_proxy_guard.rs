@@ -248,7 +248,7 @@ fn capture_precedes_proxy_restore_even_when_diagnostics_or_restore_fail() {
         }
         let waker = Waker::from(Arc::new(Noop));
         let mut cx = Context::from_waker(&waker);
-        let mut future = Box::pin(future);
+        let mut future = std::pin::pin!(future);
         for _ in 0..8 {
             if let Poll::Ready(value) = future.as_mut().poll(&mut cx) {
                 return value;
