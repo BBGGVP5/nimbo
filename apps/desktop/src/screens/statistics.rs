@@ -1046,9 +1046,13 @@ fn route_card(
     let size = if narrow { 128.0 } else { 158.0 };
     let left = rect.left() + pad;
     let body_top = rect.top() + pad + if narrow { 18.2 } else { 22.4 } + 18.0;
-    let share = values
-        .route
-        .and_then(|(proxy, _, total)| (total > 0).then(|| proxy as f64 / total as f64));
+    let share = values.route.and_then(|(proxy, _, total)| {
+        if total == 0 {
+            None
+        } else {
+            Some(proxy as f64 / total as f64)
+        }
+    });
 
     // SVG 160×160 scaled into the ring box: r 66, stroke 12.
     let ring = Rect::from_min_size(pos2(left, body_top), Vec2::splat(size));

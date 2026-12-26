@@ -460,6 +460,21 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
         )
 }
 
+// Linux has different platform labels, font rasterization and native icons.
+// Keep exact comparisons on both systems and share identical fixtures.
+fn snapshot_name(name: &str) -> String {
+    if cfg!(target_os = "linux")
+        && PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/snapshots/linux")
+            .join(format!("{name}.png"))
+            .is_file()
+    {
+        format!("linux/{name}")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Snapshot helper: build the fixture, run one layout pass, save the PNG.
 fn snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
@@ -475,7 +490,7 @@ fn snapshot(name: &str, fixture: Fixture) {
     } else {
         harness.run();
     }
-    harness.snapshot(name);
+    harness.snapshot(snapshot_name(name));
 }
 
 /// Full-window snapshot: title bar, sidebar, toolbar and page together.
@@ -493,7 +508,7 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
     } else {
         harness.run();
     }
-    harness.snapshot(name);
+    harness.snapshot(snapshot_name(name));
 }
 
 fn shell_harness(fixture: Fixture) -> Harness<'static, Fixture> {
@@ -536,7 +551,7 @@ fn desktop_server_picker() {
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
-    h.snapshot("desktop_server_picker");
+    h.snapshot(snapshot_name("desktop_server_picker"));
     h.event(egui::Event::Text("Япония".into()));
     h.run();
     h.key_press(egui::Key::Enter);
@@ -799,7 +814,7 @@ fn desktop_map_keeps_dashboard_and_can_be_closed_in_rail_mode() {
     let mut app = shell_harness(f);
     app.set_size(egui::vec2(990., 620.));
     app.run_steps(12);
-    app.snapshot("desktop_shell_map_rail");
+    app.snapshot(snapshot_name("desktop_shell_map_rail"));
     app.get_by_label("Развернуть панель");
     app.get_by_role_and_label(egui::Role::Button, "Подключиться");
     app.get_by_role_and_label(egui::Role::Button, "Скрыть карту")
