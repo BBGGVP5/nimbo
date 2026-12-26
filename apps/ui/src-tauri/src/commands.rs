@@ -11,6 +11,25 @@ pub use nimbo_desktop_core::commands::*;
 use crate::core_bridge;
 use tauri::Manager;
 
+use nimbo_desktop_core::state::{
+    AppPreferences, AppProxyMode, AppProxyRule, AppState, ConnectionMode, PersistedState,
+    RoutingProfile, SystemProxySnapshot, TrafficRuntimeSample, TrafficTotals, TunRuntimeSnapshot,
+};
+use nimbo_device::{device_info, reset_cache, DeviceInfo};
+use nimbo_ipc::PROTOCOL_VERSION;
+use nimbo_subscription::{
+    build_subscription, extract_mirrors_from_url, extract_xray_templates_from_value,
+    fetch_subscription_with_mirrors, happ_compatible_user_agent, merge_mirrors, parse_aggregate,
+    parse_subscription_userinfo, FetchOptions, Fetched, NaiveTransport, Server, Subscription,
+    SubscriptionFormat, TlsFragmentConfig, CURRENT_SUBSCRIPTION_PARSER_REVISION,
+    HAPP_COMPAT_DEVICE_MODEL, HAPP_COMPAT_DEVICE_OS, HAPP_COMPAT_OS_VERSION, USER_AGENT,
+};
+use nimbo_xray_config::{
+    AppRoutingMode as XrayAppRoutingMode, AppRoutingRule as XrayAppRoutingRule, ConfigBuilder,
+    ProxyPorts, RoutingProfileRules as XrayRoutingProfileRules,
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::hash::{Hash, Hasher};
@@ -20,19 +39,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use tokio::process::Command as TokioCommand;
-use nimbo_device::{device_info, reset_cache, DeviceInfo};
-use nimbo_ipc::PROTOCOL_VERSION;
-use nimbo_subscription::{ build_subscription, extract_mirrors_from_url, extract_xray_templates_from_value, fetch_subscription_with_mirrors, happ_compatible_user_agent, merge_mirrors, parse_aggregate, parse_subscription_userinfo, FetchOptions, Fetched, NaiveTransport, Server, Subscription, SubscriptionFormat, TlsFragmentConfig, CURRENT_SUBSCRIPTION_PARSER_REVISION, HAPP_COMPAT_DEVICE_MODEL, HAPP_COMPAT_DEVICE_OS, HAPP_COMPAT_OS_VERSION, USER_AGENT, };
-use nimbo_xray_config::{ AppRoutingMode as XrayAppRoutingMode, AppRoutingRule as XrayAppRoutingRule, ConfigBuilder, ProxyPorts, RoutingProfileRules as XrayRoutingProfileRules, };
-use nimbo_desktop_core::state::{ AppPreferences, AppProxyMode, AppProxyRule, AppState, ConnectionMode, PersistedState, RoutingProfile, SystemProxySnapshot, TrafficRuntimeSample, TrafficTotals, TunRuntimeSnapshot, };
 
 // 79 commands wrapped.
 
 #[tauri::command]
-pub async fn run_through_nimbo(app: tauri::AppHandle, executable_path: String, args: Option<Vec<String>>) -> Result<ProtectedLaunchResult, String> {
+pub async fn run_through_nimbo(
+    app: tauri::AppHandle,
+    executable_path: String,
+    args: Option<Vec<String>>,
+) -> Result<ProtectedLaunchResult, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::run_through_nimbo(handle.clone(), handle.state(), executable_path, args).await
 }
@@ -86,7 +102,10 @@ pub fn get_preferences(app: tauri::AppHandle) -> AppPreferences {
 }
 
 #[tauri::command]
-pub async fn set_preferences(app: tauri::AppHandle, preferences: AppPreferences) -> Result<AppPreferences, String> {
+pub async fn set_preferences(
+    app: tauri::AppHandle,
+    preferences: AppPreferences,
+) -> Result<AppPreferences, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_preferences(handle.clone(), handle.state(), preferences).await
 }
@@ -98,7 +117,10 @@ pub fn export_app_backup(app: tauri::AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn import_app_backup(app: tauri::AppHandle, payload: String) -> Result<PersistedState, String> {
+pub async fn import_app_backup(
+    app: tauri::AppHandle,
+    payload: String,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::import_app_backup(handle.state(), payload).await
 }
@@ -116,30 +138,45 @@ pub fn list_subscriptions(app: tauri::AppHandle) -> Vec<Subscription> {
 }
 
 #[tauri::command]
-pub async fn inspect_subscription_headers(url: String) -> Result<SubscriptionHeaderMetadata, String> {
+pub async fn inspect_subscription_headers(
+    url: String,
+) -> Result<SubscriptionHeaderMetadata, String> {
     nimbo::commands::inspect_subscription_headers(url).await
 }
 
 #[tauri::command]
-pub async fn add_subscription(app: tauri::AppHandle, url: String, name: Option<String>) -> Result<Subscription, String> {
+pub async fn add_subscription(
+    app: tauri::AppHandle,
+    url: String,
+    name: Option<String>,
+) -> Result<Subscription, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::add_subscription(handle.state(), url, name).await
 }
 
 #[tauri::command]
-pub async fn refresh_subscription(app: tauri::AppHandle, url: String) -> Result<Subscription, String> {
+pub async fn refresh_subscription(
+    app: tauri::AppHandle,
+    url: String,
+) -> Result<Subscription, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::refresh_subscription(handle.state(), url).await
 }
 
 #[tauri::command]
-pub async fn migrate_subscriptions(app: tauri::AppHandle) -> Result<SubscriptionMigrationResult, String> {
+pub async fn migrate_subscriptions(
+    app: tauri::AppHandle,
+) -> Result<SubscriptionMigrationResult, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::migrate_subscriptions(handle.state()).await
 }
 
 #[tauri::command]
-pub fn update_subscription_settings(app: tauri::AppHandle, url: String, settings: SubscriptionSettingsPatch) -> Result<Subscription, String> {
+pub fn update_subscription_settings(
+    app: tauri::AppHandle,
+    url: String,
+    settings: SubscriptionSettingsPatch,
+) -> Result<Subscription, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::update_subscription_settings(handle.state(), url, settings)
 }
@@ -151,13 +188,19 @@ pub fn remove_subscription(app: tauri::AppHandle, url: String) -> Result<Persist
 }
 
 #[tauri::command]
-pub fn reorder_subscriptions(app: tauri::AppHandle, urls: Vec<String>) -> Result<PersistedState, String> {
+pub fn reorder_subscriptions(
+    app: tauri::AppHandle,
+    urls: Vec<String>,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::reorder_subscriptions(handle.state(), urls)
 }
 
 #[tauri::command]
-pub fn set_user_agent_override(app: tauri::AppHandle, user_agent: Option<String>) -> Result<PersistedState, String> {
+pub fn set_user_agent_override(
+    app: tauri::AppHandle,
+    user_agent: Option<String>,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_user_agent_override(handle.state(), user_agent)
 }
@@ -191,7 +234,10 @@ pub async fn list_conflicting_processes() -> Result<Vec<ConflictingProcess>, Str
 }
 
 #[tauri::command]
-pub async fn stop_conflicting_processes(app: tauri::AppHandle, pids: Option<Vec<u32>>) -> Result<Vec<ConflictingProcess>, String> {
+pub async fn stop_conflicting_processes(
+    app: tauri::AppHandle,
+    pids: Option<Vec<u32>>,
+) -> Result<Vec<ConflictingProcess>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::stop_conflicting_processes(handle.clone(), pids).await
 }
@@ -262,9 +308,15 @@ pub fn get_app_icon(path: String) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn get_subscription_logo(app: tauri::AppHandle, subscription_url: String, logo_url: Option<String>, fetched_at: u64) -> Result<Option<String>, String> {
+pub async fn get_subscription_logo(
+    app: tauri::AppHandle,
+    subscription_url: String,
+    logo_url: Option<String>,
+    fetched_at: u64,
+) -> Result<Option<String>, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::commands::get_subscription_logo(handle.clone(), subscription_url, logo_url, fetched_at).await
+    nimbo::commands::get_subscription_logo(handle.clone(), subscription_url, logo_url, fetched_at)
+        .await
 }
 
 #[tauri::command]
@@ -273,7 +325,10 @@ pub fn pick_app_executable() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn export_app_proxy_rules_file(contents: String, file_name: String) -> Result<Option<String>, String> {
+pub fn export_app_proxy_rules_file(
+    contents: String,
+    file_name: String,
+) -> Result<Option<String>, String> {
     nimbo::commands::export_app_proxy_rules_file(contents, file_name)
 }
 
@@ -284,13 +339,19 @@ pub async fn reapply_runtime_config(app: tauri::AppHandle) -> Result<bool, Strin
 }
 
 #[tauri::command]
-pub fn set_app_proxy_rules(app: tauri::AppHandle, rules: Vec<AppProxyRule>) -> Result<PersistedState, String> {
+pub fn set_app_proxy_rules(
+    app: tauri::AppHandle,
+    rules: Vec<AppProxyRule>,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_app_proxy_rules(handle.state(), rules)
 }
 
 #[tauri::command]
-pub async fn set_connection_mode(app: tauri::AppHandle, mode: ConnectionMode) -> Result<PersistedState, String> {
+pub async fn set_connection_mode(
+    app: tauri::AppHandle,
+    mode: ConnectionMode,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_connection_mode(handle.clone(), handle.state(), mode).await
 }
@@ -314,7 +375,10 @@ pub fn restart_as_admin(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn set_proxy_settings(app: tauri::AppHandle, settings: ProxySettingsPatch) -> Result<PersistedState, String> {
+pub fn set_proxy_settings(
+    app: tauri::AppHandle,
+    settings: ProxySettingsPatch,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_proxy_settings(handle.state(), settings)
 }
@@ -326,7 +390,10 @@ pub async fn ping_server(app: tauri::AppHandle, server_id: String) -> Result<Ser
 }
 
 #[tauri::command]
-pub async fn ping_servers(app: tauri::AppHandle, server_ids: Vec<String>) -> Result<Vec<ServerPing>, String> {
+pub async fn ping_servers(
+    app: tauri::AppHandle,
+    server_ids: Vec<String>,
+) -> Result<Vec<ServerPing>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::ping_servers(handle.clone(), handle.state(), server_ids).await
 }
@@ -343,7 +410,9 @@ pub fn get_memory_usage(app: tauri::AppHandle) -> MemoryUsage {
 }
 
 #[tauri::command]
-pub async fn list_active_connections(app: tauri::AppHandle) -> Result<Vec<ActiveConnection>, String> {
+pub async fn list_active_connections(
+    app: tauri::AppHandle,
+) -> Result<Vec<ActiveConnection>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::list_active_connections(handle.state()).await
 }
@@ -355,25 +424,37 @@ pub fn list_routing_profiles(app: tauri::AppHandle) -> RoutingProfileList {
 }
 
 #[tauri::command]
-pub fn set_active_routing_profile(app: tauri::AppHandle, profile_id: String) -> Result<RoutingProfileList, String> {
+pub fn set_active_routing_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+) -> Result<RoutingProfileList, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_active_routing_profile(handle.state(), profile_id)
 }
 
 #[tauri::command]
-pub fn get_routing_profile(app: tauri::AppHandle, profile_id: String) -> Result<RoutingProfile, String> {
+pub fn get_routing_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+) -> Result<RoutingProfile, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::get_routing_profile(handle.state(), profile_id)
 }
 
 #[tauri::command]
-pub fn update_routing_profile(app: tauri::AppHandle, profile: RoutingProfile) -> Result<RoutingProfile, String> {
+pub fn update_routing_profile(
+    app: tauri::AppHandle,
+    profile: RoutingProfile,
+) -> Result<RoutingProfile, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::update_routing_profile(handle.state(), profile)
 }
 
 #[tauri::command]
-pub fn delete_routing_profile(app: tauri::AppHandle, profile_id: String) -> Result<RoutingProfileList, String> {
+pub fn delete_routing_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+) -> Result<RoutingProfileList, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::delete_routing_profile(handle.state(), profile_id)
 }
@@ -385,7 +466,10 @@ pub fn export_routing_profile(app: tauri::AppHandle, profile_id: String) -> Resu
 }
 
 #[tauri::command]
-pub fn import_routing_profile(app: tauri::AppHandle, payload: String) -> Result<RoutingProfile, String> {
+pub fn import_routing_profile(
+    app: tauri::AppHandle,
+    payload: String,
+) -> Result<RoutingProfile, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::import_routing_profile(handle.state(), payload)
 }
@@ -435,19 +519,28 @@ pub async fn get_session_traffic(app: tauri::AppHandle) -> Result<SessionTraffic
 }
 
 #[tauri::command]
-pub fn set_active_server(app: tauri::AppHandle, server_id: Option<String>) -> Result<PersistedState, String> {
+pub fn set_active_server(
+    app: tauri::AppHandle,
+    server_id: Option<String>,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_active_server(handle.state(), server_id)
 }
 
 #[tauri::command]
-pub fn set_active_subscription(app: tauri::AppHandle, url: Option<String>) -> Result<PersistedState, String> {
+pub fn set_active_subscription(
+    app: tauri::AppHandle,
+    url: Option<String>,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::set_active_subscription(handle.state(), url)
 }
 
 #[tauri::command]
-pub async fn connect_server(app: tauri::AppHandle, server_id: String) -> Result<PersistedState, String> {
+pub async fn connect_server(
+    app: tauri::AppHandle,
+    server_id: String,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::connect_server(handle.clone(), handle.state(), server_id).await
 }
@@ -477,19 +570,30 @@ pub fn list_routing_modules(app: tauri::AppHandle) -> Vec<nimbo_xray_config::Rou
 }
 
 #[tauri::command]
-pub fn save_routing_module(app: tauri::AppHandle, id: String, name: String, text: String) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
+pub fn save_routing_module(
+    app: tauri::AppHandle,
+    id: String,
+    name: String,
+    text: String,
+) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::save_routing_module(handle.state(), id, name, text)
 }
 
 #[tauri::command]
-pub fn toggle_routing_module(app: tauri::AppHandle, id: String) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
+pub fn toggle_routing_module(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::toggle_routing_module(handle.state(), id)
 }
 
 #[tauri::command]
-pub fn delete_routing_module(app: tauri::AppHandle, id: String) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
+pub fn delete_routing_module(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<nimbo_xray_config::RoutingModule>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::commands::delete_routing_module(handle.state(), id)
 }

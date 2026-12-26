@@ -483,7 +483,10 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
         || (fixture.view.settings.home_view_map
             && fixture.view.settings.prefs.home_map_globe
-            && matches!(fixture.view.status.state, ConnState::Connected | ConnState::Connecting));
+            && matches!(
+                fixture.view.status.state,
+                ConnState::Connected | ConnState::Connecting
+            ));
     let mut harness = shell_harness(fixture);
     if continuous {
         harness.run_steps(2);
@@ -653,8 +656,17 @@ fn desktop_statistics_connections() {
 #[test]
 fn request_history_retains_first_observation_and_tracks_reused_endpoints() {
     let mut stats = StatsView::default();
-    let tcp = model::ConnectionRow { id: "endpoint".into(), protocol: "TCP".into(), remote_port: 853, ..Default::default() };
-    let udp = model::ConnectionRow { protocol: "UDP".into(), remote_port: 0, ..tcp.clone() };
+    let tcp = model::ConnectionRow {
+        id: "endpoint".into(),
+        protocol: "TCP".into(),
+        remote_port: 853,
+        ..Default::default()
+    };
+    let udp = model::ConnectionRow {
+        protocol: "UDP".into(),
+        remote_port: 0,
+        ..tcp.clone()
+    };
     stats.observe_connections(vec![tcp.clone(), udp.clone()], 100);
     stats.observe_connections(vec![tcp.clone()], 200);
     assert_eq!(stats.connections[0].first_seen_ms, 100);
@@ -709,7 +721,9 @@ fn telegram_proxy_is_opt_in_and_only_shares_a_running_endpoint() {
     app.get_by_label("Прокси Telegram · Zapret 2").click();
     app.run();
     let f = app.state_mut();
-    let Action::PatchPreferences(patch) = f.actions.pop().unwrap() else { panic!("expected preference") };
+    let Action::PatchPreferences(patch) = f.actions.pop().unwrap() else {
+        panic!("expected preference")
+    };
     model::apply_patch(&mut f.view.settings.prefs, &patch);
     assert!(f.view.settings.prefs.zapret2_telegram);
     assert_eq!(f.view.settings.prefs.bypass_strategy, "zapret2_auto");
@@ -719,10 +733,15 @@ fn telegram_proxy_is_opt_in_and_only_shares_a_running_endpoint() {
     app.run();
     app.get_by_label("Копировать ссылку").click();
     app.run();
-    assert!(matches!(app.state().actions.last(), Some(Action::Copy(link)) if link == "tg://socks?server=127.0.0.1&port=20818"));
+    assert!(
+        matches!(app.state().actions.last(), Some(Action::Copy(link)) if link == "tg://socks?server=127.0.0.1&port=20818")
+    );
     app.get_by_label("Открыть Telegram").click();
     app.run();
-    assert!(matches!(app.state().actions.last(), Some(Action::OpenTelegramProxy)));
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::OpenTelegramProxy)
+    ));
 }
 
 #[test]
@@ -783,10 +802,15 @@ fn desktop_map_keeps_dashboard_and_can_be_closed_in_rail_mode() {
     app.snapshot("desktop_shell_map_rail");
     app.get_by_label("Развернуть панель");
     app.get_by_role_and_label(egui::Role::Button, "Подключиться");
-    app.get_by_role_and_label(egui::Role::Button, "Скрыть карту").click();
+    app.get_by_role_and_label(egui::Role::Button, "Скрыть карту")
+        .click();
     app.run_steps(12);
-    assert!(matches!(app.state().actions.last(),
-        Some(Action::PatchPreferences(model::PrefsPatch::Pref(model::PrefField::HomeViewMap(false))))));
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::PatchPreferences(model::PrefsPatch::Pref(
+            model::PrefField::HomeViewMap(false)
+        )))
+    ));
 }
 
 #[test]
@@ -814,7 +838,10 @@ fn desktop_menu_shows_labels_at_default_width_and_restores_workspace() {
     button.get_by_role(egui::Role::Tooltip).get_by_label(label);
     button.click();
     app.run();
-    assert!(matches!(app.state().actions.last(), Some(Action::Navigate(Screen::Zapret))));
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::Navigate(Screen::Zapret))
+    ));
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -1468,9 +1495,21 @@ fn render_polish_previews() {
             "timer+network+speed".into(),
             "subscriptions".into(),
         ];
-        f.view.settings.prefs.home_widget_sizes.insert("connection".into(), "2x1".into());
-        f.view.settings.prefs.home_widget_sizes.insert("timer".into(), "2x1".into());
-        f.view.settings.prefs.home_widget_sizes.insert("subscriptions".into(), "4x1".into());
+        f.view
+            .settings
+            .prefs
+            .home_widget_sizes
+            .insert("connection".into(), "2x1".into());
+        f.view
+            .settings
+            .prefs
+            .home_widget_sizes
+            .insert("timer".into(), "2x1".into());
+        f.view
+            .settings
+            .prefs
+            .home_widget_sizes
+            .insert("subscriptions".into(), "4x1".into());
         save("07_home_stack_4cell", f);
     }
 

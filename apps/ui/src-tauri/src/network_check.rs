@@ -11,13 +11,13 @@ pub use nimbo_desktop_core::network_check::*;
 use crate::core_bridge;
 use tauri::Manager;
 
-use std::time::{Duration, Instant};
 use base64::Engine;
-use serde::Serialize;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
 use nimbo_desktop_core::commands::{get_status, ConnectionState};
 use nimbo_desktop_core::state::AppState;
+use serde::Serialize;
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 
 // 4 commands wrapped.
 
@@ -28,7 +28,10 @@ pub async fn network_check_run(app: tauri::AppHandle) -> Result<NetworkCheckRepo
 }
 
 #[tauri::command]
-pub async fn network_ping(app: tauri::AppHandle, target: String) -> Result<NetworkPingReport, String> {
+pub async fn network_ping(
+    app: tauri::AppHandle,
+    target: String,
+) -> Result<NetworkPingReport, String> {
     let handle = core_bridge::handle(&app);
     nimbo::network_check::network_ping(handle.state(), target).await
 }

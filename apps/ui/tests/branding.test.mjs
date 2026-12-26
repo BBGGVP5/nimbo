@@ -17,16 +17,30 @@ test('Packaged app and tray icons are RGBA PNGs with valid dimensions',()=>{
   const b=read(`apps/ui/src-tauri/icons/${name}`);assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size);
   assert.equal(b[25],6,`${name} is RGBA for Tauri packaging`);
  }
- const ico=read('apps/ui/src-tauri/icons/icon.ico');assert.equal(ico.readUInt16LE(2),1);assert.equal(ico.readUInt16LE(4),10);
- assert.deepEqual(Array.from({length:10},(_,i)=>ico[6+16*i]||256),[256,128,96,64,48,40,32,24,20,16]);
+ const iconPath='apps/ui/src-tauri/icons/icon.ico';
+ // The native desktop client and installer embed this ICO, not the legacy root icon.
+ for(const path of ['apps/desktop/build.rs','apps/installer/src-tauri/build.rs']){
+  assert.ok(text(path).includes('ui/src-tauri/icons/icon.ico'));
+ }
+ const ico=read(iconPath);
+ assert.equal(ico.readUInt16LE(2),1);
+ const count=ico.readUInt16LE(4);
+ const sizes=Array.from({length:count},(_,i)=>{
+  const pos=6+16*i;
+  assert.equal(ico[pos],ico[pos+1]);
+  const length=ico.readUInt32LE(pos+8), offset=ico.readUInt32LE(pos+12);
+  assert.ok(length>0 && offset>=6+16*count && offset+length<=ico.length);
+  return ico[pos]||256;
+ });
+ assert.deepEqual(sizes.sort((a,b)=>a-b),[16,24,32,48,64,128,256]);
  const icns=read('apps/ui/src-tauri/icons/icon.icns');assert.equal(icns.toString('ascii',0,4),'icns');assert.equal(icns.readUInt32BE(4),icns.length);
- assert.deepEqual(ico,read('nimbo.ico'));
 });
 test('Beta defaults preserve explicitly saved stable preferences',()=>{
  const api=text('apps/ui/src/lib/api.ts');
  assert.ok(api.includes('update_channel: value?.update_channel === "stable" ? "stable" : "beta"'));
  assert.ok(api.includes('browserUpdateInfo(channel: UpdateChannel = "beta")'));
- const rust=text('apps/ui/src-tauri/src/state.rs');
+ assert.ok(text('apps/ui/src-tauri/src/state.rs').includes('pub use nimbo_desktop_core::state::*;'));
+ const rust=text('crates/desktop-core/src/state.rs');
  assert.match(rust,/pub enum UpdateChannel \{\s+Stable,\s+#\[default\]\s+Beta,/);
  assert.ok(rust.includes('fn beta_upgrade_preserves_explicit_stable_channel'));
 });

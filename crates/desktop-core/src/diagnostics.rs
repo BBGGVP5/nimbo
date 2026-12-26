@@ -650,7 +650,11 @@ where
         resources.permit = Some(permit);
         resources.directory(parent)?;
         prepare_sidecar(&mut resources, &mut server, &binaries).await?;
-        let (route, config) = isolated_config(&server, template.as_ref(), "https://www.cloudflare.com/cdn-cgi/trace")?;
+        let (route, config) = isolated_config(
+            &server,
+            template.as_ref(),
+            "https://www.cloudflare.com/cdn-cgi/trace",
+        )?;
         let path = resources.write_config("xray.json", &config)?;
         let mut command = Command::new(&binaries.xray);
         command

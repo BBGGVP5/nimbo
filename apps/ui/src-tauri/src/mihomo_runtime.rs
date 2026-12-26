@@ -13,7 +13,11 @@ use tauri::Manager;
 
 use nimbo_desktop_core::commands::{CONNECTION_INTENT, CONNECTION_OPERATION};
 use nimbo_desktop_core::state::{AppState, ConnectionMode, PersistedState};
-use nimbo_mihomo::{ process::Session, wire::{Snapshot, VerifiedBinary}, CoreKind, FullProfile, ProfileKind, ProfileSummary, };
+use nimbo_mihomo::{
+    process::Session,
+    wire::{Snapshot, VerifiedBinary},
+    CoreKind, FullProfile, ProfileKind, ProfileSummary,
+};
 use serde::Serialize;
 use serde_json::Value;
 use std::{path::Path, sync::atomic::Ordering};
@@ -33,15 +37,24 @@ pub fn get_core_profiles(app: tauri::AppHandle) -> Value {
 }
 
 #[tauri::command]
-pub async fn import_mihomo_profile(app: tauri::AppHandle, name: String, source: String) -> Result<ImportResult, String> {
+pub async fn import_mihomo_profile(
+    app: tauri::AppHandle,
+    name: String,
+    source: String,
+) -> Result<ImportResult, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::import_mihomo_profile(handle.clone(), handle.state(), name, source).await
 }
 
 #[tauri::command]
-pub async fn import_mihomo_profile_url(app: tauri::AppHandle, name: String, url: String) -> Result<ImportResult, String> {
+pub async fn import_mihomo_profile_url(
+    app: tauri::AppHandle,
+    name: String,
+    url: String,
+) -> Result<ImportResult, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::mihomo_runtime::import_mihomo_profile_url(handle.clone(), handle.state(), name, url).await
+    nimbo::mihomo_runtime::import_mihomo_profile_url(handle.clone(), handle.state(), name, url)
+        .await
 }
 
 #[tauri::command]
@@ -51,13 +64,21 @@ pub fn export_core_profile(app: tauri::AppHandle, profile_id: String) -> Result<
 }
 
 #[tauri::command]
-pub async fn replace_core_profile(app: tauri::AppHandle, profile_id: String, revision: u64, source: String) -> Result<ProfileSummary, String> {
+pub async fn replace_core_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+    revision: u64,
+    source: String,
+) -> Result<ProfileSummary, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::replace_core_profile(handle.state(), profile_id, revision, source).await
 }
 
 #[tauri::command]
-pub async fn inspect_core_profile(app: tauri::AppHandle, profile_id: String) -> Result<ProfileSummary, String> {
+pub async fn inspect_core_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+) -> Result<ProfileSummary, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::inspect_core_profile(handle.clone(), handle.state(), profile_id).await
 }
@@ -69,7 +90,10 @@ pub async fn remove_core_profile(app: tauri::AppHandle, profile_id: String) -> R
 }
 
 #[tauri::command]
-pub async fn set_core_preference(app: tauri::AppHandle, core: Option<nimbo_mihomo::selection::CorePreference>) -> Result<(), String> {
+pub async fn set_core_preference(
+    app: tauri::AppHandle,
+    core: Option<nimbo_mihomo::selection::CorePreference>,
+) -> Result<(), String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::set_core_preference(handle.state(), core).await
 }
@@ -81,7 +105,10 @@ pub fn get_mihomo_status(app: tauri::AppHandle) -> RuntimeStatus {
 }
 
 #[tauri::command]
-pub async fn connect_mihomo_profile(app: tauri::AppHandle, profile_id: String) -> Result<RuntimeStatus, String> {
+pub async fn connect_mihomo_profile(
+    app: tauri::AppHandle,
+    profile_id: String,
+) -> Result<RuntimeStatus, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::connect_mihomo_profile(handle.clone(), handle.state(), profile_id).await
 }
@@ -93,38 +120,100 @@ pub async fn prepare_mihomo_tun(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn mihomo_snapshot(app: tauri::AppHandle, profile_id: String, session_id: String) -> Result<Snapshot, String> {
+pub async fn mihomo_snapshot(
+    app: tauri::AppHandle,
+    profile_id: String,
+    session_id: String,
+) -> Result<Snapshot, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::mihomo_snapshot(handle.state(), profile_id, session_id).await
 }
 
 #[tauri::command]
-pub async fn mihomo_select(app: tauri::AppHandle, profile_id: String, session_id: String, group: String, name: String) -> Result<Snapshot, String> {
+pub async fn mihomo_select(
+    app: tauri::AppHandle,
+    profile_id: String,
+    session_id: String,
+    group: String,
+    name: String,
+) -> Result<Snapshot, String> {
     let handle = core_bridge::handle(&app);
     nimbo::mihomo_runtime::mihomo_select(handle.state(), profile_id, session_id, group, name).await
 }
 
 #[tauri::command]
-pub async fn mihomo_refresh_provider(app: tauri::AppHandle, profile_id: String, session_id: String, name: String) -> Result<Snapshot, String> {
+pub async fn mihomo_refresh_provider(
+    app: tauri::AppHandle,
+    profile_id: String,
+    session_id: String,
+    name: String,
+) -> Result<Snapshot, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::mihomo_runtime::mihomo_refresh_provider(handle.state(), profile_id, session_id, name).await
+    nimbo::mihomo_runtime::mihomo_refresh_provider(handle.state(), profile_id, session_id, name)
+        .await
 }
 
 #[tauri::command]
-pub async fn mihomo_refresh_rule_provider(app: tauri::AppHandle, profile_id: String, session_id: String, name: String) -> Result<Snapshot, String> {
+pub async fn mihomo_refresh_rule_provider(
+    app: tauri::AppHandle,
+    profile_id: String,
+    session_id: String,
+    name: String,
+) -> Result<Snapshot, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::mihomo_runtime::mihomo_refresh_rule_provider(handle.state(), profile_id, session_id, name).await
+    nimbo::mihomo_runtime::mihomo_refresh_rule_provider(
+        handle.state(),
+        profile_id,
+        session_id,
+        name,
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn mihomo_delay(app: tauri::AppHandle, profile_id: String, session_id: String, name: String, url: String, timeout_ms: u64, expected_status: Option<String>) -> Result<Value, String> {
+pub async fn mihomo_delay(
+    app: tauri::AppHandle,
+    profile_id: String,
+    session_id: String,
+    name: String,
+    url: String,
+    timeout_ms: u64,
+    expected_status: Option<String>,
+) -> Result<Value, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::mihomo_runtime::mihomo_delay(handle.state(), profile_id, session_id, name, url, timeout_ms, expected_status).await
+    nimbo::mihomo_runtime::mihomo_delay(
+        handle.state(),
+        profile_id,
+        session_id,
+        name,
+        url,
+        timeout_ms,
+        expected_status,
+    )
+    .await
 }
 
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub async fn mihomo_probe(app: tauri::AppHandle, profile_id: String, source_digest: String, revision: u64, name: String, url: String, timeout_ms: u64) -> Result<nimbo_mihomo::wire::OfflineProbeResult, String> {
+pub async fn mihomo_probe(
+    app: tauri::AppHandle,
+    profile_id: String,
+    source_digest: String,
+    revision: u64,
+    name: String,
+    url: String,
+    timeout_ms: u64,
+) -> Result<nimbo_mihomo::wire::OfflineProbeResult, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::mihomo_runtime::mihomo_probe(handle.clone(), handle.state(), profile_id, source_digest, revision, name, url, timeout_ms).await
+    nimbo::mihomo_runtime::mihomo_probe(
+        handle.clone(),
+        handle.state(),
+        profile_id,
+        source_digest,
+        revision,
+        name,
+        url,
+        timeout_ms,
+    )
+    .await
 }

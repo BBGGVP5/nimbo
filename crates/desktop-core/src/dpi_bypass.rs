@@ -484,8 +484,8 @@ pub struct BypassStatus {
     pub engine: Option<BypassEngine>,
 }
 
-static ZAPRET_EXE_CACHE: OnceLock<Mutex<Option<(String, Instant, Option<PathBuf>)>>> =
-    OnceLock::new();
+type CachedZapretExe = (String, Instant, Option<PathBuf>);
+static ZAPRET_EXE_CACHE: OnceLock<Mutex<Option<CachedZapretExe>>> = OnceLock::new();
 
 const ZAPRET_CACHE_TTL: Duration = Duration::from_secs(15);
 
@@ -567,9 +567,7 @@ pub fn apply_runtime_bypass_and_gemini(config: &mut Value, prefs: &AppPreference
     let inject_bypass = prefs.bypass_yt_discord && strategy.engine != BypassEngine::Zapret2;
 
     if let Some(outbounds) = config.get_mut("outbounds").and_then(Value::as_array_mut) {
-        outbounds.retain(|o| {
-            o.get("tag").and_then(Value::as_str) != Some(DIRECT_DPI_BYPASS_TAG)
-        });
+        outbounds.retain(|o| o.get("tag").and_then(Value::as_str) != Some(DIRECT_DPI_BYPASS_TAG));
         if inject_bypass {
             outbounds.push(make_bypass_outbound(strategy));
         }
@@ -596,9 +594,9 @@ pub fn apply_runtime_bypass_and_gemini(config: &mut Value, prefs: &AppPreference
             return false;
         }
         if tag == Some("proxy")
-            && r.get("domain")
-                .and_then(Value::as_array)
-                .is_some_and(|d| d.first().and_then(Value::as_str) == Some("domain:gemini.google.com"))
+            && r.get("domain").and_then(Value::as_array).is_some_and(|d| {
+                d.first().and_then(Value::as_str) == Some("domain:gemini.google.com")
+            })
         {
             return false;
         }
@@ -698,7 +696,9 @@ pub fn standalone_status(state: &AppState) -> (bool, Option<&'static str>, bool)
             if !running {
                 drop(r.telegram_proxy.take());
             }
-            r.telegram_proxy.as_ref().is_some_and(crate::zapret2::TelegramProxy::running)
+            r.telegram_proxy
+                .as_ref()
+                .is_some_and(crate::zapret2::TelegramProxy::running)
         };
         #[cfg(not(all(windows, target_arch = "x86_64")))]
         let telegram = false;
@@ -965,9 +965,8 @@ mod tests {
         let prefs = AppPreferences::default();
         let cfg = build_standalone_bypass_xray_config(&prefs, ProxyPorts::default());
         let outbounds = cfg["outbounds"].as_array().unwrap();
-        assert!(outbounds
-            .iter()
-            .any(|o| o["tag"] == DIRECT_DPI_BYPASS_TAG && o["settings"]["fragment"]["packets"] == "tlshello"));
+        assert!(outbounds.iter().any(|o| o["tag"] == DIRECT_DPI_BYPASS_TAG
+            && o["settings"]["fragment"]["packets"] == "tlshello"));
         let rules = cfg["routing"]["rules"].as_array().unwrap();
         assert_eq!(rules[1]["outboundTag"], DIRECT_DPI_BYPASS_TAG);
         assert_eq!(rules[2]["outboundTag"], "direct");

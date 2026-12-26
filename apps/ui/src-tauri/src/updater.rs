@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use crate::state::{AppState, Language, UpdateChannel};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -7,6 +6,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 
 const DEFAULT_RELEASE_API_URL: &str =

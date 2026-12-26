@@ -8,10 +8,7 @@ use eframe::egui::{
 };
 
 use crate::model::{Action, AppView, PrefField, PrefsPatch, Screen};
-use crate::screens::home::{
-    encode_widget_slots, parse_widget_cells, home_slots,
-    HOME_WIDGET_IDS,
-};
+use crate::screens::home::{encode_widget_slots, home_slots, parse_widget_cells, HOME_WIDGET_IDS};
 use crate::screens::{page_header_actions, scroll_page};
 use crate::theme::{self, display, sans};
 use crate::widgets;
@@ -103,7 +100,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     &theme,
                     card_w,
                     lang.tr("С картой", "With map"),
-                    lang.tr("Интерактивная карта, маршруты и глобус", "Interactive map, routes and globe"),
+                    lang.tr(
+                        "Интерактивная карта, маршруты и глобус",
+                        "Interactive map, routes and globe",
+                    ),
                     true,
                     app.settings.home_view_map,
                     || {
@@ -117,7 +117,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     &theme,
                     card_w,
                     lang.tr("Без карты", "No map"),
-                    lang.tr("Сервер, статус и кнопка подключения", "Server, status and connection button"),
+                    lang.tr(
+                        "Сервер, статус и кнопка подключения",
+                        "Server, status and connection button",
+                    ),
                     false,
                     !app.settings.home_view_map,
                     || {
@@ -164,7 +167,11 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     lang.tr("Компактно", "Compact"),
                     !is_compact,
                 ) {
-                    let id = if chosen == 0 { "comfortable" } else { "compact" };
+                    let id = if chosen == 0 {
+                        "comfortable"
+                    } else {
+                        "compact"
+                    };
                     actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                         PrefField::HomeWidgetDensity(id.into()),
                     )));
@@ -187,12 +194,18 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             let presets: [(&str, &str, &[&str]); 4] = [
                 (
                     lang.tr("Обзор Nimbo", "Nimbo overview"),
-                    lang.tr("Избранное, скорость и подписки", "Favorites, speed and subscriptions"),
+                    lang.tr(
+                        "Избранное, скорость и подписки",
+                        "Favorites, speed and subscriptions",
+                    ),
                     &["favorites", "speed", "subscriptions", "connection"],
                 ),
                 (
                     lang.tr("Умная стопка (Nimbo Stack)", "Smart Stack (Nimbo Stack)"),
-                    lang.tr("Стопка из времени, сети и скорости", "Stacked timer, network & speed"),
+                    lang.tr(
+                        "Стопка из времени, сети и скорости",
+                        "Stacked timer, network & speed",
+                    ),
                     &["connection", "subscriptions", "timer+network+speed"],
                 ),
                 (
@@ -209,7 +222,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 ),
                 (
                     lang.tr("Минимализм", "Minimal"),
-                    lang.tr("Только соединение и подписки", "Connection & subscriptions only"),
+                    lang.tr(
+                        "Только соединение и подписки",
+                        "Connection & subscriptions only",
+                    ),
                     &["connection", "subscriptions"],
                 ),
             ];
@@ -284,7 +300,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 let enabled_pos = current.iter().position(|x| x == &id);
                 let enabled = enabled_pos.is_some();
                 let is_dragged = dragging_id.as_deref() == Some(id.as_str());
-                let (cell_c, cell_r) = parse_widget_cells(&app.settings.prefs.home_widget_sizes, &id);
+                let (cell_c, cell_r) =
+                    parse_widget_cells(&app.settings.prefs.home_widget_sizes, &id);
 
                 let card_resp = egui::Frame::new()
                     .fill(if is_dragged {
@@ -333,8 +350,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                                         };
                                         for r in 0..3 {
                                             for c in 0..2 {
-                                                let cx = grip_rect.center().x + (c as f32 - 0.5) * 4.8;
-                                                let cy = grip_rect.center().y + (r as f32 - 1.0) * 5.2;
+                                                let cx =
+                                                    grip_rect.center().x + (c as f32 - 0.5) * 4.8;
+                                                let cy =
+                                                    grip_rect.center().y + (r as f32 - 1.0) * 5.2;
                                                 ui.painter().circle_filled(
                                                     Pos2::new(cx, cy),
                                                     1.35,
@@ -583,16 +602,21 @@ fn segmented_pair(
             .interact(r, ui.make_persistent_id((id_salt, idx)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         if active {
-            ui.painter()
-                .rect_filled(r, CornerRadius::same(8), p.accent);
+            ui.painter().rect_filled(r, CornerRadius::same(8), p.accent);
         } else if resp.hovered() {
             ui.painter()
                 .rect_filled(r, CornerRadius::same(8), p.surface_strong);
         }
-        let col = if active { p.on_accent() } else { p.text_secondary };
-        let g = ui
-            .painter()
-            .layout_no_wrap(text.to_owned(), sans(12.0, if active { 700 } else { 500 }), col);
+        let col = if active {
+            p.on_accent()
+        } else {
+            p.text_secondary
+        };
+        let g = ui.painter().layout_no_wrap(
+            text.to_owned(),
+            sans(12.0, if active { 700 } else { 500 }),
+            col,
+        );
         ui.painter().galley(r.center() - g.size() * 0.5, g, col);
         if resp.clicked() && !active {
             clicked = Some(idx);
@@ -622,7 +646,11 @@ fn compact_action_button(
         p.surface
     };
     let border = if primary { p.accent } else { p.border };
-    let fg = if primary { p.on_accent() } else { p.text_secondary };
+    let fg = if primary {
+        p.on_accent()
+    } else {
+        p.text_secondary
+    };
     ui.painter().rect(
         rect,
         CornerRadius::same(8),
@@ -681,11 +709,18 @@ fn preset_blueprint_card(
     let title_g = ui
         .painter()
         .layout_no_wrap(title.to_owned(), display(13.0, 600), p.text);
-    ui.painter()
-        .galley(Pos2::new(rect.left() + pad, rect.top() + 10.0), title_g, p.text);
+    ui.painter().galley(
+        Pos2::new(rect.left() + pad, rect.top() + 10.0),
+        title_g,
+        p.text,
+    );
 
     let count_str = format!("{}", ids.len());
-    let cnt_col = if selected { p.on_accent() } else { p.text_secondary };
+    let cnt_col = if selected {
+        p.on_accent()
+    } else {
+        p.text_secondary
+    };
     let cnt_bg = if selected { p.accent } else { p.surface };
     let cnt_g = ui
         .painter()
@@ -694,7 +729,8 @@ fn preset_blueprint_card(
         Pos2::new(rect.right() - pad - 22.0, rect.top() + 9.0),
         Vec2::new(22.0, 18.0),
     );
-    ui.painter().rect_filled(pill_r, CornerRadius::same(9), cnt_bg);
+    ui.painter()
+        .rect_filled(pill_r, CornerRadius::same(9), cnt_bg);
     ui.painter()
         .galley(pill_r.center() - cnt_g.size() * 0.5, cnt_g, cnt_col);
 
@@ -764,7 +800,10 @@ fn preset_blueprint_card(
         let primary_id = id.split('+').next().unwrap_or(id);
         let is_stack = id.contains('+');
         if is_stack {
-            let back = Rect::from_min_size(cell.min + Vec2::new(3.0, 3.0), cell.size() - Vec2::new(6.0, 2.0));
+            let back = Rect::from_min_size(
+                cell.min + Vec2::new(3.0, 3.0),
+                cell.size() - Vec2::new(6.0, 2.0),
+            );
             ui.painter().rect(
                 back,
                 CornerRadius::same(5),
@@ -796,9 +835,12 @@ fn preset_blueprint_card(
                     Vec2::new(cell.width() * 0.76, 3.5),
                 );
                 let fill = Rect::from_min_size(track.min, Vec2::new(track.width() * 0.68, 3.5));
-                ui.painter().rect_filled(top, CornerRadius::same(1), muted_bar);
-                ui.painter().rect_filled(track, CornerRadius::same(2), muted_bar);
-                ui.painter().rect_filled(fill, CornerRadius::same(2), bar_col);
+                ui.painter()
+                    .rect_filled(top, CornerRadius::same(1), muted_bar);
+                ui.painter()
+                    .rect_filled(track, CornerRadius::same(2), muted_bar);
+                ui.painter()
+                    .rect_filled(fill, CornerRadius::same(2), bar_col);
             }
             "connection" => {
                 let dot = cell.lerp_inside(Vec2::new(0.20, 0.50));
@@ -807,7 +849,8 @@ fn preset_blueprint_card(
                     Pos2::new(dot.x + 6.0, dot.y - 2.0),
                     Vec2::new((cell.width() * 0.52).max(12.0), 4.0),
                 );
-                ui.painter().rect_filled(bar, CornerRadius::same(2), muted_bar);
+                ui.painter()
+                    .rect_filled(bar, CornerRadius::same(2), muted_bar);
             }
             _ => {
                 let b1 = Rect::from_min_size(
@@ -819,7 +862,8 @@ fn preset_blueprint_card(
                     Vec2::new(cell.width() * 0.36, 3.0),
                 );
                 ui.painter().rect_filled(b1, CornerRadius::same(1), bar_col);
-                ui.painter().rect_filled(b2, CornerRadius::same(1), muted_bar);
+                ui.painter()
+                    .rect_filled(b2, CornerRadius::same(1), muted_bar);
             }
         }
     }
@@ -832,41 +876,55 @@ fn preset_blueprint_card(
 
 fn widget_description(id: &str, ru: bool) -> &'static str {
     match id {
-        "favorites" => if ru {
-            "Избранные или недавние серверы и поиск по всем подпискам"
-        } else {
-            "Favorite or recent servers and search across subscriptions"
-        },
-        "connection" => if ru {
-            "Активный узел, статус туннеля, пинг и быстрый доступ к режимам"
-        } else {
-            "Active node, tunnel state, latency and quick mode controls"
-        },
-        "subscriptions" => if ru {
-            "Прогресс-бар трафика, остаток ГБ, срок действия и кнопка «Продлить»"
-        } else {
-            "Traffic quota bar, remaining GB, expiry days and renew button"
-        },
-        "speed" => if ru {
-            "Живая скорость скачивания/отдачи, спарклайн и трафик за сессию"
-        } else {
-            "Live download & upload speed, sparkline chart and session traffic"
-        },
-        "timer" => if ru {
-            "Крупный цифровой счётчик длительности текущей VPN-сессии"
-        } else {
-            "Large digital session timer tracking active VPN duration"
-        },
-        "network" => if ru {
-            "Режим TUN, системный прокси, локальные порты HTTP/SOCKS и DNS"
-        } else {
-            "TUN mode, system proxy, local HTTP/SOCKS ports and DNS shield"
-        },
-        "mihomo_groups" => if ru {
-            "Быстрое переключение прокси-групп и узлов Mihomo с Главной"
-        } else {
-            "Quickly switch Mihomo selector groups and nodes right from Home"
-        },
+        "favorites" => {
+            if ru {
+                "Избранные или недавние серверы и поиск по всем подпискам"
+            } else {
+                "Favorite or recent servers and search across subscriptions"
+            }
+        }
+        "connection" => {
+            if ru {
+                "Активный узел, статус туннеля, пинг и быстрый доступ к режимам"
+            } else {
+                "Active node, tunnel state, latency and quick mode controls"
+            }
+        }
+        "subscriptions" => {
+            if ru {
+                "Прогресс-бар трафика, остаток ГБ, срок действия и кнопка «Продлить»"
+            } else {
+                "Traffic quota bar, remaining GB, expiry days and renew button"
+            }
+        }
+        "speed" => {
+            if ru {
+                "Живая скорость скачивания/отдачи, спарклайн и трафик за сессию"
+            } else {
+                "Live download & upload speed, sparkline chart and session traffic"
+            }
+        }
+        "timer" => {
+            if ru {
+                "Крупный цифровой счётчик длительности текущей VPN-сессии"
+            } else {
+                "Large digital session timer tracking active VPN duration"
+            }
+        }
+        "network" => {
+            if ru {
+                "Режим TUN, системный прокси, локальные порты HTTP/SOCKS и DNS"
+            } else {
+                "TUN mode, system proxy, local HTTP/SOCKS ports and DNS shield"
+            }
+        }
+        "mihomo_groups" => {
+            if ru {
+                "Быстрое переключение прокси-групп и узлов Mihomo с Главной"
+            } else {
+                "Quickly switch Mihomo selector groups and nodes right from Home"
+            }
+        }
         _ => "",
     }
 }
@@ -891,9 +949,24 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
             let center = rect.center().y;
             for (offset, code, name) in [(-14., "NL", "Amsterdam"), (14., "FI", "Helsinki")] {
                 let y = center + offset;
-                crate::flags::paint(ui, Rect::from_center_size(Pos2::new(rect.left()+26.,y), Vec2::new(22.,16.)), code);
-                painter.text(Pos2::new(rect.left()+48.,y), egui::Align2::LEFT_CENTER, name, sans(12.,600), p.text);
-                crate::icons::paint(ui,"04cb8151",Rect::from_center_size(Pos2::new(rect.right()-24.,y),Vec2::splat(16.)),p.red);
+                crate::flags::paint(
+                    ui,
+                    Rect::from_center_size(Pos2::new(rect.left() + 26., y), Vec2::new(22., 16.)),
+                    code,
+                );
+                painter.text(
+                    Pos2::new(rect.left() + 48., y),
+                    egui::Align2::LEFT_CENTER,
+                    name,
+                    sans(12., 600),
+                    p.text,
+                );
+                crate::icons::paint(
+                    ui,
+                    "04cb8151",
+                    Rect::from_center_size(Pos2::new(rect.right() - 24., y), Vec2::splat(16.)),
+                    p.red,
+                );
             }
         }
         "connection" => {
@@ -904,11 +977,8 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
             painter.circle_filled(dot_c, 4.5, p.green);
 
             let tx = dot_c.x + 22.0;
-            let name_g = painter.layout_no_wrap(
-                "Netherlands · NL-01".to_owned(),
-                sans(12.5, 600),
-                p.text,
-            );
+            let name_g =
+                painter.layout_no_wrap("Netherlands · NL-01".to_owned(), sans(12.5, 600), p.text);
             let meta_g = painter.layout_no_wrap(
                 "VLESS · REALITY · 42 ms".to_owned(),
                 sans(10.5, 400),
@@ -925,7 +995,10 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
             let btn_text = if ru { "Защищено" } else { "Protected" };
             let btn_g = painter.layout_no_wrap(btn_text.to_owned(), sans(11.0, 700), p.on_accent());
             let btn_r = Rect::from_min_size(
-                Pos2::new(rect.right() - pad - (btn_g.size().x + 22.0), rect.center().y - 13.0),
+                Pos2::new(
+                    rect.right() - pad - (btn_g.size().x + 22.0),
+                    rect.center().y - 13.0,
+                ),
                 Vec2::new(btn_g.size().x + 22.0, 26.0),
             );
             painter.rect_filled(btn_r, CornerRadius::same(13), p.accent);
@@ -987,7 +1060,11 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
             let dl_g = painter.layout_no_wrap("↓ 12.6 MB/s".to_owned(), sans(13.0, 700), p.text);
             let ul_g =
                 painter.layout_no_wrap("↑ 2.1 MB/s".to_owned(), sans(11.0, 500), p.text_secondary);
-            painter.galley(Pos2::new(rect.left() + pad, rect.top() + 13.0), dl_g, p.text);
+            painter.galley(
+                Pos2::new(rect.left() + pad, rect.top() + 13.0),
+                dl_g,
+                p.text,
+            );
             painter.galley(
                 Pos2::new(rect.left() + pad, rect.top() + 33.0),
                 ul_g,
@@ -999,7 +1076,9 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
                 Pos2::new(rect.left() + 136.0, rect.top() + 12.0),
                 Pos2::new(rect.right() - pad, rect.bottom() - 10.0),
             );
-            let samples = [0.22_f32, 0.34, 0.28, 0.52, 0.44, 0.68, 0.61, 0.84, 0.72, 0.90, 0.78];
+            let samples = [
+                0.22_f32, 0.34, 0.28, 0.52, 0.44, 0.68, 0.61, 0.84, 0.72, 0.90, 0.78,
+            ];
             let mut pts = Vec::with_capacity(samples.len());
             for (i, &val) in samples.iter().enumerate() {
                 let t = i as f32 / (samples.len() - 1) as f32;
@@ -1009,7 +1088,8 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
             }
             // Soft area fill under sparkline
             let mut area = egui::Mesh::default();
-            let top_col = Color32::from_rgba_unmultiplied(p.accent.r(), p.accent.g(), p.accent.b(), 48);
+            let top_col =
+                Color32::from_rgba_unmultiplied(p.accent.r(), p.accent.g(), p.accent.b(), 48);
             for (i, pt) in pts.iter().enumerate() {
                 area.colored_vertex(*pt, top_col);
                 area.colored_vertex(Pos2::new(pt.x, chart.bottom()), Color32::TRANSPARENT);
@@ -1090,7 +1170,11 @@ fn widget_preview(ui: &mut Ui, theme: &theme::Theme, id: &str, ru: bool) {
                 );
                 let kg = painter.layout_no_wrap(k.to_owned(), sans(9.5, 600), p.text_secondary);
                 let vg = painter.layout_no_wrap(v.to_owned(), sans(11.5, 600), col);
-                painter.galley(Pos2::new(tr.left() + 10.0, tr.top() + 6.0), kg, p.text_secondary);
+                painter.galley(
+                    Pos2::new(tr.left() + 10.0, tr.top() + 6.0),
+                    kg,
+                    p.text_secondary,
+                );
                 painter.galley(Pos2::new(tr.left() + 10.0, tr.top() + 21.0), vg, col);
             }
         }
@@ -1141,10 +1225,12 @@ fn paint_widget_glyph(painter: &egui::Painter, c: Pos2, id: &str, col: Color32) 
     let st = Stroke::new(1.5, col);
     match id {
         "favorites" => {
-            let points = (0..10).map(|i| {
-                let a = i as f32 * std::f32::consts::PI / 5.;
-                c + Vec2::new(a.sin(), -a.cos()) * if i % 2 == 0 { 7. } else { 3.5 }
-            }).collect();
+            let points = (0..10)
+                .map(|i| {
+                    let a = i as f32 * std::f32::consts::PI / 5.;
+                    c + Vec2::new(a.sin(), -a.cos()) * if i % 2 == 0 { 7. } else { 3.5 }
+                })
+                .collect();
             painter.add(Shape::closed_line(points, st));
         }
         "connection" => {
@@ -1162,7 +1248,10 @@ fn paint_widget_glyph(painter: &egui::Painter, c: Pos2, id: &str, col: Color32) 
             // Stacked layers
             for dy in [-3.5_f32, 0.5, 4.5] {
                 painter.line_segment(
-                    [Pos2::new(c.x - 6.0, c.y + dy), Pos2::new(c.x + 6.0, c.y + dy)],
+                    [
+                        Pos2::new(c.x - 6.0, c.y + dy),
+                        Pos2::new(c.x + 6.0, c.y + dy),
+                    ],
                     st,
                 );
             }
@@ -1190,7 +1279,10 @@ fn paint_widget_glyph(painter: &egui::Painter, c: Pos2, id: &str, col: Color32) 
             // Sliders / groups
             for (dy, knob_x) in [(-3.5_f32, -2.0_f32), (3.5, 2.5)] {
                 painter.line_segment(
-                    [Pos2::new(c.x - 6.5, c.y + dy), Pos2::new(c.x + 6.5, c.y + dy)],
+                    [
+                        Pos2::new(c.x - 6.5, c.y + dy),
+                        Pos2::new(c.x + 6.5, c.y + dy),
+                    ],
                     st,
                 );
                 painter.circle_filled(Pos2::new(c.x + knob_x, c.y + dy), 2.2, col);
@@ -1260,9 +1352,21 @@ fn hero_option_card(
         // Dotted continent texture inside mini globe
         let dot_col = p.text_secondary.gamma_multiply(0.42);
         for &(dx, dy) in &[
-            (-12.0, -10.0), (-6.0, -13.0), (0.0, -11.0), (6.0, -12.0), (13.0, -8.0),
-            (-14.0, -3.0), (-8.0, -4.0), (-2.0, -2.0), (5.0, -4.0), (12.0, -1.0),
-            (-9.0, 5.0), (-2.0, 6.0), (6.0, 4.0), (11.0, 8.0), (-4.0, 13.0),
+            (-12.0, -10.0),
+            (-6.0, -13.0),
+            (0.0, -11.0),
+            (6.0, -12.0),
+            (13.0, -8.0),
+            (-14.0, -3.0),
+            (-8.0, -4.0),
+            (-2.0, -2.0),
+            (5.0, -4.0),
+            (12.0, -1.0),
+            (-9.0, 5.0),
+            (-2.0, 6.0),
+            (6.0, 4.0),
+            (11.0, 8.0),
+            (-4.0, 13.0),
         ] {
             painter.circle_filled(Pos2::new(c.x + dx, c.y + dy), 1.3, dot_col);
         }
@@ -1281,30 +1385,63 @@ fn hero_option_card(
                 )
             })
             .collect();
-        painter.add(Shape::line(arc_pts.clone(), Stroke::new(3.5, p.accent.gamma_multiply(0.22))));
+        painter.add(Shape::line(
+            arc_pts.clone(),
+            Stroke::new(3.5, p.accent.gamma_multiply(0.22)),
+        ));
         painter.add(Shape::line(arc_pts, Stroke::new(1.5, p.accent)));
         painter.circle_filled(a, 3.0, p.accent);
         painter.circle_filled(b, 5.5, p.accent.gamma_multiply(0.24));
         painter.circle_filled(b, 3.2, p.text);
 
         // Mini status pill top-left & zoom buttons top-right
-        let pill = Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 8.0), Vec2::new(42.0, 12.0));
-        painter.rect(pill, CornerRadius::same(6), p.surface, Stroke::new(0.8, p.border), StrokeKind::Inside);
+        let pill = Rect::from_min_size(
+            Pos2::new(preview.left() + 8.0, preview.top() + 8.0),
+            Vec2::new(42.0, 12.0),
+        );
+        painter.rect(
+            pill,
+            CornerRadius::same(6),
+            p.surface,
+            Stroke::new(0.8, p.border),
+            StrokeKind::Inside,
+        );
         painter.circle_filled(Pos2::new(pill.left() + 6.0, pill.center().y), 2.0, p.green);
         for slot in 0..2 {
             let z = Rect::from_min_size(
-                Pos2::new(preview.right() - 20.0, preview.top() + 8.0 + slot as f32 * 14.0),
+                Pos2::new(
+                    preview.right() - 20.0,
+                    preview.top() + 8.0 + slot as f32 * 14.0,
+                ),
                 Vec2::splat(12.0),
             );
-            painter.rect(z, CornerRadius::same(3), p.surface, Stroke::new(0.8, p.border), StrokeKind::Inside);
+            painter.rect(
+                z,
+                CornerRadius::same(3),
+                p.surface,
+                Stroke::new(0.8, p.border),
+                StrokeKind::Inside,
+            );
         }
     } else {
         let c = preview.center();
         let width = preview.width().min(250.) * 0.43;
         let x = c.x - width;
-        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y - 22.), Vec2::new(width * 0.8, 6.)), 3, p.text);
-        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y - 9.), Vec2::new(width, 15.)), 4, p.control);
-        painter.rect_filled(Rect::from_min_size(Pos2::new(x, c.y + 11.), Vec2::new(width, 13.)), 4, p.accent);
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(x, c.y - 22.), Vec2::new(width * 0.8, 6.)),
+            3,
+            p.text,
+        );
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(x, c.y - 9.), Vec2::new(width, 15.)),
+            4,
+            p.control,
+        );
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(x, c.y + 11.), Vec2::new(width, 13.)),
+            4,
+            p.accent,
+        );
         let globe = c + Vec2::new(width * 0.6, 8.);
         let radius = width.min(69.) * 0.45;
         painter.circle_filled(globe, radius, p.accent.gamma_multiply(0.09));

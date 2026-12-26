@@ -29,7 +29,6 @@ impl TauriPlatform {
     pub fn handle(&self) -> nimbo_desktop_core::AppHandle {
         nimbo_desktop_core::AppHandle::new(self.adapter.clone())
     }
-
 }
 
 struct Adapter {

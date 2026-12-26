@@ -758,8 +758,7 @@ fn ping_all_servers(app: &AppHandle) {
         let mut count = 0usize;
         let mut best: Option<u64> = None;
         if !server_ids.is_empty() {
-            if let Ok(results) = crate::commands::ping_servers(app.clone(), server_ids).await
-            {
+            if let Ok(results) = crate::commands::ping_servers(app.clone(), server_ids).await {
                 for result in &results {
                     if let Some(latency) = result.latency_ms {
                         count += 1;
@@ -784,13 +783,13 @@ fn ping_all_servers(app: &AppHandle) {
 }
 
 fn connect_active_server(app: &AppHandle) {
-    let profile_id = tray_core_profile(&app.state::<Arc<AppState>>().snapshot()).map(|p| p.id.clone());
+    let profile_id =
+        tray_core_profile(&app.state::<Arc<AppState>>().snapshot()).map(|p| p.id.clone());
     if let Some(profile_id) = profile_id {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let result =
-                crate::mihomo_runtime::connect_mihomo_profile(app.clone(), profile_id)
-            .await;
+                crate::mihomo_runtime::connect_mihomo_profile(app.clone(), profile_id).await;
             let _ = refresh_tray_menu(&app);
             emit_connect_result(&app, "connect", result.is_ok(), result.err());
         });

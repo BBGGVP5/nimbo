@@ -1397,7 +1397,8 @@ fn server_description_matches(
     }
 
     if !strict_identity_only {
-        if let (Some(candidate_address), Some(candidate_port)) = (&candidate.address, candidate.port)
+        if let (Some(candidate_address), Some(candidate_port)) =
+            (&candidate.address, candidate.port)
         {
             if same_text(candidate_address, address) && candidate_port == port {
                 return true;

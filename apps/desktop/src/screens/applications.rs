@@ -737,7 +737,10 @@ fn launch_tools(ui: &Ui, app: &AppView, actions: &mut Vec<Action>, frame: Rect) 
         &strong,
     );
     let badge = Rect::from_min_size(
-        Pos2::new(row.right() - 16.0 - badge_w, y + 14.0 + (header_h - 24.0) * 0.5),
+        Pos2::new(
+            row.right() - 16.0 - badge_w,
+            y + 14.0 + (header_h - 24.0) * 0.5,
+        ),
         Vec2::new(badge_w, 24.0),
     );
     let badge_fill = if on {
@@ -745,7 +748,13 @@ fn launch_tools(ui: &Ui, app: &AppView, actions: &mut Vec<Action>, frame: Rect) 
     } else {
         mix(p.text, p.surface, 0.06)
     };
-    box_paint(ui, badge, 7, badge_fill, if on { None } else { Some(p.border) });
+    box_paint(
+        ui,
+        badge,
+        7,
+        badge_fill,
+        if on { None } else { Some(p.border) },
+    );
     draw_centered(ui, badge, &badge_label);
     draw(ui, Pos2::new(x + 16.0, y + 14.0 + header_h + 8.0), &small);
     if response.clicked() {

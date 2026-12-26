@@ -16,20 +16,23 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
     let port = url.port_or_known_default().unwrap_or(443);
     let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
 
-    let password = query_param(&q, &["auth", "auth-str", "auth_str", "authstring", "password"])
-        .or_else(|| {
-            let mut auth = url_decode(url.username()).trim().to_string();
-            if let Some(password) = url.password() {
-                let password = url_decode(password);
-                auth = if auth.is_empty() {
-                    password
-                } else {
-                    format!("{auth}:{password}")
-                };
-            }
-            (!auth.is_empty()).then_some(auth)
-        })
-        .ok_or(ParseError::MissingField("auth"))?;
+    let password = query_param(
+        &q,
+        &["auth", "auth-str", "auth_str", "authstring", "password"],
+    )
+    .or_else(|| {
+        let mut auth = url_decode(url.username()).trim().to_string();
+        if let Some(password) = url.password() {
+            let password = url_decode(password);
+            auth = if auth.is_empty() {
+                password
+            } else {
+                format!("{auth}:{password}")
+            };
+        }
+        (!auth.is_empty()).then_some(auth)
+    })
+    .ok_or(ParseError::MissingField("auth"))?;
 
     let finalmask_raw = query_param(&q, &["fm", "finalmask", "finalMask"]);
     let finalmask_parsed = finalmask_raw
@@ -68,13 +71,15 @@ pub fn parse(input: &str) -> Result<Server, ParseError> {
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
         });
-    let hop_interval = query_param(&q, &["hopInterval", "hop_interval", "hop-interval", "interval"])
-        .or_else(|| {
-            udp_hop
-                .and_then(|h| h.get("interval"))
-                .map(value_to_string)
-                .flatten()
-        });
+    let hop_interval = query_param(
+        &q,
+        &["hopInterval", "hop_interval", "hop-interval", "interval"],
+    )
+    .or_else(|| {
+        udp_hop
+            .and_then(|h| h.get("interval"))
+            .and_then(value_to_string)
+    });
     let up_mbps = query_param(&q, &["upmbps", "up", "upload"]).or_else(|| {
         quic_params
             .and_then(|q| q.get("brutalUp").or_else(|| q.get("up")))
@@ -178,9 +183,14 @@ fn normalize_port_hopping_url(input: &str) -> (String, Option<String>) {
         return (trimmed.to_string(), None);
     };
     let after_scheme = &trimmed[scheme_end + 3..];
-    let authority_end = after_scheme.find(['/', '?', '#']).unwrap_or(after_scheme.len());
+    let authority_end = after_scheme
+        .find(['/', '?', '#'])
+        .unwrap_or(after_scheme.len());
     let authority = &after_scheme[..authority_end];
-    let host_port = authority.rsplit_once('@').map(|(_, hp)| hp).unwrap_or(authority);
+    let host_port = authority
+        .rsplit_once('@')
+        .map(|(_, hp)| hp)
+        .unwrap_or(authority);
     let port_sep = if let Some(bracket_end) = host_port.find(']') {
         host_port[bracket_end..].find(':').map(|i| bracket_end + i)
     } else {
@@ -210,7 +220,9 @@ fn normalize_port_hopping_url(input: &str) -> (String, Option<String>) {
     (normalized, Some(port_part.to_string()))
 }
 
-fn extract_salamander_from_finalmask(value: &serde_json::Value) -> Option<(String, Option<String>)> {
+fn extract_salamander_from_finalmask(
+    value: &serde_json::Value,
+) -> Option<(String, Option<String>)> {
     let udp = value.get("udp")?.as_array()?;
     udp.iter().find_map(|entry| {
         let kind = entry.get("type")?.as_str()?;
@@ -232,10 +244,8 @@ fn value_to_string(value: &serde_json::Value) -> Option<String> {
     if let Some(s) = value.as_str() {
         let trimmed = s.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_string())
-    } else if let Some(n) = value.as_u64() {
-        Some(n.to_string())
     } else {
-        None
+        value.as_u64().map(|n| n.to_string())
     }
 }
 

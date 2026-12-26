@@ -412,11 +412,19 @@ impl NimboApp {
 
         let target_profile = active
             .as_deref()
-            .and_then(|aid| raw_profiles.iter().find(|p| p.get("id").and_then(|v| v.as_str()) == Some(aid)))
+            .and_then(|aid| {
+                raw_profiles
+                    .iter()
+                    .find(|p| p.get("id").and_then(|v| v.as_str()) == Some(aid))
+            })
             .or_else(|| raw_profiles.first());
         let mut parsed_groups = Vec::new();
         if let Some(p) = target_profile {
-            let pid = p.get("id").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+            let pid = p
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
             let selections = p.get("selections").and_then(|v| v.as_object());
             if let Some(groups) = p
                 .pointer("/inspection/graph/groups")
@@ -821,7 +829,10 @@ impl NimboApp {
         let generation = self.connections_generation;
         let handle = self.handle.clone();
         self.spawn(ctx, async move {
-            Msg::Connections(generation, commands::list_active_connections(handle.state()).await)
+            Msg::Connections(
+                generation,
+                commands::list_active_connections(handle.state()).await,
+            )
         });
     }
 
@@ -894,7 +905,10 @@ impl NimboApp {
 
     fn apply_preferences(&mut self, prefs: AppPreferences, ctx: &egui::Context) {
         self.prefs = prefs;
-        self.view.bypass.strategy_id.clone_from(&self.prefs.bypass_strategy);
+        self.view
+            .bypass
+            .strategy_id
+            .clone_from(&self.prefs.bypass_strategy);
         let snapshot = self.handle.state().snapshot();
         let theme = resolve_theme(&self.prefs, ctx.system_theme());
         let lang = Lang::resolve(self.prefs.language);
@@ -1071,7 +1085,9 @@ impl NimboApp {
         #[cfg(windows)]
         // The current process owns this pseudo-handle. The tunnel runtime stays alive.
         unsafe {
-            use windows_sys::Win32::System::{ProcessStatus::EmptyWorkingSet, Threading::GetCurrentProcess};
+            use windows_sys::Win32::System::{
+                ProcessStatus::EmptyWorkingSet, Threading::GetCurrentProcess,
+            };
             EmptyWorkingSet(GetCurrentProcess());
         }
     }
@@ -1115,9 +1131,12 @@ impl NimboApp {
                     .map(|started| now_secs().saturating_sub(started))
                     .filter(|seconds| *seconds > 0);
             }
-            if self.view.screen == Screen::Home && !self.view.mihomo.busy && !self.tray_economizing {
+            if self.view.screen == Screen::Home && !self.view.mihomo.busy && !self.tray_economizing
+            {
                 if let Some((pid, sid)) =
-                    nimbo_desktop_core::mihomo_runtime::active_mihomo_session_info(self.handle.state())
+                    nimbo_desktop_core::mihomo_runtime::active_mihomo_session_info(
+                        self.handle.state(),
+                    )
                 {
                     let handle = self.handle.clone();
                     let p = pid.clone();
@@ -1181,7 +1200,9 @@ impl NimboApp {
                     .filter(|sub| {
                         self.last_auto_refresh_attempt
                             .get(&sub.url)
-                            .is_none_or(|prev| now.duration_since(*prev) >= Duration::from_secs(600))
+                            .is_none_or(|prev| {
+                                now.duration_since(*prev) >= Duration::from_secs(600)
+                            })
                     })
                     .map(|sub| sub.url.clone())
                     .collect();
@@ -1619,7 +1640,10 @@ impl NimboApp {
                             busy: false,
                         };
                         let text = if status.telegram_running {
-                            self.view.lang.tr("Zapret 2 и прокси Telegram включены", "Zapret 2 and Telegram proxy enabled")
+                            self.view.lang.tr(
+                                "Zapret 2 и прокси Telegram включены",
+                                "Zapret 2 and Telegram proxy enabled",
+                            )
                         } else if status.active {
                             self.view.lang.tr(
                                 "Обход Discord · YouTube включён",
@@ -2369,8 +2393,7 @@ impl NimboApp {
                 }
             }
             Action::InspectServer(id) => {
-                if let Some(meta) =
-                    commands::server_summary_for_inspector(self.handle.state(), &id)
+                if let Some(meta) = commands::server_summary_for_inspector(self.handle.state(), &id)
                 {
                     self.view.extras.server_inspector = Some(model::ServerInspectorState {
                         meta,
@@ -3081,9 +3104,8 @@ impl NimboApp {
                     let handle = self.handle.clone();
                     self.spawn(ctx, async move {
                         let state = handle.state();
-                        let previous = state.read(|snapshot| {
-                            snapshot.preferences.bypass_strategy.clone()
-                        });
+                        let previous =
+                            state.read(|snapshot| snapshot.preferences.bypass_strategy.clone());
                         let saved = state.transaction(|snapshot| {
                             snapshot.preferences.bypass_strategy = strategy_id;
                             Ok(())
@@ -3125,7 +3147,8 @@ impl NimboApp {
                     let result = if version_two {
                         nimbo_desktop_core::dpi_bypass::download_zapret2().await
                     } else {
-                        nimbo_desktop_core::dpi_bypass::download_official_zapret(handle.state()).await
+                        nimbo_desktop_core::dpi_bypass::download_official_zapret(handle.state())
+                            .await
                     };
                     Msg::ZapretInstalled(result)
                 });
@@ -3207,16 +3230,27 @@ impl NimboApp {
         let compact = rect.height() < 680.;
         let padding = if rail { 10. } else { 14. };
         let inner = rect.shrink2(Vec2::new(padding, if compact { 10. } else { 18. }));
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, p.surface);
-        ui.painter().vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1., p.border));
-        let mut menu = ui.new_child(egui::UiBuilder::new()
-            .max_rect(inner).layout(Layout::top_down(Align::Min)));
+        ui.painter()
+            .rect_filled(rect, CornerRadius::ZERO, p.surface);
+        ui.painter().vline(
+            rect.right() - 0.5,
+            rect.y_range(),
+            Stroke::new(1., p.border),
+        );
+        let mut menu = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(inner)
+                .layout(Layout::top_down(Align::Min)),
+        );
         let ui = &mut menu;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         if rail {
-            let (button, response) = ui.allocate_exact_size(Vec2::new(inner.width(), 48.), egui::Sense::click());
+            let (button, response) =
+                ui.allocate_exact_size(Vec2::new(inner.width(), 48.), egui::Sense::click());
             let label = lang.tr("Развернуть панель", "Expand sidebar");
-            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
+            let response = response
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(label);
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
             if response.clicked() {
                 view.sidebar_collapsed = Some(false);
@@ -3225,29 +3259,54 @@ impl NimboApp {
         } else {
             sidebar_brand(ui, &theme, view);
         }
-        let unread = view.notifications.iter().filter(|row| {
-            row.kind() == NotificationKind::Error && row.seq > view.notifications_seen_seq
-        }).count();
+        let unread = view
+            .notifications
+            .iter()
+            .filter(|row| {
+                row.kind() == NotificationKind::Error && row.seq > view.notifications_seen_seq
+            })
+            .count();
         let gap = if compact { 2. } else { 4. };
         let header = if rail || compact { 12. } else { 34. };
-        let groups = Screen::NAV.iter().filter(|s| s.sidebar_group(lang).is_some()).count();
+        let groups = Screen::NAV
+            .iter()
+            .filter(|s| s.sidebar_group(lang).is_some())
+            .count();
         let available = ui.available_height() - header * groups as f32 - 56.;
         let height = (available / Screen::NAV.len() as f32 - gap).clamp(24., 46.);
         for screen in Screen::NAV {
             if let Some(title) = screen.sidebar_group(lang) {
-                let (area, _) = ui.allocate_exact_size(Vec2::new(inner.width(), header), egui::Sense::hover());
+                let (area, _) =
+                    ui.allocate_exact_size(Vec2::new(inner.width(), header), egui::Sense::hover());
                 if rail || compact {
                     if screen != Screen::Home {
-                        ui.painter().hline(area.shrink(10.).x_range(), area.center().y, Stroke::new(1., p.border));
+                        ui.painter().hline(
+                            area.shrink(10.).x_range(),
+                            area.center().y,
+                            Stroke::new(1., p.border),
+                        );
                     }
                 } else {
-                    ui.painter().text(area.left_center() + Vec2::new(12., 1.), Align2::LEFT_CENTER,
-                        title, theme::sans(11., 700), p.text_secondary);
+                    ui.painter().text(
+                        area.left_center() + Vec2::new(12., 1.),
+                        Align2::LEFT_CENTER,
+                        title,
+                        theme::sans(11., 700),
+                        p.text_secondary,
+                    );
                 }
             }
             let badge = (screen == Screen::Notifications && unread > 0).then_some(unread);
             let selected = view.screen.nav_parent() == screen;
-            let response = nav_item(ui, &theme, selected, screen.label(lang), screen, badge, height);
+            let response = nav_item(
+                ui,
+                &theme,
+                selected,
+                screen.label(lang),
+                screen,
+                badge,
+                height,
+            );
             if response.clicked() {
                 actions.push(Action::Navigate(screen));
             }
@@ -3332,7 +3391,8 @@ impl NimboApp {
             } else {
                 lang.tr("Развернуть рабочую область", "Expand workspace")
             };
-            if widgets::expand_button(&mut child, &theme, view.workspace_expanded, label).clicked() {
+            if widgets::expand_button(&mut child, &theme, view.workspace_expanded, label).clicked()
+            {
                 view.workspace_expanded = !view.workspace_expanded;
             }
         }
@@ -3356,7 +3416,11 @@ impl NimboApp {
             screen.label(lang)
         };
         if screen == Screen::Home {
-            child.label(RichText::new(page).font(theme::sans(24.0, 700)).color(theme.palette.text));
+            child.label(
+                RichText::new(page)
+                    .font(theme::sans(24.0, 700))
+                    .color(theme.palette.text),
+            );
         } else {
             child.label(crumb(page, 500, theme.palette.text));
         }
@@ -3367,14 +3431,23 @@ impl NimboApp {
             .or_else(|| view.active_server().map(|row| row.subscription.clone()));
         child.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
-            if theme_button(ui, &theme).on_hover_text(lang.tr("Сменить тему", "Change theme")).clicked() {
+            if theme_button(ui, &theme)
+                .on_hover_text(lang.tr("Сменить тему", "Change theme"))
+                .clicked()
+            {
                 actions.push(Action::ToggleTheme);
             }
-            if bell_button(ui, &theme).on_hover_text(Screen::Notifications.label(lang)).clicked() {
+            if bell_button(ui, &theme)
+                .on_hover_text(Screen::Notifications.label(lang))
+                .clicked()
+            {
                 actions.push(Action::Navigate(Screen::Notifications));
             }
             if let Some(name) = profile.filter(|_| window_width >= 960.0) {
-                ui.add(egui::Label::new(crumb(&name, 400, theme.palette.text_secondary)).truncate()).on_hover_text(name);
+                ui.add(
+                    egui::Label::new(crumb(&name, 400, theme.palette.text_secondary)).truncate(),
+                )
+                .on_hover_text(name);
             }
         });
     }
@@ -3452,7 +3525,10 @@ impl NimboApp {
                     let color = widgets::toast_color(&theme, toast.kind);
                     let frame_resp = egui::Frame::new()
                         .fill(theme.palette.surface_strong.gamma_multiply(opacity))
-                        .stroke(Stroke::new(1.0, theme::border_strong(&theme).gamma_multiply(opacity)))
+                        .stroke(Stroke::new(
+                            1.0,
+                            theme::border_strong(&theme).gamma_multiply(opacity),
+                        ))
                         .corner_radius(CornerRadius::same(14))
                         .inner_margin(Margin {
                             left: 14,
@@ -3469,19 +3545,23 @@ impl NimboApp {
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 10.0;
-                                let bar = ui.allocate_exact_size(
-                                    Vec2::new(3.0, 20.0),
-                                    eframe::egui::Sense::hover(),
-                                ).0;
+                                let bar = ui
+                                    .allocate_exact_size(
+                                        Vec2::new(3.0, 20.0),
+                                        eframe::egui::Sense::hover(),
+                                    )
+                                    .0;
                                 ui.painter().rect_filled(
                                     bar,
                                     CornerRadius::same(2),
                                     color.gamma_multiply(opacity),
                                 );
-                                let icon_rect = ui.allocate_exact_size(
-                                    Vec2::splat(16.0),
-                                    eframe::egui::Sense::hover(),
-                                ).0;
+                                let icon_rect = ui
+                                    .allocate_exact_size(
+                                        Vec2::splat(16.0),
+                                        eframe::egui::Sense::hover(),
+                                    )
+                                    .0;
                                 icons::paint(
                                     ui,
                                     widgets::toast_icon_id(toast.kind),
@@ -3569,7 +3649,10 @@ impl NimboApp {
             if input.consume_key(egui::Modifiers::COMMAND, egui::Key::P) {
                 ping_shortcut = true;
             }
-            if input.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::C) {
+            if input.consume_key(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::C,
+            ) {
                 toggle_connection = true;
             }
         });
@@ -3661,9 +3744,11 @@ impl eframe::App for NimboApp {
 
         // Skip painting and high-Hz VSync repaints when the window is minimized or 0x0 on Windows;
         // otherwise layout math (e.g. map/globe aspect ratios) runs on degenerate 0x0 rects.
-        let minimized = self.platform.window_in_tray() || ctx.input(|i| {
-            i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)
-        }) || ui.available_width() < 2.0
+        let minimized = self.platform.window_in_tray()
+            || ctx.input(|i| {
+                i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)
+            })
+            || ui.available_width() < 2.0
             || ui.available_height() < 2.0;
         if minimized {
             self.process_actions(&ctx);
@@ -4131,31 +4216,74 @@ fn nav_item(
     let width = ui.available_width();
     let rail = width < 100.;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(label);
     if selected || response.hovered() {
-        let fill = if selected { p.accent.gamma_multiply(0.14) } else { p.surface_strong };
+        let fill = if selected {
+            p.accent.gamma_multiply(0.14)
+        } else {
+            p.surface_strong
+        };
         ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
     }
     if selected {
-        let indicator = Rect::from_center_size(rect.left_center() + Vec2::new(2., 0.), Vec2::new(4., height * 0.5));
-        ui.painter().rect_filled(indicator, CornerRadius::same(2), p.accent);
+        let indicator = Rect::from_center_size(
+            rect.left_center() + Vec2::new(2., 0.),
+            Vec2::new(4., height * 0.5),
+        );
+        ui.painter()
+            .rect_filled(indicator, CornerRadius::same(2), p.accent);
     }
-    let ink = if selected || response.hovered() { p.text } else { p.text_secondary };
-    let center = if rail { rect.center() } else { rect.left_center() + Vec2::new(24., 0.) };
+    let ink = if selected || response.hovered() {
+        p.text
+    } else {
+        p.text_secondary
+    };
+    let center = if rail {
+        rect.center()
+    } else {
+        rect.left_center() + Vec2::new(24., 0.)
+    };
     let icon = Rect::from_center_size(center, Vec2::splat(20.));
-    icons::paint(ui, nav_icon(screen), icon, if selected { p.accent } else { ink });
+    icons::paint(
+        ui,
+        nav_icon(screen),
+        icon,
+        if selected { p.accent } else { ink },
+    );
     if !rail {
-        ui.painter().text(icon.right_center() + Vec2::new(11., 0.), Align2::LEFT_CENTER,
-            label, theme::sans(13., if selected { 700 } else { 500 }), ink);
+        ui.painter().text(
+            icon.right_center() + Vec2::new(11., 0.),
+            Align2::LEFT_CENTER,
+            label,
+            theme::sans(13., if selected { 700 } else { 500 }),
+            ink,
+        );
     }
     if let Some(count) = badge {
         if rail {
-            ui.painter().circle_filled(icon.right_top() + Vec2::new(3., 1.), 4., p.amber);
+            ui.painter()
+                .circle_filled(icon.right_top() + Vec2::new(3., 1.), 4., p.amber);
         } else {
-            let count = if count > 99 { "99+".to_owned() } else { count.to_string() };
-            let pill = Rect::from_center_size(rect.right_center() - Vec2::new(22., 0.), Vec2::new(30., 20.));
-            ui.painter().rect_filled(pill, CornerRadius::same(10), p.accent);
-            ui.painter().text(pill.center(), Align2::CENTER_CENTER, count, theme::sans(11., 700), p.on_accent());
+            let count = if count > 99 {
+                "99+".to_owned()
+            } else {
+                count.to_string()
+            };
+            let pill = Rect::from_center_size(
+                rect.right_center() - Vec2::new(22., 0.),
+                Vec2::new(30., 20.),
+            );
+            ui.painter()
+                .rect_filled(pill, CornerRadius::same(10), p.accent);
+            ui.painter().text(
+                pill.center(),
+                Align2::CENTER_CENTER,
+                count,
+                theme::sans(11., 700),
+                p.on_accent(),
+            );
         }
     }
     response.widget_info(|| {
@@ -4186,11 +4314,21 @@ fn sidebar_toggle(ui: &egui::Ui, rect: Rect, theme: &Theme, hovered: bool, expan
     let outline = Rect::from_center_size(rect.center(), Vec2::new(20., 16.));
     let ink = if hovered { p.text } else { p.text_secondary };
     if hovered {
-        ui.painter().rect_filled(rect, CornerRadius::same(9), p.surface_strong);
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }
     let stroke = Stroke::new(1.6, ink);
-    ui.painter().rect_stroke(outline, CornerRadius::same(4), stroke, egui::StrokeKind::Inside);
-    ui.painter().vline(outline.left() + if expand { 5. } else { 8. }, outline.y_range(), stroke);
+    ui.painter().rect_stroke(
+        outline,
+        CornerRadius::same(4),
+        stroke,
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().vline(
+        outline.left() + if expand { 5. } else { 8. },
+        outline.y_range(),
+        stroke,
+    );
 }
 
 fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme, view: &mut AppView) {
@@ -4246,7 +4384,9 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme, view: &mut AppView) {
         theme.palette.text_secondary,
     );
     let collapse = Rect::from_center_size(
-        egui::pos2(rect.right() - 18., base_top + 26.), Vec2::splat(36.));
+        egui::pos2(rect.right() - 18., base_top + 26.),
+        Vec2::splat(36.),
+    );
     let collapse_resp = ui
         .interact(
             collapse,
@@ -4255,7 +4395,13 @@ fn sidebar_brand(ui: &mut egui::Ui, theme: &Theme, view: &mut AppView) {
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(view.lang.tr("Свернуть панель", "Collapse sidebar"));
-    collapse_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, view.lang.tr("Свернуть панель", "Collapse sidebar")));
+    collapse_resp.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            view.lang.tr("Свернуть панель", "Collapse sidebar"),
+        )
+    });
     if collapse_resp.clicked() {
         view.sidebar_collapsed = Some(true);
     }
@@ -4328,19 +4474,52 @@ fn nav_status(ui: &mut egui::Ui, theme: &Theme, view: &AppView, rail: bool) -> e
         ConnState::Connected => (view.lang.tr("Подключено", "Connected"), p.green),
         ConnState::Connecting => (view.lang.tr("Подключение", "Connecting"), p.amber),
         ConnState::Error => (view.lang.tr("Ошибка VPN", "VPN error"), p.red),
-        ConnState::Disconnected => (view.lang.tr("Не подключено", "Disconnected"), p.text_secondary),
+        ConnState::Disconnected => (
+            view.lang.tr("Не подключено", "Disconnected"),
+            p.text_secondary,
+        ),
     };
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.), egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(format!("VPN · {} · {}", label, Screen::Home.label(view.lang)));
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.), egui::Sense::click());
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(format!(
+            "VPN · {} · {}",
+            label,
+            Screen::Home.label(view.lang)
+        ));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-    ui.painter().rect_filled(rect, CornerRadius::same(12), if response.hovered() { p.surface_strong } else { p.background });
-    let dot = if rail { rect.center() } else { rect.left_center() + Vec2::new(21., 0.) };
-    ui.painter().circle_filled(dot, 9., color.gamma_multiply(0.16));
+    ui.painter().rect_filled(
+        rect,
+        CornerRadius::same(12),
+        if response.hovered() {
+            p.surface_strong
+        } else {
+            p.background
+        },
+    );
+    let dot = if rail {
+        rect.center()
+    } else {
+        rect.left_center() + Vec2::new(21., 0.)
+    };
+    ui.painter()
+        .circle_filled(dot, 9., color.gamma_multiply(0.16));
     ui.painter().circle_filled(dot, 4., color);
     if !rail {
-        ui.painter().text(dot + Vec2::new(17., 0.), Align2::LEFT_CENTER, label, theme::sans(12., 600), p.text);
-        icons::paint(ui, "82257366", Rect::from_center_size(rect.right_center() - Vec2::new(18., 0.), Vec2::splat(16.)), p.text_secondary);
+        ui.painter().text(
+            dot + Vec2::new(17., 0.),
+            Align2::LEFT_CENTER,
+            label,
+            theme::sans(12., 600),
+            p.text,
+        );
+        icons::paint(
+            ui,
+            "82257366",
+            Rect::from_center_size(rect.right_center() - Vec2::new(18., 0.), Vec2::splat(16.)),
+            p.text_secondary,
+        );
     }
     response
 }
@@ -4516,7 +4695,11 @@ fn format_os_label(os: &str, os_version: &str) -> String {
             format!("{edition} ({num})")
         };
     }
-    if os.is_empty() || ver.to_ascii_lowercase().starts_with(&os.to_ascii_lowercase()) {
+    if os.is_empty()
+        || ver
+            .to_ascii_lowercase()
+            .starts_with(&os.to_ascii_lowercase())
+    {
         ver.to_owned()
     } else {
         format!("{os} {ver}")

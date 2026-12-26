@@ -11,7 +11,6 @@ pub use nimbo_desktop_core::on_demand::*;
 use crate::core_bridge;
 use tauri::Manager;
 
-
 // 2 commands wrapped.
 
 #[tauri::command]

@@ -76,8 +76,16 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     } else {
         format!(
             "{servers_total} {} · {subs_total} {}",
-            if servers_total == 1 { "server" } else { "servers" },
-            if subs_total == 1 { "subscription" } else { "subscriptions" }
+            if servers_total == 1 {
+                "server"
+            } else {
+                "servers"
+            },
+            if subs_total == 1 {
+                "subscription"
+            } else {
+                "subscriptions"
+            }
         )
     };
     text(
@@ -108,7 +116,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         star,
         ICON_STAR,
         20.0,
-        if fav_only { p.accent_ice } else { p.text_secondary },
+        if fav_only {
+            p.accent_ice
+        } else {
+            p.text_secondary
+        },
         star_fill,
         head_stroke,
         12,
@@ -260,7 +272,10 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         if let Some(pointer_pos) = ui.ctx().pointer_latest_pos() {
             if let Some(indicator_y) = insertion_indicator_y(pointer_pos.y, &card_rects) {
                 ui.painter().line_segment(
-                    [Pos2::new(x0, indicator_y), Pos2::new(x0 + width, indicator_y)],
+                    [
+                        Pos2::new(x0, indicator_y),
+                        Pos2::new(x0 + width, indicator_y),
+                    ],
                     Stroke::new(2.0, p.accent),
                 );
             }
@@ -359,7 +374,11 @@ fn profile_card(
     if draggable {
         let grip = Rect::from_min_size(Pos2::new(ix - 2.0, head_top + 10.0), Vec2::new(16.0, 28.0));
         let grip_resp = ui
-            .interact(grip, ui.scope_id().with(("profile-grip", &sub.url)), Sense::drag())
+            .interact(
+                grip,
+                ui.scope_id().with(("profile-grip", &sub.url)),
+                Sense::drag(),
+            )
             .on_hover_cursor(if is_dragged {
                 egui::CursorIcon::Grabbing
             } else {
@@ -380,11 +399,15 @@ fn profile_card(
             }
         }
         if grip_resp.drag_started() {
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(egui::Id::unique("profiles-drag-sub"), sub.url.clone()));
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(egui::Id::unique("profiles-drag-sub"), sub.url.clone())
+            });
         }
     }
-    let logo = Rect::from_min_size(Pos2::new(ix + drag_offset, head_top + 5.0), Vec2::splat(38.0));
+    let logo = Rect::from_min_size(
+        Pos2::new(ix + drag_offset, head_top + 5.0),
+        Vec2::splat(38.0),
+    );
     ui.painter().rect(
         logo,
         CornerRadius::same(12),
@@ -677,15 +700,7 @@ fn profile_card(
             if ui.is_rect_visible(row_rect) {
                 let next_active = servers.get(idx + 1).is_some_and(|next| next.active);
                 let show_divider = idx + 1 < servers.len() && !server.active && !next_active;
-                server_row(
-                    ui,
-                    app,
-                    actions,
-                    server,
-                    favorites,
-                    show_divider,
-                    row_rect,
-                );
+                server_row(ui, app, actions, server, favorites, show_divider, row_rect);
             }
             ry += row_h;
         }
@@ -850,7 +865,10 @@ fn server_row(
         );
     }
     let tile = Rect::from_min_size(
-        Pos2::new(rect.left() + 15.0, rect.top() + (rect.height() - 38.0) / 2.0),
+        Pos2::new(
+            rect.left() + 15.0,
+            rect.top() + (rect.height() - 38.0) / 2.0,
+        ),
         Vec2::splat(38.0),
     );
     ui.painter()
@@ -945,7 +963,12 @@ fn server_row(
         ui.painter()
             .rect_filled(ping_btn, CornerRadius::same(8), alpha(p.accent, 0.14));
     }
-    put(ui, Pos2::new(lx, ping_btn.top() + 5.0), 13.0, latency_galley);
+    put(
+        ui,
+        Pos2::new(lx, ping_btn.top() + 5.0),
+        13.0,
+        latency_galley,
+    );
     if ping_resp.clicked() {
         actions.push(Action::PingServer(server.id.clone()));
     }
@@ -962,7 +985,10 @@ fn server_row(
         ));
     }
     let star_rect = Rect::from_min_size(
-        Pos2::new(rect.right() - 39.0, rect.top() + (rect.height() - 36.0) / 2.0),
+        Pos2::new(
+            rect.right() - 39.0,
+            rect.top() + (rect.height() - 36.0) / 2.0,
+        ),
         Vec2::new(32.0, 36.0),
     );
     let fav = favorites.contains(&server.id);
@@ -988,10 +1014,7 @@ fn server_row(
         toggle_favorite(ui.ctx(), &server.id);
     }
     response.context_menu(|ui| {
-        if ui
-            .button(lang.tr("Подключиться", "Connect"))
-            .clicked()
-        {
+        if ui.button(lang.tr("Подключиться", "Connect")).clicked() {
             actions.push(Action::ConnectServer(server.id.clone()));
             ui.close();
         }
@@ -1393,7 +1416,11 @@ pub(crate) fn quick_filter_bar(
     for filter in ServerQuickFilter::ALL {
         let label = filter.label(lang);
         let active = app.server_quick_filter == filter;
-        let color = if active { p.accent_ice } else { p.text_secondary };
+        let color = if active {
+            p.accent_ice
+        } else {
+            p.text_secondary
+        };
         let galley = layout(ui, label, theme::sans(11.5, 600), color, 0.0, f32::INFINITY);
         let pill_w = galley.size().x + 22.0;
         if cx + pill_w > right_limit && cx > x0 {
@@ -1422,7 +1449,12 @@ pub(crate) fn quick_filter_bar(
             Stroke::new(1.0, stroke),
             StrokeKind::Inside,
         );
-        put(ui, Pos2::new(rect.left() + 11.0, rect.top() + 6.0), 16.0, galley);
+        put(
+            ui,
+            Pos2::new(rect.left() + 11.0, rect.top() + 6.0),
+            16.0,
+            galley,
+        );
         if resp.clicked() {
             app.server_quick_filter = filter;
         }
@@ -1438,10 +1470,16 @@ pub(crate) fn quick_filter_bar(
     let sort_widths: Vec<f32> = sorts
         .iter()
         .map(|(_, label)| {
-            layout(ui, label, theme::sans(11.0, 500), p.text_secondary, 0.0, f32::INFINITY)
-                .size()
-                .x
-                + 18.0
+            layout(
+                ui,
+                label,
+                theme::sans(11.0, 500),
+                p.text_secondary,
+                0.0,
+                f32::INFINITY,
+            )
+            .size()
+            .x + 18.0
         })
         .collect();
     let sort_total: f32 = sort_widths.iter().sum::<f32>() + 12.0;
@@ -1452,7 +1490,11 @@ pub(crate) fn quick_filter_bar(
         x0
     };
     for ((key, label), pill_w) in sorts.into_iter().zip(sort_widths) {
-        let active = sort_key == key || (key == "default" && sort_key != "latency" && sort_key != "ping" && sort_key != "name");
+        let active = sort_key == key
+            || (key == "default"
+                && sort_key != "latency"
+                && sort_key != "ping"
+                && sort_key != "name");
         let color = if active { p.text } else { p.text_secondary };
         let galley = layout(ui, label, theme::sans(11.0, 500), color, 0.0, f32::INFINITY);
         let rect = Rect::from_min_size(Pos2::new(sx, cy + 1.0), Vec2::new(pill_w, 26.0));
@@ -1470,10 +1512,22 @@ pub(crate) fn quick_filter_bar(
             rect,
             CornerRadius::same(13),
             fill,
-            Stroke::new(1.0, if active { theme::border_strong(theme) } else { p.border }),
+            Stroke::new(
+                1.0,
+                if active {
+                    theme::border_strong(theme)
+                } else {
+                    p.border
+                },
+            ),
             StrokeKind::Inside,
         );
-        put(ui, Pos2::new(rect.left() + 9.0, rect.top() + 5.0), 16.0, galley);
+        put(
+            ui,
+            Pos2::new(rect.left() + 9.0, rect.top() + 5.0),
+            16.0,
+            galley,
+        );
         if resp.clicked() && !active {
             actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                 PrefField::ServersSorting(key.to_owned()),
@@ -1484,13 +1538,7 @@ pub(crate) fn quick_filter_bar(
     cy + 28.0
 }
 
-fn empty_filtered_profiles(
-    ui: &mut Ui,
-    app: &mut AppView,
-    x0: f32,
-    top: f32,
-    width: f32,
-) -> f32 {
+fn empty_filtered_profiles(ui: &mut Ui, app: &mut AppView, x0: f32, top: f32, width: f32) -> f32 {
     let theme = app.theme.clone();
     let p = theme.palette;
     let lang = app.lang;
@@ -1514,7 +1562,11 @@ fn empty_filtered_profiles(
         Vec2::new(168.0, 34.0),
     );
     let resp = ui
-        .interact(btn_rect, ui.scope_id().with("reset-filters"), Sense::click())
+        .interact(
+            btn_rect,
+            ui.scope_id().with("reset-filters"),
+            Sense::click(),
+        )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     ui.painter().rect(
         btn_rect,
@@ -1569,7 +1621,10 @@ fn mihomo_groups_card(
                 gx = ix;
                 cy += 30.0;
             }
-            group_chips.push((choice.clone(), Rect::from_min_size(Pos2::new(gx, cy), Vec2::new(w, 26.0))));
+            group_chips.push((
+                choice.clone(),
+                Rect::from_min_size(Pos2::new(gx, cy), Vec2::new(w, 26.0)),
+            ));
             gx += w + 6.0;
         }
         cy += 34.0;
@@ -1616,7 +1671,8 @@ fn mihomo_groups_card(
             let resp = ui
                 .interact(
                     rect,
-                    ui.scope_id().with(("mihomo-choice", &group.profile_id, &group.group, &choice)),
+                    ui.scope_id()
+                        .with(("mihomo-choice", &group.profile_id, &group.group, &choice)),
                     Sense::click(),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -2334,8 +2390,11 @@ fn server_inspector_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Act
                                     origin + Vec2::new(x as f32 * cell, y as f32 * cell),
                                     Vec2::splat(cell.ceil()),
                                 );
-                                ui.painter()
-                                    .rect_filled(module, CornerRadius::ZERO, Color32::BLACK);
+                                ui.painter().rect_filled(
+                                    module,
+                                    CornerRadius::ZERO,
+                                    Color32::BLACK,
+                                );
                             }
                         }
                     }
@@ -2349,8 +2408,7 @@ fn server_inspector_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Act
                 } else {
                     lang.tr("Тест скорости", "Speed test")
                 };
-                if crate::widgets::primary_button(ui, &theme, speed_label, !state.testing)
-                    .clicked()
+                if crate::widgets::primary_button(ui, &theme, speed_label, !state.testing).clicked()
                 {
                     actions.push(Action::RunServerSpeedTest(state.meta.id.clone()));
                 }
@@ -2367,21 +2425,13 @@ fn server_inspector_dialog(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Act
                 {
                     state.show_qr = !state.show_qr;
                 }
-                if crate::widgets::secondary_button(
-                    ui,
-                    &theme,
-                    lang.tr("Копировать", "Copy"),
-                )
-                .clicked()
+                if crate::widgets::secondary_button(ui, &theme, lang.tr("Копировать", "Copy"))
+                    .clicked()
                 {
                     actions.push(Action::Copy(state.meta.share_text.clone()));
                 }
-                if crate::widgets::secondary_button(
-                    ui,
-                    &theme,
-                    lang.tr("Подключиться", "Connect"),
-                )
-                .clicked()
+                if crate::widgets::secondary_button(ui, &theme, lang.tr("Подключиться", "Connect"))
+                    .clicked()
                 {
                     actions.push(Action::ConnectServer(state.meta.id.clone()));
                     *close = true;
@@ -2466,9 +2516,18 @@ mod tests {
     fn reorders_subscription_urls_by_drop_position() {
         let urls = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
         let rects = vec![
-            ("a".to_owned(), Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(100.0, 100.0))),
-            ("b".to_owned(), Rect::from_min_max(Pos2::new(0.0, 116.0), Pos2::new(100.0, 216.0))),
-            ("c".to_owned(), Rect::from_min_max(Pos2::new(0.0, 232.0), Pos2::new(100.0, 332.0))),
+            (
+                "a".to_owned(),
+                Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(100.0, 100.0)),
+            ),
+            (
+                "b".to_owned(),
+                Rect::from_min_max(Pos2::new(0.0, 116.0), Pos2::new(100.0, 216.0)),
+            ),
+            (
+                "c".to_owned(),
+                Rect::from_min_max(Pos2::new(0.0, 232.0), Pos2::new(100.0, 332.0)),
+            ),
         ];
         assert_eq!(compute_reordered_urls(&urls, "a", 60.0, &rects), None);
         assert_eq!(

@@ -149,7 +149,7 @@ pub(super) fn show(ui: &mut Ui, app: &AppView, ink: &Ink, actions: &mut Vec<Acti
                 .any(|value| value.to_lowercase().contains(&query))
         })
         .collect();
-    rows.sort_by(|a, b| b.first_seen_ms.cmp(&a.first_seen_ms));
+    rows.sort_by_key(|row| std::cmp::Reverse(row.first_seen_ms));
     let count = format!("{} · {}", rows.len(), lang.tr("в списке", "shown"));
     let update = app
         .stats
@@ -429,9 +429,11 @@ fn request_row(ui: &mut Ui, ink: &Ink, lang: Lang, row: &ConnectionRow, selected
             .circle_filled(marker.right_bottom() - vec2(1.0, 1.0), 4.0, ink.accent);
     }
     let text_left = marker.right() + 10.0;
-    let time = (row.last_seen_ms > 0)
-        .then(|| clock(row.last_seen_ms))
-        .unwrap_or_default();
+    let time = if row.last_seen_ms > 0 {
+        clock(row.last_seen_ms)
+    } else {
+        String::new()
+    };
     text_right(ui, rect.right() - 8.0, rect.top() + 11.0, &time, &small);
     text_clipped(
         ui,

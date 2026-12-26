@@ -46,7 +46,11 @@ pub const HOME_WIDGET_IDS: [(&str, &str, &str); 7] = [
     ("speed", "Скорость и график", "Speed & chart"),
     ("timer", "Время сессии", "Session timer"),
     ("network", "Сеть и статус", "Network & status"),
-    ("mihomo_groups", "Группы Mihomo (свайп)", "Mihomo groups (swipe)"),
+    (
+        "mihomo_groups",
+        "Группы Mihomo (свайп)",
+        "Mihomo groups (swipe)",
+    ),
 ];
 
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
@@ -63,10 +67,28 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
             ui.horizontal_wrapped(|ui| {
                 dashboard::search_button(ui, app);
                 let map = app.settings.home_view_map;
-                let label = if map { app.lang.tr("Скрыть карту", "Hide map") } else { app.lang.tr("Карта", "Map") };
-                if pill_button(ui, &app.theme, label, map, app.theme.palette.accent, None,
-                    Some(app.lang.tr("Интерактивная карта серверов", "Interactive server map"))).clicked() {
-                    quick_actions.push(Action::PatchPreferences(PrefsPatch::Pref(PrefField::HomeViewMap(!map))));
+                let label = if map {
+                    app.lang.tr("Скрыть карту", "Hide map")
+                } else {
+                    app.lang.tr("Карта", "Map")
+                };
+                if pill_button(
+                    ui,
+                    &app.theme,
+                    label,
+                    map,
+                    app.theme.palette.accent,
+                    None,
+                    Some(
+                        app.lang
+                            .tr("Интерактивная карта серверов", "Interactive server map"),
+                    ),
+                )
+                .clicked()
+                {
+                    quick_actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                        PrefField::HomeViewMap(!map),
+                    )));
                 }
                 home_header_pills(ui, &header_ctx, &mut quick_actions);
             });
@@ -92,7 +114,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         render_home_widgets(ui, &ctx, &slots, actions);
         ui.add_space(24.0);
     });
-
 }
 
 pub fn is_known_home_widget(id: &str) -> bool {
@@ -164,7 +185,10 @@ pub fn default_widget_cells(id: &str) -> (u8, u8) {
     }
 }
 
-pub fn parse_widget_cells(sizes: &std::collections::BTreeMap<String, String>, id: &str) -> (u8, u8) {
+pub fn parse_widget_cells(
+    sizes: &std::collections::BTreeMap<String, String>,
+    id: &str,
+) -> (u8, u8) {
     let Some(raw) = sizes.get(id) else {
         return default_widget_cells(id);
     };
@@ -195,11 +219,7 @@ struct HeaderPillsState {
     connected: bool,
 }
 
-fn home_header_pills(
-    ui: &mut Ui,
-    state: &HeaderPillsState,
-    actions: &mut Vec<Action>,
-) {
+fn home_header_pills(ui: &mut Ui, state: &HeaderPillsState, actions: &mut Vec<Action>) {
     let theme = &state.theme;
     let p = &theme.palette;
     let lang = state.lang;
@@ -223,9 +243,19 @@ fn home_header_pills(
     }
 
     if pill_button(
-        ui, theme, Screen::Zapret.label(lang), false, p.amber, None,
-        Some(lang.tr("Стратегии обхода и прокси Telegram", "Bypass strategies and Telegram proxy")),
-    ).clicked() {
+        ui,
+        theme,
+        Screen::Zapret.label(lang),
+        false,
+        p.amber,
+        None,
+        Some(lang.tr(
+            "Стратегии обхода и прокси Telegram",
+            "Bypass strategies and Telegram proxy",
+        )),
+    )
+    .clicked()
+    {
         actions.push(Action::Navigate(Screen::Zapret));
     }
 
@@ -241,7 +271,11 @@ fn home_header_pills(
     let yt_btn = pill_button(
         ui,
         theme,
-        if state.bypass.telegram_running { "Discord · YouTube · TG" } else { "Discord · YouTube" },
+        if state.bypass.telegram_running {
+            "Discord · YouTube · TG"
+        } else {
+            "Discord · YouTube"
+        },
         state.bypass.active,
         p.accent,
         bypass_dot,
@@ -320,7 +354,14 @@ fn pill_button(
         f32::INFINITY,
     );
     let dot_space = if dot.is_some() { 13.0 } else { 0.0 };
-    let (rect, resp) = pill_shell(ui, theme, galley.size().x + 22.0 + dot_space, active, accent, tip);
+    let (rect, resp) = pill_shell(
+        ui,
+        theme,
+        galley.size().x + 22.0 + dot_space,
+        active,
+        accent,
+        tip,
+    );
     let mut tx = rect.left() + 11.0;
     if let Some(dot_color) = dot {
         ui.painter()
@@ -397,18 +438,11 @@ fn ease_out_back(t: f32) -> f32 {
     1.0 + c3 * x * x * x + c1 * x * x
 }
 
-fn render_home_widgets(
-    ui: &mut Ui,
-    ctx: &Ctx,
-    slots: &[Vec<String>],
-    actions: &mut Vec<Action>,
-) {
+fn render_home_widgets(ui: &mut Ui, ctx: &Ctx, slots: &[Vec<String>], actions: &mut Vec<Action>) {
     let palette = &ctx.theme.palette;
     let now_sec = ui.input(|i| i.time);
     let state_id = ui.scope_id().with("home-4cell-grid-state");
-    let mut state: HomeGridState = ui
-        .data(|d| d.get_temp(state_id))
-        .unwrap_or_default();
+    let mut state: HomeGridState = ui.data(|d| d.get_temp(state_id)).unwrap_or_default();
 
     let compact_density = ctx.app.settings.prefs.home_widget_density == "compact";
     let gap = if compact_density { 8.0 } else { 12.0 };
@@ -492,7 +526,8 @@ fn render_home_widgets(
                 ),
                 StrokeKind::Inside,
             );
-            ui.painter().galley(br.center() - g.size() * 0.5, g, palette.text);
+            ui.painter()
+                .galley(br.center() - g.size() * 0.5, g, palette.text);
             if resp.clicked() {
                 state.edit_mode = !state.edit_mode;
                 if !state.edit_mode {
@@ -558,7 +593,14 @@ fn render_home_widgets(
                     .collect();
                 if !available.is_empty() {
                     let add_lbl = ctx.tr("+ Виджет", "+ Widget");
-                    let ag = layout(ui, add_lbl, sans(11.5, 600), palette.text, 0.0, f32::INFINITY);
+                    let ag = layout(
+                        ui,
+                        add_lbl,
+                        sans(11.5, 600),
+                        palette.text,
+                        0.0,
+                        f32::INFINITY,
+                    );
                     let (ar, aresp) =
                         ui.allocate_exact_size(Vec2::new(ag.size().x + 20.0, 26.0), Sense::click());
                     let aresp = aresp.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -573,7 +615,8 @@ fn render_home_widgets(
                         Stroke::new(1.0, palette.border),
                         StrokeKind::Inside,
                     );
-                    ui.painter().galley(ar.center() - ag.size() * 0.5, ag, palette.text);
+                    ui.painter()
+                        .galley(ar.center() - ag.size() * 0.5, ag, palette.text);
                     if aresp.clicked() {
                         state.add_open = !state.add_open;
                     }
@@ -934,7 +977,8 @@ fn render_home_widgets(
                     if sy < 0.0 {
                         trigger_stack_step = Some(((active_idx + 1) % stack.len(), 1.0));
                     } else {
-                        trigger_stack_step = Some(((active_idx + stack.len() - 1) % stack.len(), -1.0));
+                        trigger_stack_step =
+                            Some(((active_idx + stack.len() - 1) % stack.len(), -1.0));
                     }
                 }
             }
@@ -997,7 +1041,10 @@ fn render_home_widgets(
             let dot_count = stack.len();
             let pill_h = (dot_count as f32 * 11.0 + 14.0).clamp(32.0, 84.0);
             let ind_rect = Rect::from_min_size(
-                Pos2::new(card_rect.right() - 18.0, card_rect.center().y - pill_h * 0.5),
+                Pos2::new(
+                    card_rect.right() - 18.0,
+                    card_rect.center().y - pill_h * 0.5,
+                ),
                 Vec2::new(12.0, pill_h),
             );
             let ind_hit = ui
@@ -1039,7 +1086,10 @@ fn render_home_widgets(
             for d in 0..dot_count {
                 let cy = ind_rect.top() + 7.0 + (d as f32 + 0.5) * step_y;
                 if d == active_idx {
-                    let bar = Rect::from_center_size(Pos2::new(ind_rect.center().x, cy), Vec2::new(4.0, 10.0));
+                    let bar = Rect::from_center_size(
+                        Pos2::new(ind_rect.center().x, cy),
+                        Vec2::new(4.0, 10.0),
+                    );
                     ui.painter()
                         .rect_filled(bar, CornerRadius::same(2), palette.accent);
                 } else {
@@ -1118,7 +1168,11 @@ fn render_home_widgets(
                     Vec2::splat(22.0),
                 );
                 let del_hit = ui
-                    .interact(del_r, ui.scope_id().with(("slot-del", slot_idx)), Sense::click())
+                    .interact(
+                        del_r,
+                        ui.scope_id().with(("slot-del", slot_idx)),
+                        Sense::click(),
+                    )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text(ctx.tr("Убрать виджет", "Remove widget"));
                 ui.painter().rect(
@@ -1129,14 +1183,31 @@ fn render_home_widgets(
                     } else {
                         palette.surface
                     },
-                    Stroke::new(1.0, if del_hit.hovered() { palette.red } else { palette.border }),
+                    Stroke::new(
+                        1.0,
+                        if del_hit.hovered() {
+                            palette.red
+                        } else {
+                            palette.border
+                        },
+                    ),
                     StrokeKind::Inside,
                 );
                 let c = del_r.center();
                 let d = 3.5;
-                let xcol = if del_hit.hovered() { palette.red } else { palette.text_secondary };
-                ui.painter().line_segment([Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)], Stroke::new(1.6, xcol));
-                ui.painter().line_segment([Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)], Stroke::new(1.6, xcol));
+                let xcol = if del_hit.hovered() {
+                    palette.red
+                } else {
+                    palette.text_secondary
+                };
+                ui.painter().line_segment(
+                    [Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)],
+                    Stroke::new(1.6, xcol),
+                );
+                ui.painter().line_segment(
+                    [Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)],
+                    Stroke::new(1.6, xcol),
+                );
                 if del_hit.clicked() {
                     remove_widget_from_slot = Some((slot_idx, active_idx));
                 }
@@ -1154,7 +1225,10 @@ fn render_home_widgets(
                     Sense::drag(),
                 )
                 .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
-                .on_hover_text(ctx.tr("Потяните для изменения размера (1–4 клетки)", "Drag to resize (1–4 cells)"));
+                .on_hover_text(ctx.tr(
+                    "Потяните для изменения размера (1–4 клетки)",
+                    "Drag to resize (1–4 cells)",
+                ));
             let h_col = if r_resp.hovered() || state.resize_slot == Some(slot_idx) {
                 palette.accent
             } else {
@@ -1205,12 +1279,19 @@ fn render_home_widgets(
                         f32::INFINITY,
                     );
                     let sz_r = Rect::from_min_size(
-                        Pos2::new(card_rect.right() - sz_g.size().x - 36.0, card_rect.bottom() - 28.0),
+                        Pos2::new(
+                            card_rect.right() - sz_g.size().x - 36.0,
+                            card_rect.bottom() - 28.0,
+                        ),
                         Vec2::new(sz_g.size().x + 14.0, 22.0),
                     );
-                    ui.painter().rect_filled(sz_r, CornerRadius::same(11), palette.accent);
                     ui.painter()
-                        .galley(sz_r.center() - sz_g.size() * 0.5, sz_g, palette.on_accent());
+                        .rect_filled(sz_r, CornerRadius::same(11), palette.accent);
+                    ui.painter().galley(
+                        sz_r.center() - sz_g.size() * 0.5,
+                        sz_g,
+                        palette.on_accent(),
+                    );
                 }
             }
 
@@ -1233,9 +1314,13 @@ fn render_home_widgets(
                     card_rect.center(),
                     Vec2::new(pill_g.size().x + 24.0, 30.0),
                 );
-                ui.painter().rect_filled(pr, CornerRadius::same(15), palette.accent);
                 ui.painter()
-                    .galley(pr.center() - pill_g.size() * 0.5, pill_g, palette.on_accent());
+                    .rect_filled(pr, CornerRadius::same(15), palette.accent);
+                ui.painter().galley(
+                    pr.center() - pill_g.size() * 0.5,
+                    pill_g,
+                    palette.on_accent(),
+                );
             } else if drop_intent == Some(DropIntent::InsertBefore(slot_idx)) {
                 let bar = if item.cols >= 3 {
                     Rect::from_min_size(
@@ -1248,7 +1333,8 @@ fn render_home_widgets(
                         Vec2::new(3.5, (card_rect.height() - 16.0).max(16.0)),
                     )
                 };
-                ui.painter().rect_filled(bar, CornerRadius::same(2), palette.accent);
+                ui.painter()
+                    .rect_filled(bar, CornerRadius::same(2), palette.accent);
             } else if drop_intent == Some(DropIntent::InsertAfter(slot_idx)) {
                 let bar = if item.cols >= 3 {
                     Rect::from_min_size(
@@ -1261,7 +1347,8 @@ fn render_home_widgets(
                         Vec2::new(3.5, (card_rect.height() - 16.0).max(16.0)),
                     )
                 };
-                ui.painter().rect_filled(bar, CornerRadius::same(2), palette.accent);
+                ui.painter()
+                    .rect_filled(bar, CornerRadius::same(2), palette.accent);
             }
         }
     }
@@ -1286,8 +1373,11 @@ fn render_home_widgets(
                     .fixed_pos(screen.min)
                     .show(ui.ctx(), |ui| {
                         let (_, bg_resp) = ui.allocate_exact_size(screen.size(), Sense::click());
-                        ui.painter()
-                            .rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(142));
+                        ui.painter().rect_filled(
+                            screen,
+                            CornerRadius::ZERO,
+                            Color32::from_black_alpha(142),
+                        );
 
                         let preview_h = 136.0_f32;
                         let preview_gap = 12.0_f32;
@@ -1295,8 +1385,10 @@ fn render_home_widgets(
                         let header_h = 68.0_f32;
                         let card_w = 420.0_f32.min(screen.width() - 36.0).max(280.0);
                         let content_h = stack_ref.len() as f32 * row_stride - preview_gap + 16.0;
-                        let card_h = (header_h + content_h).min((screen.height() - 48.0).max(260.0));
-                        let card_rect = Rect::from_center_size(screen.center(), Vec2::new(card_w, card_h));
+                        let card_h =
+                            (header_h + content_h).min((screen.height() - 48.0).max(260.0));
+                        let card_rect =
+                            Rect::from_center_size(screen.center(), Vec2::new(card_w, card_h));
 
                         let dragging_out = state
                             .popup_drag
@@ -1323,7 +1415,14 @@ fn render_home_widgets(
                             ctx.tr("Виджеты в стопке", "Stack widgets"),
                             stack_ref.len()
                         );
-                        let tg = layout(ui, &title, sans(14.5, 700), palette.text, 0.0, card_w - 64.0);
+                        let tg = layout(
+                            ui,
+                            &title,
+                            sans(14.5, 700),
+                            palette.text,
+                            0.0,
+                            card_w - 64.0,
+                        );
                         ui.painter().galley(
                             Pos2::new(card_rect.left() + 18.0, card_rect.top() + 16.0),
                             tg,
@@ -1333,7 +1432,14 @@ fn render_home_widgets(
                             "Нажмите для выбора или потяните виджет наружу на Главную",
                             "Click to activate or drag any widget outside onto Home",
                         );
-                        let sg = layout(ui, sub, sans(11.0, 400), palette.text_secondary, 0.0, card_w - 64.0);
+                        let sg = layout(
+                            ui,
+                            sub,
+                            sans(11.0, 400),
+                            palette.text_secondary,
+                            0.0,
+                            card_w - 64.0,
+                        );
                         ui.painter().galley(
                             Pos2::new(card_rect.left() + 18.0, card_rect.top() + 37.0),
                             sg,
@@ -1345,7 +1451,11 @@ fn render_home_widgets(
                             Vec2::splat(26.0),
                         );
                         let close_hit = ui
-                            .interact(close_r, ui.scope_id().with("stack-pop-close"), Sense::click())
+                            .interact(
+                                close_r,
+                                ui.scope_id().with("stack-pop-close"),
+                                Sense::click(),
+                            )
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
                         ui.painter().rect_filled(
                             close_r,
@@ -1358,11 +1468,17 @@ fn render_home_widgets(
                         );
                         let cc = close_r.center();
                         ui.painter().line_segment(
-                            [Pos2::new(cc.x - 4.0, cc.y - 4.0), Pos2::new(cc.x + 4.0, cc.y + 4.0)],
+                            [
+                                Pos2::new(cc.x - 4.0, cc.y - 4.0),
+                                Pos2::new(cc.x + 4.0, cc.y + 4.0),
+                            ],
                             Stroke::new(1.5, palette.text_secondary),
                         );
                         ui.painter().line_segment(
-                            [Pos2::new(cc.x + 4.0, cc.y - 4.0), Pos2::new(cc.x - 4.0, cc.y + 4.0)],
+                            [
+                                Pos2::new(cc.x + 4.0, cc.y - 4.0),
+                                Pos2::new(cc.x - 4.0, cc.y + 4.0),
+                            ],
                             Stroke::new(1.5, palette.text_secondary),
                         );
                         if close_hit.clicked() {
@@ -1408,19 +1524,22 @@ fn render_home_widgets(
                                         dragged_preview = Some((idx, wid.clone(), row_r));
                                     } else {
                                         // Render the ACTUAL LIVE WIDGET right inside the stack menu!
-                                        ui.push_id(("stack-pop-preview", pop_slot, idx, wid), |ui| {
-                                            let mut dummy_actions = Vec::new();
-                                            render_widget_in_rect(
-                                                ui,
-                                                ctx,
-                                                wid,
-                                                row_r,
-                                                scroll_clip,
-                                                2,
-                                                1,
-                                                &mut dummy_actions,
-                                            );
-                                        });
+                                        ui.push_id(
+                                            ("stack-pop-preview", pop_slot, idx, wid),
+                                            |ui| {
+                                                let mut dummy_actions = Vec::new();
+                                                render_widget_in_rect(
+                                                    ui,
+                                                    ctx,
+                                                    wid,
+                                                    row_r,
+                                                    scroll_clip,
+                                                    2,
+                                                    1,
+                                                    &mut dummy_actions,
+                                                );
+                                            },
+                                        );
                                         let row_resp = ui
                                             .interact(
                                                 row_r,
@@ -1448,7 +1567,10 @@ fn render_home_widgets(
                                         ui.painter().rect_stroke(
                                             row_r,
                                             CornerRadius::same(18),
-                                            Stroke::new(if is_active { 1.8 } else { 1.0 }, border_col),
+                                            Stroke::new(
+                                                if is_active { 1.8 } else { 1.0 },
+                                                border_col,
+                                            ),
                                             StrokeKind::Inside,
                                         );
 
@@ -1540,7 +1662,11 @@ fn render_home_widgets(
                                     Pos2::new(draw_r.center().x, draw_r.top() + 14.0),
                                     Vec2::new(badge_g.size().x + 18.0, 22.0),
                                 );
-                                ui.painter().rect_filled(br, CornerRadius::same(11), palette.accent);
+                                ui.painter().rect_filled(
+                                    br,
+                                    CornerRadius::same(11),
+                                    palette.accent,
+                                );
                                 ui.painter().galley(
                                     br.center() - badge_g.size() * 0.5,
                                     badge_g,
@@ -1556,10 +1682,13 @@ fn render_home_widgets(
                                         unstack_from_slot = Some((s_idx, i_idx));
                                         close_popup = true;
                                     } else {
-                                        let step_shift = ((pos.y - start_pos.y) / row_stride).round() as isize;
+                                        let step_shift =
+                                            ((pos.y - start_pos.y) / row_stride).round() as isize;
                                         if step_shift != 0 {
-                                            let target = (i_idx as isize + step_shift)
-                                                .clamp(0, stack_ref.len().saturating_sub(1) as isize)
+                                            let target = (i_idx as isize + step_shift).clamp(
+                                                0,
+                                                stack_ref.len().saturating_sub(1) as isize,
+                                            )
                                                 as usize;
                                             if target != i_idx {
                                                 reorder_inside = Some((i_idx, target));
@@ -1651,7 +1780,8 @@ fn render_home_widgets(
                 Stroke::new(1.5, palette.accent),
                 StrokeKind::Inside,
             );
-            ui.painter().galley(ghost.center() - g.size() * 0.5, g, palette.text);
+            ui.painter()
+                .galley(ghost.center() - g.size() * 0.5, g, palette.text);
         }
     }
 
@@ -1676,7 +1806,10 @@ fn render_home_widgets(
                             let lead = dst[0].clone();
                             let dst_size = parse_widget_cells(&next_sizes, &lead);
                             if dst.len() == 1 {
-                                state.pre_stack_sizes.entry(lead.clone()).or_insert(dst_size);
+                                state
+                                    .pre_stack_sizes
+                                    .entry(lead.clone())
+                                    .or_insert(dst_size);
                             }
                             for wid in &moved {
                                 let s = parse_widget_cells(&next_sizes, wid);
@@ -1686,7 +1819,8 @@ fn render_home_widgets(
                             let merged_r = moved_size.1.max(dst_size.1).clamp(1, 2);
                             let new_active = dst.len();
                             dst.extend(moved);
-                            next_sizes.insert(lead.clone(), format_widget_cells(merged_c, merged_r));
+                            next_sizes
+                                .insert(lead.clone(), format_widget_cells(merged_c, merged_r));
                             sizes_changed = true;
                             state.stacks.insert(
                                 lead,
@@ -1829,13 +1963,7 @@ fn render_widget_in_rect(
     }
 }
 
-fn compact_connection_card(
-    ui: &Ui,
-    ctx: &Ctx,
-    actions: &mut Vec<Action>,
-    rect: Rect,
-    cols: u8,
-) {
+fn compact_connection_card(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect, cols: u8) {
     let palette = &ctx.theme.palette;
     surface(ui, ctx.theme, rect, 18);
     let x = rect.left() + 16.0;
@@ -1861,7 +1989,14 @@ fn compact_connection_card(
     };
     put(
         ui,
-        layout(ui, st, sans(10.0, 700), dot, 0.7, (right - x - 14.0).max(40.0)),
+        layout(
+            ui,
+            st,
+            sans(10.0, 700),
+            dot,
+            0.7,
+            (right - x - 14.0).max(40.0),
+        ),
         x + 13.0,
         top,
         15.0,
@@ -1880,10 +2015,7 @@ fn compact_connection_card(
         (right - x).max(60.0),
     );
     put(ui, name_g, x, top + 24.0, name_sz + 6.0);
-    let proto = ctx
-        .server
-        .map(|s| s.protocol.as_str())
-        .unwrap_or("VPN");
+    let proto = ctx.server.map(|s| s.protocol.as_str()).unwrap_or("VPN");
     let meta = if let Some(ping) = ctx.ping_label() {
         format!("{proto} · {ping}")
     } else {
@@ -1891,7 +2023,14 @@ fn compact_connection_card(
     };
     put(
         ui,
-        layout(ui, &meta, sans(if cols >= 3 { 12.5 } else { 11.0 }, 400), palette.text_secondary, 0.0, (right - x).max(60.0)),
+        layout(
+            ui,
+            &meta,
+            sans(if cols >= 3 { 12.5 } else { 11.0 }, 400),
+            palette.text_secondary,
+            0.0,
+            (right - x).max(60.0),
+        ),
         x,
         top + 26.0 + name_sz + 6.0,
         18.0,
@@ -1901,7 +2040,11 @@ fn compact_connection_card(
         Pos2::new(right, rect.bottom() - 12.0),
     );
     let hit = ui
-        .interact(btn_r, ui.scope_id().with("compact-conn-btn"), Sense::click())
+        .interact(
+            btn_r,
+            ui.scope_id().with("compact-conn-btn"),
+            Sense::click(),
+        )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let fill = if connected {
         palette.surface_strong
@@ -1917,7 +2060,14 @@ fn compact_connection_card(
         btn_r,
         CornerRadius::same(10),
         fill,
-        Stroke::new(1.0, if connected { palette.border } else { palette.accent }),
+        Stroke::new(
+            1.0,
+            if connected {
+                palette.border
+            } else {
+                palette.accent
+            },
+        ),
         StrokeKind::Inside,
     );
     let lbl = if connected {
@@ -1926,7 +2076,8 @@ fn compact_connection_card(
         ctx.tr("Подключить", "Connect")
     };
     let lg = layout(ui, lbl, sans(11.5, 700), ink, 0.0, btn_r.width() - 8.0);
-    ui.painter().galley(btn_r.center() - lg.size() * 0.5, lg, ink);
+    ui.painter()
+        .galley(btn_r.center() - lg.size() * 0.5, lg, ink);
     if hit.clicked() {
         if connected || connecting {
             actions.push(Action::ToggleConnection);
@@ -1938,12 +2089,7 @@ fn compact_connection_card(
     }
 }
 
-fn compact_subscriptions_card(
-    ui: &Ui,
-    ctx: &Ctx,
-    actions: &mut Vec<Action>,
-    rect: Rect,
-) {
+fn compact_subscriptions_card(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect) {
     let palette = &ctx.theme.palette;
     surface(ui, ctx.theme, rect, 18);
     let x = rect.left() + 16.0;
@@ -1952,7 +2098,14 @@ fn compact_subscriptions_card(
 
     put(
         ui,
-        layout(ui, ctx.tr("ПОДПИСКА", "SUBSCRIPTION"), sans(10.0, 700), palette.text_secondary, 0.8, 120.0),
+        layout(
+            ui,
+            ctx.tr("ПОДПИСКА", "SUBSCRIPTION"),
+            sans(10.0, 700),
+            palette.text_secondary,
+            0.8,
+            120.0,
+        ),
         x,
         top,
         15.0,
@@ -1960,7 +2113,14 @@ fn compact_subscriptions_card(
     let Some(row) = ctx.app.subscriptions.first() else {
         put(
             ui,
-            layout(ui, ctx.tr("Нет подписок", "No subscriptions"), sans(13.0, 500), palette.text_secondary, 0.0, right - x),
+            layout(
+                ui,
+                ctx.tr("Нет подписок", "No subscriptions"),
+                sans(13.0, 500),
+                palette.text_secondary,
+                0.0,
+                right - x,
+            ),
             x,
             top + 32.0,
             18.0,
@@ -1968,23 +2128,47 @@ fn compact_subscriptions_card(
         return;
     };
     let wide = rect.width() >= 440.0;
-    let name_sz = if wide { 22.0 } else if rect.width() < 210.0 { 14.0 } else { 17.0 };
+    let name_sz = if wide {
+        22.0
+    } else if rect.width() < 210.0 {
+        14.0
+    } else {
+        17.0
+    };
     put(
         ui,
-        layout(ui, &row.name, display(name_sz, 600), palette.text, -0.3, (right - x).max(50.0)),
+        layout(
+            ui,
+            &row.name,
+            display(name_sz, 600),
+            palette.text,
+            -0.3,
+            (right - x).max(50.0),
+        ),
         x,
         top + 22.0,
         name_sz + 6.0,
     );
     let sub_info = if let Some(total) = row.total_bytes.filter(|&t| t > 0) {
         let used = row.used_bytes.unwrap_or(0);
-        format!("{} / {}", format_bytes(used as f64), format_bytes(total as f64))
+        format!(
+            "{} / {}",
+            format_bytes(used as f64),
+            format_bytes(total as f64)
+        )
     } else {
         ctx.tr("Безлимит", "Unlimited").to_owned()
     };
     put(
         ui,
-        layout(ui, &sub_info, sans(if wide { 13.0 } else { 11.5 }, 500), palette.text_secondary, 0.0, right - x),
+        layout(
+            ui,
+            &sub_info,
+            sans(if wide { 13.0 } else { 11.5 }, 500),
+            palette.text_secondary,
+            0.0,
+            right - x,
+        ),
         x,
         top + 26.0 + name_sz + 4.0,
         18.0,
@@ -1993,13 +2177,19 @@ fn compact_subscriptions_card(
         Pos2::new(x, rect.bottom() - 22.0),
         Pos2::new(right, rect.bottom() - 16.0),
     );
-    ui.painter().rect_filled(bar, CornerRadius::same(3), palette.border);
+    ui.painter()
+        .rect_filled(bar, CornerRadius::same(3), palette.border);
     let frac = match row.total_bytes {
-        Some(total) if total > 0 => (row.used_bytes.unwrap_or(0) as f32 / total as f32).clamp(0.0, 1.0),
+        Some(total) if total > 0 => {
+            (row.used_bytes.unwrap_or(0) as f32 / total as f32).clamp(0.0, 1.0)
+        }
         _ => 1.0,
     };
     ui.painter().rect_filled(
-        Rect::from_min_size(bar.min, Vec2::new((bar.width() * frac).max(6.0), bar.height())),
+        Rect::from_min_size(
+            bar.min,
+            Vec2::new((bar.width() * frac).max(6.0), bar.height()),
+        ),
         CornerRadius::same(3),
         palette.accent,
     );
@@ -2047,9 +2237,48 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
     if cols <= 1 {
         let (dv, du) = dl.split_once(' ').unwrap_or((dl.as_str(), "B"));
         let val_sz = if rows >= 2 { 24.0 } else { 19.0 };
-        put(ui, layout(ui, &format!("↓ {dv}"), display(val_sz, 700), palette.text, -0.5, inner_w), x, top + 24.0, val_sz + 6.0);
-        put(ui, layout(ui, &format!("{du}/s"), mono(11.0), palette.text_secondary, 0.0, inner_w), x, top + 24.0 + val_sz + 4.0, 15.0);
-        put(ui, layout(ui, &format!("↑ {ul}/s"), mono(10.5), palette.text_secondary, 0.0, inner_w), x, rect.bottom() - 26.0, 15.0);
+        put(
+            ui,
+            layout(
+                ui,
+                &format!("↓ {dv}"),
+                display(val_sz, 700),
+                palette.text,
+                -0.5,
+                inner_w,
+            ),
+            x,
+            top + 24.0,
+            val_sz + 6.0,
+        );
+        put(
+            ui,
+            layout(
+                ui,
+                &format!("{du}/s"),
+                mono(11.0),
+                palette.text_secondary,
+                0.0,
+                inner_w,
+            ),
+            x,
+            top + 24.0 + val_sz + 4.0,
+            15.0,
+        );
+        put(
+            ui,
+            layout(
+                ui,
+                &format!("↑ {ul}/s"),
+                mono(10.5),
+                palette.text_secondary,
+                0.0,
+                inner_w,
+            ),
+            x,
+            rect.bottom() - 26.0,
+            15.0,
+        );
         return;
     }
 
@@ -2070,14 +2299,35 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
     let metric_top = top + title_sz + if rows >= 2 { 14.0 } else { 10.0 };
 
     for (idx, (lbl, rate, total)) in [
-        (format!("↓ {}", ctx.tr("Приём", "Download")), stats.down_bps, stats.session_down),
-        (format!("↑ {}", ctx.tr("Отдача", "Upload")), stats.up_bps, stats.session_up),
+        (
+            format!("↓ {}", ctx.tr("Приём", "Download")),
+            stats.down_bps,
+            stats.session_down,
+        ),
+        (
+            format!("↑ {}", ctx.tr("Отдача", "Upload")),
+            stats.up_bps,
+            stats.session_up,
+        ),
     ]
     .into_iter()
     .enumerate()
     {
         let cx = x + idx as f32 * (half + 16.0);
-        put(ui, layout(ui, &lbl, sans(lbl_font, 500), palette.text_secondary, 0.0, half), cx, metric_top, lbl_font + 4.0);
+        put(
+            ui,
+            layout(
+                ui,
+                &lbl,
+                sans(lbl_font, 500),
+                palette.text_secondary,
+                0.0,
+                half,
+            ),
+            cx,
+            metric_top,
+            lbl_font + 4.0,
+        );
         let text = format_bytes(rate.max(0.0));
         let (val, unit) = text.split_once(' ').unwrap_or((text.as_str(), "B"));
         let vg = layout(ui, val, display(val_font, 700), palette.text, -0.7, half);
@@ -2087,16 +2337,34 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
         if vw + 38.0 <= half {
             put(
                 ui,
-                layout(ui, &format!("{unit}/s"), mono(unit_font), palette.text_secondary, 0.0, half - vw),
+                layout(
+                    ui,
+                    &format!("{unit}/s"),
+                    mono(unit_font),
+                    palette.text_secondary,
+                    0.0,
+                    half - vw,
+                ),
                 cx + vw + 5.0,
                 vy + (val_font - unit_font) * 0.72,
                 unit_font + 4.0,
             );
         }
-        let sess = format!("{} {}", ctx.tr("сессия", "session"), format_bytes(total as f64));
+        let sess = format!(
+            "{} {}",
+            ctx.tr("сессия", "session"),
+            format_bytes(total as f64)
+        );
         put(
             ui,
-            layout(ui, &sess, sans(sess_font, 400), palette.text_secondary, 0.0, half),
+            layout(
+                ui,
+                &sess,
+                sans(sess_font, 400),
+                palette.text_secondary,
+                0.0,
+                half,
+            ),
             cx,
             vy + val_font + 8.0,
             sess_font + 4.0,
@@ -2110,8 +2378,8 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
             Pos2::new(right, rect.bottom() - 16.0),
         ))
     } else if rect.height() >= 190.0 {
-        let chart_top = (metric_top + lbl_font + val_font + sess_font + 30.0)
-            .min(rect.bottom() - 64.0);
+        let chart_top =
+            (metric_top + lbl_font + val_font + sess_font + 30.0).min(rect.bottom() - 64.0);
         Some(Rect::from_min_max(
             Pos2::new(x, chart_top),
             Pos2::new(right, rect.bottom() - 18.0),
@@ -2150,8 +2418,19 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
                     .map(|s| ((s.download as f32) / peak).clamp(0.04, 0.96))
                     .collect()
             } else {
-                let base = if stats.connected && stats.down_bps > 1024.0 { 0.55 } else { 0.14 };
-                vec![base * 0.4, base * 0.65, base * 0.52, base * 0.85, base * 0.72, base]
+                let base = if stats.connected && stats.down_bps > 1024.0 {
+                    0.55
+                } else {
+                    0.14
+                };
+                vec![
+                    base * 0.4,
+                    base * 0.65,
+                    base * 0.52,
+                    base * 0.85,
+                    base * 0.72,
+                    base,
+                ]
             };
             let n = values.len().max(2);
             let pts: Vec<Pos2> = values
@@ -2183,7 +2462,10 @@ fn speed_card_in_rect(ui: &Ui, ctx: &Ctx, rect: Rect, cols: u8, rows: u8) {
             let stroke_w = if chart.height() >= 44.0 { 2.2 } else { 1.8 };
             p.add(Shape::line(
                 pts,
-                Stroke::new(stroke_w, fade(palette.accent, if stats.connected { 0.92 } else { 0.42 })),
+                Stroke::new(
+                    stroke_w,
+                    fade(palette.accent, if stats.connected { 0.92 } else { 0.42 }),
+                ),
             ));
         }
     }
@@ -2201,7 +2483,14 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
     if groups.is_empty() {
         put(
             ui,
-            layout(ui, ctx.tr("Группы Mihomo", "Mihomo groups"), display(15.0, 600), palette.text, -0.2, inner_w),
+            layout(
+                ui,
+                ctx.tr("Группы Mihomo", "Mihomo groups"),
+                display(15.0, 600),
+                palette.text,
+                -0.2,
+                inner_w,
+            ),
             x,
             top,
             22.0,
@@ -2210,7 +2499,10 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
             ui,
             layout(
                 ui,
-                ctx.tr("Импортируйте профиль Mihomo, чтобы переключать группы с Главной.", "Import a Mihomo profile to switch groups from Home."),
+                ctx.tr(
+                    "Импортируйте профиль Mihomo, чтобы переключать группы с Главной.",
+                    "Import a Mihomo profile to switch groups from Home.",
+                ),
                 sans(11.5, 400),
                 palette.text_secondary,
                 0.0,
@@ -2220,13 +2512,30 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
             top + 28.0,
             17.0,
         );
-        let btn = Rect::from_min_size(Pos2::new(x, rect.bottom() - 44.0), Vec2::new(inner_w.min(148.0), 30.0));
+        let btn = Rect::from_min_size(
+            Pos2::new(x, rect.bottom() - 44.0),
+            Vec2::new(inner_w.min(148.0), 30.0),
+        );
         let resp = ui
             .interact(btn, ui.scope_id().with("home-mihomo-open"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        ui.painter().rect(btn, CornerRadius::same(10), palette.surface_strong, Stroke::new(1.0, palette.border), StrokeKind::Inside);
-        let t = layout(ui, ctx.tr("Открыть Mihomo →", "Open Mihomo →"), sans(11.0, 600), palette.text, 0.0, 140.0);
-        ui.painter().galley(btn.center() - t.size() * 0.5, t, palette.text);
+        ui.painter().rect(
+            btn,
+            CornerRadius::same(10),
+            palette.surface_strong,
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        let t = layout(
+            ui,
+            ctx.tr("Открыть Mihomo →", "Open Mihomo →"),
+            sans(11.0, 600),
+            palette.text,
+            0.0,
+            140.0,
+        );
+        ui.painter()
+            .galley(btn.center() - t.size() * 0.5, t, palette.text);
         if resp.clicked() {
             actions.push(Action::Navigate(Screen::Mihomo));
         }
@@ -2236,18 +2545,62 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
     let idx = ctx.app.mihomo.active_group_index.min(groups.len() - 1);
     let grp = &groups[idx];
     let title_str = format!("{} · {}/{}", grp.group, idx + 1, groups.len());
-    put(ui, layout(ui, &title_str, display(15.0, 600), palette.text, -0.3, (inner_w - 82.0).max(40.0)), x, top, 20.0);
+    put(
+        ui,
+        layout(
+            ui,
+            &title_str,
+            display(15.0, 600),
+            palette.text,
+            -0.3,
+            (inner_w - 82.0).max(40.0),
+        ),
+        x,
+        top,
+        20.0,
+    );
     let sub_str = format!("{} · {}", grp.kind, grp.current.as_deref().unwrap_or("—"));
-    put(ui, layout(ui, &sub_str, sans(11.0, 400), palette.text_secondary, 0.0, (inner_w - 82.0).max(40.0)), x, top + 22.0, 15.0);
+    put(
+        ui,
+        layout(
+            ui,
+            &sub_str,
+            sans(11.0, 400),
+            palette.text_secondary,
+            0.0,
+            (inner_w - 82.0).max(40.0),
+        ),
+        x,
+        top + 22.0,
+        15.0,
+    );
 
     for (slot, (sym, delta)) in [("◀", -1_i32), ("▶", 1_i32)].into_iter().enumerate() {
-        let ar = Rect::from_min_size(Pos2::new(right - 64.0 + slot as f32 * 34.0, top + 2.0), Vec2::splat(28.0));
+        let ar = Rect::from_min_size(
+            Pos2::new(right - 64.0 + slot as f32 * 34.0, top + 2.0),
+            Vec2::splat(28.0),
+        );
         let hit = ui
-            .interact(ar, ui.scope_id().with(("home-mihomo-arrow", slot)), Sense::click())
+            .interact(
+                ar,
+                ui.scope_id().with(("home-mihomo-arrow", slot)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        ui.painter().rect(ar, CornerRadius::same(8), if hit.hovered() { palette.soft } else { palette.surface_strong }, Stroke::new(1.0, palette.border), StrokeKind::Inside);
+        ui.painter().rect(
+            ar,
+            CornerRadius::same(8),
+            if hit.hovered() {
+                palette.soft
+            } else {
+                palette.surface_strong
+            },
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
         let t = layout(ui, sym, sans(10.5, 700), palette.text, 0.0, 24.0);
-        ui.painter().galley(ar.center() - t.size() * 0.5, t, palette.text);
+        ui.painter()
+            .galley(ar.center() - t.size() * 0.5, t, palette.text);
         if hit.clicked() {
             actions.push(Action::SwitchHomeMihomoGroup(delta));
         }
@@ -2256,7 +2609,13 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
     let grid_top = top + 46.0;
     let avail_h = (rect.bottom() - 14.0 - grid_top).max(30.0);
     let max_rows = (avail_h / 36.0).floor().max(1.0) as usize;
-    let cols = if inner_w >= 620.0 { 4 } else if inner_w >= 340.0 { 2 } else { 1 };
+    let cols = if inner_w >= 620.0 {
+        4
+    } else if inner_w >= 340.0 {
+        2
+    } else {
+        1
+    };
     let max_nodes = (cols * max_rows).min(12);
     let cell_w = ((inner_w) - 8.0 * (cols - 1) as f32) / cols as f32;
     for (ni, node_name) in grp.choices.iter().take(max_nodes).enumerate() {
@@ -2268,7 +2627,11 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
         );
         let selected = grp.current.as_deref() == Some(node_name.as_str());
         let hit = ui
-            .interact(nr, ui.scope_id().with(("home-mihomo-node", idx, ni)), Sense::click())
+            .interact(
+                nr,
+                ui.scope_id().with(("home-mihomo-node", idx, ni)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let fill = if selected {
             palette.accent
@@ -2277,10 +2640,38 @@ fn mihomo_groups_in_rect(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect
         } else {
             palette.surface_strong
         };
-        let ink = if selected { palette.on_accent() } else { palette.text };
-        ui.painter().rect(nr, CornerRadius::same(9), fill, Stroke::new(1.0, if selected { palette.accent } else { palette.border }), StrokeKind::Inside);
-        let ng = layout(ui, node_name, sans(11.0, if selected { 600 } else { 500 }), ink, 0.0, (cell_w - 14.0).max(24.0));
-        ui.painter().with_clip_rect(nr.shrink(4.0)).galley(Pos2::new(nr.left() + 8.0, nr.center().y - ng.size().y * 0.5), ng, ink);
+        let ink = if selected {
+            palette.on_accent()
+        } else {
+            palette.text
+        };
+        ui.painter().rect(
+            nr,
+            CornerRadius::same(9),
+            fill,
+            Stroke::new(
+                1.0,
+                if selected {
+                    palette.accent
+                } else {
+                    palette.border
+                },
+            ),
+            StrokeKind::Inside,
+        );
+        let ng = layout(
+            ui,
+            node_name,
+            sans(11.0, if selected { 600 } else { 500 }),
+            ink,
+            0.0,
+            (cell_w - 14.0).max(24.0),
+        );
+        ui.painter().with_clip_rect(nr.shrink(4.0)).galley(
+            Pos2::new(nr.left() + 8.0, nr.center().y - ng.size().y * 0.5),
+            ng,
+            ink,
+        );
         if hit.clicked() {
             actions.push(Action::SelectMihomoGroupNode {
                 profile_id: grp.profile_id.clone(),
@@ -2306,7 +2697,13 @@ fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
     let right = rect.right() - pad;
     let top = rect.top() + if tall { 20.0 } else { 15.0 };
 
-    let label_sz = if tall && wide { 12.5 } else if wide || tall { 11.5 } else { 10.5 };
+    let label_sz = if tall && wide {
+        12.5
+    } else if wide || tall {
+        11.5
+    } else {
+        10.5
+    };
     put(
         ui,
         layout(
@@ -2323,7 +2720,12 @@ fn timer_card(ui: &mut Ui, ctx: &Ctx, fixed_rect: Option<Rect>) {
     );
     let secs = ctx.app.status.uptime_secs.unwrap_or(0);
     let formatted = if ctx.state == HomeState::Connected {
-        format!("{:02}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60)
+        format!(
+            "{:02}:{:02}:{:02}",
+            secs / 3600,
+            (secs % 3600) / 60,
+            secs % 60
+        )
     } else {
         "00:00:00".to_owned()
     };
@@ -2395,7 +2797,14 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     let lbl_sz = if tall || wide { 11.5 } else { 10.5 };
     put(
         ui,
-        layout(ui, ctx.tr("СЕТЬ", "NETWORK"), sans(lbl_sz, 600), palette.text_secondary, 0.9, 120.0),
+        layout(
+            ui,
+            ctx.tr("СЕТЬ", "NETWORK"),
+            sans(lbl_sz, 600),
+            palette.text_secondary,
+            0.9,
+            120.0,
+        ),
         x,
         top,
         lbl_sz + 4.0,
@@ -2410,12 +2819,21 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     } else {
         palette.text_secondary
     };
-    let st_galley = layout(ui, status_text, sans(lbl_sz + 0.5, 600), status_color, 0.0, 120.0);
+    let st_galley = layout(
+        ui,
+        status_text,
+        sans(lbl_sz + 0.5, 600),
+        status_color,
+        0.0,
+        120.0,
+    );
     let st_w = st_galley.size().x;
     put(ui, st_galley, right - st_w, top, lbl_sz + 4.0);
 
     let mode_title = match ctx.app.settings.connection_mode {
-        nimbo_desktop_core::state::ConnectionMode::SystemProxy => ctx.tr("Системный прокси", "System proxy"),
+        nimbo_desktop_core::state::ConnectionMode::SystemProxy => {
+            ctx.tr("Системный прокси", "System proxy")
+        }
         nimbo_desktop_core::state::ConnectionMode::Tun => ctx.tr("Системный TUN", "System TUN"),
         nimbo_desktop_core::state::ConnectionMode::Both => "TUN + Proxy",
     };
@@ -2430,7 +2848,14 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     };
     put(
         ui,
-        layout(ui, mode_title, display(mode_sz, 600), palette.text, -0.3, (right - x).max(60.0)),
+        layout(
+            ui,
+            mode_title,
+            display(mode_sz, 600),
+            palette.text,
+            -0.3,
+            (right - x).max(60.0),
+        ),
         x,
         top + lbl_sz + if tall { 16.0 } else { 10.0 },
         mode_sz + 6.0,
@@ -2442,7 +2867,14 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     let ports_sz = if tall || wide { 12.5 } else { 11.0 };
     put(
         ui,
-        layout(ui, &ports_text, mono(ports_sz), palette.text_secondary, 0.0, (right - x).max(60.0)),
+        layout(
+            ui,
+            &ports_text,
+            mono(ports_sz),
+            palette.text_secondary,
+            0.0,
+            (right - x).max(60.0),
+        ),
         x,
         top + lbl_sz + mode_sz + if tall { 28.0 } else { 18.0 },
         ports_sz + 5.0,
@@ -2451,20 +2883,20 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
     // Quick status badges: DNS / Kill Switch / AdBlock
     let mut bx = x;
     let badges = [
-        (
-            ctx.tr("DNS в туннеле", "DNS in tunnel"),
-            true,
-            None,
-        ),
+        (ctx.tr("DNS в туннеле", "DNS in tunnel"), true, None),
         (
             "Kill Switch",
             ctx.app.settings.kill_switch,
-            Some(Action::PatchPreferences(PrefsPatch::KillSwitch(!ctx.app.settings.kill_switch))),
+            Some(Action::PatchPreferences(PrefsPatch::KillSwitch(
+                !ctx.app.settings.kill_switch,
+            ))),
         ),
         (
             ctx.tr("Без рекламы", "AdBlock"),
             ctx.app.settings.ad_blocking,
-            Some(Action::PatchPreferences(PrefsPatch::AdBlocking(!ctx.app.settings.ad_blocking))),
+            Some(Action::PatchPreferences(PrefsPatch::AdBlocking(
+                !ctx.app.settings.ad_blocking,
+            ))),
         ),
     ];
     let badge_font = if tall || wide { 11.5 } else { 10.5 };
@@ -2475,7 +2907,11 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
             ui,
             label,
             sans(badge_font, 600),
-            if on { palette.text } else { palette.text_secondary },
+            if on {
+                palette.text
+            } else {
+                palette.text_secondary
+            },
             0.0,
             f32::INFINITY,
         );
@@ -2493,7 +2929,14 @@ fn network_card(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, fixed_rect: O
             br,
             CornerRadius::same((badge_h * 0.5) as u8),
             fill,
-            Stroke::new(1.0, if on { palette.accent.gamma_multiply(0.55) } else { palette.border }),
+            Stroke::new(
+                1.0,
+                if on {
+                    palette.accent.gamma_multiply(0.55)
+                } else {
+                    palette.border
+                },
+            ),
             StrokeKind::Inside,
         );
         put(
@@ -2775,7 +3218,11 @@ fn surface(ui: &Ui, theme: &Theme, rect: Rect, radius: u8) {
     widgets::paint_brushable_snow_cap(
         ui,
         theme,
-        ui.scope_id().with(("surf-snow", rect.left().round() as i32, rect.top().round() as i32)),
+        ui.scope_id().with((
+            "surf-snow",
+            rect.left().round() as i32,
+            rect.top().round() as i32,
+        )),
         rect,
         f32::from(radius),
     );
@@ -3279,7 +3726,9 @@ fn subscription_card(
     let summary_top = top + 48.0 + 14.0;
     let traffic = if let Some(total) = row.total_bytes.filter(|t| *t > 0) {
         let used = row.used_bytes.unwrap_or(0);
-        let pct = ((used as f64 / total as f64) * 100.0).clamp(0.0, 100.0).round() as u32;
+        let pct = ((used as f64 / total as f64) * 100.0)
+            .clamp(0.0, 100.0)
+            .round() as u32;
         format!("{} ({pct}%)", traffic_label(row))
     } else {
         traffic_label(row)
@@ -3313,7 +3762,14 @@ fn subscription_card(
         let one_line = desc.lines().next().unwrap_or(desc).trim();
         put(
             ui,
-            layout(ui, one_line, sans(11.0, 400), palette.text_secondary, 0.0, right - x),
+            layout(
+                ui,
+                one_line,
+                sans(11.0, 400),
+                palette.text_secondary,
+                0.0,
+                right - x,
+            ),
             x,
             cur_y + 4.0,
             16.0,
@@ -3341,15 +3797,19 @@ fn subscription_card(
         );
         put(
             ui,
-            layout(ui, &used_label, sans(10.5, 400), palette.text_secondary, 0.0, right - x),
+            layout(
+                ui,
+                &used_label,
+                sans(10.5, 400),
+                palette.text_secondary,
+                0.0,
+                right - x,
+            ),
             x,
             cur_y + 4.0,
             15.0,
         );
-        let bar = Rect::from_min_size(
-            Pos2::new(x, cur_y + 23.0),
-            Vec2::new(right - x, 4.0),
-        );
+        let bar = Rect::from_min_size(Pos2::new(x, cur_y + 23.0), Vec2::new(right - x, 4.0));
         ui.painter()
             .rect_filled(bar, CornerRadius::same(2), palette.border);
         let mut fill = bar;
@@ -3364,10 +3824,9 @@ fn subscription_card(
     let refresh_busy = ctx.app.busy == Some(Busy::Subscription);
     let ping_label = if ping_busy {
         match ctx.app.ping_progress {
-            Some((done, total)) if total > 0 => format!(
-                "{} ({done}/{total})",
-                ctx.tr("Отмена", "Cancel")
-            ),
+            Some((done, total)) if total > 0 => {
+                format!("{} ({done}/{total})", ctx.tr("Отмена", "Cancel"))
+            }
             _ => ctx.tr("Отмена", "Cancel").to_owned(),
         }
     } else {
@@ -3441,7 +3900,14 @@ fn subscription_card(
         } else {
             ctx.tr("Поддержка ↗", "Support ↗")
         };
-        let text = layout(ui, label, sans(11.0, 600), palette.on_accent(), 0.0, f32::INFINITY);
+        let text = layout(
+            ui,
+            label,
+            sans(11.0, 600),
+            palette.on_accent(),
+            0.0,
+            f32::INFINITY,
+        );
         let width = text.size().x + 22.0;
         if bx + width + updated_reserve <= right {
             let button = Rect::from_min_size(Pos2::new(bx, footer_top), Vec2::new(width, 36.0));
@@ -3650,7 +4116,17 @@ struct LocalZone {
 
 fn local_zone() -> &'static LocalZone {
     static ZONE: OnceLock<LocalZone> = OnceLock::new();
-    ZONE.get_or_init(read_local_zone)
+    // Screenshots include local dates and the map origin. Use the same zone on CI.
+    ZONE.get_or_init(|| {
+        if cfg!(test) {
+            LocalZone {
+                offset_minutes: 4 * 60,
+                iana: Some("Europe/Samara".to_owned()),
+            }
+        } else {
+            read_local_zone()
+        }
+    })
 }
 
 pub(crate) fn local_offset_minutes() -> i64 {
@@ -3961,16 +4437,32 @@ fn clamp_view(view: MapView, width: f32, height: f32) -> MapView {
     };
     if !width.is_finite() || !height.is_finite() || width <= 1.0 || height <= 1.0 {
         return MapView {
-            cx: if view.cx.is_finite() { view.cx.clamp(-180.0, 180.0) } else { 0.0 },
-            cy: if view.cy.is_finite() { view.cy.clamp(LAT_MIN, LAT_MAX) } else { 20.0 },
-            ppd: if view.ppd.is_finite() && view.ppd > 0.05 { view.ppd } else { 1.0 },
+            cx: if view.cx.is_finite() {
+                view.cx.clamp(-180.0, 180.0)
+            } else {
+                0.0
+            },
+            cy: if view.cy.is_finite() {
+                view.cy.clamp(LAT_MIN, LAT_MAX)
+            } else {
+                20.0
+            },
+            ppd: if view.ppd.is_finite() && view.ppd > 0.05 {
+                view.ppd
+            } else {
+                1.0
+            },
             kx,
         };
     }
-    let min_ppd = ((width / (360.0 * kx)).max(height / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98)
-        .max(0.05);
+    let min_ppd =
+        ((width / (360.0 * kx)).max(height / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98).max(0.05);
     let max_ppd = min_ppd.max(width.min(height) / 6.0);
-    let raw_ppd = if view.ppd.is_finite() { view.ppd } else { min_ppd };
+    let raw_ppd = if view.ppd.is_finite() {
+        view.ppd
+    } else {
+        min_ppd
+    };
     let ppd = raw_ppd.clamp(min_ppd, max_ppd);
     let half_lon = width / 2.0 / (ppd * kx);
     let half_lat = height / 2.0 / ppd;
@@ -3981,7 +4473,11 @@ fn clamp_view(view: MapView, width: f32, height: f32) -> MapView {
         raw_cx.clamp(-180.0 + half_lon, 180.0 - half_lon)
     };
     let (top, bottom) = (LAT_MAX + 8.0, LAT_MIN - 8.0);
-    let raw_cy = if view.cy.is_finite() { view.cy } else { (top + bottom) / 2.0 };
+    let raw_cy = if view.cy.is_finite() {
+        view.cy
+    } else {
+        (top + bottom) / 2.0
+    };
     let cy = if !half_lat.is_finite() || half_lat * 2.0 >= top - bottom {
         (top + bottom) / 2.0
     } else {
@@ -4179,7 +4675,14 @@ fn push_mesh_dot(mesh: &mut egui::Mesh, center: Pos2, radius: f32, color: Color3
     let base = mesh.vertices.len() as u32;
     if hex {
         const COS6: [f32; 6] = [1.0, 0.5, -0.5, -1.0, -0.5, 0.5];
-        const SIN6: [f32; 6] = [0.0, 0.866_025_4, 0.866_025_4, 0.0, -0.866_025_4, -0.866_025_4];
+        const SIN6: [f32; 6] = [
+            0.0,
+            0.866_025_4,
+            0.866_025_4,
+            0.0,
+            -0.866_025_4,
+            -0.866_025_4,
+        ];
         mesh.colored_vertex(center, color);
         for k in 0..6 {
             mesh.colored_vertex(
@@ -4255,7 +4758,10 @@ fn paint_map_top_left_bar(
         },
     );
     painter.galley(
-        Pos2::new(pill_r.left() + 20.0, pill_r.center().y - label.size().y * 0.5),
+        Pos2::new(
+            pill_r.left() + 20.0,
+            pill_r.center().y - label.size().y * 0.5,
+        ),
         label,
         palette.text,
     );
@@ -4266,7 +4772,14 @@ fn paint_map_top_left_bar(
     } else {
         ctx.tr("3D-шар", "3D Globe")
     };
-    let mode_galley = layout(ui, mode_text, sans(10.5, 600), palette.text, 0.2, f32::INFINITY);
+    let mode_galley = layout(
+        ui,
+        mode_text,
+        sans(10.5, 600),
+        palette.text,
+        0.2,
+        f32::INFINITY,
+    );
     let btn_r = Rect::from_min_size(
         Pos2::new(pill_r.right() + 8.0, frame.top() + 12.0),
         Vec2::new(mode_galley.size().x + 20.0, 28.0),
@@ -4292,7 +4805,14 @@ fn paint_map_top_left_bar(
     painter.rect_stroke(
         btn_r,
         CornerRadius::same(14),
-        Stroke::new(1.0, if hit.hovered() { palette.accent } else { palette.border }),
+        Stroke::new(
+            1.0,
+            if hit.hovered() {
+                palette.accent
+            } else {
+                palette.border
+            },
+        ),
         StrokeKind::Inside,
     );
     painter.galley(
@@ -4333,7 +4853,13 @@ fn project_sphere(
     Some((Pos2::new(center.x + x * radius, center.y - y * radius), z))
 }
 
-fn project_vec3(v: [f32; 3], cam_lat_deg: f32, cam_lon_deg: f32, center: Pos2, radius: f32) -> (Pos2, f32) {
+fn project_vec3(
+    v: [f32; 3],
+    cam_lat_deg: f32,
+    cam_lon_deg: f32,
+    center: Pos2,
+    radius: f32,
+) -> (Pos2, f32) {
     let cam_lon = cam_lon_deg.to_radians();
     let cam_lat = cam_lat_deg.to_radians();
     let (slon, clon) = cam_lon.sin_cos();
@@ -4382,7 +4908,10 @@ fn paint_zoom_tools(
             if is_globe {
                 ctx.tr("Отдалить", "Zoom out")
             } else {
-                ctx.tr("Отдалить (до конца → 3D-шар)", "Zoom out (to limit → 3D globe)")
+                ctx.tr(
+                    "Отдалить (до конца → 3D-шар)",
+                    "Zoom out (to limit → 3D globe)",
+                )
             },
         ),
     ];
@@ -4582,7 +5111,8 @@ fn paint_globe_scene(
     let zoom_scale = memory.globe_zoom.clamp(0.76, 1.24);
     let eased_morph = smoothstep(memory.globe_morph);
     let morph_scale = 0.84 + 0.16 * eased_morph;
-    let radius = (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(80.0, 180.0);
+    let radius =
+        (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(80.0, 180.0);
 
     // Outer sphere atmospheric glow & shaded orb.
     for ring in 0..3 {
@@ -4632,7 +5162,10 @@ fn paint_globe_scene(
                 let y = cc * v[1] - sc * rx;
                 pts.push(Pos2::new(center.x + x * radius, center.y - y * radius));
             } else if pts.len() >= 2 {
-                painter.add(Shape::line(std::mem::take(&mut pts), Stroke::new(0.8, grid_color)));
+                painter.add(Shape::line(
+                    std::mem::take(&mut pts),
+                    Stroke::new(0.8, grid_color),
+                ));
             } else {
                 pts.clear();
             }
@@ -4667,7 +5200,8 @@ fn paint_globe_scene(
 
     // 3D great-circle route arc with elevated midpoint.
     let home_pos = project_sphere(home.0, home.1, cam_lat, cam_lon, center, radius);
-    let end_pos = route_end.and_then(|end| project_sphere(end.0, end.1, cam_lat, cam_lon, center, radius));
+    let end_pos =
+        route_end.and_then(|end| project_sphere(end.0, end.1, cam_lat, cam_lon, center, radius));
     if let Some(end_pt) = route_end {
         let v0 = ll_to_vec3(home.0, home.1);
         let v1 = ll_to_vec3(end_pt.0, end_pt.1);
@@ -4681,7 +5215,11 @@ fn paint_globe_scene(
                 let sin_o = omega.sin();
                 let a = ((1.0 - f) * omega).sin() / sin_o;
                 let b = (f * omega).sin() / sin_o;
-                [v0[0] * a + v1[0] * b, v0[1] * a + v1[1] * b, v0[2] * a + v1[2] * b]
+                [
+                    v0[0] * a + v1[0] * b,
+                    v0[1] * a + v1[1] * b,
+                    v0[2] * a + v1[2] * b,
+                ]
             } else {
                 v0
             };
@@ -4774,22 +5312,15 @@ fn paint_globe_scene(
     let clusters = cluster(free, 15.0);
     let mut picked: Option<String> = None;
 
-    let badge = |painter: &egui::Painter,
-                 c: Pos2,
-                 r: f32,
-                 text: String,
-                 fill: Color32,
-                 ink: Color32| {
-        let galley = painter.layout_no_wrap(text, sans(9.5, 700), ink);
-        let size = Vec2::new((galley.size().x + 8.0).max(17.0), 15.5);
-        let rect = Rect::from_min_size(
-            Pos2::new(c.x + r + 7.0 - size.x, c.y - r - 5.0),
-            size,
-        );
-        painter.rect_filled(rect.expand(1.5), CornerRadius::same(9), orb_fill);
-        painter.rect_filled(rect, CornerRadius::same(8), fill);
-        painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
-    };
+    let badge =
+        |painter: &egui::Painter, c: Pos2, r: f32, text: String, fill: Color32, ink: Color32| {
+            let galley = painter.layout_no_wrap(text, sans(9.5, 700), ink);
+            let size = Vec2::new((galley.size().x + 8.0).max(17.0), 15.5);
+            let rect = Rect::from_min_size(Pos2::new(c.x + r + 7.0 - size.x, c.y - r - 5.0), size);
+            painter.rect_filled(rect.expand(1.5), CornerRadius::same(9), orb_fill);
+            painter.rect_filled(rect, CornerRadius::same(8), fill);
+            painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
+        };
 
     {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(frame));
@@ -4854,7 +5385,10 @@ fn paint_globe_scene(
 
     if let Some(iso) = picked {
         if let Some((_, list)) = groups.iter().find(|(code, _)| *code == iso) {
-            if let Some(best) = list.iter().min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX)) {
+            if let Some(best) = list
+                .iter()
+                .min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX))
+            {
                 actions.push(Action::ConnectServer(best.id.clone()));
             }
         }
@@ -4871,7 +5405,15 @@ fn paint_globe_scene(
     let effective_zoom_delta = if can_switch { zoom_delta } else { 0.0 };
     let mut new_zoom = memory.globe_target_zoom * (effective_zoom_delta * 0.0018).exp();
     let mut want_map = switch_to_map;
-    match paint_zoom_tools(ui, ctx, &painter, frame, has_override, true, "home-globe-zoom") {
+    match paint_zoom_tools(
+        ui,
+        ctx,
+        &painter,
+        frame,
+        has_override,
+        true,
+        "home-globe-zoom",
+    ) {
         Some(ZoomControlClick::ZoomIn) => {
             if memory.globe_target_zoom >= 1.12 {
                 want_map = true;
@@ -4929,7 +5471,11 @@ trait WrapLon {
 
 impl WrapLon for f32 {
     fn let_wrap_lon(self) -> f32 {
-        if self > 180.0 { self - 360.0 } else { self }
+        if self > 180.0 {
+            self - 360.0
+        } else {
+            self
+        }
     }
 }
 
@@ -4996,8 +5542,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     memory.last_time = now_sec;
     // Constant height across flat map & 3D globe so switching never jumps the page by 300px.
     let frame_h = (window_h - 420.0).clamp(350.0, 460.0);
-    let (section, _) =
-        ui.allocate_exact_size(Vec2::new(width, frame_h + 2.0), Sense::hover());
+    let (section, _) = ui.allocate_exact_size(Vec2::new(width, frame_h + 2.0), Sense::hover());
     let panel = palette.surface;
     ui.painter()
         .rect_filled(section, CornerRadius::same(22), panel);
@@ -5674,7 +6219,11 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     // Smooth crossfade veil during 3D Globe → Map morph so the transition never pops harshly
     let eased_out = smoothstep(memory.globe_morph);
     if eased_out > 0.02 {
-        painter.rect_filled(frame, CornerRadius::ZERO, fade(palette.surface, eased_out * 0.42));
+        painter.rect_filled(
+            frame,
+            CornerRadius::ZERO,
+            fade(palette.surface, eased_out * 0.42),
+        );
     }
     memory.manual = next;
     ui.data_mut(|data| data.insert_temp(memory_id, memory));

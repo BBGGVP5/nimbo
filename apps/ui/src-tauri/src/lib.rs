@@ -38,12 +38,12 @@ use crate::cross_sync::{
     cross_sync_status, CrossSyncManager,
 };
 use crate::state::AppState;
-use std::sync::Arc;
 use crate::tray::{tray_menu_action, tray_menu_resize, tray_menu_state};
 use crate::updater::{
     check_app_update, dismiss_post_update_info, get_post_update_info, install_app_update,
     open_update_download,
 };
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -68,7 +68,11 @@ pub fn apply_main_window_background(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let theme = app.state::<Arc<AppState>>().snapshot().preferences.theme_mode;
+    let theme = app
+        .state::<Arc<AppState>>()
+        .snapshot()
+        .preferences
+        .theme_mode;
     let color = match theme {
         crate::state::ThemeMode::Light => Color(246, 245, 250, 255),
         crate::state::ThemeMode::Black => Color(4, 5, 10, 255),
@@ -377,7 +381,9 @@ pub fn run() {
 
             tray::setup_tray(app.handle())?;
             apply_main_window_background(app.handle());
-            nimbo_desktop_core::commands::cleanup_disconnected_runtime_on_startup(&core_bridge::handle(app.handle()));
+            nimbo_desktop_core::commands::cleanup_disconnected_runtime_on_startup(
+                &core_bridge::handle(app.handle()),
+            );
             nimbo_desktop_core::auto_route::start_monitor(core_bridge::handle(app.handle()));
             nimbo_desktop_core::on_demand::start_monitor(core_bridge::handle(app.handle()));
 
@@ -455,9 +461,10 @@ pub fn run() {
             {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    if let Err(error) =
-                        nimbo_desktop_core::commands::ensure_tun_dependencies(&core_bridge::handle(&handle))
-                            .await
+                    if let Err(error) = nimbo_desktop_core::commands::ensure_tun_dependencies(
+                        &core_bridge::handle(&handle),
+                    )
+                    .await
                     {
                         tracing::warn!(?error, "failed to auto-install TUN dependencies");
                     }
@@ -605,7 +612,9 @@ pub fn run() {
             cleanup_once(app_handle);
         }
         RunEvent::Resumed => {
-            nimbo_desktop_core::commands::reconnect_runtime_after_resume(&core_bridge::handle(app_handle));
+            nimbo_desktop_core::commands::reconnect_runtime_after_resume(&core_bridge::handle(
+                app_handle,
+            ));
         }
         _ => {}
     });

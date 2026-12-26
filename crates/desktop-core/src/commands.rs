@@ -1210,7 +1210,11 @@ pub(crate) async fn refresh_subscription_inner(
             }
             remove_xray_templates_for_subscription(&mut s.xray_templates, source);
             merge_xray_template_cache(&mut s.xray_templates, source, xray_templates);
-            let existing = s.subscriptions.iter().find(|sub| sub.url == source).cloned();
+            let existing = s
+                .subscriptions
+                .iter()
+                .find(|sub| sub.url == source)
+                .cloned();
             let existing_name = existing.as_ref().and_then(|sub| sub.name.clone());
             let existing_show_on_home = existing.as_ref().and_then(|sub| sub.meta.show_on_home);
             let existing_update_interval = existing
@@ -1219,10 +1223,12 @@ pub(crate) async fn refresh_subscription_inner(
             let mut updated = build_subscription(source, fetched.clone(), existing_name.clone());
             updated.meta.show_on_home = existing_show_on_home.or(Some(true));
             updated.meta.update_interval_minutes = existing_update_interval;
-            updated.meta.mihomo_profile_id = companion
-                .as_ref()
-                .map(|p| p.id.clone())
-                .or_else(|| existing.as_ref().and_then(|sub| sub.meta.mihomo_profile_id.clone()));
+            updated.meta.mihomo_profile_id =
+                companion.as_ref().map(|p| p.id.clone()).or_else(|| {
+                    existing
+                        .as_ref()
+                        .and_then(|sub| sub.meta.mihomo_profile_id.clone())
+                });
             let mut active_was_in_servers = true;
             if companion.is_some() {
                 // Keep the legacy representation for a future switch back. Never flatten provider rules.
@@ -1231,12 +1237,8 @@ pub(crate) async fn refresh_subscription_inner(
                     .map(|sub| sub.servers.clone())
                     .unwrap_or_default();
             } else {
-                active_was_in_servers = preserve_subscription_pings_on_refresh(
-                    s,
-                    existing.as_ref(),
-                    &updated,
-                    source,
-                );
+                active_was_in_servers =
+                    preserve_subscription_pings_on_refresh(s, existing.as_ref(), &updated, source);
             }
             if let Some(pos) = s.subscriptions.iter().position(|sub| sub.url == source) {
                 s.subscriptions[pos] = updated.clone();
@@ -3126,7 +3128,6 @@ pub async fn ping_servers_with_progress(
         if buf.is_empty() {
             return;
         }
-        let drained: Vec<_> = buf.drain(..).collect();
         let _ = state.mutate(|saved| {
             if !same_latency_settings(&saved.preferences, &snap.preferences)
                 || CONNECTION_INTENT.load(Ordering::SeqCst) != conn_intent
@@ -3134,7 +3135,7 @@ pub async fn ping_servers_with_progress(
             {
                 return;
             }
-            for (sid, ms_opt) in &drained {
+            for (sid, ms_opt) in buf.iter() {
                 if let Some(ms) = ms_opt {
                     saved.server_pings.insert(sid.clone(), *ms);
                 } else {
@@ -3142,10 +3143,12 @@ pub async fn ping_servers_with_progress(
                 }
             }
         });
+        buf.clear();
     };
 
     if protocol == "nimbo" {
-        let mut batchable: Vec<(nimbo_subscription::Server, Option<serde_json::Value>)> = Vec::new();
+        let mut batchable: Vec<(nimbo_subscription::Server, Option<serde_json::Value>)> =
+            Vec::new();
         let mut fallback_ids: Vec<String> = Vec::new();
         for id in &ids {
             let Some(server) = find_server(&snap, id) else {
@@ -3176,7 +3179,10 @@ pub async fn ping_servers_with_progress(
                 .and_then(|v| v.get("outbounds"))
                 .is_some();
             if !is_sidecar_protocol(&server.protocol) && !has_full_template {
-                batchable.push((server.clone(), diagnostic_transport_template(&snap, &server)));
+                batchable.push((
+                    server.clone(),
+                    diagnostic_transport_template(&snap, &server),
+                ));
             } else {
                 fallback_ids.push(id.clone());
             }
@@ -3196,8 +3202,10 @@ pub async fn ping_servers_with_progress(
                     if PING_INTENT.load(Ordering::SeqCst) != batch_intent {
                         break;
                     }
-                    let results_map = std::sync::Arc::new(std::sync::Mutex::new(Vec::<ServerPing>::new()));
-                    let completed_ids = std::sync::Arc::new(std::sync::Mutex::new(HashSet::<String>::new()));
+                    let results_map =
+                        std::sync::Arc::new(std::sync::Mutex::new(Vec::<ServerPing>::new()));
+                    let completed_ids =
+                        std::sync::Arc::new(std::sync::Mutex::new(HashSet::<String>::new()));
                     let snap_clone = snap.clone();
                     let state_ref = state;
                     let valid: std::sync::Arc<dyn Fn() -> bool + Send + Sync> = {
@@ -3286,7 +3294,9 @@ pub async fn ping_servers_with_progress(
                 async move {
                     let id = chunk.get(index)?;
                     let res = match find_server(snap, id) {
-                        Some(server) => measure_server_latency(app, state, snap, &server, false).await,
+                        Some(server) => {
+                            measure_server_latency(app, state, snap, &server, false).await
+                        }
                         None => ping_failure(id, "Server not found"),
                     };
                     on_progress(res.clone());
@@ -3323,7 +3333,9 @@ pub async fn ping_servers_with_progress(
                 async move {
                     let id = chunk.get(index)?;
                     let res = match find_server(snap, id) {
-                        Some(server) => measure_server_latency(app, state, snap, &server, false).await,
+                        Some(server) => {
+                            measure_server_latency(app, state, snap, &server, false).await
+                        }
                         None => ping_failure(id, "Server not found"),
                     };
                     on_progress(res.clone());
@@ -7669,7 +7681,14 @@ fn apply_tls_fragmentation_preferences(
             .to_ascii_lowercase();
         if matches!(
             protocol.as_str(),
-            "freedom" | "blackhole" | "dns" | "loopback" | "hysteria" | "hysteria2" | "hy2" | "wireguard"
+            "freedom"
+                | "blackhole"
+                | "dns"
+                | "loopback"
+                | "hysteria"
+                | "hysteria2"
+                | "hy2"
+                | "wireguard"
         ) {
             if let Some(outbound) = outbound.as_object_mut() {
                 if let Some(sockopt_obj) = outbound
@@ -7861,7 +7880,10 @@ pub struct ServerInspectorMeta {
     pub supports_speed_probe: bool,
 }
 
-pub fn server_summary_for_inspector(state: &AppState, server_id: &str) -> Option<ServerInspectorMeta> {
+pub fn server_summary_for_inspector(
+    state: &AppState,
+    server_id: &str,
+) -> Option<ServerInspectorMeta> {
     let snap = state.snapshot();
     for sub in &snap.subscriptions {
         if let Some(srv) = sub.servers.iter().find(|s| s.id == server_id) {
@@ -9203,7 +9225,10 @@ fn mark_xray_executable(_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn spawn_xray(xray_path: &Path, config_path: &Path) -> Result<std::process::Child, String> {
+pub(crate) fn spawn_xray(
+    xray_path: &Path,
+    config_path: &Path,
+) -> Result<std::process::Child, String> {
     let log_path = nimbo_data_dir()?.join("runtime").join("xray.log");
     if let Some(parent) = log_path.parent() {
         std::fs::create_dir_all(parent)
@@ -10330,7 +10355,9 @@ pub(crate) fn apply_system_proxy(ports: ProxyPorts) -> Result<Option<SystemProxy
 }
 
 #[cfg(not(windows))]
-pub(crate) fn apply_system_proxy(_ports: ProxyPorts) -> Result<Option<SystemProxySnapshot>, String> {
+pub(crate) fn apply_system_proxy(
+    _ports: ProxyPorts,
+) -> Result<Option<SystemProxySnapshot>, String> {
     Err("Системный proxy сейчас реализован только для Windows.".into())
 }
 
@@ -12306,10 +12333,9 @@ pub(crate) fn preserve_subscription_pings_on_refresh(
     let Some(old_sub) = existing else {
         if let Some(active) = &state.active_server_id {
             active_was_in_servers = updated.servers.iter().any(|srv| &srv.id == active)
-                || state
-                    .subscriptions
-                    .iter()
-                    .any(|sub| sub.url != source && sub.servers.iter().any(|srv| &srv.id == active));
+                || state.subscriptions.iter().any(|sub| {
+                    sub.url != source && sub.servers.iter().any(|srv| &srv.id == active)
+                });
         }
         return active_was_in_servers;
     };
@@ -12443,12 +12469,8 @@ mod refresh_ping_preservation_tests {
         let renamed_srv = vless_server("new-id-1", "Germany · Renamed", "de.example.com", 443);
         let updated_sub = sub(url, vec![renamed_srv]);
 
-        let active_kept = preserve_subscription_pings_on_refresh(
-            &mut state,
-            Some(&old_sub),
-            &updated_sub,
-            url,
-        );
+        let active_kept =
+            preserve_subscription_pings_on_refresh(&mut state, Some(&old_sub), &updated_sub, url);
         assert!(active_kept);
         assert_eq!(state.active_server_id.as_deref(), Some("new-id-1"));
         assert_eq!(state.server_pings.get("new-id-1"), Some(&48));
@@ -12471,12 +12493,8 @@ mod refresh_ping_preservation_tests {
         let changed_srv = vless_server("same-id", "Germany", "de.example.com", 8443);
         let updated_sub = sub(url, vec![changed_srv]);
 
-        let active_kept = preserve_subscription_pings_on_refresh(
-            &mut state,
-            Some(&old_sub),
-            &updated_sub,
-            url,
-        );
+        let active_kept =
+            preserve_subscription_pings_on_refresh(&mut state, Some(&old_sub), &updated_sub, url);
         assert!(active_kept);
         assert!(!state.server_pings.contains_key("same-id"));
     }

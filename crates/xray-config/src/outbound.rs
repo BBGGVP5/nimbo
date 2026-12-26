@@ -242,7 +242,12 @@ fn build_hysteria_finalmask(cfg: &Hysteria2Config) -> Option<Value> {
             .entry("congestion".to_string())
             .or_insert_with(|| Value::String(congestion.to_string()));
     }
-    if let Some(up) = cfg.up_mbps.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(up) = cfg
+        .up_mbps
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let normalized = if up.chars().all(|c| c.is_ascii_digit()) {
             format!("{up} mbps")
         } else {
@@ -267,7 +272,12 @@ fn build_hysteria_finalmask(cfg: &Hysteria2Config) -> Option<Value> {
             .entry("brutalDown".to_string())
             .or_insert_with(|| Value::String(normalized));
     }
-    if let Some(ports) = cfg.ports.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(ports) = cfg
+        .ports
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let interval = cfg
             .hop_interval
             .as_deref()

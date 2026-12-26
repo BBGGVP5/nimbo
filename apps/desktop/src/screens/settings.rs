@@ -23,8 +23,9 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui.data_mut(|d| d.remove::<bool>(network_opened_id()));
     }
     // A subpage must not inherit the hub's scroll offset (or hide its back button).
-    if app.settings_page.is_some() && ui.input_mut(|input|
-        input.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft)) {
+    if app.settings_page.is_some()
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft))
+    {
         app.settings_page = None;
     }
     let scroll_id = format!("settings-{:?}", app.settings_page);
@@ -1130,7 +1131,8 @@ fn detail_header(ui: &mut Ui, theme: &Theme, lang: Lang, title: &str) -> bool {
     let label = lang.tr("Назад", "Back");
     let w = 11.0 + 17.0 + 7.0 + text_width(ui, label, sans(12.0, 500), 0.0) + 12.0;
     let back = Rect::from_min_size(egui::pos2(left, top), Vec2::new(w, 36.0));
-    let response = ui.interact(back, ui.scope_id().with("settings-back"), Sense::click())
+    let response = ui
+        .interact(back, ui.scope_id().with("settings-back"), Sense::click())
         .on_hover_text(lang.tr("Назад к настройкам", "Back to settings"));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let hovered = response.hovered();
@@ -1310,8 +1312,12 @@ fn general_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             ),
             Ctl::Toggle(p.tray_economy_mode),
         );
-        if let Some(RowEvent::Toggle(_, enabled)) = rows_card(ui, &app.theme, "tray-economy", &[economy]) {
-            actions.push(Action::PatchPreferences(PrefsPatch::TrayEconomyMode(enabled)));
+        if let Some(RowEvent::Toggle(_, enabled)) =
+            rows_card(ui, &app.theme, "tray-economy", &[economy])
+        {
+            actions.push(Action::PatchPreferences(PrefsPatch::TrayEconomyMode(
+                enabled,
+            )));
         }
     }
 }
@@ -1483,7 +1489,10 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         + 20.0;
     let home_selected = if app.settings.home_view_map { 1 } else { 0 };
     let font_options = [
-        (nimbo_desktop_core::state::DisplayFont::Unbounded, "Unbounded"),
+        (
+            nimbo_desktop_core::state::DisplayFont::Unbounded,
+            "Unbounded",
+        ),
         (nimbo_desktop_core::state::DisplayFont::Manrope, "Manrope"),
         (nimbo_desktop_core::state::DisplayFont::Golos, "Golos Text"),
     ];
@@ -3405,7 +3414,10 @@ fn servers_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
         ),
         row(
             Some("settings-list"),
-            lang.tr("Группировать серверы по категориям", "Group servers by category"),
+            lang.tr(
+                "Группировать серверы по категориям",
+                "Group servers by category",
+            ),
             lang.tr(
                 "Разделять список на Избранные, Без рекламы, Обход и регионы",
                 "Split list into Favorites, AdBlock, Bypass, and regions",
@@ -4003,7 +4015,11 @@ fn format_eta(secs: u64, lang: Lang) -> String {
         if rem == 0 {
             format!("~{mins} {}", lang.tr("мин", "m"))
         } else {
-            format!("~{mins} {} {rem} {}", lang.tr("мин", "m"), lang.tr("сек", "s"))
+            format!(
+                "~{mins} {} {rem} {}",
+                lang.tr("мин", "m"),
+                lang.tr("сек", "s")
+            )
         }
     }
 }
@@ -4154,8 +4170,12 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         let inner_w = (inner_right - inner_left).max(120.0);
 
         let stage_title = match stage {
-            DownloadStage::Connecting => lang.tr("Подключаемся к серверу…", "Connecting to server…"),
-            DownloadStage::Downloading => lang.tr("Скачиваем установщик…", "Downloading installer…"),
+            DownloadStage::Connecting => {
+                lang.tr("Подключаемся к серверу…", "Connecting to server…")
+            }
+            DownloadStage::Downloading => {
+                lang.tr("Скачиваем установщик…", "Downloading installer…")
+            }
             DownloadStage::Verifying => {
                 lang.tr("Проверяем контрольную сумму…", "Verifying SHA-256 digest…")
             }
@@ -4169,7 +4189,10 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             egui::pos2(inner_right - cancel_w, card.top() + 16.0),
             Vec2::new(cancel_w, 32.0),
         );
-        let can_cancel = matches!(stage, DownloadStage::Connecting | DownloadStage::Downloading);
+        let can_cancel = matches!(
+            stage,
+            DownloadStage::Connecting | DownloadStage::Downloading
+        );
         if can_cancel
             && button_at(
                 ui,
@@ -4228,7 +4251,10 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                         a.name.clone()
                     }
                 })
-                .unwrap_or_else(|| lang.tr("Подготовка загрузки…", "Preparing download…").to_owned()),
+                .unwrap_or_else(|| {
+                    lang.tr("Подготовка загрузки…", "Preparing download…")
+                        .to_owned()
+                }),
             DownloadStage::Downloading => {
                 let mut parts = Vec::new();
                 if total > 0 {
@@ -4264,7 +4290,10 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 )
                 .to_owned(),
             DownloadStage::Ready => lang
-                .tr("Файл проверен, открываем установщик…", "Verified, opening installer…")
+                .tr(
+                    "Файл проверен, открываем установщик…",
+                    "Verified, opening installer…",
+                )
                 .to_owned(),
         };
         text_at(
@@ -4353,7 +4382,10 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             (
                 lang.tr("Загрузка", "Download"),
                 matches!(stage, DownloadStage::Verifying | DownloadStage::Ready),
-                matches!(stage, DownloadStage::Connecting | DownloadStage::Downloading),
+                matches!(
+                    stage,
+                    DownloadStage::Connecting | DownloadStage::Downloading
+                ),
             ),
             (
                 lang.tr("Проверка SHA-256", "SHA-256 check"),
@@ -4381,7 +4413,11 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             } else {
                 p.text_secondary.gamma_multiply(0.65)
             };
-            let font = if *active { sans(12.0, 600) } else { sans(12.0, 400) };
+            let font = if *active {
+                sans(12.0, 600)
+            } else {
+                sans(12.0, 400)
+            };
             let lw = text_width(ui, step_label, font.clone(), 0.0);
             if sx + 14.0 + lw > inner_right + 4.0 && idx > 0 {
                 break;
@@ -4525,7 +4561,9 @@ fn updates_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                         p.text,
                         t.as_str(),
                     ),
-                    ReleaseNoteBlock::Bullet(t) => (5.0, 16.0, sans(13.0, 400), p.text_secondary, t.as_str()),
+                    ReleaseNoteBlock::Bullet(t) => {
+                        (5.0, 16.0, sans(13.0, 400), p.text_secondary, t.as_str())
+                    }
                     ReleaseNoteBlock::Paragraph(t) => {
                         (4.0, 0.0, sans(13.0, 400), p.text_secondary, t.as_str())
                     }
@@ -4888,10 +4926,7 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
         .map(|(_, label)| text_width(ui, label, sans(13.0, 600), 0.0) + 36.0)
         .collect();
     let strip_w = (10.0 + widths.iter().sum::<f32>() + 4.0 * (tabs.len() - 1) as f32).min(width);
-    let strip = Rect::from_min_size(
-        egui::pos2(left, top),
-        Vec2::new(strip_w, 50.0),
-    );
+    let strip = Rect::from_min_size(egui::pos2(left, top), Vec2::new(strip_w, 50.0));
     ui.painter().rect(
         strip,
         CornerRadius::same(16),
@@ -4909,12 +4944,16 @@ fn network_check_page(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>)
         let rect = Rect::from_min_size(egui::pos2(x, strip.top() + 5.0), Vec2::new(w, 40.0));
         x += w + 4.0;
         let active = *key == tool;
-        let response = ui.interact(
-            rect,
-            ui.scope_id().with(("network-tab", index)),
-            Sense::click(),
-        ).on_hover_text(*label);
-        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, *key == tool, *label));
+        let response = ui
+            .interact(
+                rect,
+                ui.scope_id().with(("network-tab", index)),
+                Sense::click(),
+            )
+            .on_hover_text(*label);
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, true, *key == tool, *label)
+        });
         if active {
             ui.painter()
                 .rect_filled(rect, CornerRadius::same(12), p.accent);
@@ -5099,7 +5138,13 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
             detail: &detail,
             tone,
             busy,
-            extra: if stacked { 140.0 } else if narrow_foot { 88.0 } else { 58.0 },
+            extra: if stacked {
+                140.0
+            } else if narrow_foot {
+                88.0
+            } else {
+                58.0
+            },
         },
     );
     let buttons_top = if narrow_foot {
@@ -5134,7 +5179,11 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
     } else {
         lang.tr("Проверить", "Check")
     };
-    let run_width = if stacked { foot.width() } else { button_width(ui, run_label) };
+    let run_width = if stacked {
+        foot.width()
+    } else {
+        button_width(ui, run_label)
+    };
     let run = Rect::from_min_size(
         egui::pos2(foot.right() - run_width, buttons_top),
         Vec2::new(run_width, 44.0),
@@ -5164,8 +5213,11 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         };
         let copy_width = button_width(ui, label);
         let copy = Rect::from_min_size(
-            if stacked { egui::pos2(foot.left(), buttons_top - 52.0) }
-            else { egui::pos2(run.left() - 8.0 - copy_width, buttons_top) },
+            if stacked {
+                egui::pos2(foot.left(), buttons_top - 52.0)
+            } else {
+                egui::pos2(run.left() - 8.0 - copy_width, buttons_top)
+            },
             Vec2::new(if stacked { foot.width() } else { copy_width }, 44.0),
         );
         if button_at(
@@ -5204,11 +5256,7 @@ fn check_pane(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>, left: f32, 
         ("telemetry", lang.tr("Статистика", "Analytics")),
         ("infra", lang.tr("Инфраструктура", "Infrastructure")),
     ];
-    let cols = if width < 720.0 {
-        1
-    } else {
-        2
-    };
+    let cols = if width < 720.0 { 1 } else { 2 };
     let column = if cols == 1 {
         width
     } else {

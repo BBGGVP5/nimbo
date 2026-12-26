@@ -8,19 +8,31 @@ use crate::theme::{display_family, Theme};
 /// Corner brackets point outwards when expanding, inwards when restoring.
 pub fn expand_button(ui: &mut Ui, theme: &Theme, expanded: bool, label: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label);
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(label);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let p = theme.palette;
     if response.hovered() || expanded {
-        ui.painter().rect_filled(rect, CornerRadius::same(9), p.surface_strong);
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }
-    let stroke = Stroke::new(1.7, if response.hovered() { p.text } else { p.text_secondary });
+    let stroke = Stroke::new(
+        1.7,
+        if response.hovered() {
+            p.text
+        } else {
+            p.text_secondary
+        },
+    );
     for x in [-1.0, 1.0] {
         for y in [-1.0, 1.0] {
             let corner = rect.center() + egui::vec2(x, y) * if expanded { 2.5 } else { 7.0 };
             let length = if expanded { 5.0 } else { -5.0 };
-            ui.painter().line_segment([corner, corner + egui::vec2(x * length, 0.0)], stroke);
-            ui.painter().line_segment([corner, corner + egui::vec2(0.0, y * length)], stroke);
+            ui.painter()
+                .line_segment([corner, corner + egui::vec2(x * length, 0.0)], stroke);
+            ui.painter()
+                .line_segment([corner, corner + egui::vec2(0.0, y * length)], stroke);
         }
     }
     response
@@ -413,14 +425,21 @@ pub fn paint_snow(ui: &Ui, rect: Rect, color: Color32, time: f32) {
         let base_x = seasonal_noise(idx + 100, 13);
         let speed = 0.056 + seasonal_noise(idx + 100, 29) * 0.068;
         let y_norm = (seasonal_noise(idx + 100, 19) + time * speed).rem_euclid(1.0);
-        let sway = (time * 0.92 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 16.0;
+        let sway =
+            (time * 0.92 + seasonal_noise(idx + 100, 37) * std::f32::consts::TAU).sin() * 16.0;
         let cx = rect.left() + base_x * rect.width() + sway;
         let cy = rect.top() + y_norm * rect.height();
         let r = 4.0 + seasonal_noise(idx + 100, 53) * 3.6;
         let spin = time * (0.45 + seasonal_noise(idx + 100, 59) * 0.52)
             + seasonal_noise(idx + 100, 61) * std::f32::consts::TAU;
         let alpha = if light_snow_tint { 0.28 } else { 0.44 };
-        paint_crystal_snowflake(&painter, egui::pos2(cx, cy), r, spin, color.gamma_multiply(alpha));
+        paint_crystal_snowflake(
+            &painter,
+            egui::pos2(cx, cy),
+            r,
+            spin,
+            color.gamma_multiply(alpha),
+        );
     }
 }
 
@@ -519,8 +538,8 @@ pub fn paint_brushable_snow_cap(
     let state_id = id.with("nimbo-snow-cap-v2");
     let now = ui.input(|i| i.time);
     let pointer = ui.ctx().pointer_latest_pos();
-    let clicked_here = pointer.is_some_and(|p| rect.contains(p))
-        && ui.input(|i| i.pointer.primary_pressed());
+    let clicked_here =
+        pointer.is_some_and(|p| rect.contains(p)) && ui.input(|i| i.pointer.primary_pressed());
 
     let mut st: SnowCapState = ui.data(|d| d.get_temp(state_id)).unwrap_or_default();
     let dt = if st.last_time > 0.0 {
@@ -551,26 +570,27 @@ pub fn paint_brushable_snow_cap(
         has_active_particles = st.particles.iter().any(|pt| pt.life > 0.0);
     }
 
-    let spawn_flakes = |st: &mut SnowCapState, origin_x: f32, origin_y: f32, dir_x: f32, count: usize| {
-        for k in 0..count {
-            let slot = st.next_particle % SNOW_PUFF_SLOTS;
-            st.next_particle = st.next_particle.wrapping_add(1);
-            let n1 = seasonal_noise(slot + k * 7, 17);
-            let n2 = seasonal_noise(slot + k * 11, 23);
-            let n3 = seasonal_noise(slot + k * 13, 31);
-            let ang = (n1 - 0.5) * 2.2 - std::f32::consts::FRAC_PI_2;
-            let spd = 22.0 + n2 * 40.0;
-            st.particles[slot] = SnowPuffParticle {
-                x: origin_x + (n3 - 0.5) * 10.0,
-                y: origin_y,
-                vx: ang.cos() * spd + dir_x * 4.2,
-                vy: ang.sin() * spd * 0.65 - 10.0,
-                age: 0.0,
-                life: 0.45 + n2 * 0.30,
-                radius: 1.3 + n3 * 1.7,
-            };
-        }
-    };
+    let spawn_flakes =
+        |st: &mut SnowCapState, origin_x: f32, origin_y: f32, dir_x: f32, count: usize| {
+            for k in 0..count {
+                let slot = st.next_particle % SNOW_PUFF_SLOTS;
+                st.next_particle = st.next_particle.wrapping_add(1);
+                let n1 = seasonal_noise(slot + k * 7, 17);
+                let n2 = seasonal_noise(slot + k * 11, 23);
+                let n3 = seasonal_noise(slot + k * 13, 31);
+                let ang = (n1 - 0.5) * 2.2 - std::f32::consts::FRAC_PI_2;
+                let spd = 22.0 + n2 * 40.0;
+                st.particles[slot] = SnowPuffParticle {
+                    x: origin_x + (n3 - 0.5) * 10.0,
+                    y: origin_y,
+                    vx: ang.cos() * spd + dir_x * 4.2,
+                    vy: ang.sin() * spd * 0.65 - 10.0,
+                    age: 0.0,
+                    life: 0.45 + n2 * 0.30,
+                    radius: 1.3 + n3 * 1.7,
+                };
+            }
+        };
 
     // Top snow rim hit zone (purely passive — never intercepts clicks or drags)
     let brush_zone = Rect::from_min_max(
@@ -713,7 +733,10 @@ fn paint_crystal_snowflake(
         for side in [-0.58_f32, 0.58_f32] {
             let ba = a + side;
             painter.line_segment(
-                [mid, egui::pos2(mid.x + ba.cos() * barb, mid.y + ba.sin() * barb)],
+                [
+                    mid,
+                    egui::pos2(mid.x + ba.cos() * barb, mid.y + ba.sin() * barb),
+                ],
                 barb_stroke,
             );
         }
@@ -785,8 +808,16 @@ pub fn paint_pine_trees(ui: &Ui, rect: Rect, dark: bool, time: f32) {
         }
         if idx == 0 || idx == 3 {
             let star = egui::pos2(bx, by - tree_h - 2.0);
-            painter.circle_filled(star, 5.5, Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.28));
-            painter.circle_filled(star, 2.2, Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.88));
+            painter.circle_filled(
+                star,
+                5.5,
+                Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.28),
+            );
+            painter.circle_filled(
+                star,
+                2.2,
+                Color32::from_rgb(0xf2, 0xc9, 0x6b).gamma_multiply(0.88),
+            );
             let pulse = 0.62 + 0.38 * ((time * 1.1 + idx as f32 * 1.5).sin() * 0.5 + 0.5);
             painter.circle_filled(
                 egui::pos2(bx - half_w * 0.26, by - tree_h * 0.42),
@@ -818,7 +849,11 @@ pub fn paint_santa_hat(ui: &Ui, mark: Rect) {
         Stroke::NONE,
     ));
     painter.add(egui::Shape::convex_polygon(
-        vec![peak, tip, egui::pos2((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52)],
+        vec![
+            peak,
+            tip,
+            egui::pos2((base_r.x + tip.x) * 0.52, (base_r.y + tip.y) * 0.52),
+        ],
         crimson,
         Stroke::NONE,
     ));
@@ -882,7 +917,14 @@ pub fn paint_garland(ui: &Ui, rect: Rect, gold: Color32, crimson: Color32, time:
             let by = top_y + (std::f32::consts::PI * frac).sin() * sag + 1.2;
             let seed = k * 3 + slot;
             let r = if slot == 1 { 2.2 } else { 1.65 };
-            paint_garland_bulb(&painter, egui::pos2(bx, by), palette[seed % palette.len()], r, seed, time);
+            paint_garland_bulb(
+                &painter,
+                egui::pos2(bx, by),
+                palette[seed % palette.len()],
+                r,
+                seed,
+                time,
+            );
         }
     }
 }

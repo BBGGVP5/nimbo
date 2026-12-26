@@ -352,7 +352,11 @@ where
     let total = if asset.size > 0 {
         asset.size
     } else if let Some(cl) = response.content_length() {
-        if resumed { existing.saturating_add(cl) } else { cl }
+        if resumed {
+            existing.saturating_add(cl)
+        } else {
+            cl
+        }
     } else {
         0
     };

@@ -64,7 +64,7 @@ test('only the two known seasonal ids survive normalization', () => {
 test('seasonal palette writes both root and body and clears afterwards', () => {
   const rootElement = { style: { values: new Map(), setProperty(name, value) { this.values.set(name, value); }, removeProperty(name) { this.values.delete(name); } } };
   theme.applyNewYearPalette(rootElement, theme.NEW_YEAR_DARK, '#f4ce7a', false);
-  assert.equal(rootElement.style.values.get('--color-bg'), '#0a1029');
+  assert.equal(rootElement.style.values.get('--color-bg'), canonical.dark.background.toLowerCase());
   assert.equal(rootElement.style.values.get('--season-accent'), '#f4ce7a');
   theme.clearNewYearPalette(rootElement);
   assert.equal(rootElement.style.values.size, 0);
@@ -76,7 +76,7 @@ test('preferences, rust state, settings and visual theme stay wired', () => {
   assert.match(api, /seasonal_theme: "default",/);
   assert.match(api, /seasonal_theme: value\?\.seasonal_theme === "new_year" \? "new_year" : "default"/);
 
-  const rust = readFileSync(new URL('../src-tauri/src/state.rs', import.meta.url), 'utf8');
+  const rust = readFileSync(new URL('crates/desktop-core/src/state.rs', root), 'utf8');
   assert.match(rust, /pub seasonal_theme: String/);
   assert.match(rust, /fn default_seasonal_theme\(\) -> String \{\s*"default"\.into\(\)/);
 

@@ -93,7 +93,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         Vec::new()
     };
     let health_h = 44.0 + 10.0;
-    let recent_h = if recent_rows.is_empty() { 0.0 } else { 36.0 + 10.0 };
+    let recent_h = if recent_rows.is_empty() {
+        0.0
+    } else {
+        36.0 + 10.0
+    };
     let controls_h = 44.0 + 12.0 + 62.0 + health_h + recent_h + 52.0;
     let mut list_h = 18.0_f32;
     if servers.is_empty() {
@@ -332,7 +336,10 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         22.75,
         desc_text,
         theme::sans(14.0, 400),
-        if meta.as_ref().is_some_and(|m| !m.description.trim().is_empty()) {
+        if meta
+            .as_ref()
+            .is_some_and(|m| !m.description.trim().is_empty())
+        {
             p.text
         } else {
             p.text_secondary
@@ -345,13 +352,23 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         let ly = desc.bottom() - 26.0;
         for (label, url_opt) in [
             (lang.tr("Сайт", "Website"), meta_ref.website_url.as_ref()),
-            (lang.tr("Поддержка", "Support"), meta_ref.support_url.as_ref()),
+            (
+                lang.tr("Поддержка", "Support"),
+                meta_ref.support_url.as_ref(),
+            ),
         ] {
             let Some(link_url) = url_opt else { continue };
             let link_galley = layout(ui, label, theme::sans(11.5, 600), p.accent_ice, 0.0, 200.0);
-            let link_rect = Rect::from_min_size(Pos2::new(lx, ly), Vec2::new(link_galley.size().x + 8.0, 20.0));
+            let link_rect = Rect::from_min_size(
+                Pos2::new(lx, ly),
+                Vec2::new(link_galley.size().x + 8.0, 20.0),
+            );
             let resp = ui
-                .interact(link_rect, ui.scope_id().with(("sub-link", label)), Sense::click())
+                .interact(
+                    link_rect,
+                    ui.scope_id().with(("sub-link", label)),
+                    Sense::click(),
+                )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(link_url);
             put(ui, Pos2::new(lx, ly + 2.0), 16.0, link_galley);
@@ -399,9 +416,12 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         app.focus_search = false;
     }
     if !app.search.is_empty() {
-        let clear =
-            Rect::from_center_size(Pos2::new(ix + iw - 28.0, sy + 22.0), Vec2::splat(32.0));
-        let resp = ui.interact(clear, ui.scope_id().with("servers-search-clear"), Sense::click());
+        let clear = Rect::from_center_size(Pos2::new(ix + iw - 28.0, sy + 22.0), Vec2::splat(32.0));
+        let resp = ui.interact(
+            clear,
+            ui.scope_id().with("servers-search-clear"),
+            Sense::click(),
+        );
         if resp.hovered() {
             ui.painter()
                 .rect_filled(clear, CornerRadius::same(8), alpha(p.text, 0.06));
@@ -431,9 +451,17 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let health_summary = if let Some((best, raw_ms)) = fastest {
         let shown = scaled_latency_ms(raw_ms, &app.settings.latency_protocol);
         if lang.is_ru() {
-            format!("Доступно {pinged_count}/{} · Лучший: {} (~{shown} ms)", servers.len(), best.name)
+            format!(
+                "Доступно {pinged_count}/{} · Лучший: {} (~{shown} ms)",
+                servers.len(),
+                best.name
+            )
         } else {
-            format!("Online {pinged_count}/{} · Best: {} (~{shown} ms)", servers.len(), best.name)
+            format!(
+                "Online {pinged_count}/{} · Best: {} (~{shown} ms)",
+                servers.len(),
+                best.name
+            )
         }
     } else if lang.is_ru() {
         format!("Серверов: {} · Запустите пинг для оценки", servers.len())
@@ -442,10 +470,16 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     };
     let fast_label = lang.tr("Быстрейший", "Fastest");
     let fast_btn_w = if fastest.is_some() {
-        layout(ui, fast_label, theme::sans(10.0, 600), p.text, 0.0, f32::INFINITY)
-            .size()
-            .x
-            + 42.0
+        layout(
+            ui,
+            fast_label,
+            theme::sans(10.0, 600),
+            p.text,
+            0.0,
+            f32::INFINITY,
+        )
+        .size()
+        .x + 42.0
     } else {
         0.0
     };
@@ -512,7 +546,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             }
             let chip = Rect::from_min_size(Pos2::new(rx, sy + 3.0), Vec2::new(cw, 28.0));
             let resp = ui
-                .interact(chip, ui.scope_id().with(("recent-srv", &srv.id)), Sense::click())
+                .interact(
+                    chip,
+                    ui.scope_id().with(("recent-srv", &srv.id)),
+                    Sense::click(),
+                )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             ui.painter().rect(
                 chip,
@@ -548,7 +586,11 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         format!(
             "{} {}",
             servers.len(),
-            if servers.len() == 1 { "server" } else { "servers" }
+            if servers.len() == 1 {
+                "server"
+            } else {
+                "servers"
+            }
         )
         .to_uppercase()
     };
@@ -583,8 +625,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         f32::INFINITY,
     )
     .size()
-    .x
-        + 42.0;
+    .x + 42.0;
     let ping_btn = small_button(
         ui,
         ("servers-ping", &sub.url),
@@ -612,8 +653,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         f32::INFINITY,
     )
     .size()
-    .x
-        + 42.0;
+    .x + 42.0;
     let refresh_btn = small_button(
         ui,
         ("servers-refresh", &sub.url),
@@ -645,7 +685,10 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         crate::screens::profiles::centered_text(
             ui,
             rows.center(),
-            lang.tr("Нет серверов по текущим фильтрам", "No servers match current filters"),
+            lang.tr(
+                "Нет серверов по текущим фильтрам",
+                "No servers match current filters",
+            ),
             theme::sans(13.0, 400),
             p.text_secondary,
         );
@@ -657,7 +700,8 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 && ui
                     .ctx()
                     .data_mut(|d| *d.get_persisted_mut_or_default::<bool>(cat_id));
-            let header = Rect::from_min_size(Pos2::new(rows.left(), cy), Vec2::new(rows.width(), 28.0));
+            let header =
+                Rect::from_min_size(Pos2::new(rows.left(), cy), Vec2::new(rows.width(), 28.0));
             let h_resp = ui
                 .interact(header, cat_id.with("hdr"), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -835,7 +879,10 @@ fn server_row(
 
     // Right-hand actions: heart + inspector buttons.
     let heart = Rect::from_min_size(
-        Pos2::new(rect.right() - 44.0, rect.top() + (rect.height() - 32.0) / 2.0),
+        Pos2::new(
+            rect.right() - 44.0,
+            rect.top() + (rect.height() - 32.0) / 2.0,
+        ),
         Vec2::splat(32.0),
     );
     let heart_response = ui
@@ -872,7 +919,10 @@ fn server_row(
     }
 
     let inspect_rect = Rect::from_min_size(
-        Pos2::new(heart.left() - 38.0, rect.top() + (rect.height() - 32.0) / 2.0),
+        Pos2::new(
+            heart.left() - 38.0,
+            rect.top() + (rect.height() - 32.0) / 2.0,
+        ),
         Vec2::splat(32.0),
     );
     let inspect_resp = ui
@@ -905,7 +955,10 @@ fn server_row(
             actions.push(Action::ConnectServer(server.id.clone()));
             ui.close();
         }
-        if ui.button(lang.tr("Проверить пинг", "Ping server")).clicked() {
+        if ui
+            .button(lang.tr("Проверить пинг", "Ping server"))
+            .clicked()
+        {
             actions.push(Action::PingServer(server.id.clone()));
             ui.close();
         }
@@ -1027,7 +1080,11 @@ fn server_row(
         if let Some(badge) = badge_rect {
             if click_ok {
                 let r = ui
-                    .interact(badge, ui.scope_id().with(("detail-ping-n", &server.id)), Sense::click())
+                    .interact(
+                        badge,
+                        ui.scope_id().with(("detail-ping-n", &server.id)),
+                        Sense::click(),
+                    )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text(lang.tr("Проверить пинг сервера", "Ping server"));
                 if r.clicked() {
@@ -1065,15 +1122,21 @@ fn server_row(
         );
         if let Some(badge) = badge_rect {
             let r = ui
-                .interact(badge, ui.scope_id().with(("detail-ping-w", &server.id)), Sense::click())
+                .interact(
+                    badge,
+                    ui.scope_id().with(("detail-ping-w", &server.id)),
+                    Sense::click(),
+                )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(lang.tr("Проверить пинг сервера", "Ping server"));
             if r.clicked() {
                 ping_clicked = true;
                 actions.push(Action::PingServer(server.id.clone()));
             }
-            let bars_rect =
-                Rect::from_min_size(Pos2::new(badge.left() - 18.0, mid - 6.0), Vec2::new(14.0, 12.0));
+            let bars_rect = Rect::from_min_size(
+                Pos2::new(badge.left() - 18.0, mid - 6.0),
+                Vec2::new(14.0, 12.0),
+            );
             paint_signal_bars(
                 ui,
                 bars_rect,

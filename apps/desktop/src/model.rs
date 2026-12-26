@@ -67,7 +67,13 @@ impl Screen {
             Screen::Widgets => lang.tr("Виджеты", "Widgets"),
             Screen::Profiles => lang.tr("Серверы", "Servers"),
             Screen::Servers => lang.tr("Серверы", "Servers"),
-            Screen::Zapret => if cfg!(windows) { "Zapret" } else { lang.tr("Обход", "Bypass") },
+            Screen::Zapret => {
+                if cfg!(windows) {
+                    "Zapret"
+                } else {
+                    lang.tr("Обход", "Bypass")
+                }
+            }
             Screen::Statistics => lang.tr("Активность", "Activity"),
             Screen::Routing => lang.tr("Маршрутизация", "Routing"),
             Screen::Modules => lang.tr("Модули", "Modules"),
@@ -264,7 +270,11 @@ impl ServerQuickFilter {
         }
     }
 
-    pub fn matches(self, server: &ServerRow, favorites: &std::collections::HashSet<String>) -> bool {
+    pub fn matches(
+        self,
+        server: &ServerRow,
+        favorites: &std::collections::HashSet<String>,
+    ) -> bool {
         match self {
             ServerQuickFilter::All => true,
             ServerQuickFilter::Favorites => favorites.contains(&server.id),
@@ -296,12 +306,23 @@ impl ServerRow {
         }
         if matches!(
             q.as_str(),
-            "adblock" | "ad block" | "ad-block" | "адблок" | "без рекламы" | "реклам" | "реклама" | "no ads"
+            "adblock"
+                | "ad block"
+                | "ad-block"
+                | "адблок"
+                | "без рекламы"
+                | "реклам"
+                | "реклама"
+                | "no ads"
         ) || (q.contains("adblock") || q.contains("адблок") || q.contains("без рекламы"))
         {
             return is_adblock_server(&self.name);
         }
-        if q.contains("обход") || q.contains("bypass") || q.contains("whitelist") || q.contains("белый") {
+        if q.contains("обход")
+            || q.contains("bypass")
+            || q.contains("whitelist")
+            || q.contains("белый")
+        {
             return is_bypass_server(&self.name);
         }
         false
@@ -641,10 +662,11 @@ impl StatsView {
                 .map_or(now_ms, |old| old.first_seen_ms);
             row.last_seen_ms = now_ms.max(row.first_seen_ms);
         }
-        self.recent_connections.extend(previous.into_values().map(|mut row| {
-            row.disappeared_ms = Some(now_ms.max(row.last_seen_ms));
-            row
-        }));
+        self.recent_connections
+            .extend(previous.into_values().map(|mut row| {
+                row.disappeared_ms = Some(now_ms.max(row.last_seen_ms));
+                row
+            }));
         self.recent_connections.sort_unstable_by(|a, b| {
             b.disappeared_ms
                 .cmp(&a.disappeared_ms)

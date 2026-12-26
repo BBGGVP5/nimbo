@@ -567,15 +567,25 @@ fn parse_hysteria2(
         .and_then(|h| h.get("ports"))
         .and_then(Value::as_str)
         .map(str::to_string);
-    let hop_interval = udp_hop
-        .and_then(|h| h.get("interval"))
-        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+    let hop_interval = udp_hop.and_then(|h| h.get("interval")).and_then(|v| {
+        v.as_str()
+            .map(str::to_string)
+            .or_else(|| v.as_u64().map(|n| n.to_string()))
+    });
     let up_mbps = quic_params
         .and_then(|q| q.get("brutalUp").or_else(|| q.get("up")))
-        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+        .and_then(|v| {
+            v.as_str()
+                .map(str::to_string)
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        });
     let down_mbps = quic_params
         .and_then(|q| q.get("brutalDown").or_else(|| q.get("down")))
-        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
+        .and_then(|v| {
+            v.as_str()
+                .map(str::to_string)
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        });
     let congestion = quic_params
         .and_then(|q| q.get("congestion"))
         .and_then(Value::as_str)

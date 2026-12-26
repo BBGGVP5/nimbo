@@ -11,16 +11,19 @@ pub use nimbo_desktop_core::auto_route::*;
 use crate::core_bridge;
 use tauri::Manager;
 
+use nimbo_desktop_core::commands::{self, CONNECTION_INTENT, CONNECTION_OPERATION};
+use nimbo_desktop_core::state::{AppState, PersistedState};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use nimbo_desktop_core::commands::{self, CONNECTION_INTENT, CONNECTION_OPERATION};
-use nimbo_desktop_core::state::{AppState, PersistedState};
 
 // 1 commands wrapped.
 
 #[tauri::command]
-pub async fn connect_auto_server(app: tauri::AppHandle, server_id: String) -> Result<PersistedState, String> {
+pub async fn connect_auto_server(
+    app: tauri::AppHandle,
+    server_id: String,
+) -> Result<PersistedState, String> {
     let handle = core_bridge::handle(&app);
     nimbo::auto_route::connect_auto_server(handle.clone(), handle.state(), server_id).await
 }

@@ -18,16 +18,32 @@ pub fn accepts_wake(now: u64, previous: u64) -> bool {
 
 fn is_adblock_label(name: &str) -> bool {
     let lower = name.to_lowercase();
-    ["adblock", "ad-block", "ad_block", "ad block", "адблок", "без рекламы", "no ads", "noads"]
-        .iter()
-        .any(|needle| lower.contains(needle))
+    [
+        "adblock",
+        "ad-block",
+        "ad_block",
+        "ad block",
+        "адблок",
+        "без рекламы",
+        "no ads",
+        "noads",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
 }
 
 fn is_bypass_label(name: &str) -> bool {
     let lower = name.to_lowercase();
-    ["обход", "bypass", "whitelist", "white list", "белый список", "lte"]
-        .iter()
-        .any(|needle| lower.contains(needle))
+    [
+        "обход",
+        "bypass",
+        "whitelist",
+        "white list",
+        "белый список",
+        "lte",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
 }
 
 /// Подбирает лучший резервный сервер при отказе активного узла:
@@ -54,7 +70,10 @@ pub fn pick_failover_candidate(
             };
             let same_cat = if (cur_adblock && is_adblock_label(name))
                 || (cur_bypass && is_bypass_label(name))
-                || (!cur_adblock && !cur_bypass && !is_adblock_label(name) && !is_bypass_label(name))
+                || (!cur_adblock
+                    && !cur_bypass
+                    && !is_adblock_label(name)
+                    && !is_bypass_label(name))
             {
                 0u8
             } else {
@@ -107,10 +126,30 @@ mod tests {
         let mut failed = std::collections::HashSet::new();
         failed.insert("dead".to_owned());
         let servers = vec![
-            ("cur".into(), "sub1".into(), "Россия · Без рекламы #1".into(), Some(30)),
-            ("dead".into(), "sub1".into(), "Россия · Без рекламы #2".into(), Some(10)),
-            ("other-sub".into(), "sub2".into(), "Россия · Без рекламы #3".into(), Some(5)),
-            ("ad-2".into(), "sub1".into(), "Россия · Без рекламы #4".into(), Some(80)),
+            (
+                "cur".into(),
+                "sub1".into(),
+                "Россия · Без рекламы #1".into(),
+                Some(30),
+            ),
+            (
+                "dead".into(),
+                "sub1".into(),
+                "Россия · Без рекламы #2".into(),
+                Some(10),
+            ),
+            (
+                "other-sub".into(),
+                "sub2".into(),
+                "Россия · Без рекламы #3".into(),
+                Some(5),
+            ),
+            (
+                "ad-2".into(),
+                "sub1".into(),
+                "Россия · Без рекламы #4".into(),
+                Some(80),
+            ),
             ("de-fav".into(), "sub1".into(), "Германия".into(), Some(25)),
         ];
         let picked = pick_failover_candidate(

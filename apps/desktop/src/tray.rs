@@ -58,10 +58,7 @@ pub fn select_tray_quick_servers(
             } else {
                 4u8
             };
-            let recency = recent
-                .iter()
-                .position(|r| r == &s.id)
-                .unwrap_or(usize::MAX);
+            let recency = recent.iter().position(|r| r == &s.id).unwrap_or(usize::MAX);
             let ping = s.ping_ms.unwrap_or(u64::MAX);
             (tier, recency, ping, s)
         })
@@ -132,7 +129,8 @@ mod imp {
             }
             let _ = self.icon.set_tooltip(Some(tooltip_text(&next)));
             self.snapshot = next;
-            self.icon.set_menu(Some(Box::new(build_menu(&self.snapshot))));
+            self.icon
+                .set_menu(Some(Box::new(build_menu(&self.snapshot))));
         }
     }
 
@@ -175,17 +173,10 @@ mod imp {
         let _ = menu.append(&toggle);
 
         if !snapshot.quick_servers.is_empty() {
-            let submenu = Submenu::new(
-                lang.tr("Быстрое подключение", "Quick Connect"),
-                true,
-            );
+            let submenu = Submenu::new(lang.tr("Быстрое подключение", "Quick Connect"), true);
             for srv in &snapshot.quick_servers {
-                let item = MenuItem::with_id(
-                    format!("{PREFIX_SERVER}{}", srv.id),
-                    &srv.label,
-                    true,
-                    None,
-                );
+                let item =
+                    MenuItem::with_id(format!("{PREFIX_SERVER}{}", srv.id), &srv.label, true, None);
                 let _ = submenu.append(&item);
             }
             let _ = menu.append(&submenu);

@@ -1096,7 +1096,10 @@ fn route_card(
         Color32::PLACEHOLDER,
     );
     ui.painter().galley(
-        pos2(center.x - sub_g.size().x * 0.5, center_top + val_g.size().y + 3.0),
+        pos2(
+            center.x - sub_g.size().x * 0.5,
+            center_top + val_g.size().y + 3.0,
+        ),
         sub_g,
         Color32::PLACEHOLDER,
     );

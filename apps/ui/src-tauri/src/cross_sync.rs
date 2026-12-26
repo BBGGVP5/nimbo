@@ -11,35 +11,44 @@ pub use nimbo_desktop_core::cross_sync::*;
 use crate::core_bridge;
 use tauri::Manager;
 
-use std::collections::{HashMap, HashSet};
-use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use nimbo_desktop_core::state::{
+    AccentMode, AppState, Language, PersistedState, ThemeMode, UpdateChannel,
+};
 use nimbo_subscription::{Subscription, SubscriptionMeta};
 use ring::aead::{self, Aad, LessSafeKey, Nonce, UnboundKey};
 use ring::digest::{digest, SHA256};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{timeout, Duration};
 use uuid::Uuid;
-use nimbo_desktop_core::state::{AccentMode, AppState, Language, PersistedState, ThemeMode, UpdateChannel};
 
 // 10 commands wrapped.
 
 #[tauri::command]
 pub async fn cross_sync_start(app: tauri::AppHandle) -> Result<SyncSessionView, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::cross_sync::cross_sync_start(handle.state(), &app.state::<nimbo::cross_sync::CrossSyncManager>()).await
+    nimbo::cross_sync::cross_sync_start(
+        handle.state(),
+        &app.state::<nimbo::cross_sync::CrossSyncManager>(),
+    )
+    .await
 }
 
 #[tauri::command]
 pub fn cross_sync_status(app: tauri::AppHandle) -> SyncSessionView {
     let handle = core_bridge::handle(&app);
-    nimbo::cross_sync::cross_sync_status(handle.state(), &app.state::<nimbo::cross_sync::CrossSyncManager>())
+    nimbo::cross_sync::cross_sync_status(
+        handle.state(),
+        &app.state::<nimbo::cross_sync::CrossSyncManager>(),
+    )
 }
 
 #[tauri::command]
@@ -49,26 +58,45 @@ pub fn cross_sync_list_devices(app: tauri::AppHandle) -> Vec<PairedDeviceView> {
 }
 
 #[tauri::command]
-pub fn cross_sync_set_auto_sync(app: tauri::AppHandle, device_id: String, enabled: bool) -> Result<Vec<PairedDeviceView>, String> {
+pub fn cross_sync_set_auto_sync(
+    app: tauri::AppHandle,
+    device_id: String,
+    enabled: bool,
+) -> Result<Vec<PairedDeviceView>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::cross_sync::cross_sync_set_auto_sync(handle.state(), device_id, enabled)
 }
 
 #[tauri::command]
-pub fn cross_sync_set_device_categories(app: tauri::AppHandle, device_id: String, categories: SyncCategories) -> Result<Vec<PairedDeviceView>, String> {
+pub fn cross_sync_set_device_categories(
+    app: tauri::AppHandle,
+    device_id: String,
+    categories: SyncCategories,
+) -> Result<Vec<PairedDeviceView>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::cross_sync::cross_sync_set_device_categories(handle.state(), device_id, categories)
 }
 
 #[tauri::command]
-pub fn cross_sync_remove_device(app: tauri::AppHandle, device_id: String) -> Result<Vec<PairedDeviceView>, String> {
+pub fn cross_sync_remove_device(
+    app: tauri::AppHandle,
+    device_id: String,
+) -> Result<Vec<PairedDeviceView>, String> {
     let handle = core_bridge::handle(&app);
     nimbo::cross_sync::cross_sync_remove_device(handle.state(), device_id)
 }
 
 #[tauri::command]
-pub fn cross_sync_approve(app: tauri::AppHandle, categories: SyncCategories, direction: SyncDirection) -> Result<SyncSessionView, String> {
-    nimbo::cross_sync::cross_sync_approve(&app.state::<nimbo::cross_sync::CrossSyncManager>(), categories, direction)
+pub fn cross_sync_approve(
+    app: tauri::AppHandle,
+    categories: SyncCategories,
+    direction: SyncDirection,
+) -> Result<SyncSessionView, String> {
+    nimbo::cross_sync::cross_sync_approve(
+        &app.state::<nimbo::cross_sync::CrossSyncManager>(),
+        categories,
+        direction,
+    )
 }
 
 #[tauri::command]
@@ -79,11 +107,17 @@ pub fn cross_sync_reject(app: tauri::AppHandle) -> Result<SyncSessionView, Strin
 #[tauri::command]
 pub fn cross_sync_accept_import(app: tauri::AppHandle) -> Result<SyncSessionView, String> {
     let handle = core_bridge::handle(&app);
-    nimbo::cross_sync::cross_sync_accept_import(handle.state(), &app.state::<nimbo::cross_sync::CrossSyncManager>())
+    nimbo::cross_sync::cross_sync_accept_import(
+        handle.state(),
+        &app.state::<nimbo::cross_sync::CrossSyncManager>(),
+    )
 }
 
 #[tauri::command]
 pub fn cross_sync_cancel(app: tauri::AppHandle) -> SyncSessionView {
     let handle = core_bridge::handle(&app);
-    nimbo::cross_sync::cross_sync_cancel(handle.state(), &app.state::<nimbo::cross_sync::CrossSyncManager>())
+    nimbo::cross_sync::cross_sync_cancel(
+        handle.state(),
+        &app.state::<nimbo::cross_sync::CrossSyncManager>(),
+    )
 }
