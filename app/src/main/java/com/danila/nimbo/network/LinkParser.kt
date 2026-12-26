@@ -18,8 +18,10 @@ object LinkParser {
         if (normalized.length % 4 != 0) return null
 
         return runCatching {
-            val decoded = Base64.decode(normalized, Base64.DEFAULT)
-            String(decoded, Charsets.UTF_8).trim()
+            // Plain names like "Helsinki" also match Base64. Reject malformed UTF-8
+            // instead of replacing its bytes with U+FFFD and losing the original name.
+            val decoded = java.util.Base64.getDecoder().decode(normalized)
+            decoded.decodeToString(throwOnInvalidSequence = true).trim()
         }.getOrNull()?.takeIf { decoded ->
             decoded.isNotBlank() &&
                 decoded.any { it.isLetterOrDigit() } &&

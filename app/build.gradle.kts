@@ -36,7 +36,7 @@ android {
         applicationId = "com.danila.nimbo"
         minSdk = 29
         targetSdk = 37
-        versionCode = 25
+        versionCode = 26
         versionName = "1.4.0-beta.2"
         buildConfigField("String", "LIBXRAY_VERSION", "\"26.12.22\"")
 
