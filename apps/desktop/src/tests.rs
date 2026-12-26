@@ -807,6 +807,33 @@ fn requests_expand_and_restore_the_list() {
 }
 
 #[test]
+fn desktop_globe_hands_over_to_one_interactive_map_and_returns() {
+    use egui_kittest::kittest::Queryable;
+    let mut app = shell_harness(shell_fixture(Screen::Home, false));
+    app.set_size(egui::vec2(990., 710.));
+    app.run_steps(12);
+    app.get_by_role_and_label(egui::Role::Button, "Открыть карту")
+        .click();
+    app.run_steps(3);
+    assert!(matches!(
+        app.state().actions.last(),
+        Some(Action::PatchPreferences(model::PrefsPatch::Pref(
+            model::PrefField::HomeViewMap(true)
+        )))
+    ));
+    app.state_mut().view.settings.home_view_map = true;
+    app.run_steps(36);
+    assert!(app.query_by_label("Открыть карту").is_none());
+    app.get_by_role_and_label(egui::Role::Button, "Скрыть карту");
+    app.set_size(egui::vec2(720., 820.));
+    app.run_steps(6);
+    app.get_by_role_and_label(egui::Role::Button, "Подключиться");
+    app.state_mut().view.settings.home_view_map = false;
+    app.run_steps(36);
+    app.get_by_role_and_label(egui::Role::Button, "Открыть карту");
+}
+
+#[test]
 fn desktop_map_keeps_dashboard_and_can_be_closed_in_rail_mode() {
     use egui_kittest::kittest::Queryable;
     let mut f = shell_fixture(Screen::Home, false);

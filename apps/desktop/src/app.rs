@@ -3535,6 +3535,10 @@ impl NimboApp {
         } else {
             header_icon(&mut right, &view.theme, "bd3a8118", title)
         };
+        let mut space = bar;
+        space.min.x = left.min_rect().right() + 8.;
+        space.max.x = right.min_rect().left() - 8.;
+        screens::motif::paint(ui, view, space);
         if search.clicked() {
             screens::home::open_server_picker(ui);
         }

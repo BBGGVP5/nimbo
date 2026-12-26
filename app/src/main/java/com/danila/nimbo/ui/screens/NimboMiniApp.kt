@@ -455,6 +455,69 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+private val LocalSection = androidx.compose.runtime.staticCompositionLocalOf { MiniDestination.Home }
+
+@Composable
+private fun SectionArt(width: Dp) {
+    val page = LocalSection.current
+    val colors = LocalNebulaColors.current
+    val animate = rememberMiniMotionEnabled()
+    val entrance = remember(page, animate) { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(entrance) {
+        if (animate) entrance.animateTo(1f, tween(1450, easing = FastOutSlowInEasing))
+    }
+    Canvas(Modifier.width(width).height(36.dp)) {
+        val phase = entrance.value * (PI * 2).toFloat()
+        val accent = colors.accent
+        val second = colors.statusConnected
+        val soft = colors.textSecondary.copy(alpha = 0.32f)
+        fun at(x: Float, y: Float) = Offset(size.width * x, size.height * y)
+        fun node(center: Offset, color: Color) {
+            drawCircle(color.copy(alpha = 0.15f), 5.dp.toPx(), center)
+            drawCircle(color, 2.6.dp.toPx(), center)
+        }
+        when (page) {
+            MiniDestination.Settings, MiniDestination.PingSettings, MiniDestination.Language -> {
+                for (i in 0..2) {
+                    val y = 0.23f + i * 0.27f
+                    drawLine(soft, at(.08f,y), at(.92f,y), 1.5.dp.toPx(), StrokeCap.Round)
+                    node(at(.5f + .3f * cos(phase + i * 2.2f), y), if (i == 1) second else accent)
+                }
+            }
+            MiniDestination.Widgets, MiniDestination.AppAccess, MiniDestination.Theme,
+            MiniDestination.AppIcon, MiniDestination.RoutingModules -> {
+                for (i in 0..6) for (j in 0..2) {
+                    val v = sin(phase + i * 0.86f + j)
+                    drawCircle(if (v > 0) accent else soft, (2.5f + v).dp.toPx(), at(.08f+i*.14f,.22f+j*.28f))
+                }
+            }
+            MiniDestination.Routing, MiniDestination.CrossPlatformSync, MiniDestination.Firewall -> {
+                for (i in 0..1) {
+                    val sign = if (i == 0) 1f else -1f
+                    fun point(u: Float) = at(.08f + u*.84f,.5f + sign*.32f*sin(u * PI.toFloat()))
+                    val curve = Path().apply {
+                        moveTo(point(0f).x,point(0f).y)
+                        for (n in 1..36) { val p = point(n/36f); lineTo(p.x,p.y) }
+                    }
+                    drawPath(curve,soft,style=Stroke(1.5.dp.toPx()))
+                    node(point(.5f + sign * (entrance.value-.32f)*.48f), if (i == 0) second else accent)
+                }
+            }
+            MiniDestination.About, MiniDestination.Notifications, MiniDestination.ConnectionId -> {
+                for (i in 1..3) drawCircle(soft, (i*5 + entrance.value*2).dp.toPx(), style = Stroke(1.dp.toPx()))
+                node(center,accent)
+            }
+            else -> {
+                for (i in 0..15) {
+                    val x = (i+1)/17f
+                    val h = .07f + .32f*sin(x*PI.toFloat())*kotlin.math.abs(cos(x*10f+phase))
+                    drawLine(if (i<10) accent else second, at(x,.5f-h), at(x,.5f+h), 2.dp.toPx(), StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+
 internal enum class MiniDestination {
     Home, Subscription, Widgets, AppAccess, Settings,
     Theme, AppIcon, Language, PingSettings, About, Disclaimer, ConnectionId, Notifications, Updates, Logs,
@@ -1010,6 +1073,7 @@ fun NimboMiniApp(
             modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize(),
             label = "mini-destination"
         ) { targetDestination ->
+            CompositionLocalProvider(LocalSection provides targetDestination) {
             when (targetDestination) {
                 MiniDestination.Home -> NimboHomeScreen(
                     onSelectServer = onSelectServerRemembered,
@@ -1206,6 +1270,7 @@ fun NimboMiniApp(
                 MiniDestination.WhitelistHistory -> ConnectivityDiagnosticsHistoryScreen(
                     onNavigateBack = { navigateBackInMiniApp() }
                 )
+            }
             }
         }
         }
@@ -1713,8 +1778,6 @@ private fun NimboHomeScreen(
             )
         }
         val mapConnected = vpnState == VpnState.CONNECTED
-        val mapExit = if (mapExpanded) rememberExitCountry(mapConnected,
-            VpnManager.connectedServer.value?.pingMeasurementKey()) else null
         val mapServerCountry = targetServer?.let { serverCountryCode(it) }
         var pinned by remember(profile?.url) { mutableStateOf(preferencesManager.getPinnedServerKeys()) }
         val togglePin: (String) -> Unit = { key ->
@@ -1757,48 +1820,69 @@ private fun NimboHomeScreen(
             else -> t("Не подключено", "Not connected")
         })
         if (recovering) Text(instruction, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-        if (mapExpanded) {
-            TextButton(onClick = { mapExpanded = false }) {
-                Icon(Icons.Default.KeyboardArrowUp, null)
-                Text(t("Свернуть карту", "Collapse map"))
+        val mapMotion = rememberMiniMotionEnabled()
+        AnimatedContent(
+            targetState = mapExpanded,
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxWidth(),
+            transitionSpec = {
+                val duration = if (mapMotion) 380 else 0
+                val enter = fadeIn(tween(duration / 2, delayMillis = duration / 3)) +
+                    scaleIn(tween(duration), initialScale = if (targetState) 0.88f else 1.08f)
+                val exit = fadeOut(tween(duration / 3)) +
+                    scaleOut(tween(duration / 3), targetScale = if (targetState) 1.08f else 0.9f)
+                (enter togetherWith exit) using SizeTransform(clip = true) { _, _ ->
+                    tween(duration, easing = FastOutSlowInEasing)
+                }
+            },
+            label = "home-map"
+        ) { expanded ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (expanded) {
+                    val mapExit = rememberExitCountry(mapConnected, VpnManager.connectedServer.value?.pingMeasurementKey())
+                    TextButton(onClick = { mapExpanded = false }) {
+                        Icon(Icons.Default.KeyboardArrowUp, null)
+                        Text(t("Свернуть карту", "Collapse map"))
+                    }
+                    val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
+                    val animatedMapHeight by animateDpAsState(
+                        targetValue = if (homeMapGlobe) 236.dp else flatMapHeight,
+                        animationSpec = if (mapMotion) tween(320, easing = FastOutSlowInEasing) else snap(),
+                        label = "home_map_globe_height"
+                    )
+                    NimboHomeMap(
+                        servers = profile?.servers.orEmpty(),
+                        targetServer = targetServer,
+                        connected = vpnState == VpnState.CONNECTED,
+                        connecting = vpnState == VpnState.CONNECTING,
+                        statusText = when {
+                            recoveryStatus != VpnRecoveryStatus.IDLE -> t("Восстановление", "Recovering")
+                            vpnState == VpnState.CONNECTED -> t("Защищено · ${formatDuration(connectedSeconds)}", "Protected · ${formatDuration(connectedSeconds)}")
+                            vpnState == VpnState.CONNECTING -> t("Подключение…", "Connecting…")
+                            else -> t("Не подключено", "Not connected")
+                        },
+                        exitCountry = mapExit,
+                        trafficBytesPerSecond = { VpnManager.downloadSpeed.value + VpnManager.uploadSpeed.value },
+                        onSelectServer = onSelectServer,
+                        isGlobe = homeMapGlobe,
+                        onGlobeModeChange = { preferencesManager.homeMapGlobe = it },
+                        modifier = Modifier.fillMaxWidth().height(animatedMapHeight)
+                    )
+                    if (mapConnected && mapExit != null && mapExit != mapServerCountry) {
+                        Text(t("Выход: ", "Exit: ") + (countryFlagEmoji(mapExit)?.plus(" ") ?: "") + countryDisplayName(mapExit),
+                            style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                } else {
+                    val height = (LocalConfiguration.current.screenHeightDp * 0.21f).dp.coerceIn(108.dp, 192.dp)
+                    com.danila.nimbo.shared.ui.NimboDashboardGlobe(mapServerCountry,
+                        if (mapConnected) colors.accent else colors.textSecondary,
+                        Modifier.widthIn(max = 520.dp).fillMaxWidth().height(height)
+                            .clickable(onClickLabel = t("Открыть карту", "Open map")) { mapExpanded = true },
+                        zone = if (mapConnected) remember { java.util.TimeZone.getDefault().id } else null)
+                }
             }
-            val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
-            val animatedMapHeight by animateDpAsState(
-                targetValue = if (homeMapGlobe) 236.dp else flatMapHeight,
-                animationSpec = tween(320, easing = FastOutSlowInEasing),
-                label = "home_map_globe_height"
-            )
-            NimboHomeMap(
-                servers = profile?.servers.orEmpty(),
-                targetServer = targetServer,
-                connected = vpnState == VpnState.CONNECTED,
-                connecting = vpnState == VpnState.CONNECTING,
-                statusText = when {
-                    recoveryStatus != VpnRecoveryStatus.IDLE -> t("Восстановление", "Recovering")
-                    vpnState == VpnState.CONNECTED -> t("Защищено · ${formatDuration(connectedSeconds)}", "Protected · ${formatDuration(connectedSeconds)}")
-                    vpnState == VpnState.CONNECTING -> t("Подключение…", "Connecting…")
-                    else -> t("Не подключено", "Not connected")
-                },
-                exitCountry = mapExit,
-                trafficBytesPerSecond = { VpnManager.downloadSpeed.value + VpnManager.uploadSpeed.value },
-                onSelectServer = onSelectServer,
-                isGlobe = homeMapGlobe,
-                onGlobeModeChange = { preferencesManager.homeMapGlobe = it },
-                modifier = Modifier.fillMaxWidth().height(animatedMapHeight)
-            )
-            if (mapConnected && mapExit != null && mapExit != mapServerCountry) {
-                Text(t("Выход: ", "Exit: ") + (countryFlagEmoji(mapExit)?.plus(" ") ?: "") + countryDisplayName(mapExit),
-                    style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-        } else {
-            val height = (LocalConfiguration.current.screenHeightDp * 0.21f).dp.coerceIn(108.dp, 192.dp)
-            com.danila.nimbo.shared.ui.NimboDashboardGlobe(mapServerCountry,
-                if (mapConnected) colors.accent else colors.textSecondary,
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().height(height)
-                    .clickable(onClickLabel = t("Открыть карту", "Open map")) { mapExpanded = true },
-                zone = if (mapConnected) remember { java.util.TimeZone.getDefault().id } else null)
         }
         if (profile != null && !needsServerChoice) {
             NimboPanel(Modifier.fillMaxWidth()) {
@@ -3167,6 +3251,11 @@ private fun NimboSubscriptionScreen(
                         )
                     }
                 }
+            }
+            if (useWindowsProfileList && !showBack && LocalConfiguration.current.screenWidthDp >= 405 &&
+                androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1f) {
+                SectionArt(60.dp)
+                Spacer(Modifier.width(6.dp))
             }
             if (useWindowsProfileList) {
                 MiniSquareIconButton(
@@ -5869,10 +5958,14 @@ private fun NimboSettingsScreen(
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
         .padding(horizontal = 16.dp).padding(top = 20.dp, bottom = LocalFloatingNavHeight.current + 16.dp)) {
-        Text(t("Настройки", "Settings"), style = MaterialTheme.typography.headlineMedium,
-            color = LocalNebulaColors.current.textPrimary, modifier = Modifier.semantics { heading() }.clickable {
-                if (tapGate.tap(android.os.SystemClock.elapsedRealtime())) { developerUnlocked = true; section = 11 }
-            })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Настройки", "Settings"), style = MaterialTheme.typography.headlineMedium,
+                color = LocalNebulaColors.current.textPrimary, modifier = Modifier.semantics { heading() }.clickable {
+                    if (tapGate.tap(android.os.SystemClock.elapsedRealtime())) { developerUnlocked = true; section = 11 }
+                })
+            Spacer(Modifier.weight(1f))
+            if (LocalConfiguration.current.screenWidthDp >= 350 && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) SectionArt(94.dp)
+        }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), label = { Text(t("Поиск настроек", "Search settings")) },
@@ -15354,6 +15447,8 @@ internal fun NimboSubPageHeader(title: String, subtitle: String? = null, onBack:
             }
             Text(title, Modifier.weight(1f).semantics { heading() }, color = colors.textPrimary,
                 style = if (showBack) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+            if (trailing == null && title.length <= 14 && LocalConfiguration.current.screenWidthDp >= 360 &&
+                androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f) SectionArt(78.dp)
             trailing?.invoke()
         }
         if (!subtitle.isNullOrBlank()) Text(subtitle, color = colors.textSecondary,

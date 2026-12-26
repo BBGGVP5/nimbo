@@ -105,11 +105,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         let ctx = Ctx::new(app, now_millis);
         dashboard::hero(ui, &ctx, actions);
         ui.add_space(12.0);
-        if app.settings.home_view_map {
-            map_view(ui, &ctx, actions);
-            ui.add_space(12.0);
-        }
-
         let slots = home_slots(app);
         render_home_widgets(ui, &ctx, &slots, actions);
         ui.add_space(24.0);
@@ -4713,64 +4708,10 @@ fn paint_map_top_left_bar(
     is_globe: bool,
 ) -> bool {
     let palette = &ctx.theme.palette;
-    let connected = ctx.state == HomeState::Connected;
-    let connecting = ctx.state == HomeState::Connecting;
-    let word = if connected {
-        ctx.tr("ЗАЩИЩЕНО", "PROTECTED")
-    } else if connecting {
-        ctx.tr("ПОДКЛЮЧЕНИЕ", "CONNECTING")
-    } else {
-        ctx.tr("ОТКЛЮЧЕНО", "DISCONNECTED")
-    };
-    let label = layout(
-        ui,
-        word,
-        sans(10.0, 700),
-        if connected {
-            palette.accent
-        } else {
-            palette.text_secondary
-        },
-        0.8,
-        f32::INFINITY,
-    );
-    let pill_r = Rect::from_min_size(
-        Pos2::new(frame.left() + 12.0, frame.top() + 12.0),
-        Vec2::new(label.size().x + 28.0, 28.0),
-    );
-    painter.rect_filled(pill_r, CornerRadius::same(14), fade(palette.surface, 0.90));
-    painter.rect_stroke(
-        pill_r,
-        CornerRadius::same(14),
-        Stroke::new(1.0, palette.border),
-        StrokeKind::Inside,
-    );
-    let dot = Pos2::new(pill_r.left() + 12.0, pill_r.center().y);
-    painter.circle_filled(
-        dot,
-        3.5,
-        if connected {
-            palette.accent
-        } else if connecting {
-            palette.amber
-        } else {
-            palette.text_secondary
-        },
-    );
-    painter.galley(
-        Pos2::new(
-            pill_r.left() + 20.0,
-            pill_r.center().y - label.size().y * 0.5,
-        ),
-        label,
-        palette.text,
-    );
-
-    // Compact 1-click mode toggle right beside status pill
     let mode_text = if is_globe {
         ctx.tr("Карта", "Map")
     } else {
-        ctx.tr("3D-шар", "3D Globe")
+        ctx.tr("3D-глобус", "3D Globe")
     };
     let mode_galley = layout(
         ui,
@@ -4781,7 +4722,7 @@ fn paint_map_top_left_bar(
         f32::INFINITY,
     );
     let btn_r = Rect::from_min_size(
-        Pos2::new(pill_r.right() + 8.0, frame.top() + 12.0),
+        Pos2::new(frame.left() + 12.0, frame.top() + 12.0),
         Vec2::new(mode_galley.size().x + 20.0, 28.0),
     );
     let hit = ui
@@ -5479,14 +5420,11 @@ impl WrapLon for f32 {
     }
 }
 
-fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
+fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
     let theme = ctx.theme;
     let palette = &theme.palette;
     let world = world();
-    // Match widget grid's 10px right scrollbar gutter so map & widgets share the exact same right edge
-    let width = (ui.available_width() - 10.0).max(200.0);
     let pref_globe = ctx.app.settings.prefs.home_map_globe;
-    let window_h = ui.ctx().content_rect().height();
     let memory_id = ui.scope_id().with("home-map-view");
     let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
     let now_sec = ui.input(|i| i.time);
@@ -5540,16 +5478,10 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         dt
     };
     memory.last_time = now_sec;
-    // Constant height across flat map & 3D globe so switching never jumps the page by 300px.
-    let frame_h = (window_h - 420.0).clamp(350.0, 460.0);
-    let (section, _) = ui.allocate_exact_size(Vec2::new(width, frame_h + 2.0), Sense::hover());
-    let panel = palette.surface;
     ui.painter()
-        .rect_filled(section, CornerRadius::same(22), panel);
-    let frame = Rect::from_min_size(
-        section.min + Vec2::splat(1.0),
-        Vec2::new(width - 2.0, frame_h),
-    );
+        .rect_filled(section, CornerRadius::same(22), palette.surface);
+    let panel = palette.surface;
+    let frame = section.shrink(1.);
     let (fw, fh) = (frame.width(), frame.height());
 
     // Data: servers of the current subscription (+ the target), grouped by country.
@@ -5595,35 +5527,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             actions,
         );
         ui.data_mut(|data| data.insert_temp(memory_id, memory));
-        if !theme.seasonal {
-            let outside = theme.palette.background;
-            for (corner, sign) in [
-                (section.left_top(), Vec2::new(1.0, 1.0)),
-                (section.right_top(), Vec2::new(-1.0, 1.0)),
-            ] {
-                let r = 22.0;
-                let c = corner + sign * r;
-                let mut mesh = egui::Mesh::default();
-                mesh.colored_vertex(corner, outside);
-                for step in 0..=12 {
-                    let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
-                    mesh.colored_vertex(
-                        c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
-                        outside,
-                    );
-                }
-                for step in 0..12 {
-                    mesh.add_triangle(0, step + 1, step + 2);
-                }
-                ui.painter().add(Shape::mesh(mesh));
-            }
-        }
-        ui.painter().rect_stroke(
-            section,
-            CornerRadius::same(22),
-            Stroke::new(1.0, palette.border),
-            StrokeKind::Inside,
-        );
+        map_border(ui, theme, section);
         return;
     }
     let auto = {
@@ -6228,42 +6132,39 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     memory.manual = next;
     ui.data_mut(|data| data.insert_temp(memory_id, memory));
 
-    // Section border on top of the map (covers clipped corners on solid backgrounds).
-    if !theme.seasonal {
-        let outside = theme.palette.background;
-        for (corner, sign) in [
-            (section.left_top(), Vec2::new(1.0, 1.0)),
-            (section.right_top(), Vec2::new(-1.0, 1.0)),
-        ] {
-            let r = 22.0;
-            let c = corner + sign * r;
-            let mut mesh = egui::Mesh::default();
-            mesh.colored_vertex(corner, outside);
-            for step in 0..=12 {
-                let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
-                mesh.colored_vertex(
-                    c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
-                    outside,
-                );
-            }
-            for step in 0..12 {
-                mesh.add_triangle(0, step + 1, step + 2);
-            }
-            ui.painter().add(Shape::mesh(mesh));
+    map_border(ui, theme, section);
+}
+
+fn map_border(ui: &Ui, theme: &Theme, section: Rect) {
+    let palette = &theme.palette;
+    let outside = palette.surface;
+    for (corner, sign) in [
+        (section.left_top(), Vec2::new(1.0, 1.0)),
+        (section.right_top(), Vec2::new(-1.0, 1.0)),
+        (section.left_bottom(), Vec2::new(1.0, -1.0)),
+        (section.right_bottom(), Vec2::new(-1.0, -1.0)),
+    ] {
+        let r = 22.0;
+        let c = corner + sign * r;
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(corner, outside);
+        for step in 0..=12 {
+            let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+            mesh.colored_vertex(
+                c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
+                outside,
+            );
         }
+        for step in 0..12 {
+            mesh.add_triangle(0, step + 1, step + 2);
+        }
+        ui.painter().add(Shape::mesh(mesh));
     }
     ui.painter().rect_stroke(
         section,
         CornerRadius::same(22),
         Stroke::new(1.0, palette.border),
         StrokeKind::Inside,
-    );
-    widgets::paint_brushable_snow_cap(
-        ui,
-        theme,
-        ui.scope_id().with("home-map-card-snow"),
-        section,
-        22.0,
     );
 }
 

@@ -6,6 +6,7 @@ pub mod applications;
 pub mod home;
 pub mod mihomo;
 pub mod modules;
+pub(crate) mod motif;
 pub mod notifications;
 pub mod profiles;
 pub mod routing;

@@ -431,25 +431,72 @@ pub(super) fn quick_picks(ui: &mut Ui, ctx: &Ctx, r: Rect, actions: &mut Vec<Act
 pub(super) fn hero(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let p = ctx.theme.palette;
     let w = (ui.available_width() - 10.).max(200.);
-    let (r, _) = ui.allocate_exact_size(
-        egui::vec2(w, if w < 540. { 260. } else { 298. }),
-        Sense::hover(),
-    );
+    let expanded = ctx.app.settings.home_view_map;
+    let motion = ctx.app.settings.prefs.nav_icon_motion;
+    let t = if motion {
+        ui.ctx()
+            .animate_bool_with_time(ui.scope_id().with("dashboard-map"), expanded, 0.38)
+    } else if expanded {
+        1.
+    } else {
+        0.
+    };
+    let progress = t * t * (3. - 2. * t);
+    let stacked = w < 748.;
+    let base = if w < 540. { 260. } else { 298. };
+    let map_h = (ui.ctx().content_rect().height() - 416.).clamp(332., 438.);
+    let height = base + progress * if stacked { map_h } else { map_h + 18. - base };
+    let (r, _) = ui.allocate_exact_size(egui::vec2(w, height), Sense::hover());
     if !ui.is_rect_visible(r) {
         return;
     }
     surface(ui, ctx.theme, r, 22);
     let margin = (w * 0.045).clamp(16., 40.);
     let x = r.left() + margin;
-    let width = if w < 540. {
+    let compact_width = if w < 540. {
         (w - 2. * margin).min(360.)
     } else {
         (w * 0.4).clamp(270., 360.)
     };
-    if w >= 540. {
-        globe(ui, ctx, r, x + width + 12.);
+    let width = if stacked {
+        egui::lerp(compact_width..=w - 2. * margin, progress)
+    } else {
+        compact_width
+    };
+    // Hand off a single viewport at the midpoint, including during reversed transitions.
+    if progress < 0.5 && w >= 540. {
+        let left = x + width + 12.;
+        let clip = Rect::from_min_max(egui::pos2(left, r.top()), r.right_bottom());
+        let mut preview = ui.new_child(egui::UiBuilder::new().max_rect(clip));
+        preview.set_opacity(1. - 2. * progress);
+        globe(&preview, ctx, r, left, progress);
+        let label = ctx.tr("Открыть карту", "Open map");
+        let hit = ui
+            .interact(clip, ui.scope_id().with("expand-globe"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(label);
+        hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !expanded, label));
+        if !expanded && hit.clicked() {
+            actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                PrefField::HomeViewMap(true),
+            )));
+        }
+    } else if progress >= 0.5 {
+        let mut slot = r.shrink(9.);
+        if stacked {
+            slot.min.y = r.top() + base - 9.;
+        } else {
+            slot.min.x = x + width + 14.;
+        }
+        let mut map = ui.new_child(egui::UiBuilder::new().max_rect(slot));
+        map.set_clip_rect(slot.intersect(ui.clip_rect()));
+        map.set_opacity(2. * progress - 1.);
+        if progress < 1. {
+            map.disable();
+        }
+        map_view(&mut map, ctx, actions, slot);
     }
-    let y = r.center().y - 108.;
+    let y = r.top() + (if stacked { base } else { height }) * 0.5 - 108.;
     let status = match ctx.app.status.state {
         ConnState::Error => p.red,
         ConnState::Connected => p.green,
@@ -608,7 +655,7 @@ pub(super) fn hero(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
 }
 
 // Orthographic projection of the bundled map. No network lookups or idle animation.
-fn globe(ui: &Ui, ctx: &Ctx, r: Rect, left: f32) {
+fn globe(ui: &Ui, ctx: &Ctx, r: Rect, left: f32, progress: f32) {
     let p = ctx.theme.palette;
     let map = world();
     let iso = ctx.server.and_then(|s| flags::country_code(&s.name));
@@ -619,7 +666,7 @@ fn globe(ui: &Ui, ctx: &Ctx, r: Rect, left: f32) {
         r.right_bottom() - egui::vec2(11., 5.),
     );
     let painter = ui.painter().with_clip_rect(clip);
-    let radius = (clip.width() * 0.49).min(305.);
+    let radius = (clip.width() * 0.49).min(305.) * (1. - progress * 0.55);
     let center = egui::pos2(clip.center().x, r.top() + radius + 32.);
     let cam = (lat - 24.).clamp(-57., 42.);
     let project = |a, b| project_sphere(a, b, cam, lon + 10., center, radius);
