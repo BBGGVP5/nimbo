@@ -773,10 +773,29 @@ fn requests_expand_and_restore_the_list() {
 }
 
 #[test]
-fn desktop_menu_expands_at_default_width_and_restores_workspace() {
+fn desktop_map_keeps_dashboard_and_can_be_closed_in_rail_mode() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = shell_fixture(Screen::Home, false);
+    f.view.settings.home_view_map = true;
+    let mut app = shell_harness(f);
+    app.set_size(egui::vec2(990., 620.));
+    app.run_steps(12);
+    app.snapshot("desktop_shell_map_rail");
+    app.get_by_label("Развернуть панель");
+    app.get_by_role_and_label(egui::Role::Button, "Подключиться");
+    app.get_by_role_and_label(egui::Role::Button, "Скрыть карту").click();
+    app.run_steps(12);
+    assert!(matches!(app.state().actions.last(),
+        Some(Action::PatchPreferences(model::PrefsPatch::Pref(model::PrefField::HomeViewMap(false))))));
+}
+
+#[test]
+fn desktop_menu_shows_labels_at_default_width_and_restores_workspace() {
     use egui_kittest::kittest::Queryable;
     let mut app = shell_harness(fixture(ThemeMode::Dark, Lang::Ru, Screen::Profiles, false));
     app.set_size(egui::vec2(1100.0, 620.0));
+    app.run();
+    app.get_by_label("Свернуть панель").click();
     app.run();
     app.get_by_label("Развернуть панель").click();
     app.run();

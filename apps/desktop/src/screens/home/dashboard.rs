@@ -607,6 +607,7 @@ pub(super) fn hero(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     } else {
         ctx.action_label()
     };
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let g = layout(
         ui,
         label,

@@ -62,6 +62,12 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
             };
             ui.horizontal_wrapped(|ui| {
                 dashboard::search_button(ui, app);
+                let map = app.settings.home_view_map;
+                let label = if map { app.lang.tr("Скрыть карту", "Hide map") } else { app.lang.tr("Карта", "Map") };
+                if pill_button(ui, &app.theme, label, map, app.theme.palette.accent, None,
+                    Some(app.lang.tr("Интерактивная карта серверов", "Interactive server map"))).clicked() {
+                    quick_actions.push(Action::PatchPreferences(PrefsPatch::Pref(PrefField::HomeViewMap(!map))));
+                }
                 home_header_pills(ui, &header_ctx, &mut quick_actions);
             });
         }
@@ -75,11 +81,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
         }
 
         let ctx = Ctx::new(app, now_millis);
+        dashboard::hero(ui, &ctx, actions);
+        ui.add_space(12.0);
         if app.settings.home_view_map {
             map_view(ui, &ctx, actions);
-            ui.add_space(20.0);
-        } else {
-            dashboard::hero(ui, &ctx, actions);
             ui.add_space(12.0);
         }
 
@@ -138,7 +143,7 @@ pub fn encode_widget_slots(slots: &[Vec<String>]) -> Vec<String> {
 /// Upgrade only the former stock layout. Both the editor and home must show the same slots.
 pub fn home_slots(app: &AppView) -> Vec<Vec<String>> {
     let prefs = &app.settings.prefs;
-    if !app.settings.home_view_map && prefs.home_widget_sizes.is_empty()
+    if prefs.home_widget_sizes.is_empty()
         && prefs.home_widgets == ["connection", "subscriptions", "speed"]
     {
         parse_widget_slots(&[])
@@ -327,6 +332,7 @@ fn pill_button(
         galley,
         p.text,
     );
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     resp
 }
 
@@ -4990,9 +4996,8 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     memory.last_time = now_sec;
     // Constant height across flat map & 3D globe so switching never jumps the page by 300px.
     let frame_h = (window_h - 420.0).clamp(350.0, 460.0);
-    let dock_h = 69.0;
     let (section, _) =
-        ui.allocate_exact_size(Vec2::new(width, frame_h + dock_h + 2.0), Sense::hover());
+        ui.allocate_exact_size(Vec2::new(width, frame_h + 2.0), Sense::hover());
     let panel = palette.surface;
     ui.painter()
         .rect_filled(section, CornerRadius::same(22), panel);
@@ -5073,16 +5078,6 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
             CornerRadius::same(22),
             Stroke::new(1.0, palette.border),
             StrokeKind::Inside,
-        );
-        map_dock(
-            ui,
-            ctx,
-            actions,
-            Rect::from_min_max(
-                Pos2::new(section.left() + 1.0, frame.bottom()),
-                section.max - Vec2::splat(1.0),
-            ),
-            target_iso,
         );
         return;
     }
@@ -5720,194 +5715,6 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
         ui.scope_id().with("home-map-card-snow"),
         section,
         22.0,
-    );
-
-    map_dock(
-        ui,
-        ctx,
-        actions,
-        Rect::from_min_max(
-            Pos2::new(section.left() + 1.0, frame.bottom()),
-            section.max - Vec2::splat(1.0),
-        ),
-        target_iso,
-    );
-}
-
-/// `.home-map-dock`: flag, server name + details, status, connect action.
-fn map_dock(ui: &Ui, ctx: &Ctx, actions: &mut Vec<Action>, rect: Rect, target_iso: Option<&str>) {
-    let palette = &ctx.theme.palette;
-    hline(ui, ctx.theme, rect.left(), rect.right(), rect.top());
-    let mid = rect.top() + 1.0 + 12.0 + 22.0;
-    let flag_center = Pos2::new(rect.left() + 16.0 + 20.0, mid);
-    ui.painter()
-        .circle_filled(flag_center, 20.0, palette.surface_strong);
-    match target_iso {
-        Some(_) => round_flag(ui, flag_center, 20.0, &ctx.server_name(), palette.surface),
-        None => paint_globe(ui.painter(), flag_center, palette.text_secondary),
-    }
-    ui.painter()
-        .circle_stroke(flag_center, 19.5, Stroke::new(1.0, palette.border));
-
-    // Right side first: action button, status, optional ping.
-    let label = ctx.action_label();
-    let button = Rect::from_min_size(
-        Pos2::new(rect.right() - 14.0 - 170.0, mid - 22.0),
-        Vec2::new(170.0, 44.0),
-    );
-    let enabled = ctx.can_toggle();
-    let hit = ui
-        .interact(
-            button,
-            ui.scope_id().with("home-map-action"),
-            Sense::click(),
-        )
-        .on_hover_cursor(if enabled {
-            egui::CursorIcon::PointingHand
-        } else {
-            egui::CursorIcon::Default
-        });
-    let connected = ctx.state == HomeState::Connected;
-    let alpha = if enabled || ctx.busy() { 1.0 } else { 0.55 };
-    let (fill, ink, stroke) = if connected {
-        (palette.surface_strong, palette.text, palette.border)
-    } else {
-        (palette.accent, palette.on_accent(), palette.accent)
-    };
-    let fill = if hit.hovered() && enabled {
-        widgets::lerp_color(fill, palette.background, 0.06)
-    } else {
-        fill
-    };
-    ui.painter()
-        .rect_filled(button, CornerRadius::same(12), fade(fill, alpha));
-    ui.painter().rect_stroke(
-        button,
-        CornerRadius::same(12),
-        Stroke::new(1.0, fade(stroke, alpha)),
-        StrokeKind::Inside,
-    );
-    let text = layout(
-        ui,
-        label,
-        sans(13.0, 700),
-        fade(ink, alpha),
-        0.0,
-        f32::INFINITY,
-    );
-    let content = 20.0 + 7.0 + text.size().x;
-    let start = button.center().x - content * 0.5;
-    state_icon(
-        ui,
-        ctx,
-        Rect::from_min_size(Pos2::new(start, mid - 10.0), Vec2::splat(20.0)),
-        fade(ink, alpha),
-    );
-    put(ui, text, start + 27.0, mid - 9.425, 18.85);
-    widgets::paint_brushable_snow_cap(
-        ui,
-        ctx.theme,
-        ui.scope_id().with("map-dock-connect-snow"),
-        button,
-        12.0,
-    );
-    if hit.clicked() && enabled {
-        ctx.toggle(actions);
-    }
-
-    let status = if connected {
-        format!("{} · {}", ctx.state_word(), ctx.session_label())
-    } else {
-        ctx.state_word().to_owned()
-    };
-    let status = layout(
-        ui,
-        &status,
-        sans(12.0, 400),
-        palette.text_secondary,
-        0.0,
-        f32::INFINITY,
-    );
-    let status_x = button.left() - 14.0 - status.size().x;
-    let dot = Pos2::new(status_x - 7.0 - 3.5, mid);
-    match ctx.state {
-        HomeState::Connected => {
-            ui.painter()
-                .circle_filled(dot, 6.5, fade(palette.accent, 0.22));
-            ui.painter().circle_filled(dot, 3.5, palette.accent);
-        }
-        HomeState::Connecting => {
-            let time = ui.input(|input| input.time) as f32;
-            ui.ctx().request_repaint();
-            let blink = 0.65 + 0.35 * (time * std::f32::consts::TAU).cos();
-            ui.painter()
-                .circle_filled(dot, 3.5, fade(palette.accent, blink));
-        }
-        HomeState::Idle => {
-            ui.painter()
-                .circle_filled(dot, 3.5, theme::border_strong(ctx.theme));
-        }
-    }
-    put(ui, status, status_x, mid - 8.7, 17.4);
-    let mut copy_right = dot.x - 3.5 - 14.0;
-    if let Some(ping) = ctx.ping_label() {
-        let text = layout(
-            ui,
-            &ping,
-            sans(12.0, 400),
-            palette.text_secondary,
-            0.0,
-            f32::INFINITY,
-        );
-        let x = copy_right - text.size().x;
-        put(ui, text, x, mid - 8.7, 17.4);
-        icon(
-            ui,
-            ICON_PULSE,
-            x - 5.0 - 13.0,
-            mid - 6.5,
-            13.0,
-            palette.text_secondary,
-        );
-        copy_right = x - 5.0 - 13.0 - 14.0;
-    }
-
-    let copy_x = flag_center.x + 20.0 + 14.0;
-    let copy_width = (copy_right - copy_x).max(40.0);
-    let name = ctx.server_name();
-    put(
-        ui,
-        layout(ui, &name, sans(15.0, 650), palette.text, 0.0, copy_width),
-        copy_x,
-        mid - 20.0,
-        21.75,
-    );
-    let country = target_iso
-        .map(|iso| country_name(iso, ctx.ru))
-        .filter(|country| !name.to_lowercase().contains(&country.to_lowercase()));
-    let protocol = ctx.server_protocol();
-    let details: Vec<String> = country
-        .into_iter()
-        .chain((!protocol.is_empty()).then_some(protocol))
-        .collect();
-    let details = if details.is_empty() {
-        ctx.tr("Выбранный сервер", "Selected server").to_owned()
-    } else {
-        details.join(" · ")
-    };
-    put(
-        ui,
-        layout(
-            ui,
-            &details,
-            sans(11.5, 400),
-            palette.text_secondary,
-            0.0,
-            copy_width,
-        ),
-        copy_x,
-        mid + 3.75,
-        16.675,
     );
 }
 

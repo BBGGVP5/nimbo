@@ -87,8 +87,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(lang.tr(
-                    "На карте мира отдаляйте масштаб до конца или нажмите «3D-шар», чтобы свернуть карту в глобус.",
-                    "On the world map, zoom all the way out or click «3D Globe» to fold it into a globe.",
+                    "Карту под карточкой подключения можно показать или скрыть и на самой главной.",
+                    "You can also toggle the interactive map below the connection panel on Home.",
                 ))
                 .font(sans(12.0, 400))
                 .color(p.text_secondary),
@@ -102,7 +102,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     ui,
                     &theme,
                     card_w,
-                    lang.tr("Карта мира и 3D-Шар", "World Map & 3D Globe"),
+                    lang.tr("С картой", "With map"),
                     lang.tr("Интерактивная карта, маршруты и глобус", "Interactive map, routes and globe"),
                     true,
                     app.settings.home_view_map,
@@ -116,7 +116,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     ui,
                     &theme,
                     card_w,
-                    lang.tr("Подключение", "Connection"),
+                    lang.tr("Без карты", "No map"),
                     lang.tr("Сервер, статус и кнопка подключения", "Server, status and connection button"),
                     false,
                     !app.settings.home_view_map,

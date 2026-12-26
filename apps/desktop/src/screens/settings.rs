@@ -1505,13 +1505,13 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             None,
             lang.tr("Вид главного экрана", "Home screen view"),
             lang.tr(
-                "Кнопка подключения или карта мира (при отдалении — 3D-шар)",
-                "Connect button or world map (zoom out folds into a 3D globe)",
+                "Показывать интерактивную карту под карточкой подключения",
+                "Show the interactive map below the connection panel",
             ),
             Ctl::Choice(
                 vec![
-                    lang.tr("Кнопка", "Button").to_owned(),
-                    lang.tr("Карта и Шар", "Map & Globe").to_owned(),
+                    lang.tr("Без карты", "No map").to_owned(),
+                    lang.tr("С картой", "With map").to_owned(),
                 ],
                 home_selected,
             ),

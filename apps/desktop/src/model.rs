@@ -84,8 +84,7 @@ impl Screen {
     pub fn nav_parent(self) -> Screen {
         match self {
             Screen::Servers => Screen::Profiles,
-            // React highlights no sidebar entry on /mihomo.
-            Screen::Mihomo => Screen::Mihomo,
+            Screen::Mihomo => Screen::Profiles,
             Screen::About | Screen::Widgets => Screen::Settings,
             other => other,
         }
@@ -98,9 +97,13 @@ impl Screen {
         )
     }
 
-    pub fn has_sidebar_divider_before(self) -> bool {
-        // React sidebar: separators before Routing, Sync and Settings.
-        matches!(self, Screen::Routing | Screen::Sync | Screen::Settings)
+    pub fn sidebar_group(self, lang: Lang) -> Option<&'static str> {
+        match self {
+            Screen::Home => Some(lang.tr("ОСНОВНОЕ", "GENERAL")),
+            Screen::Zapret => Some(lang.tr("СЕТЬ", "NETWORK")),
+            Screen::Notifications => Some(lang.tr("ПРИЛОЖЕНИЕ", "APPLICATION")),
+            _ => None,
+        }
     }
 
     pub fn route(self) -> &'static str {
@@ -928,7 +931,7 @@ pub struct SettingsView {
     pub tun_ready: bool,
     pub tun_message: String,
     pub run_through_menu: bool,
-    /// `preferences.home_view == "map"`: Home shows the world map instead of the round button.
+    /// `preferences.home_view == "map"`: Home also shows the interactive world map.
     pub home_view_map: bool,
     /// `latency_protocol` preference ("nimbo" = Nimbo Ping), shown on the settings hub.
     pub latency_protocol: String,
