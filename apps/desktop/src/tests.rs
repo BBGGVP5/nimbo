@@ -479,7 +479,6 @@ fn snapshot_name(name: &str) -> String {
 fn snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
         || (fixture.view.settings.home_view_map
-            && fixture.view.settings.prefs.home_map_globe
             && matches!(
                 fixture.view.status.state,
                 ConnState::Connected | ConnState::Connecting
@@ -497,7 +496,6 @@ fn snapshot(name: &str, fixture: Fixture) {
 fn shell_snapshot(name: &str, fixture: Fixture) {
     let continuous = fixture.view.theme.seasonal
         || (fixture.view.settings.home_view_map
-            && fixture.view.settings.prefs.home_map_globe
             && matches!(
                 fixture.view.status.state,
                 ConnState::Connected | ConnState::Connecting
@@ -512,9 +510,14 @@ fn shell_snapshot(name: &str, fixture: Fixture) {
 }
 
 fn shell_harness(fixture: Fixture) -> Harness<'static, Fixture> {
+    shell_harness_at(fixture, 0.25)
+}
+
+fn shell_harness_at(fixture: Fixture, dt: f32) -> Harness<'static, Fixture> {
     let snaps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     Harness::builder()
         .with_size(egui::vec2(1244.0, 820.0))
+        .with_step_dt(dt)
         .with_accessibility_check(false)
         .with_options(egui_kittest::SnapshotOptions::default().output_path(snaps))
         .with_context_setup(theme::install_fonts)
@@ -812,6 +815,12 @@ fn desktop_globe_hands_over_to_one_interactive_map_and_returns() {
     let mut app = shell_harness(shell_fixture(Screen::Home, false));
     app.set_size(egui::vec2(990., 710.));
     app.run_steps(12);
+    let connect = |h: &Harness<'_, Fixture>| {
+        h.get_by_role_and_label(egui::Role::Button, "Подключиться")
+            .rect()
+    };
+    let before = connect(&app);
+    app.get_by_role_and_label(egui::Role::Button, "Сменить сервер");
     app.get_by_role_and_label(egui::Role::Button, "Открыть карту")
         .click();
     app.run_steps(3);
@@ -822,8 +831,12 @@ fn desktop_globe_hands_over_to_one_interactive_map_and_returns() {
         )))
     ));
     app.state_mut().view.settings.home_view_map = true;
-    app.run_steps(36);
+    for _ in 0..6 {
+        app.run_steps(1);
+        assert_eq!(connect(&app), before);
+    }
     assert!(app.query_by_label("Открыть карту").is_none());
+    assert!(app.query_by_label("3D-глобус").is_none());
     app.get_by_role_and_label(egui::Role::Button, "Скрыть карту");
     app.set_size(egui::vec2(720., 820.));
     app.run_steps(6);
@@ -831,6 +844,40 @@ fn desktop_globe_hands_over_to_one_interactive_map_and_returns() {
     app.state_mut().view.settings.home_view_map = false;
     app.run_steps(36);
     app.get_by_role_and_label(egui::Role::Button, "Открыть карту");
+}
+
+#[test]
+fn desktop_home_unfolds_in_place_at_sixty_hz() {
+    use egui_kittest::kittest::Queryable;
+    let captures = std::env::var_os("NIMBO_MAP_FRAMES").map(PathBuf::from);
+    let mut f = shell_fixture(Screen::Home, false);
+    f.view.settings.prefs.nav_icon_motion = true;
+    let mut h = shell_harness_at(f, 1. / 60.);
+    h.run_steps(5);
+    let button = |h: &Harness<'_, Fixture>| {
+        h.get_by_role_and_label(egui::Role::Button, "Подключиться")
+            .rect()
+    };
+    let before = button(&h);
+    for n in 0..96 {
+        if n == 8 || n == 55 {
+            h.state_mut().view.settings.home_view_map = n == 8;
+        }
+        h.run_steps(1);
+        assert_eq!(button(&h), before);
+        if n == 0 || n == 95 {
+            h.get_by_role_and_label(egui::Role::Button, "Открыть карту");
+        }
+        if n == 49 {
+            h.get_by_role_and_label(egui::Role::Button, "Скрыть карту");
+        }
+        if let Some(dir) = &captures {
+            h.render()
+                .expect("map frame")
+                .save(dir.join(format!("frame-{n:03}.png")))
+                .unwrap();
+        }
+    }
 }
 
 #[test]
@@ -1252,8 +1299,7 @@ fn desktop_shell_widgets() {
 #[test]
 fn desktop_home_globe() {
     let mut f = shell_fixture(Screen::Home, false);
-    f.view.settings.home_view_map = true;
-    f.view.settings.prefs.home_map_globe = true;
+    f.view.settings.home_view_map = false;
     f.view.settings.prefs.home_widgets = vec![
         "connection".into(),
         "timer".into(),
@@ -1470,15 +1516,13 @@ fn render_polish_previews() {
     {
         let mut f = shell_fixture(Screen::Home, true);
         f.view.settings.home_view_map = true;
-        f.view.settings.prefs.home_map_globe = false;
         save("01_home_map_ny", f);
     }
 
     // 2. Home — 3D Globe (New Year Dark, Connected, clustered Europe flags)
     {
         let mut f = shell_fixture(Screen::Home, true);
-        f.view.settings.home_view_map = true;
-        f.view.settings.prefs.home_map_globe = true;
+        f.view.settings.home_view_map = false;
         f.view.status.state = ConnState::Connected;
         save("02_home_globe_ny", f);
     }
@@ -1529,8 +1573,7 @@ fn render_polish_previews() {
     // 7. Home — 4-Cell Grid + Nimbo Smart Stack (timer+network+speed)
     {
         let mut f = shell_fixture(Screen::Home, true);
-        f.view.settings.home_view_map = true;
-        f.view.settings.prefs.home_map_globe = true;
+        f.view.settings.home_view_map = false;
         f.view.status.state = ConnState::Connected;
         f.view.settings.prefs.home_widgets = vec![
             "connection".into(),

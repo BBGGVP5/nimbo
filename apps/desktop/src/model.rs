@@ -953,7 +953,7 @@ pub struct SettingsView {
     pub tun_ready: bool,
     pub tun_message: String,
     pub run_through_menu: bool,
-    /// `preferences.home_view == "map"`: Home also shows the interactive world map.
+    /// Flat server map instead of the large dashboard globe.
     pub home_view_map: bool,
     /// `latency_protocol` preference ("nimbo" = Nimbo Ping), shown on the settings hub.
     pub latency_protocol: String,
@@ -1542,7 +1542,8 @@ pub fn settings_from(
         tun_ready: false,
         tun_message: String::new(),
         run_through_menu: false,
-        home_view_map: preferences.home_view.trim() == "map",
+        // Older versions nested a second globe inside the map. Interpret it as the dashboard globe.
+        home_view_map: preferences.home_view.trim() == "map" && !preferences.home_map_globe,
         latency_protocol: preferences.latency_protocol.clone(),
         prefs: preferences.clone(),
     }
@@ -1595,7 +1596,6 @@ pub enum PrefField {
     ShowSpeedChart(bool),
     ShowMemoryUsage(bool),
     HomeViewMap(bool),
-    HomeMapGlobe(bool),
     HomeWidgets(Vec<String>),
     HomeWidgetLayout(String),
     HomeWidgetDensity(String),
@@ -1658,8 +1658,10 @@ impl PrefField {
             PrefField::AutoConnectFastest(v) => p.auto_connect_fastest = *v,
             PrefField::ShowSpeedChart(v) => p.show_speed_chart = *v,
             PrefField::ShowMemoryUsage(v) => p.show_memory_usage = *v,
-            PrefField::HomeViewMap(v) => p.home_view = if *v { "map" } else { "button" }.into(),
-            PrefField::HomeMapGlobe(v) => p.home_map_globe = *v,
+            PrefField::HomeViewMap(v) => {
+                p.home_view = if *v { "map" } else { "button" }.into();
+                p.home_map_globe = false;
+            }
             PrefField::HomeWidgets(v) => p.home_widgets = v.clone(),
             PrefField::HomeWidgetLayout(v) => p.home_widget_layout = v.clone(),
             PrefField::HomeWidgetDensity(v) => p.home_widget_density = v.clone(),
@@ -1877,6 +1879,24 @@ mod tests {
         assert!(ProtoFilter::Awg.matches("AWG"));
         assert!(ProtoFilter::Other.matches("naive"));
         assert!(!ProtoFilter::Other.matches("trojan"));
+    }
+
+    #[test]
+    fn legacy_nested_globe_opens_on_dashboard_then_unfolds_directly() {
+        let mut prefs = AppPreferences {
+            home_view: "map".into(),
+            home_map_globe: true,
+            ..Default::default()
+        };
+        let flat = |p: &AppPreferences| {
+            settings_from(p, CorePref::Auto, ConnectionMode::Tun).home_view_map
+        };
+        assert!(!flat(&prefs));
+        for mode in [true, false, true] {
+            apply_patch(&mut prefs, &PrefsPatch::Pref(PrefField::HomeViewMap(mode)));
+            assert_eq!(flat(&prefs), mode);
+            assert!(!prefs.home_map_globe);
+        }
     }
 
     #[test]

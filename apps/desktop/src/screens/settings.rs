@@ -1514,13 +1514,13 @@ fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             None,
             lang.tr("Вид главного экрана", "Home screen view"),
             lang.tr(
-                "Показывать интерактивную карту под карточкой подключения",
-                "Show the interactive map below the connection panel",
+                "Глобус или карта серверов в карточке подключения",
+                "Globe or server map in the connection panel",
             ),
             Ctl::Choice(
                 vec![
-                    lang.tr("Без карты", "No map").to_owned(),
-                    lang.tr("С картой", "With map").to_owned(),
+                    lang.tr("Глобус", "Globe").to_owned(),
+                    lang.tr("Карта", "Map").to_owned(),
                 ],
                 home_selected,
             ),

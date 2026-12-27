@@ -74,7 +74,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         );
         ui.add_space(18.0);
 
-        // 1. Hero layout selector (Map + 3D Globe vs Classic Connect Button)
+        // Initial projection of the single dashboard viewport.
         section_card(ui, &theme, |ui| {
             ui.label(
                 RichText::new(lang.tr("Верхний блок Главной", "Home Hero Section"))
@@ -84,8 +84,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(lang.tr(
-                    "Карту под карточкой подключения можно показать или скрыть и на самой главной.",
-                    "You can also toggle the interactive map below the connection panel on Home.",
+                    "Нажмите на глобус на главной, чтобы развернуть карту. Кнопка «Скрыть карту» вернёт глобус.",
+                    "On Home, click the globe to unfold the map. Click Hide map to return to the globe.",
                 ))
                 .font(sans(12.0, 400))
                 .color(p.text_secondary),
@@ -99,10 +99,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     ui,
                     &theme,
                     card_w,
-                    lang.tr("С картой", "With map"),
+                    lang.tr("Карта", "Map"),
                     lang.tr(
-                        "Интерактивная карта, маршруты и глобус",
-                        "Interactive map, routes and globe",
+                        "Серверы и маршрут на плоской карте",
+                        "Servers and route on a flat map",
                     ),
                     true,
                     app.settings.home_view_map,
@@ -116,10 +116,10 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                     ui,
                     &theme,
                     card_w,
-                    lang.tr("Без карты", "No map"),
+                    lang.tr("Глобус", "Globe"),
                     lang.tr(
-                        "Сервер, статус и кнопка подключения",
-                        "Server, status and connection button",
+                        "Глобус с отметкой выбранной страны",
+                        "Globe with the selected country marked",
                     ),
                     false,
                     !app.settings.home_view_map,
@@ -1342,36 +1342,10 @@ fn hero_option_card(
     );
 
     if is_map {
-        // Rich miniature World Map + glowing 3D Globe silhouette + route arc + UI pills
+        // Same flat land samples as the dashboard, scaled to the preview.
         let c = preview.center();
-        let globe_r = 28.0;
-        painter.circle_filled(c, globe_r + 6.0, p.accent.gamma_multiply(0.06));
-        painter.circle_filled(c, globe_r, p.surface);
-        painter.circle_stroke(c, globe_r, Stroke::new(1.0, p.border));
-
-        // Dotted continent texture inside mini globe
-        let dot_col = p.text_secondary.gamma_multiply(0.42);
-        for &(dx, dy) in &[
-            (-12.0, -10.0),
-            (-6.0, -13.0),
-            (0.0, -11.0),
-            (6.0, -12.0),
-            (13.0, -8.0),
-            (-14.0, -3.0),
-            (-8.0, -4.0),
-            (-2.0, -2.0),
-            (5.0, -4.0),
-            (12.0, -1.0),
-            (-9.0, 5.0),
-            (-2.0, 6.0),
-            (6.0, 4.0),
-            (11.0, 8.0),
-            (-4.0, 13.0),
-        ] {
-            painter.circle_filled(Pos2::new(c.x + dx, c.y + dy), 1.3, dot_col);
-        }
-
-        // Curved route arc across globe
+        super::home::paint_flat_preview(&painter, preview.shrink(9.), p.text_secondary);
+        // Route over the flat map
         let a = Pos2::new(c.x - 16.0, c.y + 6.0);
         let ctrl = Pos2::new(c.x, c.y - 22.0);
         let b = Pos2::new(c.x + 15.0, c.y - 5.0);

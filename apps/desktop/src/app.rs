@@ -3330,6 +3330,7 @@ impl NimboApp {
         }
         // Leave the seasonal garland above the navigation controls.
         let (side, top) = match mode {
+            ShellMode::Wide if view.screen == Screen::Home => (32, 28),
             ShellMode::Wide => (32, if theme.seasonal { 24 } else { 16 }),
             ShellMode::Rail => (20, 20),
             ShellMode::Narrow if ui.max_rect().width() <= 480.0 => (12, 16),
@@ -3346,7 +3347,13 @@ impl NimboApp {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 0.0;
                 Self::workspace_bar(view, ui, actions);
-                ui.add_space(14.0);
+                ui.add_space(
+                    if view.screen == Screen::Home && ui.available_width() >= 580. {
+                        20.
+                    } else {
+                        14.
+                    },
+                );
                 ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
                 screens::show(ui, view, actions, news::now_epoch_millis());
             });
@@ -3357,7 +3364,15 @@ impl NimboApp {
         let p = view.theme.palette;
         let width = ui.available_width();
         let wide = width >= 580.;
-        let (bar, _) = ui.allocate_exact_size(Vec2::new(width, 42.), egui::Sense::hover());
+        let home = view.screen == Screen::Home;
+        let (bar, _) = ui.allocate_exact_size(
+            Vec2::new(width, if home && wide { 72. } else { 42. }),
+            egui::Sense::hover(),
+        );
+        if home && wide {
+            ui.painter()
+                .hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1., p.border));
+        }
         let mut left = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(bar)
@@ -3375,6 +3390,9 @@ impl NimboApp {
             } else {
                 history.index > 0
             };
+            if home && !enabled {
+                continue;
+            }
             let title = if forward {
                 lang.tr("Вперёд", "Forward")
             } else {
@@ -3430,19 +3448,22 @@ impl NimboApp {
                 view.workspace_expanded = !view.workspace_expanded;
             }
         }
-        if wide {
+        let profile = view
+            .status
+            .subscription_name
+            .as_deref()
+            .or_else(|| view.active_server().map(|r| r.subscription.as_str()))
+            .filter(|t| !t.is_empty());
+        if home && width >= 340. {
             left.add_space(8.);
-            let profile = view
-                .status
-                .subscription_name
-                .as_deref()
-                .or_else(|| view.active_server().map(|r| r.subscription.as_str()));
-            let title = if view.screen == Screen::Home {
-                Some(view.screen.label(lang))
-            } else {
-                profile
-            };
-            if let Some(title) = title.filter(|t| !t.is_empty()) {
+            left.label(
+                RichText::new(view.screen.label(lang))
+                    .font(theme::sans(if wide { 24. } else { 18. }, 700))
+                    .color(p.text),
+            );
+        } else if wide {
+            left.add_space(8.);
+            if let Some(title) = profile {
                 let max_width = (width - 465.).clamp(72., 360.);
                 left.add_sized(
                     [max_width, 32.],
@@ -3485,6 +3506,31 @@ impl NimboApp {
         .clicked()
         {
             actions.push(Action::Navigate(Screen::Notifications));
+        }
+        if home {
+            if let Some(name) = profile.filter(|_| wide) {
+                let mut area = right.available_rect_before_wrap();
+                area.min.x = left.min_rect().right() + 16.;
+                area.max.x -= 6.;
+                if area.width() > 48. {
+                    let mut label = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(area)
+                            .layout(Layout::right_to_left(Align::Center)),
+                    );
+                    label
+                        .add(
+                            egui::Label::new(
+                                RichText::new(name)
+                                    .font(theme::sans(12., 400))
+                                    .color(p.text_secondary),
+                            )
+                            .truncate(),
+                        )
+                        .on_hover_text(name);
+                }
+            }
+            return;
         }
         let title = lang.tr("Поиск сервера", "Find server");
         let search = if wide {

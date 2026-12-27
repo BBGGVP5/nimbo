@@ -17,6 +17,38 @@ pub(crate) fn open(ui: &Ui) {
     ui.data_mut(|d| d.insert_temp(picker_id(), Picker::default()));
 }
 
+pub(super) fn search_button(ui: &mut Ui, app: &AppView) {
+    let title = app.lang.tr("Сменить сервер", "Change server");
+    let keys = if cfg!(target_os = "macos") {
+        "Cmd K"
+    } else {
+        "Ctrl K"
+    };
+    let p = app.theme.palette;
+    let label = layout(
+        ui,
+        &format!("{title}    {keys}"),
+        sans(12., 600),
+        p.text,
+        0.,
+        190.,
+    );
+    let (r, resp) = pill_shell(ui, &app.theme, label.size().x + 48., false, p.accent, None);
+    icon(
+        ui,
+        "bd3a8118",
+        r.left() + 12.,
+        r.top() + 8.,
+        16.,
+        p.text_secondary,
+    );
+    put(ui, label, r.left() + 34., r.top(), r.height());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    if resp.clicked() {
+        open(ui);
+    }
+}
+
 pub(in crate::screens) fn server_picker(
     gui: &egui::Context,
     app: &AppView,
@@ -432,71 +464,89 @@ pub(super) fn hero(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     let p = ctx.theme.palette;
     let w = (ui.available_width() - 10.).max(200.);
     let expanded = ctx.app.settings.home_view_map;
-    let motion = ctx.app.settings.prefs.nav_icon_motion;
-    let t = if motion {
+    let t = if ctx.app.settings.prefs.nav_icon_motion {
         ui.ctx()
-            .animate_bool_with_time(ui.scope_id().with("dashboard-map"), expanded, 0.38)
+            .animate_bool_with_time(ui.scope_id().with("dashboard-map"), expanded, 0.52)
     } else if expanded {
         1.
     } else {
         0.
     };
-    let progress = t * t * (3. - 2. * t);
-    let stacked = w < 748.;
-    let base = if w < 540. { 260. } else { 298. };
-    let map_h = (ui.ctx().content_rect().height() - 416.).clamp(332., 438.);
-    let height = base + progress * if stacked { map_h } else { map_h + 18. - base };
-    let (r, _) = ui.allocate_exact_size(egui::vec2(w, height), Sense::hover());
+    let progress = smoothstep(t);
+    // Geometry belongs to the window, never to the map mode.
+    let stacked = w < 590.;
+    let (r, _) = ui.allocate_exact_size(
+        egui::vec2(w, if stacked { 472. } else { 298. }),
+        Sense::hover(),
+    );
     if !ui.is_rect_visible(r) {
         return;
     }
     surface(ui, ctx.theme, r, 22);
     let margin = (w * 0.045).clamp(16., 40.);
     let x = r.left() + margin;
-    let compact_width = if w < 540. {
-        (w - 2. * margin).min(360.)
-    } else {
-        (w * 0.4).clamp(270., 360.)
-    };
     let width = if stacked {
-        egui::lerp(compact_width..=w - 2. * margin, progress)
+        w - 2. * margin
     } else {
-        compact_width
+        (w * 0.4).clamp(252., 360.)
     };
-    // Hand off a single viewport at the midpoint, including during reversed transitions.
-    if progress < 0.5 && w >= 540. {
-        let left = x + width + 12.;
-        let clip = Rect::from_min_max(egui::pos2(left, r.top()), r.right_bottom());
-        let mut preview = ui.new_child(egui::UiBuilder::new().max_rect(clip));
-        preview.set_opacity(1. - 2. * progress);
-        globe(&preview, ctx, r, left, progress);
+    let slot = Rect::from_min_max(
+        if stacked {
+            r.min + egui::vec2(11., 248.)
+        } else {
+            egui::pos2(x + width + 12., r.top() + 2.)
+        },
+        r.right_bottom() - egui::vec2(11., 5.),
+    );
+    let mut scene = ui.new_child(egui::UiBuilder::new().max_rect(slot));
+    scene.set_clip_rect(slot.intersect(ui.clip_rect()));
+    let mut globe = Globe::new(ctx, slot);
+    let rotation_id = scene.scope_id().with(("globe-rotation", globe.iso));
+    let mut rotation = scene
+        .data(|d| d.get_temp::<Vec2>(rotation_id))
+        .unwrap_or_default();
+    if progress == 0. {
         let label = ctx.tr("Открыть карту", "Open map");
-        let hit = ui
-            .interact(clip, ui.scope_id().with("expand-globe"), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(label);
-        hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !expanded, label));
-        if !expanded && hit.clicked() {
+        let hit = scene
+            .interact(
+                slot,
+                scene.scope_id().with("expand-globe"),
+                Sense::click_and_drag(),
+            )
+            .on_hover_cursor(if scene.input(|i| i.pointer.primary_down()) {
+                egui::CursorIcon::Grabbing
+            } else {
+                egui::CursorIcon::PointingHand
+            })
+            .on_hover_text(ctx.tr(
+                "Нажмите, чтобы открыть карту. Тяните, чтобы вращать глобус.",
+                "Click for the map. Drag to rotate the globe.",
+            ));
+        hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+        if hit.dragged() {
+            let delta = hit.drag_delta() * (1.0_f32.to_degrees() / globe.radius);
+            rotation.x = (rotation.x - delta.x).rem_euclid(360.);
+            rotation.y = (rotation.y + delta.y).clamp(-77. - globe.lat, 77. - globe.lat);
+            scene.data_mut(|d| d.insert_temp(rotation_id, rotation));
+        }
+        if hit.clicked() {
             actions.push(Action::PatchPreferences(PrefsPatch::Pref(
                 PrefField::HomeViewMap(true),
             )));
         }
-    } else if progress >= 0.5 {
-        let mut slot = r.shrink(9.);
-        if stacked {
-            slot.min.y = r.top() + base - 9.;
-        } else {
-            slot.min.x = x + width + 14.;
-        }
-        let mut map = ui.new_child(egui::UiBuilder::new().max_rect(slot));
-        map.set_clip_rect(slot.intersect(ui.clip_rect()));
-        map.set_opacity(2. * progress - 1.);
-        if progress < 1. {
-            map.disable();
-        }
-        map_view(&mut map, ctx, actions, slot);
     }
-    let y = r.top() + (if stacked { base } else { height }) * 0.5 - 108.;
+    globe.lon += rotation.x;
+    globe.lat += rotation.y;
+    if progress == 0. {
+        globe.paint(&mut scene, ctx, None);
+    } else {
+        if progress < 1. {
+            scene.disable();
+            scene.set_opacity(1.);
+        }
+        map_view(&mut scene, ctx, actions, slot, progress, &globe);
+    }
+    let y = r.top() + if stacked { 22. } else { 41. };
     let status = match ctx.app.status.state {
         ConnState::Error => p.red,
         ConnState::Connected => p.green,
@@ -654,120 +704,190 @@ pub(super) fn hero(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>) {
     }
 }
 
-// Orthographic projection of the bundled map. No network lookups or idle animation.
-fn globe(ui: &Ui, ctx: &Ctx, r: Rect, left: f32, progress: f32) {
-    let p = ctx.theme.palette;
-    let map = world();
-    let iso = ctx.server.and_then(|s| flags::country_code(&s.name));
-    let dest = iso.and_then(|code| map.countries.get(code)).copied();
-    let (lat, lon) = dest.unwrap_or((50., 15.));
-    let clip = Rect::from_min_max(
-        egui::pos2(left, r.top() + 2.),
-        r.right_bottom() - egui::vec2(11., 5.),
-    );
-    let painter = ui.painter().with_clip_rect(clip);
-    let radius = (clip.width() * 0.49).min(305.) * (1. - progress * 0.55);
-    let center = egui::pos2(clip.center().x, r.top() + radius + 32.);
-    let cam = (lat - 24.).clamp(-57., 42.);
-    let project = |a, b| project_sphere(a, b, cam, lon + 10., center, radius);
-    let ink = if ctx.state == HomeState::Connected {
-        p.accent
-    } else {
-        p.text_secondary
-    };
-    for i in 1..=12 {
-        painter.circle_stroke(
+// The same geographic samples drive the dashboard and the flat server map.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Globe {
+    frame: Rect,
+    center: Pos2,
+    radius: f32,
+    lat: f32,
+    lon: f32,
+    ink: Color32,
+    iso: Option<&'static str>,
+}
+
+impl Globe {
+    fn new(ctx: &Ctx, frame: Rect) -> Self {
+        let iso = ctx.server.and_then(|s| flags::country_code(&s.name));
+        let (lat, lon) = iso
+            .and_then(|code| world().countries.get(code))
+            .copied()
+            .unwrap_or((50., 15.));
+        let radius = (frame.width() * 0.49).min(620.);
+        // Show the northern cap, keeping the selected country above the fold on ultrawide windows.
+        let tilt = ((radius - frame.height() * 0.48) / radius)
+            .clamp(0., 0.92)
+            .asin()
+            .to_degrees()
+            .max(24.);
+        Self {
+            frame,
+            center: egui::pos2(frame.center().x, frame.top() + radius + 30.),
+            radius,
+            lat: (lat - tilt).clamp(-80., 42.),
+            lon: lon + 10.,
+            iso,
+            ink: if ctx.state == HomeState::Connected {
+                ctx.theme.palette.accent
+            } else {
+                ctx.theme.palette.text_secondary
+            },
+        }
+    }
+
+    pub(super) fn project(&self, v: [f32; 3]) -> (Pos2, f32) {
+        project_vec3(v, self.lat, self.lon, self.center, self.radius)
+    }
+
+    pub(super) fn dot_radius(&self) -> f32 {
+        (self.radius / 240.).clamp(0.65, 1.15)
+    }
+    pub(super) fn land_color(&self, z: f32) -> Color32 {
+        fade(self.ink, 0.12 + z * 0.42)
+    }
+
+    pub(super) fn paint(&self, ui: &mut Ui, ctx: &Ctx, transition: Option<(&Viewport, f32)>) {
+        let p = ctx.theme.palette;
+        let map = world();
+        let Self {
+            frame: clip,
             center,
-            radius + i as f32,
-            Stroke::new(2., fade(ink, 0.022 * (1. - i as f32 / 13.))),
-        );
-    }
-    painter.circle_filled(center, radius, fade(p.accent, 0.044));
-    painter.circle_stroke(center, radius, Stroke::new(1.3, fade(ink, 0.36)));
-    let grid = Stroke::new(0.7, fade(ink, 0.13));
-    for n in 0..24 {
-        let path: Vec<_> = (-45..=45)
-            .filter_map(|j| project(j as f32 * 2., n as f32 * 15.).map(|v| v.0))
-            .collect();
-        if path.len() > 1 {
-            painter.add(Shape::line(path, grid));
+            radius,
+            iso,
+            ink,
+            ..
+        } = *self;
+        let progress = transition.map_or(0., |(_, t)| t);
+        let project = |a, b| {
+            let (mut point, z) = self.project(ll_to_vec3(a, b));
+            if z < -0.04 {
+                return None;
+            }
+            if let Some((vp, t)) = transition {
+                point = point.lerp(clip.min + vp.project(a, b), t);
+            }
+            Some((point, z))
+        };
+        let mut painter = ui.painter().clone();
+        painter.set_opacity(1. - smoothstep(progress * 1.35));
+        for i in 1..=12 {
+            painter.circle_stroke(
+                center,
+                radius + i as f32,
+                Stroke::new(2., fade(ink, 0.022 * (1. - i as f32 / 13.))),
+            );
         }
-    }
-    for n in -5..=5 {
-        let path: Vec<_> = (-90..=90)
-            .filter_map(|j| project(n as f32 * 15., lon + 10. + j as f32 * 2.).map(|v| v.0))
-            .collect();
-        if path.len() > 1 {
-            painter.add(Shape::line(path, grid));
+        painter.circle_filled(center, radius, fade(p.accent, 0.044));
+        painter.circle_stroke(center, radius, Stroke::new(1.3, fade(ink, 0.36)));
+        let grid = Stroke::new(0.7, fade(ink, 0.13));
+        for n in 0..24 {
+            let path: Vec<_> = (-45..=45)
+                .filter_map(|j| project(j as f32 * 2., n as f32 * 15.).map(|v| v.0))
+                .collect();
+            if path.len() > 1 {
+                painter.add(Shape::line(path, grid));
+            }
         }
-    }
-    // Keep a single mesh per dashboard. Repainting telemetry should not reproject
-    // thousands of points, and resizing should not retain old meshes.
-    let key = (clip, iso, ink);
-    let id = ui.scope_id().with("dashboard-land");
-    type CachedLand = ((Rect, Option<&'static str>, Color32), Arc<egui::Mesh>);
-    if let Some((_, mesh)) = ui
-        .data(|d| d.get_temp::<CachedLand>(id))
-        .filter(|(k, _)| *k == key)
-    {
-        painter.add(Shape::Mesh(mesh));
-    } else {
-        let mut mesh = egui::Mesh::default();
-        for &(b, a) in &map.land {
-            if let Some((pos, z)) = project(a, b) {
-                if clip.contains(pos) {
-                    push_mesh_dot(
-                        &mut mesh,
-                        pos,
-                        (radius / 240.).clamp(0.65, 1.15),
-                        fade(ink, 0.12 + z * 0.42),
-                        true,
-                    );
+        for n in -5..=5 {
+            let path: Vec<_> = (-90..=90)
+                .filter_map(|j| project(n as f32 * 15., self.lon + j as f32 * 2.).map(|v| v.0))
+                .collect();
+            if path.len() > 1 {
+                painter.add(Shape::line(path, grid));
+            }
+        }
+        // Keep a single mesh per dashboard. Repainting telemetry should not reproject
+        // thousands of points, and resizing should not retain old meshes.
+        if transition.is_none() {
+            let id = ui.scope_id().with("dashboard-land");
+            type CachedLand = (Globe, Arc<egui::Mesh>);
+            if let Some((_, mesh)) = ui
+                .data(|d| d.get_temp::<CachedLand>(id))
+                .filter(|(k, _)| k == self)
+            {
+                painter.add(Shape::Mesh(mesh));
+            } else {
+                let mut mesh = egui::Mesh::default();
+                for &v in &map.globe_land {
+                    let (pos, z) = self.project(v);
+                    if z >= -0.04 && clip.contains(pos) {
+                        push_mesh_dot(&mut mesh, pos, self.dot_radius(), self.land_color(z), true);
+                    }
+                }
+                let mesh = Arc::new(mesh);
+                ui.data_mut(|d| d.insert_temp(id, (*self, mesh.clone())));
+                painter.add(Shape::Mesh(mesh));
+            }
+        }
+        let dest = iso.and_then(|code| map.countries.get(code)).copied();
+        painter.set_opacity(1. - smoothstep((progress - 0.75) * 4.));
+        let Some((end, _)) = dest.and_then(|(a, b)| project(a, b)) else {
+            return;
+        };
+        if ctx.state == HomeState::Connected {
+            #[cfg(test)]
+            let origin = map.timezones.get("Europe/Moscow");
+            #[cfg(not(test))]
+            let origin = local_zone()
+                .iana
+                .as_deref()
+                .and_then(|zone| map.timezones.get(zone));
+            if let Some((a, b)) = origin {
+                if let Some((start, _)) = project(*a, *b) {
+                    let control = start.lerp(end, 0.5)
+                        - egui::vec2(0., (start.distance(end) * 0.74).min(112.));
+                    let points: Vec<_> = (0..=48)
+                        .map(|i| {
+                            let t = i as f32 / 48.;
+                            start.lerp(control, t).lerp(control.lerp(end, t), t)
+                        })
+                        .collect();
+                    painter.add(Shape::line(points, Stroke::new(2., p.accent)));
+                    painter.circle_filled(start, 4., p.text);
                 }
             }
         }
-        let mesh = Arc::new(mesh);
-        ui.data_mut(|d| d.insert_temp(id, (key, mesh.clone())));
-        painter.add(Shape::Mesh(mesh));
-    }
-    let Some((end, _)) = dest.and_then(|(a, b)| project(a, b)) else {
-        return;
-    };
-    if ctx.state == HomeState::Connected {
-        #[cfg(test)]
-        let origin = map.timezones.get("Europe/Moscow");
-        #[cfg(not(test))]
-        let origin = local_zone()
-            .iana
-            .as_deref()
-            .and_then(|zone| map.timezones.get(zone));
-        if let Some((a, b)) = origin {
-            if let Some((start, _)) = project(*a, *b) {
-                let control =
-                    start.lerp(end, 0.5) - egui::vec2(0., (start.distance(end) * 0.74).min(112.));
-                let points: Vec<_> = (0..=48)
-                    .map(|i| {
-                        let t = i as f32 / 48.;
-                        start.lerp(control, t).lerp(control.lerp(end, t), t)
-                    })
-                    .collect();
-                painter.add(Shape::line(points, Stroke::new(2., p.accent)));
-                painter.circle_filled(start, 4., p.text);
-            }
+        painter.circle_filled(end, 16., fade(ink, 0.23));
+        painter.circle_filled(end, 6., ink);
+        painter.circle_filled(end, 2.5, p.surface);
+        if progress >= 0.35 || !clip.contains(end) {
+            return;
         }
+        painter.set_opacity(1. - smoothstep(progress / 0.35));
+        let name = country_name(iso.unwrap_or_default(), ctx.ru);
+        let g = layout(ui, &name, sans(12., 650), p.text, 0., clip.width() * 0.6);
+        let cx = end.x.clamp(
+            clip.left() + g.size().x / 2. + 14.,
+            clip.right() - g.size().x / 2. - 14.,
+        );
+        let tag = Rect::from_center_size(
+            egui::pos2(
+                cx,
+                if end.y + 46. < clip.bottom() {
+                    end.y + 31.
+                } else {
+                    end.y - 31.
+                },
+            ),
+            egui::vec2(g.size().x + 24., 28.),
+        );
+        painter.rect(
+            tag,
+            14,
+            p.surface,
+            Stroke::new(1., p.border),
+            StrokeKind::Inside,
+        );
+        painter.galley(tag.center() - g.size() * 0.5, g, p.text);
     }
-    painter.circle_filled(end, 16., fade(ink, 0.23));
-    painter.circle_filled(end, 6., ink);
-    painter.circle_filled(end, 2.5, p.surface);
-    let name = country_name(iso.unwrap_or_default(), ctx.ru);
-    let g = layout(ui, &name, sans(12., 650), p.text, 0., clip.width() * 0.6);
-    let tag = Rect::from_center_size(end + egui::vec2(0., 31.), egui::vec2(g.size().x + 24., 28.));
-    painter.rect(
-        tag,
-        14,
-        p.surface,
-        Stroke::new(1., p.border),
-        StrokeKind::Inside,
-    );
-    put(ui, g, tag.left() + 12., tag.top(), 28.);
 }

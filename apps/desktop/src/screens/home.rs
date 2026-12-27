@@ -66,30 +66,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_milli
                 connected: app.status.state == ConnState::Connected,
             };
             ui.horizontal_wrapped(|ui| {
-                let map = app.settings.home_view_map;
-                let label = if map {
-                    app.lang.tr("Скрыть карту", "Hide map")
-                } else {
-                    app.lang.tr("Карта", "Map")
-                };
-                if pill_button(
-                    ui,
-                    &app.theme,
-                    label,
-                    map,
-                    app.theme.palette.accent,
-                    None,
-                    Some(
-                        app.lang
-                            .tr("Интерактивная карта серверов", "Interactive server map"),
-                    ),
-                )
-                .clicked()
-                {
-                    quick_actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                        PrefField::HomeViewMap(!map),
-                    )));
-                }
+                dashboard::search_button(ui, app);
                 home_header_pills(ui, &header_ctx, &mut quick_actions);
             });
         }
@@ -4253,8 +4230,6 @@ struct World {
     land: Vec<(f32, f32)>,
     /// Precomputed 3D unit-sphere vectors for fast zero-trig 3D globe rendering.
     globe_land: Vec<[f32; 3]>,
-    /// Precomputed 3D latitude grid rings so globe graticule does zero trig per frame.
-    globe_grid_rings: Vec<Vec<[f32; 3]>>,
     /// ISO2 → (lat, lon).
     countries: HashMap<String, (f32, f32)>,
     timezones: HashMap<String, (f32, f32)>,
@@ -4302,27 +4277,29 @@ fn world() -> &'static World {
         };
         let globe_land: Vec<[f32; 3]> = land
             .iter()
-            .enumerate()
-            .filter(|(idx, &(_, lat))| (*idx % 2 == 0) && ((lat.round() as i32) & 1 == 0))
-            .map(|(_, &(lon, lat))| ll_to_vec3(lat, lon))
-            .collect();
-        let globe_grid_rings: Vec<Vec<[f32; 3]>> = [-30.0_f32, 0.0, 30.0, 60.0]
-            .into_iter()
-            .map(|lat| {
-                (0..=72)
-                    .map(|step| ll_to_vec3(lat, -180.0 + step as f32 * 5.0))
-                    .collect()
-            })
+            .map(|&(lon, lat)| ll_to_vec3(lat, lon))
             .collect();
         World {
             step,
             land,
             globe_land,
-            globe_grid_rings,
             countries: points("countries"),
             timezones: points("timezones"),
         }
     })
+}
+
+pub(super) fn paint_flat_preview(painter: &egui::Painter, area: Rect, ink: Color32) {
+    let mut land = egui::Mesh::default();
+    for &(lon, lat) in world().land.iter().step_by(4) {
+        let at = area.center()
+            + Vec2::new(
+                lon / 360. * area.width(),
+                (10. - lat) / 150. * area.height(),
+            );
+        push_mesh_dot(&mut land, at, 0.75, ink.gamma_multiply(0.42), false);
+    }
+    painter.add(Shape::mesh(land));
 }
 
 /// «Вы здесь»: device time zone → its city, else Moscow (React `resolveHomeLocation`).
@@ -4617,44 +4594,9 @@ fn round_flag(ui: &Ui, center: Pos2, radius: f32, name: &str, ring: Color32) {
     );
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct MapMemory {
     manual: Option<MapView>,
-    local_globe: Option<bool>,
-    last_pref_globe: bool,
-    pending_persist: Option<(bool, f64)>,
-    /// While an async `PatchPreferences(HomeMapGlobe)` is in flight, ignore stale `pref_globe` snapshots.
-    awaiting_pref: Option<(bool, f64)>,
-    globe_yaw: Option<f32>,
-    globe_pitch: Option<f32>,
-    globe_vel_yaw: f32,
-    globe_vel_pitch: f32,
-    globe_zoom: f32,
-    globe_target_zoom: f32,
-    globe_morph: f32,
-    switch_cooldown_until: f64,
-    last_time: f64,
-}
-
-impl Default for MapMemory {
-    fn default() -> Self {
-        Self {
-            manual: None,
-            local_globe: None,
-            last_pref_globe: false,
-            pending_persist: None,
-            awaiting_pref: None,
-            globe_yaw: None,
-            globe_pitch: None,
-            globe_vel_yaw: 0.0,
-            globe_vel_pitch: 0.0,
-            globe_zoom: 1.0,
-            globe_target_zoom: 1.0,
-            globe_morph: 0.0,
-            switch_cooldown_until: 0.0,
-            last_time: 0.0,
-        }
-    }
 }
 
 #[inline]
@@ -4700,19 +4642,9 @@ fn push_mesh_dot(mesh: &mut egui::Mesh, center: Pos2, radius: f32, color: Color3
 }
 
 /// Top-left status pill + 1-click Map / 3D-Globe toggle shared by both modes so nothing flickers.
-fn paint_map_top_left_bar(
-    ui: &Ui,
-    ctx: &Ctx,
-    painter: &egui::Painter,
-    frame: Rect,
-    is_globe: bool,
-) -> bool {
+fn collapse_map_button(ui: &Ui, ctx: &Ctx, painter: &egui::Painter, frame: Rect) -> bool {
     let palette = &ctx.theme.palette;
-    let mode_text = if is_globe {
-        ctx.tr("Карта", "Map")
-    } else {
-        ctx.tr("3D-глобус", "3D Globe")
-    };
+    let mode_text = ctx.tr("Скрыть карту", "Hide map");
     let mode_galley = layout(
         ui,
         mode_text,
@@ -4732,11 +4664,8 @@ fn paint_map_top_left_bar(
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(if is_globe {
-            ctx.tr("Переключить на плоскую карту", "Switch to flat world map")
-        } else {
-            ctx.tr("Свернуть в 3D-глобус", "Fold into interactive 3D globe")
-        });
+        .on_hover_text(ctx.tr("Вернуться к глобусу", "Return to globe"));
+    hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, mode_text));
     let fill = if hit.hovered() {
         palette.surface_strong
     } else {
@@ -4769,29 +4698,6 @@ fn ll_to_vec3(lat_deg: f32, lon_deg: f32) -> [f32; 3] {
     let lon = lon_deg.to_radians();
     let cl = lat.cos();
     [cl * lon.cos(), lat.sin(), cl * lon.sin()]
-}
-
-fn project_sphere(
-    lat_deg: f32,
-    lon_deg: f32,
-    cam_lat_deg: f32,
-    cam_lon_deg: f32,
-    center: Pos2,
-    radius: f32,
-) -> Option<(Pos2, f32)> {
-    let d_lon = (lon_deg - cam_lon_deg).to_radians();
-    let lat = lat_deg.to_radians();
-    let cam_lat = cam_lat_deg.to_radians();
-    let (sl, cl) = lat.sin_cos();
-    let (sc, cc) = cam_lat.sin_cos();
-    let (sdl, cdl) = d_lon.sin_cos();
-    let z = sc * sl + cc * cl * cdl;
-    if z < -0.04 {
-        return None;
-    }
-    let x = cl * sdl;
-    let y = cc * sl - sc * cl * cdl;
-    Some((Pos2::new(center.x + x * radius, center.y - y * radius), z))
 }
 
 fn project_vec3(
@@ -4828,7 +4734,6 @@ fn paint_zoom_tools(
     painter: &egui::Painter,
     frame: Rect,
     show_reset: bool,
-    is_globe: bool,
     id_salt: &str,
 ) -> Option<ZoomControlClick> {
     let palette = &ctx.theme.palette;
@@ -4837,23 +4742,12 @@ fn paint_zoom_tools(
         (
             "+",
             ZoomControlClick::ZoomIn,
-            if is_globe {
-                ctx.tr("Приблизить (развернуть карту)", "Zoom in (expand to map)")
-            } else {
-                ctx.tr("Приблизить", "Zoom in")
-            },
+            ctx.tr("Приблизить", "Zoom in"),
         ),
         (
             "−",
             ZoomControlClick::ZoomOut,
-            if is_globe {
-                ctx.tr("Отдалить", "Zoom out")
-            } else {
-                ctx.tr(
-                    "Отдалить (до конца → 3D-шар)",
-                    "Zoom out (to limit → 3D globe)",
-                )
-            },
+            ctx.tr("Отдалить до глобуса", "Zoom out to globe"),
         ),
     ];
     for (slot, (label, action, tip)) in tools.into_iter().enumerate() {
@@ -4920,568 +4814,20 @@ fn paint_zoom_tools(
     clicked
 }
 
-struct GlobeTarget<'a> {
-    home: (f32, f32),
-    route_end: Option<(f32, f32)>,
-    target_iso: Option<&'a str>,
-    groups: &'a [(String, Vec<&'a ServerRow>)],
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_globe_scene(
+fn map_view(
     ui: &mut Ui,
     ctx: &Ctx,
-    world: &World,
-    frame: Rect,
-    target: &GlobeTarget<'_>,
-    memory: &mut MapMemory,
-    dt: f32,
-    now_sec: f64,
     actions: &mut Vec<Action>,
+    frame: Rect,
+    progress: f32,
+    globe: &dashboard::Globe,
 ) {
-    let home = target.home;
-    let route_end = target.route_end;
-    let target_iso = target.target_iso;
-    let groups = target.groups;
     let theme = ctx.theme;
     let palette = &theme.palette;
-    let clip = frame.intersect(ui.clip_rect());
-    let painter = ui.painter().with_clip_rect(clip);
-
-    let auto_lon = match route_end {
-        Some(end) => {
-            let d = (end.1 - home.1).rem_euclid(360.0);
-            let d = if d > 180.0 { d - 360.0 } else { d };
-            home.1 + d * 0.45
-        }
-        None => home.1,
-    };
-    let auto_lat = match route_end {
-        Some(end) => ((home.0 + end.0) * 0.5).clamp(-55.0, 55.0),
-        None => home.0.clamp(-55.0, 55.0),
-    };
-
-    let response = ui.interact(
-        frame,
-        ui.scope_id().with("home-globe-frame"),
-        Sense::click_and_drag(),
-    );
-    let time = now_sec as f32;
-    let connected = ctx.state == HomeState::Connected;
-    let connecting = ctx.state == HomeState::Connecting;
-    let idle_drift = if memory.globe_yaw.is_none() && (connected || connecting) {
-        ui.ctx().request_repaint();
-        (time * 0.35).sin() * 6.0
-    } else {
-        0.0
-    };
-    if response.dragged() {
-        let delta = response.drag_delta();
-        let dyaw = -delta.x * 0.34;
-        let dpitch = delta.y * 0.28;
-        // Seed yaw from current visual angle (including idle_drift) so drag start never jumps
-        let yaw = memory.globe_yaw.unwrap_or(auto_lon + idle_drift) + dyaw;
-        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + dpitch).clamp(-75.0, 75.0);
-        memory.globe_yaw = Some(yaw);
-        memory.globe_pitch = Some(pitch);
-        if dt > 0.001 && delta.length_sq() > 0.04 {
-            let inst_yaw = (dyaw / dt).clamp(-180.0, 180.0);
-            let inst_pitch = (dpitch / dt).clamp(-130.0, 130.0);
-            // Smooth inertia velocity so 120–240Hz frame gaps never cause velocity spikes
-            memory.globe_vel_yaw = memory.globe_vel_yaw * 0.62 + inst_yaw * 0.38;
-            memory.globe_vel_pitch = memory.globe_vel_pitch * 0.62 + inst_pitch * 0.38;
-        } else {
-            memory.globe_vel_yaw *= 0.72;
-            memory.globe_vel_pitch *= 0.72;
-        }
-        ui.ctx().request_repaint();
-    } else if memory.globe_vel_yaw.abs() > 0.4 || memory.globe_vel_pitch.abs() > 0.4 {
-        let yaw = memory.globe_yaw.unwrap_or(auto_lon) + memory.globe_vel_yaw * dt;
-        let pitch = (memory.globe_pitch.unwrap_or(auto_lat) + memory.globe_vel_pitch * dt)
-            .clamp(-75.0, 75.0);
-        memory.globe_yaw = Some(yaw);
-        memory.globe_pitch = Some(pitch);
-        let decay = (-dt * 6.2).exp();
-        memory.globe_vel_yaw *= decay;
-        memory.globe_vel_pitch *= decay;
-        ui.ctx().request_repaint();
-    } else {
-        memory.globe_vel_yaw = 0.0;
-        memory.globe_vel_pitch = 0.0;
-    }
-    if response.double_clicked() {
-        memory.globe_yaw = None;
-        memory.globe_pitch = None;
-        memory.globe_vel_yaw = 0.0;
-        memory.globe_vel_pitch = 0.0;
-        memory.globe_zoom = 1.0;
-        memory.globe_target_zoom = 1.0;
-    }
-
-    // Intercept wheel scroll anywhere inside `frame`
-    // so the outer page ScrollArea NEVER fights map/globe zooming.
-    let mut zoom_delta = 0.0_f32;
-    if ui.rect_contains_pointer(frame) {
-        let scroll = ui.input(|input| input.smooth_scroll_delta.y);
-        if scroll != 0.0 {
-            zoom_delta += scroll;
-            ui.input_mut(|input| {
-                input.smooth_scroll_delta = Vec2::ZERO;
-                input
-                    .events
-                    .retain(|ev| !matches!(ev, egui::Event::MouseWheel { .. }));
-            });
-        }
-    }
-
-    let cam_lon = match memory.globe_yaw {
-        Some(yaw) => yaw,
-        None => auto_lon + idle_drift,
-    };
-    let cam_lat = memory.globe_pitch.unwrap_or(auto_lat);
-
-    let center = frame.center();
-    // Smooth high-Hz zoom interpolation on the 3D globe
-    let z_diff = memory.globe_target_zoom - memory.globe_zoom;
-    if z_diff.abs() > 0.001 {
-        memory.globe_zoom += z_diff * (1.0 - (-dt * 18.0).exp());
-        ui.ctx().request_repaint();
-    } else {
-        memory.globe_zoom = memory.globe_target_zoom;
-    }
-    let zoom_scale = memory.globe_zoom.clamp(0.76, 1.24);
-    let eased_morph = smoothstep(memory.globe_morph);
-    let morph_scale = 0.84 + 0.16 * eased_morph;
-    let radius =
-        (frame.height().min(frame.width()) * 0.41 * zoom_scale * morph_scale).clamp(80.0, 180.0);
-
-    // Outer sphere atmospheric glow & shaded orb.
-    for ring in 0..3 {
-        let glow_r = radius + 6.0 + ring as f32 * 8.0;
-        painter.circle_filled(
-            center,
-            glow_r,
-            fade(palette.accent, if connected { 0.045 } else { 0.02 }),
-        );
-    }
-    let orb_fill = if theme.dark {
-        widgets::lerp_color(palette.surface, palette.background_deep, 0.38)
-    } else {
-        widgets::lerp_color(palette.surface, palette.background, 0.25)
-    };
-    painter.circle_filled(center, radius, orb_fill);
-    {
-        let hl = center + Vec2::new(-radius * 0.3, -radius * 0.35);
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(hl, fade(palette.text, if theme.dark { 0.06 } else { 0.10 }));
-        let segs = 48;
-        for step in 0..=segs {
-            let a = step as f32 / segs as f32 * std::f32::consts::TAU;
-            mesh.colored_vertex(
-                center + Vec2::new(a.cos() * radius, a.sin() * radius),
-                Color32::TRANSPARENT,
-            );
-        }
-        for step in 0..segs {
-            mesh.add_triangle(0, step + 1, step + 2);
-        }
-        painter.add(Shape::mesh(mesh));
-    }
-    painter.circle_stroke(center, radius, Stroke::new(1.0, fade(palette.border, 0.9)));
-
-    // Fast zero-trig latitude grid lines from precomputed 3D unit-sphere rings.
-    let (slon, clon) = cam_lon.to_radians().sin_cos();
-    let (sc, cc) = cam_lat.to_radians().sin_cos();
-    let grid_color = fade(palette.text, if theme.dark { 0.06 } else { 0.08 });
-    for ring in &world.globe_grid_rings {
-        let mut pts = Vec::with_capacity(48);
-        for &v in ring {
-            let rx = v[0] * clon + v[2] * slon;
-            let z = cc * rx + sc * v[1];
-            if z >= -0.02 {
-                let x = -v[0] * slon + v[2] * clon;
-                let y = cc * v[1] - sc * rx;
-                pts.push(Pos2::new(center.x + x * radius, center.y - y * radius));
-            } else if pts.len() >= 2 {
-                painter.add(Shape::line(
-                    std::mem::take(&mut pts),
-                    Stroke::new(0.8, grid_color),
-                ));
-            } else {
-                pts.clear();
-            }
-        }
-        if pts.len() >= 2 {
-            painter.add(Shape::line(pts, Stroke::new(0.8, grid_color)));
-        }
-    }
-
-    // Fast zero-trig batched-Mesh 3D dotted continents (1 draw call instead of thousands).
-    let dot_base = if theme.dark { 0.42 } else { 0.36 };
-    let mut land_mesh = egui::Mesh::default();
-    land_mesh.vertices.reserve(world.globe_land.len() * 2);
-    land_mesh.indices.reserve(world.globe_land.len() * 3);
-    for &v in &world.globe_land {
-        let rx = v[0] * clon + v[2] * slon;
-        let z = cc * rx + sc * v[1];
-        if z < -0.02 {
-            continue;
-        }
-        let x = -v[0] * slon + v[2] * clon;
-        let y = cc * v[1] - sc * rx;
-        let p = Pos2::new(center.x + x * radius, center.y - y * radius);
-        let depth = z.clamp(0.0, 1.0);
-        let alpha = (0.12 + dot_base * depth.powf(0.8)).min(0.66);
-        let r = (0.72 + 0.62 * depth).clamp(0.7, 1.38);
-        push_mesh_dot(&mut land_mesh, p, r, fade(palette.text, alpha), false);
-    }
-    if !land_mesh.is_empty() {
-        painter.add(Shape::mesh(land_mesh));
-    }
-
-    // 3D great-circle route arc with elevated midpoint.
-    let home_pos = project_sphere(home.0, home.1, cam_lat, cam_lon, center, radius);
-    let end_pos =
-        route_end.and_then(|end| project_sphere(end.0, end.1, cam_lat, cam_lon, center, radius));
-    if let Some(end_pt) = route_end {
-        let v0 = ll_to_vec3(home.0, home.1);
-        let v1 = ll_to_vec3(end_pt.0, end_pt.1);
-        let dot_v = (v0[0] * v1[0] + v0[1] * v1[1] + v0[2] * v1[2]).clamp(-1.0, 1.0);
-        let omega = dot_v.acos();
-        let steps = 40usize;
-        let mut arc_pts = Vec::with_capacity(steps + 1);
-        for i in 0..=steps {
-            let f = i as f32 / steps as f32;
-            let s = if omega > 0.001 {
-                let sin_o = omega.sin();
-                let a = ((1.0 - f) * omega).sin() / sin_o;
-                let b = (f * omega).sin() / sin_o;
-                [
-                    v0[0] * a + v1[0] * b,
-                    v0[1] * a + v1[1] * b,
-                    v0[2] * a + v1[2] * b,
-                ]
-            } else {
-                v0
-            };
-            let elev = 1.0 + 0.16 * (std::f32::consts::PI * f).sin();
-            let lifted = [s[0] * elev, s[1] * elev, s[2] * elev];
-            let (pt, z) = project_vec3(lifted, cam_lat, cam_lon, center, radius);
-            if z > -0.15 {
-                arc_pts.push(pt);
-            }
-        }
-        if arc_pts.len() >= 2 {
-            if connected || connecting {
-                painter.add(Shape::line(
-                    arc_pts.clone(),
-                    Stroke::new(5.5, fade(palette.accent, 0.25)),
-                ));
-                painter.add(Shape::line(
-                    arc_pts.clone(),
-                    Stroke::new(2.2, palette.accent),
-                ));
-                if connected {
-                    ui.ctx().request_repaint();
-                    let k_count = 6;
-                    for k in 0..k_count {
-                        let idx_f = ((time * 0.45 + k as f32 / k_count as f32).fract())
-                            * (arc_pts.len() - 1) as f32;
-                        let i0 = (idx_f as usize).min(arc_pts.len() - 1);
-                        let p = arc_pts[i0];
-                        painter.circle_filled(p, 4.5, fade(palette.accent, 0.28));
-                        painter.circle_filled(p, 2.2, Color32::WHITE);
-                    }
-                }
-            } else {
-                painter.extend(Shape::dashed_line(
-                    &arc_pts,
-                    Stroke::new(1.8, fade(palette.accent, 0.72)),
-                    5.0,
-                    6.0,
-                ));
-            }
-        }
-    }
-
-    if let Some((you, z)) = home_pos {
-        if z > 0.04 {
-            painter.circle_filled(you, 6.5, fade(palette.accent, 0.28));
-            painter.circle_filled(you, 3.6, palette.accent);
-        }
-    }
-
-    // Front-hemisphere server nodes with screen-space clustering so Europe flags never pile up.
-    let flag_name = |iso: &str| -> String {
-        groups
-            .iter()
-            .find(|(code, _)| code == iso)
-            .and_then(|(_, list)| list.first())
-            .map(|row| row.name.clone())
-            .unwrap_or_else(|| iso.to_owned())
-    };
-    let target_visible = end_pos.filter(|(_, z)| *z >= 0.06);
-    let mut free = Vec::new();
-    let mut under_target: Vec<String> = Vec::new();
-    for (iso, list) in groups {
-        if Some(iso.as_str()) == target_iso {
-            continue;
-        }
-        let Some(geo) = world.countries.get(iso) else {
-            continue;
-        };
-        let Some((at, z)) = project_sphere(geo.0, geo.1, cam_lat, cam_lon, center, radius) else {
-            continue;
-        };
-        if z < 0.08 {
-            continue;
-        }
-        if let Some((end, _)) = target_visible {
-            if (end - at).length() < 26.0 {
-                under_target.push(iso.clone());
-                continue;
-            }
-        }
-        free.push(Marker {
-            at: at.to_vec2(),
-            iso: iso.clone(),
-            weight: list.len(),
-            members: vec![iso.clone()],
-            angle: z, // reuse `angle` field to carry depth `z` for smooth horizon scaling
-        });
-    }
-    let clusters = cluster(free, 15.0);
-    let mut picked: Option<String> = None;
-
-    let badge =
-        |painter: &egui::Painter, c: Pos2, r: f32, text: String, fill: Color32, ink: Color32| {
-            let galley = painter.layout_no_wrap(text, sans(9.5, 700), ink);
-            let size = Vec2::new((galley.size().x + 8.0).max(17.0), 15.5);
-            let rect = Rect::from_min_size(Pos2::new(c.x + r + 7.0 - size.x, c.y - r - 5.0), size);
-            painter.rect_filled(rect.expand(1.5), CornerRadius::same(9), orb_fill);
-            painter.rect_filled(rect, CornerRadius::same(8), fill);
-            painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
-        };
-
-    {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(frame));
-        child.set_clip_rect(clip);
-        let ui = &child;
-        let clipped = ui.painter();
-        for marker in &clusters {
-            let at = marker.at.to_pos2();
-            let depth_scale = ((marker.angle - 0.08) / 0.18).clamp(0.72, 1.0);
-            let r = 10.5 * depth_scale;
-            clipped.circle_filled(at, r + 1.8, orb_fill);
-            round_flag(ui, at, r, &flag_name(&marker.iso), orb_fill);
-            if marker.members.len() > 1 {
-                clipped.circle_stroke(at, r + 3.2, Stroke::new(1.2, fade(palette.text, 0.42)));
-                badge(
-                    clipped,
-                    at,
-                    r + 1.5,
-                    format!("+{}", marker.members.len() - 1),
-                    palette.surface_strong,
-                    palette.text,
-                );
-            }
-            let tip = if marker.members.len() > 1 {
-                format!(
-                    "{} (+{})",
-                    country_name(&marker.iso, ctx.ru),
-                    marker.members.len() - 1
-                )
-            } else {
-                country_name(&marker.iso, ctx.ru)
-            };
-            let hit = ui
-                .interact(
-                    Rect::from_center_size(at, Vec2::splat(26.0)),
-                    ui.scope_id().with(("home-globe-flag", &marker.iso)),
-                    Sense::click(),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(tip);
-            if hit.clicked() {
-                picked = Some(marker.iso.clone());
-            }
-        }
-        if let (Some(iso), Some((end, _))) = (target_iso, target_visible) {
-            clipped.circle_filled(end, 17.5, fade(palette.accent, 0.24));
-            clipped.circle_filled(end, 14.0, orb_fill);
-            round_flag(ui, end, 12.0, &flag_name(iso), orb_fill);
-            clipped.circle_stroke(end, 14.0, Stroke::new(2.0, palette.accent));
-            if !under_target.is_empty() {
-                badge(
-                    clipped,
-                    end,
-                    14.0,
-                    format!("+{}", under_target.len()),
-                    palette.accent,
-                    palette.on_accent(),
-                );
-            }
-        }
-    }
-
-    if let Some(iso) = picked {
-        if let Some((_, list)) = groups.iter().find(|(code, _)| *code == iso) {
-            if let Some(best) = list
-                .iter()
-                .min_by_key(|row| row.ping_ms.unwrap_or(u64::MAX))
-            {
-                actions.push(Action::ConnectServer(best.id.clone()));
-            }
-        }
-    }
-
-    // Shared top-left status pill + 1-click Map toggle.
-    let switch_to_map = paint_map_top_left_bar(ui, ctx, &painter, frame, true);
-
-    let has_override = memory.globe_yaw.is_some()
-        || memory.globe_pitch.is_some()
-        || (memory.globe_target_zoom - 1.0).abs() > 0.02;
-    let can_switch = now_sec >= memory.switch_cooldown_until;
-    // Ignore residual wheel inertia while cooldown is active so Map ↔ Globe never bounces
-    let effective_zoom_delta = if can_switch { zoom_delta } else { 0.0 };
-    let mut new_zoom = memory.globe_target_zoom * (effective_zoom_delta * 0.0018).exp();
-    let mut want_map = switch_to_map;
-    match paint_zoom_tools(
-        ui,
-        ctx,
-        &painter,
-        frame,
-        has_override,
-        true,
-        "home-globe-zoom",
-    ) {
-        Some(ZoomControlClick::ZoomIn) => {
-            if memory.globe_target_zoom >= 1.12 {
-                want_map = true;
-            } else {
-                new_zoom = (memory.globe_target_zoom + 0.16).min(1.22);
-            }
-        }
-        Some(ZoomControlClick::ZoomOut) => new_zoom = (memory.globe_target_zoom - 0.12).max(0.76),
-        Some(ZoomControlClick::Reset) => {
-            memory.globe_yaw = None;
-            memory.globe_pitch = None;
-            memory.globe_vel_yaw = 0.0;
-            memory.globe_vel_pitch = 0.0;
-            new_zoom = 1.0;
-        }
-        None => {}
-    }
-    if want_map || (can_switch && new_zoom >= 1.22) {
-        let kx = cam_lat.to_radians().cos().max(0.35);
-        let min_ppd = (frame.width() / (360.0 * kx))
-            .max(frame.height() / ((LAT_MAX - LAT_MIN) + 24.0))
-            * 0.98;
-        memory.globe_zoom = 1.0;
-        memory.globe_target_zoom = 1.0;
-        memory.globe_vel_yaw = 0.0;
-        memory.globe_vel_pitch = 0.0;
-        memory.switch_cooldown_until = now_sec + 0.48;
-        memory.manual = Some(clamp_view(
-            MapView {
-                cx: cam_lon.rem_euclid(360.0).let_wrap_lon(),
-                cy: cam_lat.clamp(-60.0, 60.0),
-                ppd: min_ppd * 1.45,
-                kx,
-            },
-            frame.width(),
-            frame.height(),
-        ));
-        memory.local_globe = Some(false);
-        memory.pending_persist = Some((false, now_sec + 0.36));
-        ui.ctx().request_repaint();
-    } else {
-        memory.globe_target_zoom = new_zoom.clamp(0.76, 1.22);
-    }
-
-    // Soft crossfade veil during morph-in so Map → 3D Globe never snaps abruptly
-    if eased_morph < 0.98 {
-        let veil = (1.0 - eased_morph) * 0.42;
-        painter.rect_filled(frame, CornerRadius::ZERO, fade(palette.surface, veil));
-    }
-}
-
-trait WrapLon {
-    fn let_wrap_lon(self) -> f32;
-}
-
-impl WrapLon for f32 {
-    fn let_wrap_lon(self) -> f32 {
-        if self > 180.0 {
-            self - 360.0
-        } else {
-            self
-        }
-    }
-}
-
-fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
-    let theme = ctx.theme;
-    let palette = &theme.palette;
+    let panel = palette.surface;
     let world = world();
-    let pref_globe = ctx.app.settings.prefs.home_map_globe;
     let memory_id = ui.scope_id().with("home-map-view");
     let mut memory: MapMemory = ui.data(|data| data.get_temp(memory_id)).unwrap_or_default();
-    let now_sec = ui.input(|i| i.time);
-
-    // Sync local instant mode with persisted preference ONLY when preference changed externally
-    // (e.g. from Settings → Widgets), NEVER snapping back while an async save is in flight!
-    if let Some((expected, expires_at)) = memory.awaiting_pref {
-        if pref_globe == expected || now_sec >= expires_at {
-            memory.awaiting_pref = None;
-            memory.last_pref_globe = pref_globe;
-        }
-    }
-    if memory.local_globe.is_none()
-        || (memory.awaiting_pref.is_none()
-            && memory.pending_persist.is_none()
-            && pref_globe != memory.last_pref_globe)
-    {
-        memory.local_globe = Some(pref_globe);
-        memory.last_pref_globe = pref_globe;
-    }
-    if let Some((want_persist, due_at)) = memory.pending_persist {
-        if now_sec >= due_at {
-            memory.pending_persist = None;
-            if want_persist != pref_globe {
-                memory.awaiting_pref = Some((want_persist, now_sec + 2.0));
-                actions.push(Action::PatchPreferences(PrefsPatch::Pref(
-                    PrefField::HomeMapGlobe(want_persist),
-                )));
-            } else {
-                memory.last_pref_globe = pref_globe;
-            }
-        } else {
-            ui.ctx().request_repaint();
-        }
-    }
-    let is_globe = memory.local_globe.unwrap_or(pref_globe);
-    let target_morph = if is_globe { 1.0_f32 } else { 0.0_f32 };
-    let dt = if memory.last_time == 0.0 {
-        memory.globe_morph = target_morph;
-        0.016_f32
-    } else {
-        let dt = (now_sec - memory.last_time).clamp(0.0, 0.05) as f32;
-        let diff = target_morph - memory.globe_morph;
-        if diff.abs() > 0.002 {
-            let step = (dt * 3.9).min(diff.abs());
-            memory.globe_morph += diff.signum() * step;
-            ui.ctx().request_repaint();
-        } else {
-            memory.globe_morph = target_morph;
-        }
-        dt
-    };
-    memory.last_time = now_sec;
-    ui.painter()
-        .rect_filled(section, CornerRadius::same(22), palette.surface);
-    let panel = palette.surface;
-    let frame = section.shrink(1.);
     let (fw, fh) = (frame.width(), frame.height());
 
     // Data: servers of the current subscription (+ the target), grouped by country.
@@ -5508,28 +4854,6 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
     let route_end = target_iso.and_then(|iso| world.countries.get(iso).copied());
 
     // View: auto fit «you are here» + route, unless the user zoomed or dragged.
-    if is_globe {
-        let globe_target = GlobeTarget {
-            home,
-            route_end,
-            target_iso,
-            groups: &groups,
-        };
-        paint_globe_scene(
-            ui,
-            ctx,
-            world,
-            frame,
-            &globe_target,
-            &mut memory,
-            dt,
-            now_sec,
-            actions,
-        );
-        ui.data_mut(|data| data.insert_temp(memory_id, memory));
-        map_border(ui, theme, section);
-        return;
-    }
     let auto = {
         let points: Vec<(f32, f32)> = match route_end {
             Some(end) => vec![home, end],
@@ -5552,9 +4876,11 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
         ui.scope_id().with("home-map-frame"),
         Sense::click_and_drag(),
     );
-    let current = memory.manual.unwrap_or(auto);
-    let mut next = memory.manual;
-    if response.dragged() {
+    let mut next = memory.manual.map(|v| clamp_view(v, fw, fh));
+    let current = next.unwrap_or(auto);
+    let interactive = progress >= 1.;
+    let mut collapse = false;
+    if interactive && response.dragged() {
         let delta = response.drag_delta();
         next = Some(clamp_view(
             MapView {
@@ -5566,7 +4892,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
             fh,
         ));
     }
-    if response.double_clicked() {
+    if interactive && response.double_clicked() {
         next = None;
     }
     let zoom_at = |view: MapView, factor: f32, at: Vec2| -> MapView {
@@ -5585,32 +4911,16 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
             fh,
         )
     };
-    if ui.rect_contains_pointer(frame) {
+    if interactive && ui.rect_contains_pointer(frame) {
         let scroll = ui.input(|input| input.smooth_scroll_delta.y);
         if scroll != 0.0 {
             let cur = next.unwrap_or(auto);
             let min_ppd = (fw / (360.0 * cur.kx)).max(fh / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
             let factor = (scroll * 0.0016).exp();
-            let can_switch = now_sec >= memory.switch_cooldown_until;
-            if can_switch
-                && scroll < -1.0
-                && cur.ppd <= min_ppd * 1.05
-                && cur.ppd * factor <= min_ppd * 0.98
-            {
-                memory.globe_yaw = Some(cur.cx);
-                memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
-                memory.globe_vel_yaw = 0.0;
-                memory.globe_vel_pitch = 0.0;
-                memory.globe_zoom = 1.0;
-                memory.globe_target_zoom = 1.0;
-                memory.switch_cooldown_until = now_sec + 0.55;
-                memory.local_globe = Some(true);
-                memory.pending_persist = Some((true, now_sec + 0.36));
-                ui.ctx().request_repaint();
-            } else if can_switch {
-                if let Some(pointer) = ui.ctx().pointer_latest_pos() {
-                    next = Some(zoom_at(cur, factor, pointer - frame.min));
-                }
+            if scroll < -1.0 && cur.ppd <= min_ppd * 1.05 && cur.ppd * factor <= min_ppd * 0.98 {
+                collapse = true;
+            } else if let Some(pointer) = ui.ctx().pointer_latest_pos() {
+                next = Some(zoom_at(cur, factor, pointer - frame.min));
             }
             ui.input_mut(|input| {
                 input.smooth_scroll_delta = Vec2::ZERO;
@@ -5625,30 +4935,18 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
     let origin = frame.min.to_vec2();
     let to_screen = |v: Vec2| (v + origin).to_pos2();
 
-    let painter = ui.painter().with_clip_rect(frame.intersect(ui.clip_rect()));
-    // Soft highlight: radial-gradient(120% 90% at 40% 30%, primary 6%, transparent 62%).
-    {
-        let center = frame.min + Vec2::new(fw * 0.4, fh * 0.3);
-        let (rx, ry) = (fw * 1.2 * 0.62, fh * 0.9 * 0.62);
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(center, fade(palette.accent, 0.06));
-        let segments = 64;
-        for step in 0..=segments {
-            let angle = step as f32 / segments as f32 * std::f32::consts::TAU;
-            mesh.colored_vertex(
-                center + Vec2::new(angle.cos() * rx, angle.sin() * ry),
-                Color32::TRANSPARENT,
-            );
-        }
-        for step in 0..segments {
-            mesh.add_triangle(0, step + 1, step + 2);
-        }
-        painter.add(Shape::mesh(mesh));
-    }
-
     // Route geometry.
-    let from = vp.project(home.0, home.1);
-    let to = route_end.map(|end| vp.project(end.0, end.1));
+    let project = |(lat, lon)| {
+        let flat = vp.project(lat, lon);
+        if interactive {
+            flat
+        } else {
+            let (start, _) = globe.project(ll_to_vec3(lat, lon));
+            start.lerp(frame.min + flat, progress) - frame.min
+        }
+    };
+    let from = project(home);
+    let to = route_end.map(project);
     let control = to.map(|to| arc_control(from, to));
     let path: Option<Vec<Vec2>> = to.zip(control).map(|(to, c)| {
         (0..=16)
@@ -5702,9 +5000,16 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
     let mut land_mesh = egui::Mesh::default();
     land_mesh.vertices.reserve(world.land.len() * 2);
     land_mesh.indices.reserve(world.land.len() * 3);
-    for &(lon, lat) in &world.land {
+    for (idx, &(lon, lat)) in world.land.iter().enumerate() {
         let p = vp.project(lat, lon);
-        if p.x < -6.0 || p.y < -6.0 || p.x > fw + 6.0 || p.y > fh + 6.0 {
+        let flat = to_screen(p);
+        let (point, depth) = if interactive {
+            (flat, 1.)
+        } else {
+            let (start, z) = globe.project(world.globe_land[idx]);
+            (start.lerp(flat, progress), z)
+        };
+        if !frame.expand(5.).contains(point) {
             continue;
         }
         let mut bucket = 0;
@@ -5718,11 +5023,42 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
                 }
             }
         }
-        push_mesh_dot(&mut land_mesh, to_screen(p), radius, fills[bucket], use_hex);
+        let mut color = fills[bucket];
+        let mut size = radius;
+        if !interactive {
+            if depth < -0.04 {
+                // Reveal the far side late, after it has unfolded beyond the horizon.
+                color = color.gamma_multiply(smoothstep((progress - 0.58) / 0.42));
+            } else {
+                color = globe.land_color(depth).lerp_to_gamma(color, progress);
+            }
+            size = egui::lerp(globe.dot_radius()..=radius, progress);
+        }
+        let edge = (point.x - frame.left())
+            .min(frame.right() - point.x)
+            .min(point.y - frame.top())
+            .min(frame.bottom() - point.y);
+        let feather = 1. - progress * (1. - smoothstep(edge / 23.));
+        push_mesh_dot(
+            &mut land_mesh,
+            point,
+            size,
+            color.gamma_multiply(feather),
+            !interactive || use_hex,
+        );
     }
     if !land_mesh.is_empty() {
-        painter.add(Shape::mesh(land_mesh));
+        ui.painter().add(Shape::mesh(land_mesh));
     }
+    if !interactive {
+        // Keep the country name and route above the moving dots.
+        globe.paint(ui, ctx, Some((&vp, progress)));
+        if progress < 0.75 {
+            return;
+        }
+        ui.set_opacity(smoothstep((progress - 0.75) * 4.));
+    }
+    let painter = ui.painter().clone();
 
     // Arc: dashed hint while idle, solid with a glow when the tunnel is up.
     let time = ui.input(|input| input.time) as f32;
@@ -5789,7 +5125,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
             world
                 .countries
                 .get(iso)
-                .map(|p| (iso.clone(), vp.project(p.0, p.1), list.len()))
+                .map(|p| (iso.clone(), project(*p), list.len()))
         })
         .collect();
     let target_marker = projected
@@ -6065,28 +5401,13 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
         }
     }
 
-    // Shared top-left status pill + 1-click 3D-Globe toggle (same position as globe mode).
-    if paint_map_top_left_bar(ui, ctx, &painter, frame, false) {
-        let cur = next.unwrap_or(auto);
-        memory.globe_yaw = Some(cur.cx);
-        memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
-        memory.globe_vel_yaw = 0.0;
-        memory.globe_vel_pitch = 0.0;
-        memory.globe_zoom = 1.0;
-        memory.globe_target_zoom = 1.0;
-        memory.switch_cooldown_until = now_sec + 0.48;
-        memory.local_globe = Some(true);
-        memory.pending_persist = Some((true, now_sec + 0.36));
-        ui.ctx().request_repaint();
-    }
-
+    collapse |= collapse_map_button(ui, ctx, &painter, frame);
     match paint_zoom_tools(
         ui,
         ctx,
         &painter,
         frame,
         memory.manual.is_some(),
-        false,
         "home-map-zoom",
     ) {
         Some(ZoomControlClick::ZoomIn) => {
@@ -6100,16 +5421,7 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
             let cur = next.unwrap_or(auto);
             let min_ppd = (fw / (360.0 * cur.kx)).max(fh / ((LAT_MAX - LAT_MIN) + 24.0)) * 0.98;
             if cur.ppd <= min_ppd * 1.08 {
-                memory.globe_yaw = Some(cur.cx);
-                memory.globe_pitch = Some(cur.cy.clamp(-55.0, 55.0));
-                memory.globe_vel_yaw = 0.0;
-                memory.globe_vel_pitch = 0.0;
-                memory.globe_zoom = 1.0;
-                memory.globe_target_zoom = 1.0;
-                memory.switch_cooldown_until = now_sec + 0.48;
-                memory.local_globe = Some(true);
-                memory.pending_persist = Some((true, now_sec + 0.36));
-                ui.ctx().request_repaint();
+                collapse = true;
             } else {
                 next = Some(zoom_at(cur, 1.0 / 1.5, Vec2::new(fw / 2.0, fh / 2.0)));
             }
@@ -6120,52 +5432,15 @@ fn map_view(ui: &mut Ui, ctx: &Ctx, actions: &mut Vec<Action>, section: Rect) {
         None => {}
     }
 
-    // Smooth crossfade veil during 3D Globe → Map morph so the transition never pops harshly
-    let eased_out = smoothstep(memory.globe_morph);
-    if eased_out > 0.02 {
-        painter.rect_filled(
-            frame,
-            CornerRadius::ZERO,
-            fade(palette.surface, eased_out * 0.42),
-        );
-    }
-    memory.manual = next;
-    ui.data_mut(|data| data.insert_temp(memory_id, memory));
-
-    map_border(ui, theme, section);
-}
-
-fn map_border(ui: &Ui, theme: &Theme, section: Rect) {
-    let palette = &theme.palette;
-    let outside = palette.surface;
-    for (corner, sign) in [
-        (section.left_top(), Vec2::new(1.0, 1.0)),
-        (section.right_top(), Vec2::new(-1.0, 1.0)),
-        (section.left_bottom(), Vec2::new(1.0, -1.0)),
-        (section.right_bottom(), Vec2::new(-1.0, -1.0)),
-    ] {
-        let r = 22.0;
-        let c = corner + sign * r;
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(corner, outside);
-        for step in 0..=12 {
-            let angle = step as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
-            mesh.colored_vertex(
-                c - Vec2::new(sign.x * angle.cos(), sign.y * angle.sin()) * r,
-                outside,
-            );
+    if interactive {
+        if collapse {
+            actions.push(Action::PatchPreferences(PrefsPatch::Pref(
+                PrefField::HomeViewMap(false),
+            )));
         }
-        for step in 0..12 {
-            mesh.add_triangle(0, step + 1, step + 2);
-        }
-        ui.painter().add(Shape::mesh(mesh));
+        memory.manual = next;
+        ui.data_mut(|data| data.insert_temp(memory_id, memory));
     }
-    ui.painter().rect_stroke(
-        section,
-        CornerRadius::same(22),
-        Stroke::new(1.0, palette.border),
-        StrokeKind::Inside,
-    );
 }
 
 // ── Seasonal hint (unchanged from the previous Home) ─────────────────────────
