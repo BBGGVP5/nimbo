@@ -28,6 +28,12 @@ import kotlin.math.roundToInt
 @Composable
 internal fun NimboAppearanceDetails(state: NimboUiState, actions: NimboUiActions) {
     val settings = state.appearance
+    SettingsSection("Стиль интерфейса") {
+        NimboStylePreviews(settings.interfaceStyle) { actions.onSetAppearance("interfaceStyle", it) }
+    }
+    SettingsSection("Меню") {
+        NimboMenuEditor(settings.navigation, includeTools = true) { actions.onSetAppearance("navigation", it) }
+    }
     SettingsSection("Тема") {
         NimboSettingsSelector("Режим", listOf(
             NimboDropdownOption("system", "Системная"), NimboDropdownOption("light", "Светлая"),

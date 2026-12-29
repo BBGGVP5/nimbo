@@ -7,5 +7,6 @@ struct NimboLiveActivityAttributes: ActivityAttributes {
         var phase: NimboLivePhase
         var english: Bool
         var checkedAt: Date
+        var latency: Int? = nil
     }
 }

@@ -76,6 +76,8 @@ private fun appearanceFloat(key: String, default: Float): Float {
 }
 
 private fun loadAppearance(): NimboAppearance = NimboAppearance(
+    interfaceStyle = appearanceText("interfaceStyle", "classic"),
+    navigation = appearanceText("navigation", ""),
     themeMode = appearanceText("themeMode", "system"),
     accentHex = appearanceText("accentHex", "E8E8E8"),
     seasonalTheme = appearanceText("seasonalTheme", NimboSeasonalTheme.DEFAULT),
@@ -223,7 +225,7 @@ private fun applyUpdateChange(key: String, value: String) {
 }
 
 private fun applyAppearanceChange(key: String, value: String) {
-    if (key !in setOf("themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
+    if (key !in setOf("navigation", "interfaceStyle", "themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
             "showSpeedWidget", "showMemoryWidget", "settingsAdvanced", "serverSort", "favoritesFirst",
             "groupServersByCategory", "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout",
             "homeWidgets", "homeWidgetSizes", "homeWidgetLayoutMode", "homeWidgetDensity",
@@ -235,7 +237,7 @@ private fun applyAppearanceChange(key: String, value: String) {
             val range = 0.85..1.25
             defaults.setDouble(number.coerceIn(range), AppearanceDefaultsPrefix + key)
         }
-        "serverSort", "themeMode", "accentHex" ->
+        "navigation", "interfaceStyle", "serverSort", "themeMode", "accentHex" ->
             defaults.setObject(value, AppearanceDefaultsPrefix + key)
         "seasonalTheme" -> {
             if (value !in setOf(NimboSeasonalTheme.DEFAULT, NimboSeasonalTheme.NEW_YEAR)) return
@@ -841,6 +843,12 @@ fun NimboUpdateIosMetrics(
 
 
 private val iosUiState = mutableStateOf(NimboUiState())
+
+fun NimboGamingSample(milliseconds: Int) {
+    val state = iosUiState.value
+    iosUiState.value = state.copy(gamingSamples = if (milliseconds == 0) emptyList()
+        else (state.gamingSamples + milliseconds).takeLast(20))
+}
 
 fun NimboUpdateIosSubscriptionRefreshing(refreshing: Boolean) {
     iosUiState.value = iosUiState.value.copy(profileRefreshing = refreshing)

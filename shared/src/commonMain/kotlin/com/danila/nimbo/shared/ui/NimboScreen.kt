@@ -8,6 +8,7 @@ enum class NimboScreen(
 ) {
     HOME("home", "Главная", "Главная", "ϟ"),
     PROFILES("profiles", "Серверы", "Серверы", "◉"),
+    GAMING("gaming", "Gaming", "Gaming", "✛"),
     STATS("stats", "Активность", "Активность", "▤"),
     SETTINGS("settings", "Настройки", "Настройки", "⚙"),
 

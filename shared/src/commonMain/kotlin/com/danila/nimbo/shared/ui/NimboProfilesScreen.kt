@@ -83,7 +83,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxSize().nimboScreenPadding(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = LocalNimboContentTop.current, bottom = LocalNimboContentBottom.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             NimboPageHeading(NimboScreen.PROFILES.title, if (state.profileCount == 0) "Добавьте первую подписку" else serverCountLabel(state.serverCount)) {
@@ -360,6 +360,7 @@ internal fun ProfileServerCard(
         // measured text column too, including iOS fallback-font overhang.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CountryTile(server.name, NimboPalette.Text)
             Column(Modifier.weight(1f).clipToBounds(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (server.selected) BasicText("✓ Выбран", style = NimboBodyStyle.copy(
                     color = NimboPalette.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold))

@@ -269,6 +269,10 @@ struct RootView: View {
                     Task { await loadSubscriptionMetaIfNeeded() }
                 }
             }
+            .task(id: shouldPollMetrics && selectedTab == .gaming) {
+                guard shouldPollMetrics && selectedTab == .gaming else { return }
+                await monitorGamingLatency()
+            }
             .task(id: shouldPollMetrics) {
                 guard shouldPollMetrics else { return }
                 // Только UI: расширение и восстановление туннеля работают независимо.
@@ -793,6 +797,44 @@ struct RootView: View {
         } catch {
             notify("error", "Не удалось подготовить файл модуля")
             return nil
+        }
+    }
+
+    // The sample follows the current system route. It is not game RTT or packet loss.
+    @MainActor
+    private func monitorGamingLatency() async {
+        guard let endpoint = URL(string: "https://www.gstatic.com/generate_204") else { return }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        var previousID: String?
+        var nextActivity = Date.distantPast
+        IosComposeControllerKt.NimboGamingSample(milliseconds: 0)
+        while !Task.isCancelled {
+            let server = NimboConfigurationStore.shared.activeServerID
+            if previousID != server {
+                IosComposeControllerKt.NimboGamingSample(milliseconds: 0)
+                previousID = server
+            }
+            let start = ProcessInfo.processInfo.systemUptime
+            var value: Int32 = -1
+            do {
+                let request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+                let (_, response) = try await session.data(for: request)
+                if (response as? HTTPURLResponse)?.statusCode == 204 {
+                    value = max(1, Int32((ProcessInfo.processInfo.systemUptime - start) * 1000))
+                }
+            } catch { if Task.isCancelled { return } }
+            guard !Task.isCancelled, shouldPollMetrics, selectedTab == .gaming else { return }
+            if server == NimboConfigurationStore.shared.activeServerID {
+                IosComposeControllerKt.NimboGamingSample(milliseconds: value)
+                if Date() >= nextActivity {
+                    NimboLiveActivityBridge.recordLatency(Int(value))
+                    nextActivity = Date().addingTimeInterval(16)
+                }
+            }
+            let remaining = max(0.1, 4 - (ProcessInfo.processInfo.systemUptime - start))
+            do { try await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) }
+            catch { return }
         }
     }
 

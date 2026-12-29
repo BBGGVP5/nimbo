@@ -65,6 +65,7 @@ data class NimboUiState(
     val appearance: NimboAppearance = NimboAppearance(),
     /** Seasonal offer in appearance settings; host decides the window. */
     val seasonalHintVisible: Boolean = false,
+    val gamingSamples: List<Int> = emptyList(),
     val vpnState: String = "idle",
     /** Measured native overlay height in points; content scrolls clear of the floating bar. */
     val nativeBottomClearance: Float = 0f,
@@ -341,7 +342,7 @@ fun NimboAppShell(
         internalScreen = NimboScreen.fromWireName(wireName)
         actions.onOpenScreen(wireName)
     })
-    val appearance = state.appearance.normalized().copy(brightness = 1f, transparency = 0f, corners = 1f)
+    val appearance = state.appearance.normalized()
     val systemDark = isSystemInDarkTheme()
     val dark = appearance.isDark(systemDark)
     val density = LocalDensity.current
@@ -355,7 +356,7 @@ fun NimboAppShell(
         LocalNimboBackActions provides backActions,
         LocalNimboPingDisplay provides normalizePingDisplay(state.pingDisplay),
         LocalNimboPingProtocol provides normalizePingProtocol(state.pingProtocol),
-        LocalNimboElementStyle provides NimboElementStyle.NIMBO_GLASS,
+        LocalNimboElementStyle provides (if (appearance.interfaceStyle == "material") NimboElementStyle.MATERIAL_YOU else NimboElementStyle.NIMBO_GLASS),
         LocalNimboAppearance provides appearance,
         LocalNimboDark provides dark,
         LocalNimboSeasonalSnow provides (appearance.seasonalTheme == NimboSeasonalTheme.NEW_YEAR),
@@ -417,6 +418,18 @@ fun NimboAppShell(
                         NimboProfilesScreen(state, routedActions, openServerList)
                         androidx.compose.runtime.LaunchedEffect(Unit) { openServerList = false }
                     }
+                    NimboScreen.GAMING -> NimboGamingPanel(
+                        servers = state.servers.map { it.copy(selected = it.id == state.activeServerId || it.selected) },
+                        connected = state.vpnState == "connected",
+                        busy = state.vpnState in listOf("preparing", "connecting", "disconnecting", "recovering"),
+                        testing = state.pingInProgress, samples = state.gamingSamples,
+                        down = state.downloadSpeed, up = state.uploadSpeed,
+                        onToggle = routedActions.onToggleVpn, onSelect = routedActions.onSelectServer,
+                        onTest = routedActions.onPingAll, onBest = routedActions.onConnectFastest,
+                        padding = androidx.compose.foundation.layout.PaddingValues(
+                            start = 16.dp, end = 16.dp, top = LocalNimboContentTop.current,
+                            bottom = LocalNimboContentBottom.current)
+                    )
                     NimboScreen.STATS -> NimboStatsScreen(state, routedActions)
                     NimboScreen.ROUTING -> NimboRoutingScreen(state, routedActions)
                     NimboScreen.MODULES -> NimboModulesScreen(state, routedActions)
@@ -457,7 +470,7 @@ fun NimboAppShell(
 }
 
 private val DesktopNavigationSections = listOf(
-    "Основное" to listOf(NimboScreen.HOME, NimboScreen.PROFILES, NimboScreen.STATS),
+    "Основное" to listOf(NimboScreen.HOME, NimboScreen.PROFILES, NimboScreen.GAMING, NimboScreen.STATS),
     "Инструменты" to listOf(NimboScreen.ROUTING, NimboScreen.MODULES,
         NimboScreen.ROUTING_PROFILES, NimboScreen.NOTIFICATIONS),
     "Приложение" to listOf(NimboScreen.SETTINGS)
@@ -590,6 +603,7 @@ private val NimboScreen.iconName: NimboIconName
     get() = when (this) {
         NimboScreen.HOME -> NimboIconName.HOME
         NimboScreen.PROFILES -> NimboIconName.PROFILES
+        NimboScreen.GAMING -> NimboIconName.GAMING
         NimboScreen.STATS -> NimboIconName.STATS
         NimboScreen.ROUTING -> NimboIconName.ROUTE
         NimboScreen.MODULES -> NimboIconName.LIST

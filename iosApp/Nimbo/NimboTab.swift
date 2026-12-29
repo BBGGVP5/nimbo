@@ -3,6 +3,7 @@ import SwiftUI
 enum NimboTab: String, CaseIterable, Identifiable {
     case home
     case profiles
+    case gaming
     case stats
     case routing
     case settings
@@ -10,7 +11,14 @@ enum NimboTab: String, CaseIterable, Identifiable {
     case routingProfiles = "routing-profiles"
     case notifications
 
-    static let navigationTabs: [NimboTab] = [.home, .profiles, .stats, .settings]
+    static let navigationTabs: [NimboTab] = [.home, .profiles, .gaming, .stats, .settings]
+
+    static func arranged(_ items: [NimboTab], _ preference: String) -> [NimboTab] {
+        let tokens = preference.split(separator: ",").map(String.init)
+        let visible = items.filter { $0 == .home || $0 == .settings || !tokens.contains("-" + $0.rawValue) }
+        let pinned = visible.filter { tokens.contains("+" + $0.rawValue) }
+        return visible.filter { $0 == .home } + pinned + visible.filter { $0 != .home && !pinned.contains($0) }
+    }
 
     var navigationTab: NimboTab {
         switch self {
@@ -25,6 +33,7 @@ enum NimboTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Главная"
         case .profiles: "Серверы"
+        case .gaming: "Gaming"
         case .stats: "Активность"
         case .routing: "Маршруты"
         case .settings: "Настройки"
@@ -38,6 +47,7 @@ enum NimboTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "power"
         case .profiles: "square.stack.3d.up"
+        case .gaming: "gamecontroller"
         case .stats: "waveform.path"
         case .routing: "arrow.triangle.branch"
         case .settings: "slider.horizontal.3"

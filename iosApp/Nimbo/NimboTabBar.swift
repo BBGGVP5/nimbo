@@ -3,6 +3,7 @@ import UIKit
 
 /// RootView forwards selection to Compose once; this view owns presentation only.
 struct NimboTabBar: View {
+    @AppStorage("com.nimbo.appearance.navigation") private var menu = ""
     @Binding var selection: NimboTab
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -59,7 +60,7 @@ struct NimboTabBar: View {
             if dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact {
                 // One row in short landscape as well as at accessibility sizes.
                 Menu {
-                    ForEach(NimboTab.navigationTabs) { tab in
+                    ForEach(NimboTab.arranged(NimboTab.navigationTabs, menu)) { tab in
                         Button { select(tab) } label: {
                             Label(tab.title, systemImage: selection.navigationTab == tab ? "checkmark" : tab.symbol)
                         }
@@ -94,7 +95,7 @@ struct NimboTabBar: View {
     }
 
     private var tabs: some View {
-        ForEach(NimboTab.navigationTabs) { tab in
+        ForEach(NimboTab.arranged(NimboTab.navigationTabs, menu)) { tab in
             let isSelected = selection.navigationTab == tab
             Button {
                 select(tab)
@@ -106,7 +107,7 @@ struct NimboTabBar: View {
                         .accessibilityHidden(true)
                     Text(tab.title).nimboFont(11, relativeTo: .caption2, weight: .semibold)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.72)
                         .frame(minHeight: 16)
                 }
                 .padding(.horizontal, 3)
@@ -201,7 +202,8 @@ struct NimboWideSidebar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("com.nimbo.appearance.haptics") private var haptics = true
 
-    private let primaryTabs: [NimboTab] = [.home, .profiles, .stats]
+    @AppStorage("com.nimbo.appearance.navigation") private var menu = ""
+    private let primaryTabs: [NimboTab] = [.home, .profiles, .gaming, .stats]
     private let toolTabs: [NimboTab] = [.routing, .modules, .routingProfiles, .notifications]
     private let appTabs: [NimboTab] = [.settings]
 
@@ -209,8 +211,10 @@ struct NimboWideSidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 NimboBrand().padding(.horizontal, 12)
-                sidebarSection("ОСНОВНОЕ", tabs: primaryTabs)
-                sidebarSection("ИНСТРУМЕНТЫ", tabs: toolTabs)
+                let visible = NimboTab.arranged(primaryTabs + toolTabs, menu)
+                let tools = visible.filter { toolTabs.contains($0) && !menu.split(separator: ",").contains(Substring("+" + $0.rawValue)) }
+                sidebarSection("ОСНОВНОЕ", tabs: visible.filter { !tools.contains($0) })
+                if !tools.isEmpty { sidebarSection("ИНСТРУМЕНТЫ", tabs: tools) }
                 sidebarSection("ПРИЛОЖЕНИЕ", tabs: appTabs)
             }
             .padding(16)

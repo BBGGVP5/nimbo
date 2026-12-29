@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Check
@@ -127,7 +128,7 @@ internal enum class NimboElementStyle(
     val cornerScale: Float
 ) {
     NIMBO_GLASS("glass", "Nimbo", "Чистые поверхности", 1f),
-    MATERIAL_YOU("material", "Material You", "Expressive", 1f),
+    MATERIAL_YOU("material", "Material You", "Expressive", 1.32f),
     DOTTED("dotted", "Dotted", "Точечная сетка", 0.34f),
     SIGNAL("signal", "Signal", "Приборная панель", 0.75f),
 
@@ -240,6 +241,10 @@ internal fun NimboSurface(
                     NimboElementStyle.NIMBO_GLASS -> Modifier
                         .clip(shape)
                         .background(if (strong) NimboPalette.SurfaceStrong else NimboPalette.Surface)
+                        .then(if (LocalNimboAppearance.current.interfaceStyle == "glass")
+                            Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(NimboPalette.Text.copy(.11f), Color.Transparent, NimboPalette.Accent.copy(.055f))))
+                        else Modifier)
                         .border(1.dp, NimboPalette.Border, shape)
                     // Material You: плотная тональная поверхность, подкрашенная
                     // акцентом, и никаких волосяных границ.
@@ -352,7 +357,7 @@ private val ParallelogramShape = GenericShape { size, _ ->
 
 internal enum class NimboIconName {
     HOME, PROFILES, APPS, SETTINGS, ADD, SEARCH, REFRESH, MORE, LIST,
-    CLOUD, POWER, ROUTE, CONNECTION, NOTIFICATIONS, STATS, SYNC, LOGS,
+    CLOUD, POWER, ROUTE, CONNECTION, NOTIFICATIONS, GAMING, STATS, SYNC, LOGS,
     SUPPORT, SITE, SECURITY, INFO, DELETE, DOWNLOAD, FAVORITE, FAVORITE_OFF,
     PING, BACK, PALETTE, SAVE, COPY, SHARE, EDIT, WIDGETS, LAYERS, TIMER, NETWORK, MEMORY, RESTART, CLOSE, DRAG, OPEN_OUT
 }
@@ -372,6 +377,7 @@ private fun iconVector(name: NimboIconName, selected: Boolean): ImageVector = wh
     NimboIconName.ROUTE -> Icons.Filled.Route
     NimboIconName.CONNECTION -> Icons.Filled.VpnKey
     NimboIconName.NOTIFICATIONS -> Icons.Filled.Notifications
+    NimboIconName.GAMING -> Icons.Filled.SportsEsports
     NimboIconName.STATS -> Icons.Filled.BarChart
     NimboIconName.SYNC -> Icons.Filled.Sync
     NimboIconName.LOGS -> Icons.Filled.Description

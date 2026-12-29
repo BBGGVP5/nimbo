@@ -14,9 +14,12 @@ data class NimboAppearance(
     val corners: Float = 1f,
     val textScale: Float = 1f,
     val refraction: Boolean = true,
-    val haptics: Boolean = true
+    val haptics: Boolean = true,
+    val interfaceStyle: String = "classic",
+    val navigation: String = ""
 ) {
     fun normalized(): NimboAppearance = copy(
+        interfaceStyle = interfaceStyle.takeIf { it == "glass" || it == "material" } ?: "classic",
         themeMode = themeMode.takeIf { it in listOf("system", "light", "dark", "oled") } ?: "system",
         accentHex = accentHex.removePrefix("#").uppercase().takeIf {
             it.length == 6 && it.toLongOrNull(16) != null
@@ -51,6 +54,18 @@ internal data class NimboColors(
 
 internal fun nimboColors(appearance: NimboAppearance, systemDark: Boolean): NimboColors {
     val settings = appearance.normalized()
+    val base = baseNimboColors(settings, systemDark)
+    fun tinted(color: Color) = androidx.compose.ui.graphics.lerp(color, base.accent, .085f)
+    return when (settings.interfaceStyle) {
+        "glass" -> base.copy(surface = base.surface.copy(.68f), surfaceStrong = base.surfaceStrong.copy(.82f),
+            control = base.control.copy(.76f), soft = base.text.copy(.09f), border = base.text.copy(.22f))
+        "material" -> base.copy(surface = tinted(base.surface), control = tinted(base.control),
+            soft = tinted(base.surfaceStrong), surfaceStrong = tinted(base.surfaceStrong), border = base.accent.copy(.08f))
+        else -> base
+    }
+}
+
+private fun baseNimboColors(settings: NimboAppearance, systemDark: Boolean): NimboColors {
     val dark = settings.isDark(systemDark)
     fun panel(color: Color): Color = Color(
         (color.red * settings.brightness).coerceIn(0f, 1f),

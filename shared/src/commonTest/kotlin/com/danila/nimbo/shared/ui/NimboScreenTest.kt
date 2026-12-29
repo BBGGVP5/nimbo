@@ -13,10 +13,10 @@ class NimboScreenTest {
     }
 
     @Test
-    fun tabBarKeepsFourDestinations() {
+    fun tabBarIncludesGaming() {
         // Маршрутизация — экран настроек, а не вкладка: место в панели дорогое.
         assertEquals(
-            listOf("home", "profiles", "stats", "settings"),
+            listOf("home", "profiles", "gaming", "stats", "settings"),
             NimboScreen.entries.filter { it.inTabBar }.map { it.wireName }
         )
         assertEquals(NimboScreen.ROUTING, NimboScreen.fromWireName("routing"))

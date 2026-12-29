@@ -12,7 +12,18 @@ enum NimboLiveActivityBridge {
         if #available(iOS 16.2, *) { return ActivityAuthorizationInfo().areActivitiesEnabled }
         return false
     }
+    private static var sample: (value: Int, date: Date)?
+    static var latency: Int? {
+        guard let sample, Date().timeIntervalSince(sample.date) < 20 else { return nil }
+        return sample.value
+    }
+    static func recordLatency(_ ms: Int) {
+        guard enabled && authorized else { return }
+        sample = ms > 0 ? (ms, Date()) : nil
+        synchronize(.connected)
+    }
     static func synchronize(_ phase: NimboLivePhase) {
+        if phase != .connected { sample = nil }
         if #available(iOS 16.2, *) {
             NimboLiveActivityController.shared.synchronize(phase, enabled: enabled)
         }
@@ -55,7 +66,8 @@ private final class NimboLiveActivityController {
         for duplicate in active where duplicate.id != selected?.id { await finish(duplicate) }
         guard token == generation else { return }
         let english = Locale.preferredLanguages.first?.hasPrefix("en") == true
-        let state = NimboLiveActivityAttributes.ContentState(phase: phase, english: english, checkedAt: Date())
+        let state = NimboLiveActivityAttributes.ContentState(phase: phase, english: english, checkedAt: Date(),
+            latency: NimboLiveActivityBridge.latency)
         if let selected {
             ownedID = selected.id
             await selected.update(ActivityContent(state: state,

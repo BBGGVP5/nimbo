@@ -15,6 +15,10 @@ struct NimboLiveActivityWidget: Widget {
                     .foregroundStyle(statusColor(context.state.phase, stale: context.isStale))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("nimbo").font(.headline)
+                    if let ms = context.state.latency, !context.isStale {
+                        Text("HTTPS · \(ms) ms · \(context.state.checkedAt, style: .time)")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                     Text(context.state.phase.title(english: context.state.english, stale: context.isStale))
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }

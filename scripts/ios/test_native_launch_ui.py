@@ -141,7 +141,7 @@ final class NativeLaunchUITests: XCTestCase {
         XCTAssertTrue(selected.waitForExistence(timeout: 10))
         XCTAssertTrue(heartbeat.waitForExistence(timeout: 5))
         XCTAssertEqual(selected.label, "home")
-        let tabs = ["home", "profiles", "stats", "settings"]
+        let tabs = ["home", "profiles", "gaming", "stats", "settings"]
         for _ in 0..<3 {
             for rawValue in tabs {
                 let button = app.buttons["nimbo.tab.\(rawValue)"]
