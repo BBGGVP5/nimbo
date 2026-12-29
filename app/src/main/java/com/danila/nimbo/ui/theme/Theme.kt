@@ -554,7 +554,8 @@ fun NebulaGuardTheme(
         if (pureBlackMode && darkTheme) it.copy(background = Color.Black) else it
     }
 
-    val nebulaColors = getNebulaColors(
+    val elementMode = ElementStyleMode.fromPersistedValue(elementStyle)
+    val baseColors = getNebulaColors(
         themeIndex = effectiveThemeIndex,
         isCustomAccent = true,
         customAccentColor = accent,
@@ -575,7 +576,23 @@ fun NebulaGuardTheme(
     )
     val backgroundMode = BackgroundStyleMode.NONE
     val backgroundPaletteMode = backgroundPaletteModeForIndex(backgroundPalette)
-    val elementMode = ElementStyleMode.SIGNAL
+    val nebulaColors = when (elementMode) {
+        ElementStyleMode.LIQUID_GLASS -> if (reducedTransparency) baseColors else baseColors.copy(
+            surface = baseColors.surface.copy(alpha = .80f),
+            cardBackground = baseColors.surface.copy(alpha = .68f),
+            panelFill = baseColors.surface.copy(alpha = .70f),
+            controlFill = baseColors.controlFill.copy(alpha = .82f),
+            softFill = baseColors.textPrimary.copy(alpha = .09f),
+            panelBorder = baseColors.textPrimary.copy(alpha = .22f),
+            isLiquidGlass = true)
+        ElementStyleMode.MATERIAL_EXPRESSIVE -> {
+            val tinted = androidx.compose.ui.graphics.lerp(baseColors.surface, baseColors.accent, .085f)
+            val button = androidx.compose.ui.graphics.lerp(baseColors.surface, baseColors.accent, .14f)
+            baseColors.copy(surface = tinted, panelFill = tinted, cardBackground = tinted, controlFill = button,
+                softFill = button, panelBorder = baseColors.accent.copy(.08f), isMaterialYou = true)
+        }
+        else -> baseColors
+    }
     val refractionEffectsEnabled =
         elementMode == ElementStyleMode.LIQUID_GLASS &&
             liquidRefractionEnabled &&
@@ -616,7 +633,8 @@ fun NebulaGuardTheme(
         com.danila.nimbo.shared.ui.LocalNimboSeasonalDark provides darkTheme
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = colorScheme.copy(surface = nebulaColors.surface, onSurface = nebulaColors.textPrimary,
+                primary = nebulaColors.accent, background = nebulaColors.background, onBackground = nebulaColors.textPrimary),
             typography = universalTypography(textScale, DisplayFontPreset.fromId(displayFont)),
             shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(20.dp)),
             content = content

@@ -68,9 +68,15 @@ val LocalFloatingNavHeight = compositionLocalOf { 132.dp }
 @Composable
 fun NimboPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = LocalNebulaColors.current
-    Surface(modifier.nimboBrushableSnowCap(15.dp), shape = RoundedCornerShape(15.dp), color = colors.panelFill,
+    val radius = if (colors.isMaterialYou) 24.dp else 15.dp
+    Surface(modifier.nimboBrushableSnowCap(radius), shape = RoundedCornerShape(radius), color = colors.panelFill,
         contentColor = colors.textPrimary, border = BorderStroke(1.dp, colors.panelBorder),
-        tonalElevation = 0.dp, content = content)
+        tonalElevation = 0.dp) {
+        if (colors.isLiquidGlass) Box(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(colors.textPrimary.copy(.10f), Color.Transparent, colors.accent.copy(.045f))
+        ))) { content() }
+        else content()
+    }
 }
 
 fun contrastingLabel(fill: Color): Color = if (fill.luminance() > 0.179f) Color.Black else Color.White
@@ -261,9 +267,10 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
     signalLevel: Int = 0,
     categoryBadge: String? = null) {
     val colors = LocalNebulaColors.current
-    val shape = RoundedCornerShape(12.dp)
-    Row(Modifier.fillMaxWidth()
-        .border(if (selected) 2.dp else 0.dp, if (selected) colors.accent else Color.Transparent, shape)
+    val shape = RoundedCornerShape(if (colors.isMaterialYou) 24.dp else 16.dp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)
+        .clip(shape).background(if (selected) colors.accent.copy(.10f) else colors.softFill.copy(.50f))
+        .border(1.dp, if (selected) colors.accent else colors.panelBorder, shape)
         .combinedClickable(onClick = onSelect, onLongClick = onOpenMenu,
             onLongClickLabel = t("Действия с сервером", "Server actions"))
         .semantics { this.selected = selected; role = Role.RadioButton }

@@ -330,6 +330,7 @@ class MyVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        GamingMonitor.attach(this, serviceScope)
         DiagnosticSocketProtection.service = this
         Log.d(TAG, "Service created")
 

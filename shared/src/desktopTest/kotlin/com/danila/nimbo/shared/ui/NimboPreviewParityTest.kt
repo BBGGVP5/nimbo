@@ -53,6 +53,37 @@ class NimboPreviewParityTest {
         assertTrue(!baseline.contentEquals(compact), "Compact control must change the home layout")
     }
 
+    @Test fun gamingTabLabelsStaySeparateAndUntruncated() {
+        for ((width, scale) in listOf(320 to 1.25f, 360 to 1f, 390 to 1f, 430 to 1.1f)) {
+            ImageComposeScene(width, 844) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                    NimboAppShell(NimboScreen.GAMING, fixture.copy(gamingSamples = listOf(24, 21, 22, 23, 24, 19, 20, 21, 19)),
+                        NimboUiActions(), showBottomBar = true)
+                }
+            }.use { scene ->
+                scene.settle()
+                val nodes = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
+                val bounds = NimboScreen.entries.filter { it.inTabBar }.map { tab ->
+                    val node = nodes.single {
+                        it.config.getOrNull(SemanticsProperties.Text)?.singleOrNull()?.text == tab.shortTitle &&
+                            it.boundsInRoot.top > 720
+                    }
+                    val lines = mutableListOf<TextLayoutResult>()
+                    assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(lines))
+                    val text = lines.single()
+                    assertEquals(1, text.lineCount)
+                    assertTrue(!text.hasVisualOverflow && !text.isLineEllipsized(0), "${tab.shortTitle} at $width, measured ${text.size}")
+                    val x = node.boundsInRoot.left
+                    (x + text.getLineLeft(0)) to (x + text.getLineRight(0))
+                }
+                bounds.zipWithNext().forEach { (a, b) ->
+                    assertTrue(b.first - a.second >= 6f, "Labels too close at $width: $a / $b")
+                }
+                save("$width-gaming-navigation", scene.png())
+            }
+        }
+    }
+
     @Test fun renderRealPhoneTabletAndSystemLargeTextPages() {
         for ((width, height, scale) in listOf(Triple(390, 844, 1f), Triple(320, 640, 2f), Triple(768, 1024, 1f), Triple(1280, 800, 1f))) {
             for (theme in listOf("light", "dark")) {

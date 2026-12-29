@@ -205,6 +205,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.CardMembership
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Insights
@@ -519,7 +520,7 @@ private fun SectionArt(width: Dp) {
 }
 
 internal enum class MiniDestination {
-    Home, Subscription, Widgets, AppAccess, Settings,
+    Home, Subscription, Gaming, Widgets, AppAccess, Settings,
     Theme, AppIcon, Language, PingSettings, About, Disclaimer, ConnectionId, Notifications, Updates, Logs,
     Routing, RoutingModules, Connections, Statistics, Firewall, WhitelistCheck, WhitelistPing,
     WhitelistSpeed, WhitelistHistory, CrossPlatformSync;
@@ -659,6 +660,7 @@ fun NimboMiniApp(
     var destination by rememberSaveable {
         mutableStateOf(
             when (initialScreen) {
+                "gaming" -> MiniDestination.Gaming
                 "settings" -> MiniDestination.Settings
                 "updates" -> MiniDestination.Updates
                 "profiles", "profile_servers" -> MiniDestination.Subscription
@@ -1042,12 +1044,19 @@ fun NimboMiniApp(
     var floatingNavHeight by remember { mutableStateOf(132.dp) }
 
     val showBottomControls = destination == MiniDestination.Home ||
+            destination == MiniDestination.Gaming ||
             destination == MiniDestination.Subscription ||
             destination == MiniDestination.AppAccess ||
             destination == MiniDestination.Connections ||
             destination == MiniDestination.Settings
 
-    CompositionLocalProvider(com.danila.nimbo.ui.components.LocalNimboImportAction provides onNeedSubscriptionRemembered, LocalNetworkEdgeBurstEmitter provides edgeBurstEmitter, LocalFloatingNavHeight provides if (showBottomControls) floatingNavHeight else 0.dp) {
+    // Reserve the measured bar once for the viewport. Glass must never reveal other labels underneath it.
+    val contentInset by animateDpAsState(
+        targetValue = if (showBottomControls && bottomControlsVisible) floatingNavHeight else 0.dp,
+        animationSpec = if (miniMotionEnabled) tween(180) else snap(), label = "navigation-inset"
+    )
+    CompositionLocalProvider(com.danila.nimbo.ui.components.LocalNimboImportAction provides onNeedSubscriptionRemembered,
+        LocalNetworkEdgeBurstEmitter provides edgeBurstEmitter, LocalFloatingNavHeight provides 0.dp) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1070,11 +1079,64 @@ fun NimboMiniApp(
                 fadeIn(tween(duration)) togetherWith fadeOut(tween(duration)) using
                     SizeTransform(clip = false) { _, _ -> snap() }
             },
-            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize(),
+            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize()
+                .padding(bottom = contentInset).clipToBounds(),
             label = "mini-destination"
         ) { targetDestination ->
             CompositionLocalProvider(LocalSection provides targetDestination) {
             when (targetDestination) {
+                MiniDestination.Gaming -> {
+                    val loaded by mainViewModel.profilesState.collectAsStateWithLifecycle()
+                    val candidates = remember(loaded) {
+                        loaded.filterNot { it.configType == "mihomo" && it.mihomoParentUrl != null }
+                            .flatMap { it.servers }.distinctBy { it.selectionKey() }
+                    }
+                    val state by VpnManager.state
+                    val connected = state == VpnState.CONNECTED
+                    val chosen = if (connected) actualConnectedServer ?: selectedServer else selectedServer
+                    val target = candidates.firstOrNull { chosen?.matchesSelection(it) == true }
+                        ?: candidates.firstOrNull()?.takeUnless { connected }
+                    val monitor = com.danila.nimbo.vpn.GamingMonitor
+                    GamingVisibility()
+                    com.danila.nimbo.shared.ui.NimboGamingPanel(
+                        servers = candidates.mapIndexed { index, server ->
+                            val flag = extractFlagEmoji(server.name)
+                            val name = serverUiTitle(preferencesManager, server)
+                            com.danila.nimbo.shared.ui.NimboServerUi(index.toString(),
+                                if (flag.isBlank() || name.startsWith(flag)) name else "$flag $name",
+                                server.protocol, server.network.orEmpty(), server.security.orEmpty(),
+                                selected = server === target, ping = server.ping)
+                        },
+                        connected = connected, busy = state == VpnState.CONNECTING, testing = isPinging,
+                        samples = monitor.samples.value, down = VpnManager.downloadSpeed.value,
+                        up = VpnManager.uploadSpeed.value,
+                        onToggle = {
+                            if (connected) onDisconnect() else target?.let {
+                                selectServer(it)
+                                onConnectRemembered(it)
+                            }
+                        },
+                        onSelect = { key ->
+                            if (connected && !preferencesManager.allowServerSwitchWhileConnected) {
+                                mainViewModel.showTopNotification(loc("Для смены сервера отключите VPN", "Disconnect VPN before switching"))
+                            } else candidates.getOrNull(key.toInt())?.let { selectServer(it) }
+                        },
+                        onTest = { mainViewModel.pingServers(candidates) },
+                        onOpenServers = { navigateTo(MiniDestination.Subscription) },
+                        onBest = {
+                            mainViewModel.findFastestServer(candidates) { fastest ->
+                                if (destination == MiniDestination.Gaming && VpnManager.state.value == VpnState.DISCONNECTED) {
+                                    if (fastest != null) {
+                                        selectServer(fastest)
+                                        onConnectRemembered(fastest)
+                                    } else mainViewModel.showTopNotification(loc("Нет свежих замеров. Выберите сервер вручную", "No fresh samples. Select a server manually"))
+                                }
+                            }
+                        },
+                        modifier = Modifier.statusBarsPadding(),
+                        extra = { GamingHudControl() }
+                    )
+                }
                 MiniDestination.Home -> NimboHomeScreen(
                     onSelectServer = onSelectServerRemembered,
                     onCheckNetwork = onWhitelistClickRemembered,
@@ -1597,7 +1659,18 @@ private fun NimboBackdrop() {
     if (seasonalTheme == NimboSeasonalTheme.NEW_YEAR) {
         NewYearBackdrop(dark = dark, motionEnabled = motionEnabled, modifier = Modifier.fillMaxSize())
     } else {
-        Box(Modifier.fillMaxSize().background(LocalNebulaColors.current.background))
+        val colors = LocalNebulaColors.current
+        Box(Modifier.fillMaxSize().background(colors.background)) {
+            if (colors.isLiquidGlass) {
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val radius = size.minDimension * .90f
+                    drawRect(Brush.radialGradient(listOf(colors.accent.copy(.15f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * .92f, size.height * .18f), radius = radius))
+                    drawRect(Brush.radialGradient(listOf(colors.statusConnected.copy(.13f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(0f, size.height * .73f), radius = radius))
+                }
+            }
+        }
     }
 }
 
@@ -9975,25 +10048,33 @@ private fun NimboBottomControlsBar(
     onDestinationChange: (MiniDestination) -> Unit
 ) {
     val colors = LocalNebulaColors.current
+    val tokens = LocalPreferencesManager.current.mobileMenu.value.split(',')
+    val keys = mapOf(MiniDestination.Subscription to "profiles", MiniDestination.Gaming to "gaming",
+        MiniDestination.Connections to "stats")
     val entries = listOf(
         Triple(MiniDestination.Home, Icons.Default.PowerSettingsNew, t("Главная", "Home")),
         Triple(MiniDestination.Subscription, Icons.Default.Dns, t("Серверы", "Servers")),
+        Triple(MiniDestination.Gaming, Icons.Default.SportsEsports, "Gaming"),
         Triple(MiniDestination.Connections, Icons.AutoMirrored.Filled.ShowChart, t("Активность", "Activity")),
         Triple(MiniDestination.Settings, Icons.Default.Tune, t("Настройки", "Settings"))
-    )
+    ).filterNot { "-" + keys[it.first] in tokens }.sortedBy {
+        when { it.first == MiniDestination.Home -> 0; "+" + keys[it.first] in tokens -> 1; else -> 2 }
+    }
     val navDensity = androidx.compose.ui.platform.LocalDensity.current
     Surface(modifier = Modifier
         .onSizeChanged { onHeightMeasured(with(navDensity) { it.height.toDp() }) }.navigationBarsPadding()
-        .padding(horizontal = 16.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth(),
+        .padding(horizontal = 10.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp), color = colors.controlFill,
         border = BorderStroke(1.dp, colors.panelBorder), tonalElevation = 0.dp) {
         BoxWithConstraints(Modifier.padding(6.dp)) {
-            val columns = com.danila.nimbo.ui.navigation.navigationColumnCount(maxWidth.value, navDensity.fontScale)
+            val columns = entries.size
+            val fit = com.danila.nimbo.shared.ui.nimboTabSizing(entries.map { it.third }, maxWidth,
+                MaterialTheme.typography.labelSmall)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 entries.chunked(columns).forEach { rowEntries ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        rowEntries.forEach { (target, icon, label) ->
+                        rowEntries.forEachIndexed { index, (target, icon, label) ->
                             val selected = destination == target || (target == MiniDestination.Settings && destination == MiniDestination.AppAccess)
                             val interaction = remember(target) { MutableInteractionSource() }
                             val pressed by interaction.collectIsPressedAsState()
@@ -10011,7 +10092,7 @@ private fun NimboBottomControlsBar(
                                 animationSpec = if (navMotionEnabled) tween(130) else snap(),
                                 label = "bottom-nav-press-${target.name}"
                             )
-                            Box(modifier = Modifier.weight(1f).heightIn(min = 54.dp)
+                            Box(modifier = Modifier.weight(fit.weights[index]).heightIn(min = 54.dp)
                                 .graphicsLayer { scaleX = scale; scaleY = scale }
                                 .clip(RoundedCornerShape(20.dp)).background(fill)
                                 .clickable(interactionSource = interaction, indication = null) { onDestinationChange(target) }
@@ -10023,7 +10104,7 @@ private fun NimboBottomControlsBar(
                                     horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(icon, null, Modifier.size(22.dp), tint = if (selected) colors.textPrimary else colors.textSecondary)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                                    Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = fit.fontSize, letterSpacing = 0.sp, lineHeight = 14.sp),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center, color = if (selected) colors.textPrimary else colors.textSecondary)
                                 }

@@ -344,7 +344,7 @@ fun NimboAppShell(
         internalScreen = NimboScreen.fromWireName(wireName)
         actions.onOpenScreen(wireName)
     })
-    val appearance = state.appearance.normalized()
+    val appearance = state.appearance.normalized().copy(brightness = 1f, transparency = 0f, corners = 1f)
     val systemDark = isSystemInDarkTheme()
     val dark = appearance.isDark(systemDark)
     val density = LocalDensity.current
@@ -435,6 +435,7 @@ fun NimboAppShell(
                         down = state.downloadSpeed, up = state.uploadSpeed,
                         onToggle = routedActions.onToggleVpn, onSelect = routedActions.onSelectServer,
                         onTest = routedActions.onPingAll, onBest = routedActions.onConnectFastest,
+                        onOpenServers = { routedActions.onOpenScreen(NimboScreen.PROFILES.wireName) },
                         padding = androidx.compose.foundation.layout.PaddingValues(
                             start = 16.dp, end = 16.dp, top = LocalNimboContentTop.current,
                             bottom = LocalNimboContentBottom.current)
@@ -596,7 +597,7 @@ private fun NimboBottomNavigation(
                         )
                         Spacer(Modifier.size(2.dp))
                         BasicText(
-                            text = screen.shortTitle,
+                            text = screen.shortTitle, modifier = Modifier.fillMaxWidth(),
                             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = TextStyle(fontFamily = NimboTypography.body, 
                                 color = if (isSelected) NimboPalette.Text else NimboPalette.TextSecondary,

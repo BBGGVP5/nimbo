@@ -494,7 +494,13 @@ class NimboSettingsRedesignInteractionTest {
                 expected += call("onSetAppearance", key, value.toString())
                 assertEquals(expected, calls)
             }
-            for (retired in listOf("Стиль интерфейса", "Стиль подключения", "Анимация фона", "Прозрачность стекла", "Скругление элементов")) {
+            assertTrue("Стиль интерфейса" in scene.texts())
+            for ((title, key) in listOf("Жидкое стекло" to "glass", "Material 3" to "material")) {
+                scene.clickText(title, Role.RadioButton)
+                expected += call("onSetAppearance", "interfaceStyle", key)
+                assertEquals(expected, calls)
+            }
+            for (retired in listOf("Стиль подключения", "Анимация фона", "Прозрачность стекла", "Скругление элементов")) {
                 assertFalse(retired in scene.texts(), "Retired layout control returned: $retired")
             }
             assertEquals(expected, calls)

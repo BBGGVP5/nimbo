@@ -144,7 +144,11 @@ class MainActivity : ComponentActivity() {
             val useDynamicColor by preferencesManager.useDynamicColorState
             val backgroundStyle by preferencesManager.backgroundStyleState
             val backgroundPalette by preferencesManager.backgroundPaletteState
-            val elementStyle by preferencesManager.elementStyleState
+            val elementStyle = when (preferencesManager.interfaceStyle.value) {
+                "glass" -> com.danila.nimbo.ui.theme.ElementStyleMode.LIQUID_GLASS
+                "material" -> com.danila.nimbo.ui.theme.ElementStyleMode.MATERIAL_EXPRESSIVE
+                else -> com.danila.nimbo.ui.theme.ElementStyleMode.SIGNAL
+            }.persistedValue
             val backgroundAnimationEnabled by preferencesManager.backgroundAnimationEnabledState
             val liquidRefractionEnabled by preferencesManager.liquidRefractionEnabledState
             val highContrastUi by preferencesManager.highContrastUiState

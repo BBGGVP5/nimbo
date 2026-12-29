@@ -76,7 +76,7 @@ private fun GamingPulse(connected: Boolean, busy: Boolean, tint: Color) {
 fun NimboGamingPanel(
     servers: List<NimboServerUi>, connected: Boolean, busy: Boolean, testing: Boolean,
     samples: List<Int>, down: Long, up: Long, onToggle: () -> Unit,
-    onSelect: (String) -> Unit, onTest: () -> Unit, onBest: () -> Unit,
+    onSelect: (String) -> Unit, onTest: () -> Unit, onBest: () -> Unit, onOpenServers: () -> Unit,
     modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp),
     extra: (@Composable () -> Unit)? = null
 ) {
@@ -101,17 +101,18 @@ fun NimboGamingPanel(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(when { busy -> "ПЕРЕКЛЮЧЕНИЕ"; connected -> "VPN ПОДКЛЮЧЁН"; else -> "VPN ОТКЛЮЧЁН" },
                             fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
-                        Text(current?.name ?: "Выберите сервер", color = c.onSurface, fontSize = 21.sp,
+                        Text(current?.name ?: if (servers.isEmpty()) "Нет серверов" else "Выберите сервер", color = c.onSurface, fontSize = 21.sp,
                             fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         current?.let { Text(it.connectionLabel, color = c.onSurface.copy(.68f), fontSize = 12.sp) }
                     }
                     GamingPulse(connected, busy, accent)
                 }
-                Button(onClick = onToggle, enabled = !busy && (current != null || connected),
+                val needsServer = !connected && current == null
+                Button(onClick = if (needsServer) onOpenServers else onToggle, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (connected) "Отключить" else "Подключить")
+                    Text(when { needsServer -> "Открыть серверы"; connected -> "Отключить"; else -> "Подключить" })
                 }
-                OutlinedButton(onClick = onBest, enabled = !testing && !busy && !connected && servers.isNotEmpty(),
+                if (!connected && servers.size > 1) OutlinedButton(onClick = onBest, enabled = !testing && !busy,
                     modifier = Modifier.fillMaxWidth()) { Text("Подключить самый быстрый") }
             }
         }
@@ -150,7 +151,7 @@ fun NimboGamingPanel(
             }
         }
         if (extra != null) item { extra() }
-        item {
+        if (servers.isNotEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Серверы · ${rows.size}", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = c.onBackground)
                 TextButton(onClick = onTest, enabled = !testing && !busy && servers.isNotEmpty()) {

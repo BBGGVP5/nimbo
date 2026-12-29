@@ -312,6 +312,18 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     val backgroundStyleState = mutableStateOf(sharedPreferences.getInt(KEY_BACKGROUND_STYLE, 15))
     val backgroundPaletteState = mutableStateOf(readBackgroundPalette())
     // 1.3 redesign is the interface, not a selectable visual preset.
+    val interfaceStyle = mutableStateOf(sharedPreferences.getString("interface_style_v2", "classic") ?: "classic")
+    val mobileMenu = mutableStateOf(sharedPreferences.getString("mobile_navigation", "") ?: "")
+    fun changeInterfaceStyle(value: String) {
+        if (value !in setOf("classic", "glass", "material")) return
+        sharedPreferences.edit().putString("interface_style_v2", value).apply()
+        interfaceStyle.value = value
+    }
+    fun changeMobileMenu(value: String) {
+        sharedPreferences.edit().putString("mobile_navigation", value).apply()
+        mobileMenu.value = value
+    }
+
     val elementStyleState = mutableStateOf(ElementStyleMode.SIGNAL.persistedValue)
     val backgroundAnimationEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_BACKGROUND_ANIMATION_ENABLED, true))
     val navIconAnimationEnabledState = mutableStateOf(sharedPreferences.getBoolean(KEY_NAV_ICON_ANIMATION_ENABLED, true))
@@ -665,6 +677,8 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
                 if (!prefs.contains(KEY_BACKGROUND_PALETTE)) backgroundPaletteState.value = readBackgroundPalette()
             }
             KEY_BACKGROUND_PALETTE -> backgroundPaletteState.value = readBackgroundPalette()
+            "interface_style_v2" -> interfaceStyle.value = prefs.getString("interface_style_v2", "classic") ?: "classic"
+            "mobile_navigation" -> mobileMenu.value = prefs.getString("mobile_navigation", "") ?: ""
             KEY_ELEMENT_STYLE -> {
                 elementStyleState.value = ElementStyleMode.SIGNAL.persistedValue
                 if (prefs.getInt(KEY_ELEMENT_STYLE, ElementStyleMode.SIGNAL.persistedValue) != ElementStyleMode.SIGNAL.persistedValue) {
@@ -2582,6 +2596,8 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             seasonalThemeState.value =
                 NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
             seasonalHintDismissedState.value = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
+            interfaceStyle.value = sharedPreferences.getString("interface_style_v2", "classic") ?: "classic"
+            mobileMenu.value = sharedPreferences.getString("mobile_navigation", "") ?: ""
             val legacyStyle = sharedPreferences.getInt(KEY_VISUAL_STYLE, 0)
             backgroundStyleState.value = sharedPreferences.getInt(KEY_BACKGROUND_STYLE, if (sharedPreferences.contains(KEY_VISUAL_STYLE)) legacyStyle else 15)
             backgroundPaletteState.value = readBackgroundPalette()

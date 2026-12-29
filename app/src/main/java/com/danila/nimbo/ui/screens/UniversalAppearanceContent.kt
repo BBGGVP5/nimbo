@@ -53,6 +53,12 @@ internal fun ColumnScope.UniversalAppearanceContent(
     val providerActive = subscriptionTheme && providerAccent != null
     var customDialog by rememberSaveable { mutableStateOf(false) }
 
+    SubPageSectionHeader(t("СТИЛЬ ИНТЕРФЕЙСА", "INTERFACE STYLE"))
+    com.danila.nimbo.shared.ui.NimboStylePreviews(preferences.interfaceStyle.value, preferences::changeInterfaceStyle)
+    Spacer(Modifier.height(20.dp))
+    SubPageSectionHeader(t("НИЖНЕЕ МЕНЮ", "NAVIGATION"))
+    com.danila.nimbo.shared.ui.NimboMenuEditor(preferences.mobileMenu.value, onChange = preferences::changeMobileMenu)
+    Spacer(Modifier.height(16.dp))
     SubPageSectionHeader(t("ТЕМА", "THEME"))
     NimboThemePreviewGrid(
         selectedIndex = if (oled) 3 else mode.coerceIn(0, 2),
