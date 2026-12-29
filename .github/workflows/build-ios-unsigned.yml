@@ -32,6 +32,11 @@ on:
         type: string
         required: false
         default: '194'
+      intel_host:
+        description: Use an Intel Mac if the Apple Silicon queue is unavailable (device target stays arm64)
+        type: boolean
+        required: false
+        default: false
       launch_diagnostics:
         description: Keep the first native screen gated for launch diagnosis
         type: boolean
@@ -66,9 +71,7 @@ jobs:
 
   build:
     if: ${{ !inputs.ping_only }}
-    # Keep the iPhone target arm64. Use the Intel host pool for packaging
-    # when hosted arm64 jobs expire in the queue before reaching checkout.
-    runs-on: macos-26-intel
+    runs-on: macos-26${{ inputs.intel_host && '-intel' || '' }}
     timeout-minutes: 90
     steps:
       - name: Checkout sources
@@ -148,6 +151,8 @@ jobs:
         run: brew install xcodegen ldid-procursus
 
       - name: Verify native first-frame and explicit lazy gate in simulator
+        # Include pre-boot in the limit. The test itself has a separate 600s timeout.
+        timeout-minutes: 20
         run: |
           python3 scripts/ios/test_native_launch_ui_contracts.py
           # Pre-boot the target iPhone simulator so xcodebuild test doesn't spend its 600s budget cold-booting.
