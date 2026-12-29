@@ -136,9 +136,11 @@ struct RootView: View {
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                         keyboardVisible = true
+                        IosComposeControllerKt.NimboSetIosBottomClearance(points: 0)
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                         keyboardVisible = false
+                        IosComposeControllerKt.NimboSetIosBottomClearance(points: Double(bottomBarHeight + contentSafeBottom + 12))
                     }
                     .onAppear {
                         IosComposeControllerKt.NimboSetIosBottomClearance(points: Double(bottomBarHeight + contentSafeBottom + 12))

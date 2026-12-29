@@ -47,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -349,8 +351,14 @@ fun NimboAppShell(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val wideNavigation = showBottomBar && maxWidth >= 1280.dp
+    var barHeight by remember { mutableStateOf(106.dp) }
+    val reservedBottom = when {
+        wideNavigation -> 0.dp
+        showBottomBar -> barHeight
+        else -> state.nativeBottomClearance.coerceAtLeast(0f).dp
+    }
     CompositionLocalProvider(
-        LocalNimboContentBottom provides if (showBottomBar && !wideNavigation) 116.dp else maxOf(16f, state.nativeBottomClearance).dp,
+        LocalNimboContentBottom provides 16.dp,
         LocalNimboContentTop provides if (showBottomBar) 24.dp else (state.nativeTopClearance + 8f).dp,
         LocalNimboEdgeBackEnabled provides !showBottomBar,
         LocalNimboBackActions provides backActions,
@@ -397,7 +405,8 @@ fun NimboAppShell(
             }
 
             Row(Modifier.align(Alignment.TopCenter)
-                .widthIn(max = if (wideNavigation) 1080.dp else 840.dp).fillMaxSize()) {
+                .widthIn(max = if (wideNavigation) 1080.dp else 840.dp).fillMaxSize()
+                .padding(bottom = reservedBottom).clipToBounds()) {
             if (wideNavigation) {
                 NimboDesktopNavigation(selectedScreen, { internalScreen = it },
                     Modifier.width(248.dp).fillMaxHeight())
@@ -461,6 +470,7 @@ fun NimboAppShell(
                     selected = selectedScreen,
                     onSelected = { internalScreen = it },
                     modifier = Modifier.align(Alignment.BottomCenter)
+                        .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
                 )
             }
         }
@@ -523,17 +533,19 @@ private fun NimboBottomNavigation(
     // На Android эта панель размывает фон настоящим блюром; на iOS его нет,
     // поэтому под стеклом лежит плотная подложка — иначе сквозь панель
     // читается прокручивающийся список.
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 18.dp)
+            .padding(horizontal = 10.dp, vertical = 12.dp)
             .clip(outerShape)
             .background(
                 if (style == NimboElementStyle.MANGA) NimboMangaPalette.PaperDeep
                 else NimboPalette.Background.copy(alpha = 0.94f)
             )
     ) {
+        val labels = NimboScreen.entries.filter { it.inTabBar }
+        val fit = nimboTabSizing(labels.map { it.shortTitle }, maxWidth - 14.dp, TextStyle(fontFamily = NimboTypography.body))
         NimboSurface(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 32.dp,
@@ -542,17 +554,17 @@ private fun NimboBottomNavigation(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NimboScreen.entries.filter { it.inTabBar }.forEach { screen ->
+                labels.forEachIndexed { index, screen ->
                     val isSelected = screen == (if (selected.inTabBar) selected else NimboScreen.SETTINGS)
                     val shape = nimboStyledShape(25.dp, 2.dp)
                     val interaction = remember { MutableInteractionSource() }
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 56.dp).padding(vertical = 8.dp)
+                            .weight(fit.weights[index])
+                            .heightIn(min = 56.dp)
                             .clip(shape)
                             .background(
                                 nimboStyledContainer(
@@ -585,9 +597,10 @@ private fun NimboBottomNavigation(
                         Spacer(Modifier.size(2.dp))
                         BasicText(
                             text = screen.shortTitle,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = TextStyle(fontFamily = NimboTypography.body, 
                                 color = if (isSelected) NimboPalette.Text else NimboPalette.TextSecondary,
-                                fontSize = 10.sp,
+                                fontSize = fit.fontSize, letterSpacing = 0.sp,
                                 textAlign = TextAlign.Center,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )

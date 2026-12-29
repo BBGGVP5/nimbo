@@ -21,14 +21,15 @@ class IPadNavigationContracts(unittest.TestCase):
         self.assertIn(".onChange(of: selectedTab)", root)
         self.assertIn("NimboSetIosScreen(wireName: tab.rawValue)", root)
 
-    def test_sidebar_reaches_all_eight_existing_pages_accessibly(self):
+    def test_sidebar_reaches_all_nine_default_pages_accessibly(self):
         source = (NIMBO / "NimboTabBar.swift").read_text(encoding="utf-8-sig")
         sidebar = source.split("struct NimboWideSidebar: View {", 1)[1]
         groups = re.findall(r"private let (\w+Tabs): \[NimboTab\] = \[([^]]+)\]", sidebar)
         self.assertEqual([name for name, _ in groups], ["primaryTabs", "toolTabs", "appTabs"])
         cases = [case for _, items in groups for case in re.findall(r"\.(\w+)", items)]
-        self.assertEqual(cases, ["home", "profiles", "stats", "routing", "modules",
+        self.assertEqual(cases, ["home", "profiles", "gaming", "stats", "routing", "modules",
                                  "routingProfiles", "notifications", "settings"])
+        self.assertIn("NimboTab.arranged(primaryTabs + toolTabs, menu)", sidebar)
         self.assertIn("ScrollView", sidebar)
         self.assertIn(".frame(minHeight: 48)", sidebar)
         self.assertIn('accessibilityIdentifier("nimbo.sidebar.\\(tab.rawValue)")', sidebar)

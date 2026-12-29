@@ -83,13 +83,13 @@ struct NimboTabBar: View {
                     tabs
                 }
             } else {
-                HStack(alignment: .center, spacing: 2) { tabs }
+                NimboLabelLayout { tabs }
             }
         }
         .padding(5)
         .modifier(NimboTabBarGlassModifier(shape: barShape, opaque: opaqueChrome, colorScheme: colorScheme))
         .frame(maxWidth: 680)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, 6)
     }
@@ -110,7 +110,7 @@ struct NimboTabBar: View {
                         .minimumScaleFactor(0.72)
                         .frame(minHeight: 16)
                 }
-                .padding(.horizontal, 3)
+                .padding(.horizontal, 5)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .foregroundStyle(isSelected ? selectedInk : NimboNative.secondary)
@@ -145,6 +145,37 @@ struct NimboTabBar: View {
             selection = tab
         }
         if haptics { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
+    }
+}
+
+/// Size for the actual localized label and keep an equal amount of spare space around each one.
+private struct NimboLabelLayout: Layout {
+    private func widths(_ width: CGFloat, _ views: Subviews) -> [CGFloat] {
+        let count = CGFloat(max(1, views.count))
+        let usable = max(0, width - (count - 1) * 2)
+        let natural = views.map { $0.sizeThatFits(.unspecified).width }
+        let total = natural.reduce(0, +)
+        let ratio = min(1, usable / max(1, total))
+        let extra = (usable - ratio * total) / count
+        return natural.map { $0 * ratio + extra }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 340
+        let cells = widths(width, subviews)
+        let height = zip(subviews, cells).map { view, w in
+            view.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+        }.max() ?? 54
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + 2
+        }
     }
 }
 

@@ -78,7 +78,7 @@ fun NimboGamingPanel(
     samples: List<Int>, down: Long, up: Long, onToggle: () -> Unit,
     onSelect: (String) -> Unit, onTest: () -> Unit, onBest: () -> Unit,
     modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp),
-    extra: @Composable () -> Unit = {}
+    extra: (@Composable () -> Unit)? = null
 ) {
     val c = MaterialTheme.colorScheme
     val current = servers.firstOrNull { it.selected }
@@ -112,7 +112,7 @@ fun NimboGamingPanel(
                     Text(if (connected) "Отключить" else "Подключить")
                 }
                 OutlinedButton(onClick = onBest, enabled = !testing && !busy && !connected && servers.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()) { Text("Выбрать быстрый и подключить") }
+                    modifier = Modifier.fillMaxWidth()) { Text("Подключить самый быстрый") }
             }
         }
         item {
@@ -129,7 +129,7 @@ fun NimboGamingPanel(
                         }
                     }
                 }
-                Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+                if (connected) Canvas(Modifier.fillMaxWidth().height(46.dp)) {
                     val peak = (samples.maxOrNull() ?: 1).coerceAtLeast(1)
                     drawLine(c.onSurface.copy(.12f), Offset(0f, size.height), Offset(size.width, size.height))
                     var previous: Offset? = null
@@ -145,11 +145,11 @@ fun NimboGamingPanel(
                 }
                 Text(if (connected) "↓ ${down / 1024} КБ/с     ↑ ${up / 1024} КБ/с" else "Подключите VPN для замера",
                     fontSize = 14.sp, color = c.onSurface)
-                Text("До Google через текущую сеть каждые 4 с. Задержка до игры может отличаться.",
+                if (connected) Text("До Google через текущую сеть каждые 4 с. Задержка до игры может отличаться.",
                     color = c.onSurface.copy(.67f), fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
-        item { extra() }
+        if (extra != null) item { extra() }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Серверы · ${rows.size}", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = c.onBackground)
