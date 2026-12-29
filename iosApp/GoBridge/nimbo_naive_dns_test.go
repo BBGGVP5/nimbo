@@ -86,7 +86,7 @@ func TestNaiveDNSUsesAuthenticatedTCPProxy(t *testing.T) {
 	port := reservation.LocalAddr().(*net.UDPAddr).Port
 	reservation.Close()
 	raw := fmt.Sprintf(`{"log":{"loglevel":"none"},"inbounds":[{"tag":"tun-in","listen":"127.0.0.1","port":%d,"protocol":"dokodemo-door","settings":{"address":"198.18.0.2","port":53,"network":"udp"}}],
- "outbounds":[{"tag":"proxy","protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":%d,"users":[{"user":"contract","pass":"local-dns-contract"}]}]}},
+ "outbounds":[{"tag":"proxy","protocol":"socks","settings":{"address":"127.0.0.1","port":%d,"user":"contract","pass":"local-dns-contract"}},
  {"tag":"nimbo-naive-dns","protocol":"dns","settings":{"rewriteNetwork":"tcp","rewriteAddress":"9.9.9.9","rewritePort":53,"rules":[{"action":"direct"}]},"streamSettings":{"sockopt":{"dialerProxy":"proxy"}}}],
  "routing":{"rules":[{"type":"field","inboundTag":["tun-in"],"port":"53","network":"tcp,udp","outboundTag":"nimbo-naive-dns"}]}}`, port, listener.Addr().(*net.TCPAddr).Port)
 	var configuration conf.Config

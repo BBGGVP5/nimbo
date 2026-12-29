@@ -13,23 +13,29 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/xtls/xray-core/infra/conf"
 )
 
 func diagnosticFixture() diagnosticRequest {
 	return diagnosticRequest{APIVersion: 1, RequestID: uuid.NewString(), ServerID: "fixture",
-		Config: `{"outbounds":[{"protocol":"http","settings":{"servers":[{"address":"127.0.0.1","port":9}]}}]}`,
+		Config: `{"outbounds":[{"protocol":"http","settings":{"address":"127.0.0.1","port":9}}]}`,
 		Format: "xray", URL: "https://example.invalid/", Method: "GET", TimeoutMs: 1000}
 }
 
 func TestDiagnosticProjection(t *testing.T) {
 	request := diagnosticFixture()
-	request.Config = `{"env":{"NIMBO_SHOULD_NOT_SET":"value"},"inbounds":[{"protocol":"tun"}],"outbounds":[{"protocol":"freedom"},{"protocol":"http","tag":"selected","mux":{"enabled":true,"concurrency":2},"settings":{"servers":[{"address":"127.0.0.1","port":9}]}}]}`
+	request.Config = `{"env":{"NIMBO_SHOULD_NOT_SET":"value"},"inbounds":[{"protocol":"tun"}],"outbounds":[{"protocol":"freedom"},{"protocol":"vless","tag":"selected","settings":{"address":"127.0.0.1","port":9,"id":"00000000-0000-4000-8000-000000000001","encryption":"none","multiplex":{"maxInnerConns":2}}}]}`
 	outbound, code := diagnosticOutbound(request)
-	if code != "" || outbound.Tag != diagnosticTag || outbound.Protocol != "http" || outbound.SendThrough != nil {
+	if code != "" || outbound.Tag != diagnosticTag || outbound.Protocol != "vless" || outbound.SendThrough != nil {
 		t.Fatalf("projection failed: %s", code)
 	}
-	if outbound.MuxSettings == nil || !outbound.MuxSettings.Enabled || outbound.MuxSettings.Concurrency != 2 {
+	var settings conf.VLessOutboundConfig
+	if outbound.Settings == nil || json.Unmarshal(*outbound.Settings, &settings) != nil ||
+		settings.Multiplex == nil || settings.Multiplex.MaxInnerConns != 2 {
 		t.Fatal("proxy settings were silently changed")
+	}
+	if _, err := outbound.Build(); err != nil {
+		t.Fatalf("projected VLESS outbound rejected by Xray: %v", err)
 	}
 	for _, raw := range []string{
 		`{"outbounds":[{"protocol":"freedom"}]}`,
@@ -162,7 +168,7 @@ func TestDiagnosticRealHTTPRoute(t *testing.T) {
 	request.TimeoutMs = 2000
 	request.Config = diagnosticJSON(map[string]any{"outbounds": []any{
 		map[string]any{"tag": "direct", "protocol": "freedom"},
-		map[string]any{"tag": "node", "protocol": "http", "settings": map[string]any{"servers": []any{map[string]any{"address": "127.0.0.1", "port": port}}}},
+		map[string]any{"tag": "node", "protocol": "http", "settings": map[string]any{"address": "127.0.0.1", "port": port}},
 	}, "routing": map[string]any{"rules": []any{map[string]any{"outboundTag": "direct"}}}})
 	result := runDiagnosticJSON(diagnosticJSON(request), false)
 	if !result.OK || result.Latency < 0 || hits.Load() != 1 {

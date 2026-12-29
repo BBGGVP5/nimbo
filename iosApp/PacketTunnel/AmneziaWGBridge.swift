@@ -20,11 +20,11 @@ final class AmneziaWGBridge {
             try startRuntime()
             let server: [String: Any] = [
                 "address": "127.0.0.1", "port": port,
-                "users": [["user": username, "pass": password]]
+                "user": username, "pass": password
             ]
             let outbound: [String: Any] = [
                 "tag": "proxy", "protocol": "socks",
-                "settings": ["servers": [server]]
+                "settings": server
             ]
             return try JSONSerialization.data(withJSONObject: ["outbounds": [outbound]])
         } catch {

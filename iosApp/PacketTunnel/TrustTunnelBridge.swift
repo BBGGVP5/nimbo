@@ -31,8 +31,8 @@ final class TrustTunnelBridge {
         isConfigured = true
         return try JSONSerialization.data(withJSONObject: ["outbounds": [[
             "tag": "proxy", "protocol": "socks",
-            "settings": ["servers": [["address": "127.0.0.1", "port": port,
-                "users": [["user": username, "pass": password]]]]]
+            "settings": ["address": "127.0.0.1", "port": port,
+                "user": username, "pass": password]
         ]]])
     }
 

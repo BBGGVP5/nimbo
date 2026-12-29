@@ -79,8 +79,8 @@ def main():
             assert response(library.NimboAWGStart(awg_request))["ok"] is False
             assert response(library.NimboAWGStats())["running"] is True
             xray = json.dumps({"log": {"loglevel": "none"}, "outbounds": [{"protocol": "socks",
-                "settings": {"servers": [{"address": "127.0.0.1", "port": awg["port"],
-                    "users": [{"user": "contract", "pass": "local-native-contract-test"}]}]}}]})
+                "settings": {"address": "127.0.0.1", "port": awg["port"],
+                    "user": "contract", "pass": "local-native-contract-test"}}]})
             invoke(run[1], {run[2]: xray})
             assert invoke("getXrayState")["running"] is True
             invoke(run[1], {run[2]: xray}, success=False)
@@ -134,7 +134,7 @@ def check_authenticated_route(invoke, run):
             "accounts": [{"user": "contract", "pass": "local-route-test"}]}}],
         "outbounds": [{"tag": "direct-default", "protocol": "freedom"},
             {"tag": "selected-proxy", "protocol": "http", "settings": {
-                "servers": [{"address": "127.0.0.1", "port": proxy.server_port}]}}],
+                "address": "127.0.0.1", "port": proxy.server_port}}],
         "routing": {"rules": [{"type": "field", "inboundTag": ["nimbo-health-in"],
             "outboundTag": "selected-proxy"}]}}
     try:

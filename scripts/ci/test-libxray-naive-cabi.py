@@ -128,7 +128,7 @@ def check_dns_route(lib, response, receive):
         worker = threading.Thread(target=serve, daemon=True); worker.start()
         with socket.socket(type=socket.SOCK_DGRAM) as reservation:
             reservation.bind(("127.0.0.1", 0)); port = reservation.getsockname()[1]
-        config["outbounds"][0]["settings"]["servers"][0]["port"] = server.getsockname()[1]
+        config["outbounds"][0]["settings"]["port"] = server.getsockname()[1]
         config["log"] = {"loglevel":"none"}
         config["inbounds"] = [{"tag":"tun-in", "listen":"127.0.0.1", "port":port,
             "protocol":"dokodemo-door", "settings":{"address":"198.18.0.2", "port":53, "network":"udp"}}]

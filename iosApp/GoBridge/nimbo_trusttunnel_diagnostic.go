@@ -48,9 +48,9 @@ func prepareTrustTunnelDiagnostic(ctx context.Context, request diagnosticRequest
 	stopCancel := context.AfterFunc(ctx, runtime.Close)
 	cleanup := func() { stopCancel(); runtime.Close() }
 	raw, err := json.Marshal(map[string]any{"outbounds": []any{map[string]any{
-		"tag": "selected-trusttunnel", "protocol": "socks", "settings": map[string]any{"servers": []any{map[string]any{
-			"address": "127.0.0.1", "port": runtime.Port(), "users": []any{map[string]any{"user": user, "pass": pass}},
-		}}},
+		"tag": "selected-trusttunnel", "protocol": "socks", "settings": map[string]any{
+			"address": "127.0.0.1", "port": runtime.Port(), "user": user, "pass": pass,
+		},
 	}}})
 	if err != nil {
 		return request, cleanup, "DIAGNOSTIC_CONFIG"

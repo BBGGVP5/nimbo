@@ -161,9 +161,9 @@ def main():
                   "inbounds": [{"protocol": "tun", "port": direct.server_port}],
                   "routing": {"rules": [{"outboundTag": "direct"}]},
                   "outbounds": [{"tag": "direct", "protocol": "freedom"},
-                      {"tag": "real-proxy", "protocol": "http", "settings": {"servers": [
-                          {"address": "127.0.0.1", "port": proxy.server_port,
-                           "users": [{"user": "fixture", "pass": "fixture-secret-not-for-errors"}]}]}}]}
+                      {"tag": "real-proxy", "protocol": "http", "settings": {
+                          "address": "127.0.0.1", "port": proxy.server_port,
+                          "user": "fixture", "pass": "fixture-secret-not-for-errors"}}]}
         value = {"apiVersion": 1, "requestID": str(uuid.uuid4()), "serverID": str(proxy.server_port),
                  "config": json.dumps(config), "format": "xray", "url": direct_url + path,
                  "method": "GET", "timeoutMs": 2000}
@@ -221,7 +221,7 @@ def main():
             vacant.bind(("127.0.0.1", 0))
             refused_port = vacant.getsockname()[1]
         refused = json.loads(request()["config"])
-        refused["outbounds"][1]["settings"]["servers"][0]["port"] = refused_port
+        refused["outbounds"][1]["settings"]["port"] = refused_port
         assert not run(request(config=json.dumps(refused), timeoutMs=300))["ok"]
         assert not direct.events
 
