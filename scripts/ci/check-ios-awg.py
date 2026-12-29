@@ -51,7 +51,13 @@ def main():
     for symbol in ("NimboAWGStart", "NimboAWGStop", "NimboAWGStats"):
         check(f"//export {symbol}" in bridge and symbol in swift_bridge, f"Missing C ABI: {symbol}")
     check("defer { CGoFree(pointer) }" in swift_bridge, "C response ownership must be released")
-    check('"127.0.0.1:\\(port)"' in swift_bridge and '"users"' in swift_bridge, "SOCKS egress must use local authentication")
+    check(all(field in swift_bridge for field in (
+        r'"listen": "127.0.0.1:\(port)"', '"username": username', '"password": password',
+    )), "AWG listener must bind to loopback with local authentication")
+    check(all(field in swift_bridge for field in (
+        '"protocol": "socks"', '"settings": server', '"address": "127.0.0.1"',
+        '"port": port', '"user": username', '"pass": password',
+    )), "Xray SOCKS egress must use the same local port and credentials")
     check("self.awg.start(awgConfiguration)" in provider, "AWG must start before Xray")
     check("tunnelProtocol.includeAllNetworks = false" in read("iosApp/Nimbo/VpnController.swift"), "Provider sockets need physical-network exemption")
     check(provider.count("setTunnelNetworkSettings(") == 1, "Never reinstall live TUN settings")
