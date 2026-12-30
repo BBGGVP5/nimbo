@@ -2,6 +2,17 @@ fn main() {
     emit_git_sha();
     emit_build_time();
     embed_windows_icon();
+    #[cfg(windows)]
+    if std::env::var("CARGO_CFG_WINDOWS").is_ok() {
+        println!("cargo:rerun-if-changed=hud/NimboHUD.cpp");
+        cc::Build::new()
+            .cpp(true)
+            .file("hud/NimboHUD.cpp")
+            .flag_if_supported("/std:c++17")
+            .flag_if_supported("/EHsc")
+            .flag_if_supported("/utf-8")
+            .compile("nimbo_hud");
+    }
 }
 
 fn emit_build_time() {

@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod appearance;
 mod flags;
 mod format;
 mod i18n;
@@ -23,6 +24,17 @@ use eframe::egui;
 use nimbo_desktop_core::platform::Platform;
 
 fn main() -> eframe::Result<()> {
+    #[cfg(windows)]
+    if let Some(arg) = std::env::args_os().nth(1) {
+        if arg == "--gaming-hud" || arg == "--hud-selftest" {
+            unsafe extern "C" {
+                fn nimbo_hud(test: i32) -> i32;
+            }
+            // The native helper owns this thread's message loop. It needs no VPN state.
+            let result = unsafe { nimbo_hud(i32::from(arg == "--hud-selftest")) };
+            std::process::exit(result);
+        }
+    }
     nimbo_desktop_core::logging::init();
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),

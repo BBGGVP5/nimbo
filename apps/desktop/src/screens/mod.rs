@@ -3,6 +3,7 @@
 
 pub mod about;
 pub mod applications;
+pub mod gaming;
 pub mod home;
 pub mod mihomo;
 pub mod modules;
@@ -24,6 +25,7 @@ use crate::theme::display_family;
 
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>, now_millis: u64) {
     match app.screen {
+        Screen::Gaming => gaming::show(ui, app, actions),
         Screen::Home => home::show(ui, app, actions, now_millis),
         Screen::Widgets => widgets_page::show(ui, app, actions),
         Screen::Profiles => profiles::show(ui, app, actions),

@@ -1,9 +1,4 @@
-//! Profiles (React `/subscriptions`, Signal style): page head with favourite
-//! filter and add button, server search, one `.signal-profile` card per
-//! subscription with summary, quota, footer and the parity server list.
-//!
-//! Geometry follows `tools/design-parity/react-styles/*-subscriptions.json`;
-//! the small painting kit at the bottom is shared with `servers` and `mihomo`.
+//! Responsive subscription library. The painting helpers are shared by the server inspector.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -154,7 +149,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     {
         app.show_add_sub = !app.show_add_sub;
     }
-    let mut y = top + 60.0 + 28.0;
+    let mut y = top + 60.0 + 14.0;
 
     if app.show_add_sub {
         y = add_form(ui, app, actions, x0, y, width) + 16.0;
@@ -331,24 +326,46 @@ fn profile_card(
     let ix = x0 + 17.0;
     let iw = width - 34.0;
     let row_scale = (app.settings.prefs.servers_ui_scale as f32 / 100.0).clamp(0.85, 1.25);
-    let row_h = (78.0 * row_scale).round();
+    let row_h = (76.0 * row_scale).round();
+    let gap = 16.;
+    let show_auto = show_auto && servers.len() >= 2;
+    let cols = ((iw + gap) / (366. * row_scale + gap))
+        .floor()
+        .clamp(1., 3.) as usize;
+    let cols = cols.min((servers.len() + usize::from(show_auto)).max(1));
+    let col_w = (iw - gap * (cols - 1) as f32) / cols as f32;
+    let compact_header = iw >= 760.;
+    let footer_h = if compact_header { 0. } else { 55. };
+    let slot = |idx: usize, y: f32| {
+        Rect::from_min_size(
+            Pos2::new(
+                ix + (idx % cols) as f32 * (col_w + gap),
+                y + (idx / cols) as f32 * (row_h + gap),
+            ),
+            Vec2::new(col_w, row_h),
+        )
+    };
 
     // Height first, so the card background goes under its content.
     let rows_h = if collapsed {
         0.0
     } else {
-        let auto = if show_auto { 62.0 + 4.0 } else { 0.0 };
+        let count = servers.len() + usize::from(show_auto);
         let list = if servers.is_empty() {
             51.0
         } else {
-            servers.len() as f32 * row_h
+            count.div_ceil(cols) as f32 * (row_h + gap) - gap
         };
-        14.0 + 13.0 + auto + list
+        if compact_header {
+            16. + list
+        } else {
+            27. + list
+        }
     };
     let has_quota = matches!(sub.total_bytes, Some(total) if total > 0) && sub.used_bytes.is_some();
     // Summary at +79; quota 2 px with 14 / 10 px margins; footer after it.
     let footer_top = top + 79.0 + if has_quota { 42.0 } else { 30.0 };
-    let bottom = footer_top + 55.0 + rows_h + 17.0;
+    let bottom = footer_top + footer_h + rows_h + 17.0;
     let card = Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x0 + width, bottom));
     ui.painter().rect(
         card,
@@ -417,7 +434,7 @@ fn profile_card(
     );
     let initials: String = sub.name.chars().take(2).collect::<String>().to_uppercase();
     centered_text(ui, logo.center(), &initials, theme::sans(12.0, 800), p.text);
-    let name_w = iw - 50.0 - drag_offset - 150.0;
+    let name_w = (iw - 50.0 - drag_offset - if compact_header { 450. } else { 170. }).max(44.);
     text(
         ui,
         ix + 50.0 + drag_offset,
@@ -462,7 +479,7 @@ fn profile_card(
     let toggle = icon_button(
         ui,
         ("profile-toggle", &sub.url),
-        btn(144.0),
+        btn(156.0),
         if collapsed {
             ICON_CHEVRON_DOWN
         } else {
@@ -482,7 +499,7 @@ fn profile_card(
     let info = icon_button(
         ui,
         ("profile-info", &sub.url),
-        btn(94.0),
+        btn(100.0),
         ICON_INFO,
         18.0,
         p.text_secondary,
@@ -610,7 +627,14 @@ fn profile_card(
     }
 
     // Footer: hairline, Ping / Refresh small ghost buttons, fetched-at stamp.
-    hline(ui, ix, ix + iw, footer_top, p.border);
+    if !compact_header {
+        hline(ui, ix, ix + iw, footer_top, p.border);
+    }
+    let action_y = if compact_header {
+        head_top + 2.
+    } else {
+        footer_top + 11.
+    };
     let pinging = app.busy == Some(Busy::Ping);
     let ping_label = if pinging {
         match app.ping_progress {
@@ -622,11 +646,23 @@ fn profile_card(
     } else {
         lang.tr("Пинг", "Ping").to_owned()
     };
+    let refresh_label = lang.tr("Обновить", "Refresh");
+    let action_width = |label: &str| {
+        (42. + layout(ui, label, theme::sans(10., 600), p.text, 0., f32::INFINITY)
+            .size()
+            .x)
+            .round()
+    };
+    let space = action_width(&ping_label) + action_width(refresh_label) + 12.;
     let ping = small_button(
         ui,
         ("profile-ping", &sub.url),
-        ix,
-        footer_top + 11.0,
+        if compact_header {
+            ix + iw - 172. - space
+        } else {
+            ix
+        },
+        action_y,
         ICON_PING,
         &ping_label,
         &theme,
@@ -643,10 +679,10 @@ fn profile_card(
     let refresh = small_button(
         ui,
         ("profile-refresh", &sub.url),
-        ping.rect.right() + 8.0,
-        footer_top + 11.0,
+        ping.rect.right() + 12.0,
+        action_y,
         ICON_REFRESH,
-        lang.tr("Обновить", "Refresh"),
+        refresh_label,
         &theme,
         !refreshing,
     );
@@ -656,31 +692,32 @@ fn profile_card(
     {
         actions.push(Action::RefreshSub(sub.url.clone()));
     }
-    let stamp = fetched_label(sub.fetched_at_ms, lang);
-    text_right(
-        ui,
-        ix + iw,
-        footer_top + 25.0,
-        14.5,
-        &stamp,
-        theme::sans(10.0, 400),
-        p.text_secondary,
-    );
-
+    if compact_header || iw >= 418. {
+        let stamp = fetched_label(sub.fetched_at_ms, lang);
+        text_right(
+            ui,
+            ix + iw,
+            if compact_header {
+                summary_top
+            } else {
+                footer_top + 25.
+            },
+            14.5,
+            &stamp,
+            theme::sans(10.0, 400),
+            p.text_secondary,
+        );
+    }
     if !collapsed {
-        let list_top = footer_top + 55.0 + 14.0;
-        hline(ui, ix, ix + iw, list_top, p.border);
-        let mut ry = list_top + 13.0;
+        let ry = if compact_header {
+            footer_top + 16.
+        } else {
+            let list_top = footer_top + footer_h + 14.;
+            hline(ui, ix, ix + iw, list_top, p.border);
+            list_top + 13.
+        };
         if show_auto {
-            auto_row(
-                ui,
-                app,
-                actions,
-                &sub.url,
-                servers,
-                Rect::from_min_size(Pos2::new(ix, ry), Vec2::new(iw, 62.0)),
-            );
-            ry += 66.0;
+            auto_row(ui, app, actions, &sub.url, servers, slot(0, ry));
         }
         if servers.is_empty() {
             text(
@@ -696,13 +733,10 @@ fn profile_card(
             );
         }
         for (idx, server) in servers.iter().enumerate() {
-            let row_rect = Rect::from_min_size(Pos2::new(ix, ry), Vec2::new(iw, row_h));
-            if ui.is_rect_visible(row_rect) {
-                let next_active = servers.get(idx + 1).is_some_and(|next| next.active);
-                let show_divider = idx + 1 < servers.len() && !server.active && !next_active;
-                server_row(ui, app, actions, server, favorites, show_divider, row_rect);
+            let rect = slot(idx + usize::from(show_auto), ry);
+            if ui.is_rect_visible(rect) {
+                server_row(ui, app, actions, server, favorites, rect);
             }
-            ry += row_h;
         }
     }
 
@@ -752,67 +786,52 @@ fn auto_row(
     } else {
         fade(p.surface_strong)
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
+    ui.painter().rect(
+        rect,
+        15,
+        fill,
+        Stroke::new(1., p.border),
+        StrokeKind::Inside,
+    );
+    let row_top = rect.center().y - 22.;
     if response.clicked() && can_auto && !searching {
         actions.push(Action::ConnectAuto(sub_url.to_owned()));
     }
-    let logo = Rect::from_min_size(rect.min + Vec2::new(12.0, 12.0), Vec2::splat(38.0));
+    let logo = Rect::from_min_size(rect.left_center() + Vec2::new(15., -19.), Vec2::splat(38.0));
     ui.painter()
         .rect_filled(logo, CornerRadius::same(11), fade(alpha(p.accent, 0.12)));
     crate::icons::paint(
         ui,
         ICON_BOLT,
         Rect::from_center_size(logo.center(), Vec2::splat(20.0)),
-        fade(p.accent_ice),
+        fade(p.accent),
     );
-    let title_color = if theme.dark { p.accent_ice } else { p.text };
-    let tx = rect.left() + 64.0;
+    let title_color = p.text;
+    let tx = rect.left() + 66.0;
     let tw = rect.width() - 76.0;
     text(
         ui,
         tx,
-        rect.top() + 12.0,
-        16.8,
-        lang.tr("Авто — рабочий маршрут", "Auto — working route"),
+        row_top,
+        20.3,
+        lang.tr("Автовыбор", "Auto select"),
         theme::sans(14.0, 760),
         fade(title_color),
         0.0,
         tw,
     );
-    let active = servers.iter().find(|server| server.active);
-    let subtitle = if !can_auto {
-        lang.tr(
-            "Для Авто нужны минимум два сервера в подписке",
-            "Auto needs at least two servers in this subscription",
-        )
-        .to_owned()
-    } else if let Some((server, ping)) =
-        active.and_then(|server| server.ping_ms.map(|ping| (server, ping)))
-    {
-        let number = latency_number_for(
-            ping,
-            &app.settings.latency_protocol,
-            &app.settings.prefs.latency_display_format,
-        );
-        if lang.is_ru() {
-            format!("Сейчас: {} · {number} мс", server.name)
-        } else {
-            format!("Now: {} · {number} ms", server.name)
-        }
+    let subtitle = if searching {
+        lang.tr("Проверяем доступность…", "Checking availability…")
     } else {
-        lang.tr(
-            "Выберет доступный узел и удержит его, пока он работает",
-            "Selects an available node and keeps it while healthy",
-        )
-        .to_owned()
+        lang.tr("Подобрать доступный сервер", "Find an available server")
     };
     text(
         ui,
         tx,
-        rect.top() + 32.0,
+        row_top + 24.,
         17.25,
-        &subtitle,
-        theme::sans(11.5, 550),
+        subtitle,
+        theme::sans(12., 400),
         fade(p.text_secondary),
         0.0,
         tw,
@@ -826,7 +845,6 @@ fn server_row(
     actions: &mut Vec<Action>,
     server: &ServerRow,
     favorites: &HashSet<String>,
-    show_divider: bool,
     rect: Rect,
 ) {
     let theme = &app.theme;
@@ -843,27 +861,29 @@ fn server_row(
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    if server.active {
-        ui.painter().rect(
-            rect,
-            CornerRadius::same(12),
-            p.surface_strong,
-            Stroke::new(1.5, p.accent),
-            StrokeKind::Inside,
-        );
-    } else if response.hovered() {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(12), alpha(p.text, 0.03));
-    }
-    if show_divider {
-        hline(
-            ui,
-            rect.left() + 15.0,
-            rect.right() - 15.0,
-            rect.bottom() - 1.0,
-            p.border,
-        );
-    }
+    let response = response.on_hover_text(&server.name);
+    let highlighted = server.active || response.hovered();
+    let fill = if server.active {
+        alpha(p.accent, 0.10)
+    } else if highlighted {
+        alpha(p.text, 0.08)
+    } else {
+        p.control
+    };
+    ui.painter().rect(
+        rect,
+        15,
+        fill,
+        Stroke::new(
+            1.,
+            if highlighted {
+                alpha(p.accent, 0.56)
+            } else {
+                p.border
+            },
+        ),
+        StrokeKind::Inside,
+    );
     let tile = Rect::from_min_size(
         Pos2::new(
             rect.left() + 15.0,
@@ -875,7 +895,7 @@ fn server_row(
         .rect_filled(tile, CornerRadius::same(11), p.background);
     paint_flag(
         ui,
-        Rect::from_center_size(tile.center(), Vec2::new(27.0, 17.0)),
+        Rect::from_center_size(tile.center(), Vec2::new(28.0, 21.0)),
         &server.name,
         3,
         p.text_secondary,
@@ -917,8 +937,8 @@ fn server_row(
         rect.left() + 66.0,
         text_top,
         20.3,
-        &server.name,
-        theme::sans(14.0, 550),
+        &flags::title(&server.name),
+        theme::sans(14.0, 650),
         p.text,
         0.0,
         copy_w,

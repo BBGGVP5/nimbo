@@ -7,6 +7,7 @@ use eframe::egui::{self, Color32, Rect, Ui};
 /// Raw SVG markup of an icon id.
 pub fn svg(id: &str) -> Option<&'static str> {
     match id {
+        "gaming" => Some(include_str!("../assets/icons/gaming.svg")),
         "04cb8151" => Some(include_str!("../assets/icons/04cb8151.svg")),
         "0c6d4ed9" => Some(include_str!("../assets/icons/0c6d4ed9.svg")),
         "11521f9b" => Some(include_str!("../assets/icons/11521f9b.svg")),

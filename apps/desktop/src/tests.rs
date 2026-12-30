@@ -1228,6 +1228,113 @@ fn desktop_shell_profiles() {
 }
 
 #[test]
+#[ignore = "renders a local motion preview with synthetic routes"]
+fn desktop_gaming_preview() {
+    let dir = PathBuf::from(std::env::var_os("NIMBO_GAMING_QA").unwrap()).join("motion");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut f = shell_fixture(Screen::Home, false);
+    f.view.settings.prefs.nav_icon_motion = true;
+    f.view.status.server_id = Some(f.view.servers[0].id.clone());
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1244., 820.))
+        .with_step_dt(1. / 30.)
+        .with_accessibility_check(false)
+        .with_context_setup(theme::install_fonts)
+        .build_ui_state(
+            |ui, state: &mut Fixture| {
+                theme::apply(ui.ctx(), &state.theme);
+                crate::app::shell_ui(ui, &mut state.view, &mut state.actions);
+                crate::app::launch_motion(ui, &state.theme, ui.input(|i| i.time) as f32);
+            },
+            f,
+        );
+    for frame in 0..192 {
+        let v = &mut h.state_mut().view;
+        match frame {
+            48 => v.screen = Screen::Gaming,
+            86 => {
+                v.gaming.auto = true;
+                v.gaming.pending = 4;
+                v.gaming.cancel = Some(Default::default());
+            }
+            98 | 107 | 116 | 125 => {
+                let idx = (frame - 98) / 9;
+                let base = [38, 16, 24, 71][idx];
+                v.gaming.samples.insert(
+                    v.servers[idx].id.clone(),
+                    Some(nimbo_desktop_core::gaming::Sample {
+                        rtt: [3, 0, 1, 6, 2, 1, 0, 2, 5, 1]
+                            .into_iter()
+                            .map(|n| Some(base + n))
+                            .collect(),
+                    }),
+                );
+                if frame == 125 {
+                    v.gaming.cancel = None;
+                    v.gaming.checked_at = Some(std::time::Instant::now());
+                }
+            }
+            147 => {
+                v.status.state = ConnState::Connecting;
+                v.status.server_name = Some(v.servers[1].name.clone());
+                v.status.server_id = Some(v.servers[1].id.clone());
+            }
+            174 => v.status.state = ConnState::Connected,
+            _ => {}
+        }
+        h.run_steps(1);
+        h.render()
+            .unwrap()
+            .save(dir.join(format!("{frame:03}.png")))
+            .unwrap();
+    }
+}
+
+#[test]
+fn desktop_gaming_routes_and_controls() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = shell_fixture(Screen::Gaming, false);
+    f.view.settings.prefs.nav_icon_motion = false;
+    for (s, base) in f.view.servers.iter().zip([38u32, 16, 24, 71]) {
+        f.view.gaming.samples.insert(
+            s.id.clone(),
+            Some(nimbo_desktop_core::gaming::Sample {
+                rtt: [3, 0, 1, 6, 2, 1, 0, 2, 5, 1]
+                    .iter()
+                    .map(|n| Some(base + n))
+                    .collect(),
+            }),
+        );
+    }
+    f.view.gaming.checked_at = Some(std::time::Instant::now());
+    f.view.gaming.auto = true;
+    let mut h = shell_harness(f);
+    h.run_steps(5);
+    if let Some(dir) = std::env::var_os("NIMBO_GAMING_QA") {
+        h.render()
+            .unwrap()
+            .save(PathBuf::from(&dir).join("Gaming.png"))
+            .unwrap();
+    }
+    h.get_by_role_and_label(egui::Role::Button, "Подключить")
+        .click();
+    h.run_steps(3);
+    assert!(matches!(h.state().actions.last(),Some(Action::ConnectServer(id)) if id=="srv-2"));
+    h.get_by_role_and_label(egui::Role::Button, "Тест UDP")
+        .click();
+    h.run_steps(3);
+    assert!(matches!(h.state().actions.last(),Some(Action::GamingTest(ids)) if ids.len()==4));
+    h.set_size(egui::vec2(740., 740.));
+    h.run_steps(4);
+    if let Some(dir) = std::env::var_os("NIMBO_GAMING_QA") {
+        h.render()
+            .unwrap()
+            .save(PathBuf::from(&dir).join("Gaming-compact.png"))
+            .unwrap();
+    }
+}
+
+#[test]
 fn desktop_shell_statistics() {
     shell_snapshot(
         "desktop_shell_statistics",
@@ -1815,4 +1922,47 @@ fn desktop_shell_zapret_new_year() {
     f.view.bypass.telegram_running = true;
     f.view.settings.prefs.zapret2_telegram = true;
     shell_snapshot("desktop_shell_zapret_new_year", f);
+}
+
+#[test]
+fn desktop_appearance_variants() {
+    use crate::appearance::{Appearance, Style};
+    use egui_kittest::kittest::Queryable;
+    for (style, name, screen) in [
+        (Style::Glass, "Servers-glass", Screen::Profiles),
+        (Style::Material, "Servers-material", Screen::Profiles),
+        (Style::Classic, "Appearance", Screen::Settings),
+        (Style::Classic, "Servers-narrow", Screen::Profiles),
+    ] {
+        let mut f = shell_fixture(screen, false);
+        if screen == Screen::Settings {
+            f.view.settings_page = Some(crate::model::SettingsPage::Appearance);
+        }
+        let mut h = shell_harness(f);
+        if name == "Servers-narrow" {
+            h.set_size(egui::vec2(728., 930.));
+        }
+        let mut a = Appearance::default();
+        a.style = style;
+        a.save(&h.ctx);
+        h.run_steps(4);
+        if let Some(dir) = std::env::var_os("NIMBO_GAMING_QA") {
+            h.render()
+                .unwrap()
+                .save(PathBuf::from(&dir).join(format!("{name}.png")))
+                .unwrap();
+        }
+
+        if screen == Screen::Settings {
+            for (label, expected) in [
+                ("Жидкое стекло", Style::Glass),
+                ("Material 3", Style::Material),
+                ("Nimbo", Style::Classic),
+            ] {
+                h.get_by_role_and_label(egui::Role::Button, label).click();
+                h.run_steps(3);
+                assert_eq!(crate::appearance::get(&h.ctx).style, expected);
+            }
+        }
+    }
 }

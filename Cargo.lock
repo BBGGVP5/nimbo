@@ -3471,6 +3471,7 @@ name = "nimbo-desktop"
 version = "1.4.0-beta.2"
 dependencies = [
  "anyhow",
+ "cc",
  "eframe",
  "egui",
  "egui_extras",

@@ -1443,6 +1443,7 @@ fn theme_mini(ui: &Ui, rect: Rect, bg: Color32, panel: Color32, line: Color32, i
 }
 
 fn appearance_page(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
+    crate::appearance::settings(ui, &app.theme, app.lang);
     let theme = &app.theme;
     let p = &theme.palette;
     let lang = app.lang;

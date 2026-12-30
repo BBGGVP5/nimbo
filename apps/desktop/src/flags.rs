@@ -1,11 +1,68 @@
-//! Tiny vector flags for server rows. Server names usually carry a flag emoji
-//! or an airport-style country code; both are recognised without network data.
+//! Offline SVG flags, including servers whose names contain a regional pair.
+use eframe::egui::{self, Rect};
 
-use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2};
-
-const KNOWN: [&str; 26] = [
-    "RU", "NL", "DE", "FI", "JP", "US", "GB", "FR", "SE", "PL", "TR", "SG", "HK", "KR", "CA", "CH",
-    "AT", "CZ", "IT", "ES", "NO", "DK", "RO", "UA", "KZ", "AE",
+const FLAGS: &[(&str, &[u8])] = &[
+    ("AE", include_bytes!("../assets/flags/ae.svg")),
+    ("AL", include_bytes!("../assets/flags/al.svg")),
+    ("AM", include_bytes!("../assets/flags/am.svg")),
+    ("AR", include_bytes!("../assets/flags/ar.svg")),
+    ("AT", include_bytes!("../assets/flags/at.svg")),
+    ("AU", include_bytes!("../assets/flags/au.svg")),
+    ("AZ", include_bytes!("../assets/flags/az.svg")),
+    ("BE", include_bytes!("../assets/flags/be.svg")),
+    ("BG", include_bytes!("../assets/flags/bg.svg")),
+    ("BR", include_bytes!("../assets/flags/br.svg")),
+    ("BY", include_bytes!("../assets/flags/by.svg")),
+    ("CA", include_bytes!("../assets/flags/ca.svg")),
+    ("CH", include_bytes!("../assets/flags/ch.svg")),
+    ("CL", include_bytes!("../assets/flags/cl.svg")),
+    ("CN", include_bytes!("../assets/flags/cn.svg")),
+    ("CY", include_bytes!("../assets/flags/cy.svg")),
+    ("CZ", include_bytes!("../assets/flags/cz.svg")),
+    ("DE", include_bytes!("../assets/flags/de.svg")),
+    ("DK", include_bytes!("../assets/flags/dk.svg")),
+    ("EE", include_bytes!("../assets/flags/ee.svg")),
+    ("ES", include_bytes!("../assets/flags/es.svg")),
+    ("FI", include_bytes!("../assets/flags/fi.svg")),
+    ("FR", include_bytes!("../assets/flags/fr.svg")),
+    ("GB", include_bytes!("../assets/flags/gb.svg")),
+    ("GE", include_bytes!("../assets/flags/ge.svg")),
+    ("GR", include_bytes!("../assets/flags/gr.svg")),
+    ("HK", include_bytes!("../assets/flags/hk.svg")),
+    ("HU", include_bytes!("../assets/flags/hu.svg")),
+    ("ID", include_bytes!("../assets/flags/id.svg")),
+    ("IE", include_bytes!("../assets/flags/ie.svg")),
+    ("IL", include_bytes!("../assets/flags/il.svg")),
+    ("IN", include_bytes!("../assets/flags/in.svg")),
+    ("IS", include_bytes!("../assets/flags/is.svg")),
+    ("IT", include_bytes!("../assets/flags/it.svg")),
+    ("JP", include_bytes!("../assets/flags/jp.svg")),
+    ("KG", include_bytes!("../assets/flags/kg.svg")),
+    ("KR", include_bytes!("../assets/flags/kr.svg")),
+    ("KZ", include_bytes!("../assets/flags/kz.svg")),
+    ("LT", include_bytes!("../assets/flags/lt.svg")),
+    ("LV", include_bytes!("../assets/flags/lv.svg")),
+    ("MD", include_bytes!("../assets/flags/md.svg")),
+    ("MX", include_bytes!("../assets/flags/mx.svg")),
+    ("MY", include_bytes!("../assets/flags/my.svg")),
+    ("NL", include_bytes!("../assets/flags/nl.svg")),
+    ("NO", include_bytes!("../assets/flags/no.svg")),
+    ("PL", include_bytes!("../assets/flags/pl.svg")),
+    ("PT", include_bytes!("../assets/flags/pt.svg")),
+    ("RO", include_bytes!("../assets/flags/ro.svg")),
+    ("RS", include_bytes!("../assets/flags/rs.svg")),
+    ("RU", include_bytes!("../assets/flags/ru.svg")),
+    ("SE", include_bytes!("../assets/flags/se.svg")),
+    ("SG", include_bytes!("../assets/flags/sg.svg")),
+    ("SK", include_bytes!("../assets/flags/sk.svg")),
+    ("TH", include_bytes!("../assets/flags/th.svg")),
+    ("TR", include_bytes!("../assets/flags/tr.svg")),
+    ("TW", include_bytes!("../assets/flags/tw.svg")),
+    ("UA", include_bytes!("../assets/flags/ua.svg")),
+    ("US", include_bytes!("../assets/flags/us.svg")),
+    ("UZ", include_bytes!("../assets/flags/uz.svg")),
+    ("VN", include_bytes!("../assets/flags/vn.svg")),
+    ("ZA", include_bytes!("../assets/flags/za.svg")),
 ];
 
 pub fn country_code(name: &str) -> Option<&'static str> {
@@ -18,428 +75,85 @@ pub fn country_code(name: &str) -> Option<&'static str> {
                 char::from_u32('A' as u32 + (b - 0x1F1E6)).unwrap_or('?'),
             ];
             let code: String = letters.iter().collect();
-            if let Some(found) = KNOWN.iter().find(|known| **known == code) {
-                return Some(found);
+            if let Some(found) = FLAGS.iter().find(|(k, _)| *k == code) {
+                return Some(found.0);
             }
         }
     }
+
     let upper = name.to_uppercase();
-    KNOWN.iter().copied().find(|code| {
-        upper
-            .split(|ch: char| !ch.is_ascii_alphabetic())
-            .any(|token| token == *code)
-    })
+    for token in upper.split(|ch: char| !ch.is_alphabetic()) {
+        let code = match token {
+            "ФИНЛЯНДИЯ" | "FINLAND" | "HELSINKI" => "FI",
+            "ПОЛЬША" | "POLAND" | "WARSAW" => "PL",
+            "ГЕРМАНИЯ" | "GERMANY" | "FRANKFURT" => "DE",
+            "НИДЕРЛАНДЫ" | "NETHERLANDS" | "AMSTERDAM" => "NL",
+            "США" | "USA" => "US",
+            "ВЕЛИКОБРИТАНИЯ" | "UK" => "GB",
+            "РОССИЯ" | "RUSSIA" => "RU",
+            "ЧЕХИЯ" => "CZ",
+            "ТУРЦИЯ" => "TR",
+            "ЭСТОНИЯ" => "EE",
+            "ЛАТВИЯ" => "LV",
+            "ШВЕЦИЯ" => "SE",
+            "АЛБАНИЯ" => "AL",
+            "ШВЕЙЦАРИЯ" => "CH",
+            "КИТАЙ" => "CN",
+            "РУМЫНИЯ" => "RO",
+            "ФРАНЦИЯ" => "FR",
+            // Avoid reading ordinary English words as country abbreviations.
+            "IN" | "IS" | "NO" | "AT" | "BY" | "MY" | "IT" | "BE" | "AM" | "ID" | "TO" | "US"
+                if !name.split(|c: char| !c.is_alphabetic()).any(|s| s == token) =>
+            {
+                continue
+            }
+            _ => token,
+        };
+        if let Some((country, _)) = FLAGS.iter().find(|(k, _)| *k == code) {
+            return Some(country);
+        }
+    }
+    None
+}
+
+pub fn title(name: &str) -> String {
+    if country_code(name).is_some() {
+        let cleaned: String = name
+            .chars()
+            .filter(|c| !(0x1f1e6..=0x1f1ff).contains(&(*c as u32)))
+            .collect();
+        if !cleaned.trim().is_empty() {
+            return cleaned.trim().to_owned();
+        }
+    }
+    name.to_owned()
 }
 
 pub fn paint(ui: &egui::Ui, rect: Rect, name: &str) {
-    let painter = ui.painter();
-    let code = country_code(name).unwrap_or("");
-    let radius = CornerRadius::same(3);
-    match code {
-        "RU" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::WHITE,
-                Color32::from_rgb(0, 57, 166),
-                Color32::from_rgb(213, 43, 30),
-            ],
-            true,
-        ),
-        "NL" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(174, 28, 40),
-                Color32::WHITE,
-                Color32::from_rgb(33, 70, 139),
-            ],
-            true,
-        ),
-        "DE" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::BLACK,
-                Color32::from_rgb(221, 0, 0),
-                Color32::from_rgb(255, 206, 0),
-            ],
-            true,
-        ),
-        "FR" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(0, 35, 149),
-                Color32::WHITE,
-                Color32::from_rgb(237, 41, 57),
-            ],
-            false,
-        ),
-        "IT" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(0, 146, 70),
-                Color32::WHITE,
-                Color32::from_rgb(206, 43, 55),
-            ],
-            false,
-        ),
-        "IE" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(22, 155, 98),
-                Color32::WHITE,
-                Color32::from_rgb(255, 136, 62),
-            ],
-            false,
-        ),
-        "BE" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::BLACK,
-                Color32::from_rgb(253, 218, 36),
-                Color32::from_rgb(239, 51, 64),
-            ],
-            false,
-        ),
-        "AT" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(237, 41, 57),
-                Color32::WHITE,
-                Color32::from_rgb(237, 41, 57),
-            ],
-            true,
-        ),
-        "PL" => stripes(
-            painter,
-            rect,
-            &[Color32::WHITE, Color32::from_rgb(220, 20, 60)],
-            true,
-        ),
-        "SE" => cross(
-            painter,
-            rect,
-            Color32::from_rgb(0, 106, 167),
-            Color32::from_rgb(254, 204, 2),
-        ),
-        "FI" => cross(painter, rect, Color32::WHITE, Color32::from_rgb(0, 53, 128)),
-        "NO" => cross(
-            painter,
-            rect,
-            Color32::from_rgb(186, 12, 47),
-            Color32::WHITE,
-        ),
-        "DK" => cross(
-            painter,
-            rect,
-            Color32::from_rgb(198, 12, 48),
-            Color32::WHITE,
-        ),
-        "CH" => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(218, 41, 28));
-            let bar = rect.width() * 0.18;
-            let long = rect.width() * 0.5;
-            painter.rect_filled(
-                Rect::from_center_size(rect.center(), Vec2::new(long, bar)),
-                CornerRadius::same(1),
-                Color32::WHITE,
-            );
-            painter.rect_filled(
-                Rect::from_center_size(rect.center(), Vec2::new(bar, long)),
-                CornerRadius::same(1),
-                Color32::WHITE,
-            );
+    if let Some(code) = country_code(name) {
+        if let Some((_, bytes)) = FLAGS.iter().find(|(k, _)| *k == code) {
+            egui::Image::from_bytes(format!("bytes://country/{code}.svg"), *bytes)
+                .fit_to_exact_size(rect.size())
+                .corner_radius(3)
+                .paint_at(ui, rect);
         }
-        "JP" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            painter.circle_filled(
-                rect.center(),
-                rect.width() * 0.28,
-                Color32::from_rgb(188, 0, 45),
-            );
-        }
-        "TR" => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(227, 10, 23));
-            painter.circle_filled(
-                rect.center() + Vec2::new(-1.0, 0.0),
-                rect.width() * 0.28,
-                Color32::WHITE,
-            );
-            painter.circle_filled(
-                rect.center() + Vec2::new(1.6, 0.0),
-                rect.width() * 0.23,
-                Color32::from_rgb(227, 10, 23),
-            );
-        }
-        "SG" => stripes(
-            painter,
-            rect,
-            &[Color32::from_rgb(239, 51, 64), Color32::WHITE],
-            true,
-        ),
-        "HK" => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(222, 41, 16));
-            painter.circle_filled(rect.center(), rect.width() * 0.2, Color32::WHITE);
-        }
-        "KR" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            painter.circle_filled(
-                rect.center(),
-                rect.width() * 0.25,
-                Color32::from_rgb(205, 46, 58),
-            );
-            painter.circle_filled(
-                rect.center() + Vec2::new(0.0, rect.width() * 0.12),
-                rect.width() * 0.13,
-                Color32::from_rgb(0, 71, 160),
-            );
-        }
-        "CA" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            painter.rect_filled(
-                Rect::from_min_max(
-                    rect.left_top(),
-                    Pos2::new(rect.left() + rect.width() * 0.27, rect.bottom()),
-                ),
-                CornerRadius::ZERO,
-                Color32::from_rgb(255, 0, 0),
-            );
-            painter.rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(rect.right() - rect.width() * 0.27, rect.top()),
-                    rect.right_bottom(),
-                ),
-                CornerRadius::ZERO,
-                Color32::from_rgb(255, 0, 0),
-            );
-            painter.circle_filled(
-                rect.center(),
-                rect.width() * 0.14,
-                Color32::from_rgb(255, 0, 0),
-            );
-        }
-        "US" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            let stripe = rect.height() / 7.0;
-            for index in 0..7 {
-                if index % 2 == 0 {
-                    painter.rect_filled(
-                        Rect::from_min_size(
-                            Pos2::new(rect.left(), rect.top() + stripe * index as f32),
-                            Vec2::new(rect.width(), stripe),
-                        ),
-                        CornerRadius::ZERO,
-                        Color32::from_rgb(178, 34, 52),
-                    );
-                }
-            }
-            painter.rect_filled(
-                Rect::from_min_size(
-                    rect.left_top(),
-                    Vec2::new(rect.width() * 0.42, stripe * 4.0),
-                ),
-                CornerRadius::ZERO,
-                Color32::from_rgb(60, 59, 110),
-            );
-        }
-        "GB" => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(1, 33, 105));
-            let w = rect.width();
-            let h = rect.height();
-            painter.line_segment(
-                [rect.left_top(), rect.right_bottom()],
-                Stroke::new(w * 0.22, Color32::WHITE),
-            );
-            painter.line_segment(
-                [rect.right_top(), rect.left_bottom()],
-                Stroke::new(w * 0.22, Color32::WHITE),
-            );
-            painter.line_segment(
-                [rect.left_top(), rect.right_bottom()],
-                Stroke::new(w * 0.12, Color32::from_rgb(200, 16, 46)),
-            );
-            painter.line_segment(
-                [rect.right_top(), rect.left_bottom()],
-                Stroke::new(w * 0.12, Color32::from_rgb(200, 16, 46)),
-            );
-            painter.line_segment(
-                [
-                    Pos2::new(rect.center().x, rect.top()),
-                    Pos2::new(rect.center().x, rect.bottom()),
-                ],
-                Stroke::new(w * 0.22, Color32::WHITE),
-            );
-            painter.line_segment(
-                [
-                    Pos2::new(rect.left(), rect.center().y),
-                    Pos2::new(rect.right(), rect.center().y),
-                ],
-                Stroke::new(h * 0.22, Color32::WHITE),
-            );
-            painter.line_segment(
-                [
-                    Pos2::new(rect.center().x, rect.top()),
-                    Pos2::new(rect.center().x, rect.bottom()),
-                ],
-                Stroke::new(w * 0.12, Color32::from_rgb(200, 16, 46)),
-            );
-            painter.line_segment(
-                [
-                    Pos2::new(rect.left(), rect.center().y),
-                    Pos2::new(rect.right(), rect.center().y),
-                ],
-                Stroke::new(h * 0.12, Color32::from_rgb(200, 16, 46)),
-            );
-        }
-        "CZ" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            painter.rect_filled(
-                Rect::from_min_max(Pos2::new(rect.left(), rect.center().y), rect.right_bottom()),
-                CornerRadius::ZERO,
-                Color32::from_rgb(215, 20, 26),
-            );
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    rect.left_top(),
-                    Pos2::new(rect.center().x, rect.center().y),
-                    rect.left_bottom(),
-                ],
-                Color32::from_rgb(17, 69, 126),
-                Stroke::NONE,
-            ));
-        }
-        "ES" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(170, 21, 27),
-                Color32::from_rgb(241, 191, 0),
-                Color32::from_rgb(170, 21, 27),
-            ],
-            true,
-        ),
-        "RO" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(0, 43, 127),
-                Color32::from_rgb(252, 209, 22),
-                Color32::from_rgb(206, 17, 38),
-            ],
-            false,
-        ),
-        "UA" => stripes(
-            painter,
-            rect,
-            &[
-                Color32::from_rgb(0, 87, 183),
-                Color32::from_rgb(255, 215, 0),
-            ],
-            true,
-        ),
-        "KZ" => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(0, 171, 199));
-            painter.circle_filled(
-                rect.center(),
-                rect.width() * 0.22,
-                Color32::from_rgb(251, 189, 8),
-            );
-        }
-        "AE" => {
-            painter.rect_filled(rect, radius, Color32::WHITE);
-            painter.rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(rect.left(), rect.top()),
-                    Pos2::new(rect.left() + rect.width() * 0.28, rect.bottom()),
-                ),
-                CornerRadius::ZERO,
-                Color32::from_rgb(255, 0, 0),
-            );
-            painter.rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(rect.left() + rect.width() * 0.28, rect.top()),
-                    Pos2::new(rect.right(), rect.top() + rect.height() / 3.0),
-                ),
-                CornerRadius::ZERO,
-                Color32::from_rgb(0, 115, 47),
-            );
-            painter.rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(
-                        rect.left() + rect.width() * 0.28,
-                        rect.bottom() - rect.height() / 3.0,
-                    ),
-                    rect.right_bottom(),
-                ),
-                CornerRadius::ZERO,
-                Color32::BLACK,
-            );
-        }
-        _ => {
-            painter.rect_filled(rect, radius, Color32::from_rgb(60, 64, 72));
-            painter.circle_stroke(
-                rect.center(),
-                rect.width() * 0.28,
-                Stroke::new(1.2, Color32::from_rgb(200, 204, 212)),
-            );
-        }
-    }
-    painter.rect_stroke(
-        rect,
-        radius,
-        Stroke::new(1.0, Color32::from_black_alpha(60)),
-        egui::StrokeKind::Inside,
-    );
-}
-
-fn stripes(painter: &egui::Painter, rect: Rect, colors: &[Color32], horizontal: bool) {
-    let count = colors.len() as f32;
-    for (index, color) in colors.iter().enumerate() {
-        let rect = if horizontal {
-            Rect::from_min_size(
-                Pos2::new(
-                    rect.left(),
-                    rect.top() + rect.height() * index as f32 / count,
-                ),
-                Vec2::new(rect.width(), rect.height() / count),
-            )
-        } else {
-            Rect::from_min_size(
-                Pos2::new(
-                    rect.left() + rect.width() * index as f32 / count,
-                    rect.top(),
-                ),
-                Vec2::new(rect.width() / count, rect.height()),
-            )
-        };
-        painter.rect_filled(rect, CornerRadius::ZERO, *color);
+    } else {
+        ui.painter().circle_stroke(
+            rect.center(),
+            rect.height() * 0.45,
+            egui::Stroke::new(1.3, ui.visuals().text_color()),
+        );
     }
 }
-
-fn cross(painter: &egui::Painter, rect: Rect, field: Color32, cross: Color32) {
-    painter.rect_filled(rect, CornerRadius::same(3), field);
-    let w = rect.width();
-    let h = rect.height();
-    painter.rect_filled(
-        Rect::from_min_size(
-            Pos2::new(rect.left(), rect.center().y - h * 0.14),
-            Vec2::new(w, h * 0.28),
-        ),
-        CornerRadius::ZERO,
-        cross,
-    );
-    painter.rect_filled(
-        Rect::from_min_size(
-            Pos2::new(rect.left() + w * 0.32, rect.top()),
-            Vec2::new(w * 0.2, h),
-        ),
-        CornerRadius::ZERO,
-        cross,
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn identify_countries() {
+        assert_eq!(country_code("🇱🇻 Рига"), Some("LV"));
+        assert_eq!(country_code("Финляндия #1"), Some("FI"));
+        assert_eq!(country_code("Авто EU #1"), None);
+        assert_eq!(country_code("🇨🇳"), Some("CN"));
+        assert_eq!(title("🇵🇱 Польша"), "Польша");
+    }
 }

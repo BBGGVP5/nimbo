@@ -78,14 +78,26 @@ def main():
             assert hashlib.sha256(helper).hexdigest() == metadata["sha256"], "Mihomo digest mismatch"
             assert machine(helper, True) == expected_machine, "Wrong Mihomo architecture"
             mihomo_files.append(root / "windows-x64/nimbo-mihomo.exe")
-            mihomo_files.extend(root / "adapter-source" / entry["path"] for entry in metadata["sourceFiles"])
+            # Match mihomo_bundle.rs. New builds stage sources and module
+            # notices per platform, while the upstream notices stay shared.
+            staged = root / platform if isinstance(metadata.get("builderSHA256"), str) else root
+            for entry in metadata["sourceFiles"]:
+                path = staged / "adapter-source" / entry["path"]
+                assert hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"]
+                mihomo_files.append(path)
             mihomo_files.extend(root / "windows-x64" / name for name in ("build-manifest.json", "go.mod", "go.sum", "pins.json"))
-            mihomo_files.extend(root / "notices" / name for name in ("source-license-manifest.json", "Mihomo-LICENSE", "Mihomo-README.md", "Protobuf-LICENSE", "Protobuf-PATENTS", "protobuf-directive.patch"))
-            inventory = json.loads((root / "notices/source-license-manifest.json").read_text(encoding="utf-8-sig"))
+            mihomo_files.extend(root / "notices" / name for name in ("Mihomo-LICENSE", "Mihomo-README.md", "Protobuf-LICENSE", "Protobuf-PATENTS", "protobuf-directive.patch"))
+            inventory_path = staged / "notices/source-license-manifest.json"
+            assert hashlib.sha256(inventory_path.read_bytes()).hexdigest() == metadata["sourceLicenseManifestSHA256"]
+            mihomo_files.append(inventory_path)
+            inventory = json.loads(inventory_path.read_text(encoding="utf-8-sig"))
             for module in inventory["modules"]:
                 for notice in module["notices"]:
-                    relative = notice["path"].removeprefix("licenses/")
-                    mihomo_files.append(root / "notices" / relative)
+                    prefix, _, relative = notice["path"].partition("/")
+                    assert prefix in ("licenses", "notices") and relative
+                    path = staged / "notices" / relative
+                    assert hashlib.sha256(path.read_bytes()).hexdigest() == notice["sha256"]
+                    mihomo_files.append(path)
         elif platform.startswith("linux"):
             root = ROOT / "apps/ui/src-tauri/resources/mihomo" / platform
             metadata = json.loads((root / "build-manifest.json").read_text())

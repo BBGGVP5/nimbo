@@ -40,6 +40,7 @@ windows-sys = { version = "0.59", features = [
 
 [target.'cfg(windows)'.build-dependencies]
 tauri-winres = "0.3"
+cc = "1"
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["snapshot", "wgpu"] }

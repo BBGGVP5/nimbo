@@ -17,6 +17,7 @@ pub enum Screen {
     Profiles,
     Servers,
     Statistics,
+    Gaming,
     Zapret,
     Routing,
     Modules,
@@ -31,12 +32,13 @@ pub enum Screen {
 impl Screen {
     /// The destinations of the sidebar and router.
     #[cfg(test)]
-    pub const ALL: [Screen; 14] = [
+    pub const ALL: [Screen; 15] = [
         Screen::Home,
         Screen::Widgets,
         Screen::Profiles,
         Screen::Servers,
         Screen::Statistics,
+        Screen::Gaming,
         Screen::Zapret,
         Screen::Routing,
         Screen::Modules,
@@ -48,10 +50,11 @@ impl Screen {
         Screen::Mihomo,
     ];
 
-    pub const NAV: [Screen; 10] = [
+    pub const NAV: [Screen; 11] = [
         Screen::Home,
         Screen::Profiles,
         Screen::Statistics,
+        Screen::Gaming,
         Screen::Zapret,
         Screen::Routing,
         Screen::Modules,
@@ -67,6 +70,7 @@ impl Screen {
             Screen::Widgets => lang.tr("Виджеты", "Widgets"),
             Screen::Profiles => lang.tr("Серверы", "Servers"),
             Screen::Servers => lang.tr("Серверы", "Servers"),
+            Screen::Gaming => "Gaming",
             Screen::Zapret => {
                 if cfg!(windows) {
                     "Zapret"
@@ -119,6 +123,7 @@ impl Screen {
             Screen::Profiles => "profiles",
             Screen::Servers => "servers",
             Screen::Statistics => "statistics",
+            Screen::Gaming => "gaming",
             Screen::Zapret => "zapret",
             Screen::Routing => "routing",
             Screen::Modules => "modules",
@@ -138,6 +143,7 @@ impl Screen {
             "profiles" | "subscriptions" => Some(Screen::Profiles),
             "servers" => Some(Screen::Servers),
             "statistics" => Some(Screen::Statistics),
+            "gaming" => Some(Screen::Gaming),
             "zapret" => Some(Screen::Zapret),
             "routing" => Some(Screen::Routing),
             "modules" => Some(Screen::Modules),
@@ -1134,8 +1140,22 @@ pub struct UpdateView {
     pub downloaded_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct GamingView {
+    pub selected: Option<String>,
+    pub query: String,
+    pub samples: std::collections::HashMap<String, Option<nimbo_desktop_core::gaming::Sample>>,
+    pub run: u64,
+    pub pending: usize,
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub error: Option<String>,
+    pub auto: bool,
+    pub checked_at: Option<Instant>,
+}
+
 #[derive(Debug, Clone)]
 pub struct AppView {
+    pub gaming: GamingView,
     pub screen: Screen,
     pub lang: Lang,
     pub theme: Theme,
@@ -1203,6 +1223,7 @@ impl AppView {
     pub fn new(lang: Lang, theme: Theme, settings: SettingsView) -> Self {
         let mode = settings.connection_mode;
         Self {
+            gaming: GamingView::default(),
             screen: Screen::Home,
             lang,
             theme,
@@ -1381,6 +1402,8 @@ pub fn transport_label(protocol: &nimbo_subscription::model::Protocol) -> String
 pub enum Action {
     Navigate(Screen),
     ToggleConnection,
+    GamingTest(Vec<String>),
+    GamingCancel,
     PingAll,
     PingSubscription(String),
     PingServer(String),

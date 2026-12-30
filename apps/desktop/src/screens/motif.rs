@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 pub(crate) fn paint(ui: &Ui, app: &AppView, space: Rect) {
     if space.width() < 124.
         || !ui.is_rect_visible(space)
-        || matches!(app.screen, Screen::Home | Screen::Zapret)
+        || matches!(app.screen, Screen::Home | Screen::Gaming | Screen::Zapret)
     {
         return;
     }
@@ -119,6 +119,6 @@ pub(crate) fn paint(ui: &Ui, app: &AppView, space: Rect) {
                 dot(x, 0., ink);
             }
         }
-        Screen::Home | Screen::Zapret => {}
+        Screen::Home | Screen::Gaming | Screen::Zapret => {}
     }
 }

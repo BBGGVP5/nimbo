@@ -200,6 +200,68 @@ pub(crate) fn isolated_config(
     Ok((route, config))
 }
 
+// A loopback-only inbound, pinned to one STUN address and the same isolated
+// outbound as our HTTP test. Never creates a general UDP forwarding endpoint.
+pub(crate) async fn gaming_sample(
+    server: Server,
+    template: Option<Value>,
+    binary: &Path,
+    parent: &Path,
+    target: std::net::SocketAddr,
+) -> Result<crate::gaming::Sample, String> {
+    let mut resources = Resources::default();
+    let result =
+        async {
+            resources.permit = Some(slots().acquire_owned().await.map_err(|_| "Probe busy")?);
+            resources.directory(parent)?;
+            let (route, mut config) = isolated_config(
+                &server,
+                template.as_ref(),
+                "https://stun.cloudflare.com:3478",
+            )?;
+            let tmp = std::net::UdpSocket::bind("127.0.0.1:0").map_err(|_| "UDP unavailable")?;
+            let addr = tmp.local_addr().map_err(|_| "UDP bind failed")?;
+            let tag = format!("game-{}", uuid::Uuid::new_v4());
+            let http_tag = config["inbounds"][0]["tag"]
+                .as_str()
+                .ok_or("Probe unavailable")?
+                .to_owned();
+            let tags = config["routing"]["rules"][0]["inboundTag"]
+                .as_array_mut()
+                .ok_or("No private route")?;
+            if !tags.iter().any(|t| t.as_str() == Some(&http_tag)) {
+                return Err("Invalid route".into());
+            }
+            tags.push(json!(tag));
+            config["inbounds"].as_array_mut().ok_or("Missing inbound")?.push(json!({
+            "tag": tag, "listen": "127.0.0.1", "port": addr.port(), "protocol": "dokodemo-door",
+            "settings": {
+                "address": target.ip().to_string(), "port": target.port(),
+                "network": "udp", "followRedirect": false
+            }
+        }));
+            let path = resources.write_config("xray.json", &config)?;
+            let mut cmd = Command::new(binary);
+            cmd.args(["run", "-c"])
+                .arg(path)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null());
+            drop(tmp);
+            resources.spawn(&mut cmd)?;
+            ready(&mut resources, route.port).await?;
+            let measured = crate::gaming::sample(addr)
+                .await
+                .map_err(|_| "UDP unavailable")?;
+            if !resources.alive() {
+                return Err("Core stopped".into());
+            }
+            Ok(measured)
+        }
+        .await;
+    resources.cleanup().await;
+    result
+}
+
 pub(crate) fn isolated_batch_config(
     items: &[(Server, Option<Value>)],
 ) -> Result<(Vec<PingRoute>, Value), String> {

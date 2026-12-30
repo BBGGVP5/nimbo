@@ -15,6 +15,7 @@ pub mod cross_sync;
 pub mod diagnostic_template;
 pub mod diagnostics;
 pub mod dpi_bypass;
+pub mod gaming;
 pub mod helper;
 pub mod helper_linux;
 pub mod latency;

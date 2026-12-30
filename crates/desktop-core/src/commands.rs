@@ -3081,6 +3081,79 @@ pub fn set_proxy_settings(
     Ok(state.snapshot())
 }
 
+/// Test named subscription routes in disposable cores. No reconnects, changes
+/// to the user's routes, or measurements through an already running Nimbo VPN.
+pub async fn gaming_check(
+    app: AppHandle,
+    ids: Vec<String>,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    on_result: impl Fn(String, Option<crate::gaming::Sample>) + Send + Sync,
+) -> Result<(), String> {
+    let state = app.state();
+    let intent = CONNECTION_INTENT.load(Ordering::SeqCst);
+    let snap = state.snapshot();
+    if snap.connected || ids.len() > 12 || ids.is_empty() {
+        return Err("Gaming test requires 1–12 servers and a disconnected session".into());
+    }
+    let target = crate::gaming::target().await?;
+    let binary = ensure_xray_binary(&app).await?;
+    let parent = nimbo_data_dir()?.join("diagnostics");
+    let valid =
+        || !cancel.load(Ordering::Relaxed) && intent == CONNECTION_INTENT.load(Ordering::SeqCst);
+    let mut tasks = tokio::task::JoinSet::new();
+    for batch in ids.chunks(4) {
+        if !valid() {
+            return Err("CONNECTION_CANCELLED".into());
+        }
+        for id in batch {
+            let Some(server) = find_server(&snap, id) else {
+                on_result(id.clone(), None);
+                continue;
+            };
+            if is_sidecar_protocol(&server.protocol)
+                || (server
+                    .xray_json_template_uuid
+                    .as_deref()
+                    .is_some_and(|k| !k.trim().is_empty())
+                    && diagnostic_template_for(&snap, &server).is_none())
+            {
+                on_result(id.clone(), None);
+                continue;
+            }
+            let template = diagnostic_transport_template(&snap, &server);
+            let identity = diagnostic_identity(&snap, &server);
+            let (id, bin, dir) = (id.clone(), binary.clone(), parent.clone());
+            tasks.spawn(async move {
+                let test = crate::diagnostics::gaming_sample(server, template, &bin, &dir, target);
+                let result = tokio::time::timeout(std::time::Duration::from_secs(8), test)
+                    .await
+                    .ok()
+                    .and_then(Result::ok);
+                (id, identity, result)
+            });
+        }
+        while !tasks.is_empty() {
+            tokio::select! {
+                _ = tokio::time::sleep(std::time::Duration::from_millis(100)) => {},
+                Some(r) = tasks.join_next() => {
+                    let (id, identity, value) = r.map_err(|_| "Game probe interrupted")?;
+                    let current = state.snapshot();
+                    let now = find_server(&current, &id)
+                        .and_then(|s| diagnostic_identity(&current, &s));
+                    if current.connected || !valid() || identity.is_none() || now != identity {
+                        return Err("CONNECTION_CANCELLED".into());
+                    }
+                    on_result(id, value);
+                }
+            }
+            if !valid() {
+                return Err("CONNECTION_CANCELLED".into());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub async fn ping_server(
     app: AppHandle,
     state: &AppState,

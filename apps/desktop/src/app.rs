@@ -66,6 +66,8 @@ enum Msg {
     SubDone(Result<Option<Toast>, String>),
     SilentSubDone(String, Result<(), String>),
     Prefs(Result<Box<AppPreferences>, String>),
+    GameSample(u64, String, Option<nimbo_desktop_core::gaming::Sample>),
+    GameEnd(u64, Result<(), String>),
     PingProgress(ServerPing),
     Pings(Result<Vec<ServerPing>, String>),
     News(NewsSnapshot),
@@ -142,6 +144,7 @@ pub struct NimboApp {
     update_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     last_state_revision: u64,
     pending_ping_after_sub: bool,
+    launch_start: Option<Instant>,
 }
 
 impl NimboApp {
@@ -220,6 +223,7 @@ impl NimboApp {
             update_cancel: None,
             last_state_revision: 0,
             pending_ping_after_sub: false,
+            launch_start: None,
         };
 
         let device = commands::get_device_info();
@@ -1470,6 +1474,24 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::GameSample(run, id, sample) => {
+                let game = &mut self.view.gaming;
+                if game.run == run && game.cancel.is_some() {
+                    game.samples.insert(id, sample);
+                }
+            }
+            Msg::GameEnd(run, result) => {
+                let game = &mut self.view.gaming;
+                if game.run == run {
+                    game.cancel = None;
+                    if let Err(e) = result {
+                        game.error = Some(e);
+                        game.samples.clear();
+                    } else {
+                        game.checked_at = Some(std::time::Instant::now());
+                    }
+                }
+            }
             Msg::NetPing(result) => {
                 self.view.extras.net_ping.running = false;
                 match result {
@@ -2431,6 +2453,46 @@ impl NimboApp {
             }
             Action::ToggleConnection => self.toggle_connection(ctx),
             Action::ConnectServer(id) => self.connect(id, ctx),
+            Action::GamingTest(ids) => {
+                if self.view.gaming.cancel.is_some()
+                    || self.view.busy.is_some()
+                    || matches!(
+                        self.view.status.state,
+                        ConnState::Connected | ConnState::Connecting
+                    )
+                {
+                    return;
+                }
+                let g = &mut self.view.gaming;
+                g.run += 1;
+                g.error = None;
+                g.samples.clear();
+                g.checked_at = None;
+                g.pending = ids.len();
+                let token = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                g.cancel = Some(token.clone());
+                let run = g.run;
+                let tx = self.tx.clone();
+                let repaint = ctx.clone();
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    let res = commands::gaming_check(handle, ids, token, move |id, report| {
+                        let _ = tx.send(Msg::GameSample(run, id, report));
+                        repaint.request_repaint();
+                    })
+                    .await;
+                    Msg::GameEnd(run, res)
+                });
+            }
+            Action::GamingCancel => {
+                let g = &mut self.view.gaming;
+                if let Some(token) = g.cancel.take() {
+                    token.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                g.run += 1;
+                g.samples.clear();
+                g.checked_at = None;
+            }
             Action::PingAll => {
                 let ids: Vec<String> = self.view.servers.iter().map(|row| row.id.clone()).collect();
                 self.ping(ids, ctx);
@@ -3268,14 +3330,13 @@ impl NimboApp {
             .count();
         let gap = if compact { 2. } else { 4. };
         let header = if rail || compact { 12. } else { 34. };
-        let groups = Screen::NAV
-            .iter()
-            .filter(|s| s.sidebar_group(lang).is_some())
-            .count();
+        let mut prefs = crate::appearance::get(ui.ctx());
+        let items = prefs.items(lang);
+        let groups = items.iter().filter(|(_, title)| title.is_some()).count();
         let available = ui.available_height() - header * groups as f32 - 56.;
-        let height = (available / Screen::NAV.len() as f32 - gap).clamp(24., 46.);
-        for screen in Screen::NAV {
-            if let Some(title) = screen.sidebar_group(lang) {
+        let height = (available / items.len() as f32 - gap).clamp(20., 46.);
+        for (screen, title) in items {
+            if let Some(title) = title {
                 let (area, _) =
                     ui.allocate_exact_size(Vec2::new(inner.width(), header), egui::Sense::hover());
                 if rail || compact {
@@ -3307,6 +3368,7 @@ impl NimboApp {
                 badge,
                 height,
             );
+            response.context_menu(|ui| prefs.menu(ui, lang, screen));
             if response.clicked() {
                 actions.push(Action::Navigate(screen));
             }
@@ -3894,7 +3956,16 @@ impl eframe::App for NimboApp {
             return;
         }
 
+        let launch = self.launch_start.get_or_insert_with(Instant::now).elapsed();
+        let entering =
+            self.view.settings.prefs.nav_icon_motion && launch < Duration::from_millis(880);
+        if entering && launch < Duration::from_millis(600) {
+            ui.disable();
+        }
         shell_ui(ui, &mut self.view, &mut self.actions);
+        if entering {
+            launch_motion(ui, &self.view.theme, launch.as_secs_f32());
+        }
         self.overlays(&ctx);
         self.process_actions(&ctx);
 
@@ -3934,6 +4005,10 @@ impl eframe::App for NimboApp {
 /// Window chrome plus the current page. Shared by the live app and the
 /// snapshot tests so the sidebar, breadcrumb bar and content never diverge.
 pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<Action>) {
+    let base = view.theme.clone();
+    let style = crate::appearance::get(ui.ctx()).style;
+    crate::appearance::remember_source(ui.ctx(), &base);
+    style.apply(&mut view.theme);
     let theme = view.theme.clone();
     let rect = ui.max_rect();
     if theme.seasonal {
@@ -3943,6 +4018,7 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
         ui.painter()
             .rect_filled(rect, CornerRadius::ZERO, theme.palette.background);
     }
+    style.backdrop(ui, rect, &theme);
     let body = ui.available_rect_before_wrap();
     let mode = match (ShellMode::for_width(body.width()), view.sidebar_collapsed) {
         (ShellMode::Narrow, _) => ShellMode::Narrow,
@@ -3995,6 +4071,68 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
         let time = ui.ctx().input(|input| input.time) as f32;
         widgets::paint_garland(ui, strip, theme.garland, theme.garland_ice, time);
     }
+    view.theme = base;
+}
+
+/// One reveal per process. No timer holds up startup or the VPN worker.
+pub(crate) fn launch_motion(ui: &egui::Ui, theme: &Theme, seconds: f32) {
+    let t = (seconds / 0.88).clamp(0., 1.);
+    if t >= 1. {
+        return;
+    }
+    let smooth = |x: f32| {
+        let v = x.clamp(0., 1.);
+        v * v * (3. - 2. * v)
+    };
+    let p = theme.palette;
+    let bounds = ui.max_rect();
+    let center = bounds.center();
+    let painter = ui.painter();
+    let fade = 1. - smooth((t - 0.64) / 0.36);
+    let arrive = 1. - (1. - (t / 0.53).min(1.)).powi(3);
+    let reveal = smooth((t - 0.14) / 0.4);
+    painter.rect_filled(bounds, 0, p.background.gamma_multiply(fade));
+    let offset = egui::vec2(-102. * reveal, 16. * (1. - arrive) - 14. * (1. - fade));
+    let mark = center + offset;
+    for ring in 0..3 {
+        let phase = ((t - ring as f32 * 0.075) / 0.8).clamp(0., 1.);
+        if phase <= 0. || phase >= 1. {
+            continue;
+        }
+        for dot in 0..72 {
+            let a = (dot as f32 / 72. + phase * 0.068) * std::f32::consts::TAU;
+            let unit = Vec2::angled(a);
+            let radius = 28. + phase * (185. + 18. * (3. * a + phase * 6.).sin());
+            let alpha = (1. - phase) * 0.46 * fade;
+            painter.circle_filled(
+                center + unit * radius,
+                1.8 - phase,
+                p.accent.gamma_multiply(alpha),
+            );
+        }
+    }
+    let size = 66. * (0.42 + arrive * 0.58 + 0.07 * (t * 10.).sin());
+    icons::paint(
+        ui,
+        "c7486d6a",
+        Rect::from_center_size(mark, Vec2::splat(size)),
+        p.text.gamma_multiply(fade),
+    );
+    if reveal > 0. {
+        let mut words = painter.with_clip_rect(Rect::from_min_max(
+            center + egui::vec2(-62., -75.),
+            center + egui::vec2(-62. + 220. * reveal, 80.),
+        ));
+        words.set_opacity(fade * reveal);
+        words.text(
+            center + egui::vec2(34., offset.y),
+            Align2::CENTER_CENTER,
+            "nimbo",
+            theme::display(52., 700),
+            p.text,
+        );
+    }
+    ui.ctx().request_repaint();
 }
 
 fn resolve_theme(prefs: &AppPreferences, system: Option<egui::Theme>) -> Theme {
@@ -4357,15 +4495,27 @@ fn nav_item(
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(label);
+    use crate::appearance::Style;
+    let style = crate::appearance::get(ui.ctx()).style;
     if selected || response.hovered() {
         let fill = if selected {
-            p.accent.gamma_multiply(0.14)
+            p.accent
+                .gamma_multiply(if style == Style::Material { 0.20 } else { 0.14 })
         } else {
             p.surface_strong
         };
-        ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
+        let round = if style == Style::Material { 24 } else { 12 };
+        ui.painter().rect_filled(rect, round, fill);
+        if style == Style::Glass {
+            ui.painter().rect_stroke(
+                rect,
+                round,
+                Stroke::new(1., p.border),
+                egui::StrokeKind::Inside,
+            );
+        }
     }
-    if selected {
+    if selected && style != Style::Material {
         let indicator = Rect::from_center_size(
             rect.left_center() + Vec2::new(2., 0.),
             Vec2::new(4., height * 0.5),
@@ -4437,6 +4587,7 @@ fn nav_icon(screen: Screen) -> &'static str {
         Screen::Widgets => "4fdd22d8",
         Screen::Profiles | Screen::Servers | Screen::Mihomo => "b79d9af9",
         Screen::Statistics => "eb56aae6",
+        Screen::Gaming => "gaming",
         Screen::Zapret => "settings-zap",
         Screen::Routing => "f851eac4",
         Screen::Modules => "4fdd22d8",
@@ -4738,6 +4889,7 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
         Screen::Home => Screen::Home,
         Screen::Profiles | Screen::Servers | Screen::Mihomo => Screen::Profiles,
         Screen::Statistics => Screen::Statistics,
+        Screen::Gaming => Screen::Gaming,
         Screen::Zapret => Screen::Zapret,
         _ => Screen::Settings,
     };
@@ -4745,6 +4897,7 @@ fn bottom_nav(ui: &mut egui::Ui, view: &AppView, actions: &mut Vec<Action>, bar:
         Screen::Home,
         Screen::Profiles,
         Screen::Statistics,
+        Screen::Gaming,
         Screen::Zapret,
         Screen::Settings,
     ];
