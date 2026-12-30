@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,13 +71,10 @@ val LocalFloatingNavHeight = compositionLocalOf { 132.dp }
 fun NimboPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = LocalNebulaColors.current
     val radius = if (colors.isMaterialYou) 24.dp else 15.dp
-    Surface(modifier.nimboBrushableSnowCap(radius), shape = RoundedCornerShape(radius), color = colors.panelFill,
+    Surface(modifier.nimboBrushableSnowCap(radius).nimboLens(RoundedCornerShape(radius), interactive = false), shape = RoundedCornerShape(radius), color = colors.panelFill,
         contentColor = colors.textPrimary, border = BorderStroke(1.dp, colors.panelBorder),
         tonalElevation = 0.dp) {
-        if (colors.isLiquidGlass) Box(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(colors.textPrimary.copy(.10f), Color.Transparent, colors.accent.copy(.045f))
-        ))) { content() }
-        else content()
+        content()
     }
 }
 
@@ -85,7 +84,8 @@ fun contrastingLabel(fill: Color): Color = if (fill.luminance() > 0.179f) Color.
 fun NimboAction(icon: ImageVector, label: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, busy: Boolean = false) {
     val colors = LocalNebulaColors.current
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).nimboBrushableSnowCap(9.dp), enabled = !busy,
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).nimboBrushableSnowCap(9.dp)
+            .nimboLens(RoundedCornerShape(9.dp), enabled = !busy), enabled = !busy,
         shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, colors.panelBorder),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary,
             containerColor = colors.controlFill)) {
@@ -153,7 +153,8 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
         val fill = if (prominent) colors.accent else colors.controlFill
         val ink = if (prominent) contrastingLabel(fill) else colors.textPrimary
         OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = if (prominent) 54.dp else 48.dp).then(controlSemantics).nimboBrushableSnowCap(12.dp)
-            .graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value },
+            .graphicsLayer { scaleX = motion.scale.value; scaleY = motion.scale.value }
+                .nimboLens(RoundedCornerShape(12.dp), primary = prominent, enabled = !disconnecting),
             enabled = !disconnecting, shape = RoundedCornerShape(12.dp),
             interactionSource = interactionSource,
             border = BorderStroke(1.dp, colors.panelBorder),
@@ -180,7 +181,7 @@ fun NimboConnectionControl(connected: Boolean, connecting: Boolean, onClick: () 
                 .border(1.dp, colors.panelBorder, CircleShape), contentAlignment = Alignment.Center) {
             NimboConnectionHalo(motion, colors.accent, Modifier.fillMaxSize())
             Surface(onClick = onClick, enabled = !disconnecting,
-                modifier = Modifier.size(156.dp).then(controlSemantics),
+                modifier = Modifier.size(156.dp).then(controlSemantics).nimboLens(CircleShape, enabled = !disconnecting),
                 interactionSource = interactionSource,
                 shape = CircleShape, color = colors.accent, contentColor = contrastingLabel(colors.accent),
                 border = BorderStroke(1.dp, colors.background)) {
@@ -228,7 +229,8 @@ fun NimboSubscriptionHeader(title: String, subtitle: String, expanded: Boolean,
                 Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = colors.textSecondary)
             }
         }
-        IconButton(onInfo, Modifier.size(48.dp).testTag("subscription-info")) {
+        IconButton(onInfo, Modifier.size(48.dp).testTag("subscription-info")
+            .nimboIconLens()) {
             Icon(Icons.Default.Info, t("Информация о подписке", "Subscription information"), tint = colors.textSecondary)
         }
         trailing()
@@ -268,8 +270,13 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
     categoryBadge: String? = null) {
     val colors = LocalNebulaColors.current
     val shape = RoundedCornerShape(if (colors.isMaterialYou) 24.dp else 16.dp)
+    val fill = when {
+        selected -> colors.accent.copy(.10f)
+        colors.isLiquidGlass -> colors.softFill.copy(alpha = colors.softFill.alpha * .5f)
+        else -> colors.softFill.copy(.50f)
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)
-        .clip(shape).background(if (selected) colors.accent.copy(.10f) else colors.softFill.copy(.50f))
+        .nimboLens(shape).clip(shape).background(fill)
         .border(1.dp, if (selected) colors.accent else colors.panelBorder, shape)
         .combinedClickable(onClick = onSelect, onLongClick = onOpenMenu,
             onLongClickLabel = t("Действия с сервером", "Server actions"))
@@ -296,7 +303,7 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
                             maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false))
                         if (!categoryBadge.isNullOrBlank()) {
-                            Surface(
+                            Surface(modifier = Modifier.nimboLens(RoundedCornerShape(6.dp), interactive = false),
                                 color = colors.accent.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(6.dp)
                             ) {
@@ -332,7 +339,8 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
         if (onInspect != null) {
             IconButton(
                 onClick = onInspect,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(if (colors.isLiquidGlass) 38.dp else 34.dp)
+                    .nimboIconLens(diameter = 30.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Info,
@@ -345,7 +353,8 @@ fun NimboServerRow(title: String, subtitle: String, selected: Boolean,
         if (onToggleFavorite != null) {
             IconButton(
                 onClick = onToggleFavorite,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(if (colors.isLiquidGlass) 38.dp else 34.dp)
+                    .nimboIconLens(diameter = 30.dp)
             ) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -368,7 +377,7 @@ fun NimboChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics {
                 this.selected = selected
                 role = Role.RadioButton
-            }) {
+            }.nimboLens()) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
                 Column(Modifier.weight(1f)) {
@@ -377,7 +386,7 @@ fun NimboChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
                         color = colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                RadioButton(selected, onClick = null)
+                RadioButton(selected, onClick = null, modifier = Modifier.nimboLens(CircleShape, visualHeight = 20.dp, visualWidth = 20.dp))
             }
         }
         if (divider) HorizontalDivider(color = colors.divider)
@@ -392,7 +401,8 @@ fun NimboSubscriptionServerRow(title: String, subtitle: String, selected: Boolea
     Surface(onClick = onClick, shape = RoundedCornerShape(9.dp),
         color = if (selected) colors.accent.copy(alpha = .22f) else Color.Transparent,
         border = if (selected) BorderStroke(2.dp, colors.accent) else null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 57.dp).semantics { this.selected = selected }) {
+        modifier = Modifier.fillMaxWidth().heightIn(min = 57.dp).semantics { this.selected = selected }
+            .nimboLens(RoundedCornerShape(9.dp))) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             NimboServerFlag(flag)
             Spacer(Modifier.width(10.dp))
@@ -506,7 +516,7 @@ fun NimboBrandHeader(onImport: (() -> Unit)? = LocalNimboImportAction.current) {
                     }
                     preferences.seasonalHintDismissed = true
                 },
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).nimboLens(CircleShape),
                 shape = CircleShape,
                 color = if (newYearOn) colors.accent.copy(alpha = 0.16f) else colors.panelFill,
                 border = BorderStroke(1.dp, if (newYearOn) colors.accent else colors.panelBorder)
@@ -526,7 +536,7 @@ fun NimboBrandHeader(onImport: (() -> Unit)? = LocalNimboImportAction.current) {
             preferences.pureBlackMode = false
             preferences.themeMode = if (colors.background.luminance() > 0.5f) 2 else 1
         },
-            modifier = Modifier.size(48.dp), shape = CircleShape, color = colors.panelFill,
+            modifier = Modifier.size(48.dp).nimboLens(CircleShape), shape = CircleShape, color = colors.panelFill,
             border = BorderStroke(1.dp, colors.panelBorder)) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(if (colors.background.luminance() > 0.5f) Icons.Default.DarkMode else Icons.Default.LightMode,
@@ -535,12 +545,7 @@ fun NimboBrandHeader(onImport: (() -> Unit)? = LocalNimboImportAction.current) {
         }
         if (onImport != null) {
             Spacer(Modifier.width(8.dp))
-            Surface(onClick = onImport, modifier = Modifier.size(48.dp), shape = CircleShape,
-                color = colors.panelFill, border = BorderStroke(1.dp, colors.panelBorder)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, t("Добавить подписку", "Add subscription"), Modifier.size(22.dp), tint = colors.textPrimary)
-                }
-            }
+            com.danila.nimbo.shared.ui.NimboFlowAdd(Modifier.size(48.dp), onImport)
         }
     }
 }
@@ -565,7 +570,7 @@ fun NimboSubscriptionPanel(expanded: Boolean, onToggle: () -> Unit,
         modifier = modifier.testTag("subscription-card").semantics {
             stateDescription = label
             role = Role.Button
-        },
+        }.nimboLens(RoundedCornerShape(15.dp)),
         shape = RoundedCornerShape(15.dp), color = colors.panelFill,
         contentColor = colors.textPrimary, border = BorderStroke(1.dp, colors.panelBorder),
         tonalElevation = 0.dp, content = content)
@@ -574,7 +579,8 @@ fun NimboSubscriptionPanel(expanded: Boolean, onToggle: () -> Unit,
 @Composable
 fun NimboIconAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,
     busy: Boolean = false, onClick: () -> Unit, allowCancel: Boolean = false) {
-    IconButton(onClick, enabled = !busy || allowCancel, modifier = Modifier.size(48.dp).semantics { contentDescription = label }) {
+    IconButton(onClick, enabled = !busy || allowCancel, modifier = Modifier.size(48.dp).semantics { contentDescription = label }
+            .nimboIconLens()) {
         if (busy && allowCancel) Icon(Icons.Default.Stop, null, Modifier.size(22.dp), tint = LocalNebulaColors.current.accent)
         else if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalNebulaColors.current.accent)
         else Icon(icon, null, Modifier.size(22.dp), tint = LocalNebulaColors.current.textSecondary)

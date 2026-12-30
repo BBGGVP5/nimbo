@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.app.Activity
 import android.app.Application
 import android.content.ClipData
@@ -301,12 +303,14 @@ fun BackupScreen(
                             OutlinedTextField(
                                 value = password,
                                 onValueChange = { password = it },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth()
+                                    .nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true),
                                 singleLine = true,
                                 label = { Text("Пароль (опционально)") },
                                 leadingIcon = { Icon(Icons.Default.Lock, null) },
                                 trailingIcon = {
-                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    IconButton(modifier = Modifier.nimboIconLens(),
+                                        onClick = { passwordVisible = !passwordVisible }) {
                                         Icon(Icons.Default.Key, contentDescription = null)
                                     }
                                 },
@@ -322,7 +326,7 @@ fun BackupScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .height(56.dp).nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true),
                             colors = ButtonDefaults.buttonColors(containerColor = nebulaColors.accent)
                         ) {
                             Icon(Icons.Default.UploadFile, null)
@@ -408,7 +412,7 @@ fun BackupScreen(
                 Spacer(Modifier.height(12.dp))
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp), interactive = false),
                     color = nebulaColors.accent.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.16f))
@@ -450,7 +454,7 @@ private fun BackupActionTile(
                     else -> 112.dp
                 }
             )
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick).nimboLens(RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = nebulaColors.surface.copy(alpha = 0.34f),
         border = BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.2f))

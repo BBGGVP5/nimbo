@@ -48,10 +48,15 @@ extension View {
         modifier(NimboNativeFont(size: size, relativeTo: style, weight: weight))
     }
 
+    func nimboMaterial<S: InsettableShape>(_ fill: Color, in shape: S,
+                                              interactive: Bool = false, tinted: Bool = false) -> some View {
+        modifier(NimboMaterial(fill: fill, shape: shape, interactive: interactive, tinted: tinted))
+    }
+
     func nimboCard() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 18))
+            .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(NimboNative.border, lineWidth: 1))
     }
 
@@ -66,6 +71,28 @@ extension View {
 
     func nimboLiquidGlass<S: InsettableShape>(in shape: S, interactive: Bool = false) -> some View {
         modifier(NimboLiquidGlassModifier(shape: shape, interactive: interactive))
+    }
+}
+
+private struct NimboMaterial<S: InsettableShape>: ViewModifier {
+    let fill: Color
+    let shape: S
+    let interactive: Bool
+    let tinted: Bool
+    @AppStorage("com.nimbo.appearance.interfaceStyle") private var style = "classic"
+    @AppStorage("com.nimbo.appearance.glassMotion") private var motion = "smooth"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if style == "glass" && !reduceTransparency && contrast != .increased {
+            content
+                .background(fill.opacity(tinted ? 0.94 : 0.24), in: shape)
+                .nimboLiquidGlass(in: shape, interactive: interactive && !reduceMotion && motion != "off")
+        } else {
+            content.background(fill, in: shape)
+        }
     }
 }
 
@@ -189,8 +216,8 @@ struct NimboActionStyle: ButtonStyle {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(prominent ? NimboNative.onAccent : NimboNative.ink)
-            .background(prominent ? NimboNative.accent : NimboNative.raised,
-                        in: RoundedRectangle(cornerRadius: 14))
+            .nimboMaterial(prominent ? NimboNative.accent : NimboNative.raised,
+                           in: RoundedRectangle(cornerRadius: 14), interactive: true, tinted: prominent)
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
     }
 }

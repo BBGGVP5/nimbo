@@ -13,7 +13,7 @@ pub fn expand_button(ui: &mut Ui, theme: &Theme, expanded: bool, label: &str) ->
         .on_hover_text(label);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let p = theme.palette;
-    if response.hovered() || expanded {
+    if response.hovered() || expanded || crate::glass::active(ui) {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }

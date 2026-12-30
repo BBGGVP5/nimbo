@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -469,7 +470,7 @@ fun QrScannerScreen(
                     onClick = onBack,
                     modifier = Modifier
                         .size(44.dp)
-                        .background(nebulaColors.panelFill, CircleShape)
+                        .background(nebulaColors.panelFill, CircleShape).nimboLens(CircleShape)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Назад", "Back"), tint = nebulaColors.textPrimary)
                 }
@@ -519,7 +520,7 @@ fun QrScannerScreen(
                                 )
                             }
                             Spacer(Modifier.height(14.dp))
-                            TextButton(
+                            TextButton(modifier = Modifier.nimboLens(CircleShape),
                                 onClick = {
                                     Logger.i(
                                         QR_SCANNER_LOG_TAG,

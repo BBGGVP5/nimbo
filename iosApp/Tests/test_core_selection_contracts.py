@@ -135,7 +135,10 @@ class CoreSelectionContracts(unittest.TestCase):
         shell = (COMMON_UI / 'NimboAppShell.kt').read_text(encoding='utf-8-sig')
         actions = shell.split('data class NimboUiActions(', 1)[1].split('\n)', 1)[0]
         # Appended, defaulted capability keeps earlier positional/named clients intact.
-        self.assertTrue(actions.rstrip().endswith('val onOpenCoreSettings: (() -> Unit)? = null'))
+        self.assertEqual([line.strip() for line in actions.splitlines() if line.strip().startswith('val ')][-2:], [
+            'val onOpenCoreSettings: (() -> Unit)? = null,',
+            'val onFlowVisibility: (Boolean) -> Unit = {}',
+        ])
         bridge = (IOS_UI / 'IosComposeController.kt').read_text(encoding='utf-8-sig')
         self.assertIn('onOpenCoreSettings = { postIosAction(OpenCoreSettingsAction) }', bridge)
         wire = 'com.nimbo.action.open-core-settings'

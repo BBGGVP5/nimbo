@@ -213,7 +213,7 @@ internal fun WidgetsSettingsPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                     .background(NimboPalette.Control)
                     .border(1.dp, NimboPalette.Border, RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) {

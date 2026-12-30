@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.Context
 import android.net.Uri
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -456,7 +457,8 @@ internal fun MihomoProfileCard(
     details: @Composable ColumnScope.() -> Unit = {},
 ) {
     val colors = LocalNebulaColors.current
-    Surface(onClick = onExpand, modifier = Modifier.fillMaxWidth().testTag("mihomo-profile-card"),
+    Surface(onClick = onExpand, modifier = Modifier.fillMaxWidth().testTag("mihomo-profile-card")
+            .nimboLens(RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp), color = colors.panelFill,
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder)) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -476,19 +478,22 @@ internal fun MihomoProfileCard(
             modifier = Modifier.testTag("mihomo-profile-expand"), color = colors.textSecondary,
             style = MaterialTheme.typography.labelMedium)
         OutlinedButton(onClick = onSelect, enabled = !busy && canSelect && !selected,
-            modifier = Modifier.fillMaxWidth().testTag("mihomo-profile-select"),
+            modifier = Modifier.fillMaxWidth().testTag("mihomo-profile-select")
+                .nimboLens(androidx.compose.foundation.shape.CircleShape),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent)) {
             Text(if (selected) t("Выбран", "Selected") else t("Выбрать без подключения", "Select without connecting"))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onExport, enabled = !busy, modifier = Modifier.testTag("mihomo-profile-export"),
+            TextButton(onClick = onExport, enabled = !busy, modifier = Modifier.testTag("mihomo-profile-export")
+                    .nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = !busy),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)) { Text(t("Экспорт YAML", "Export YAML")) }
             TextButton(onClick = onRemove, enabled = !busy && canRemove && !active,
-                modifier = Modifier.testTag("mihomo-profile-remove"),
+                modifier = Modifier.testTag("mihomo-profile-remove").nimboLens(androidx.compose.foundation.shape.CircleShape),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.textSecondary)) { Text(t("Удалить", "Remove")) }
         }
         if (onRefresh != null) TextButton(onClick = onRefresh,
-            enabled = !busy && !active, modifier = Modifier.testTag("mihomo-profile-refresh"),
+            enabled = !busy && !active, modifier = Modifier.testTag("mihomo-profile-refresh")
+                .nimboLens(androidx.compose.foundation.shape.CircleShape),
             colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)) {
             Text(t("Обновить YAML по ссылке", "Refresh YAML from link"))
         }

@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -311,7 +313,8 @@ fun AboutScreen(
                                     Text(hwid, style = MaterialTheme.typography.bodySmall, color = nebulaColors.textTertiary)
                                 }
                             }
-                            IconButton(onClick = { 
+                            IconButton(modifier = Modifier.nimboIconLens(),
+                                onClick = {
                                 clipboardManager.setPrimaryClip(android.content.ClipData.newPlainText("HWID", hwid))
                                 android.widget.Toast.makeText(context, "Скопировано", android.widget.Toast.LENGTH_SHORT).show()
                             }) {
@@ -456,7 +459,7 @@ fun AboutScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
+                                .height(52.dp).nimboLens(RoundedCornerShape(14.dp), primary = true),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFFDC3545)
                             ),
@@ -515,7 +518,8 @@ fun UrlSchemesDialog(onDismiss: () -> Unit, onCopy: (String) -> Unit) {
                         .padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)
+                            .nimboIconLens()) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = nebulaColors.textPrimary)
                     }
                     Spacer(Modifier.width(16.dp))

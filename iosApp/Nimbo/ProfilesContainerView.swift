@@ -245,7 +245,7 @@ struct ProfilesContainerView: View {
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(NimboNative.accent.opacity(0.16), in: Capsule())
+                            .nimboMaterial(NimboNative.accent.opacity(0.16), in: Capsule())
                             .foregroundStyle(NimboNative.accent)
                     }
                 }
@@ -254,7 +254,7 @@ struct ProfilesContainerView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-        .background(isSelected ? NimboNative.raised : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .nimboMaterial(isSelected ? NimboNative.raised : Color.clear, in: RoundedRectangle(cornerRadius: 12), interactive: true, tinted: isSelected)
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(NimboNative.accent, lineWidth: isSelected ? 2 : 0))
         .contentShape(RoundedRectangle(cornerRadius: 12))
     }
@@ -301,7 +301,7 @@ struct ProfilesContainerView: View {
                 }
             }
             .padding(10)
-            .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 12))
+            .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 12))
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -311,7 +311,7 @@ struct ProfilesContainerView: View {
                                 .nimboFont(12, relativeTo: .caption, weight: .semibold)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(quickFilter == filter ? NimboNative.accent.opacity(0.22) : NimboNative.raised, in: Capsule())
+                                .nimboMaterial(quickFilter == filter ? NimboNative.accent.opacity(0.22) : NimboNative.raised, in: Capsule(), interactive: true, tinted: quickFilter == filter)
                                 .foregroundStyle(quickFilter == filter ? NimboNative.accent : NimboNative.secondary)
                         }
                         .buttonStyle(.plain)
@@ -322,7 +322,7 @@ struct ProfilesContainerView: View {
                                 .nimboFont(12, relativeTo: .caption, weight: .semibold)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(sortMode == mode ? NimboNative.ink.opacity(0.14) : NimboNative.raised, in: Capsule())
+                                .nimboMaterial(sortMode == mode ? NimboNative.ink.opacity(0.14) : NimboNative.raised, in: Capsule(), interactive: true, tinted: sortMode == mode)
                                 .foregroundStyle(sortMode == mode ? NimboNative.ink : NimboNative.secondary)
                         }
                         .buttonStyle(.plain)
@@ -349,7 +349,7 @@ struct ProfilesContainerView: View {
                     .nimboFont(12, relativeTo: .caption, weight: .semibold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(NimboNative.raised, in: Capsule())
+                    .nimboMaterial(NimboNative.raised, in: Capsule())
             }
             .buttonStyle(.plain)
             Button {
@@ -359,14 +359,14 @@ struct ProfilesContainerView: View {
                     .nimboFont(12, relativeTo: .caption, weight: .semibold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(NimboNative.accent.opacity(0.18), in: Capsule())
+                    .nimboMaterial(NimboNative.accent.opacity(0.18), in: Capsule())
                     .foregroundStyle(NimboNative.accent)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 10))
+        .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder
@@ -384,7 +384,7 @@ struct ProfilesContainerView: View {
                                 .nimboFont(11, relativeTo: .caption2, weight: .medium)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(NimboNative.raised, in: Capsule())
+                                .nimboMaterial(NimboNative.raised, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(isWorking)
@@ -514,7 +514,7 @@ struct ProfilesContainerView: View {
                 .lineLimit(2...8)
                 .disabled(isWorking)
                 .padding(10)
-                .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
+                .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel("Ссылка подписки или конфигурация")
             Button { Task { await importConfiguration() } } label: {
                 HStack {

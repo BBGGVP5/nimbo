@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -56,6 +57,6 @@ internal fun GamingHudControl() {
             else runCatching {
                 permission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
             }.onFailure { error = true }
-        })
+        }, modifier = Modifier.nimboSwitchLens())
     }
 }

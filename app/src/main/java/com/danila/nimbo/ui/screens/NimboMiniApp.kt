@@ -2,6 +2,11 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSliderLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
+import com.danila.nimbo.shared.ui.nimboGlassRow
 import androidx.compose.ui.platform.LocalConfiguration
 import com.danila.nimbo.network.ServerInspectResult
 import com.danila.nimbo.network.ServerInspectorProbe
@@ -179,7 +184,8 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.VpnLock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
+import com.danila.nimbo.shared.ui.FlowItem
+import com.danila.nimbo.shared.ui.NimboFlowButton
 import androidx.compose.material.icons.filled.NetworkWifi
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -781,6 +787,7 @@ fun NimboMiniApp(
         return false
     }
 
+    val flow = remember(destination) { com.danila.nimbo.shared.ui.NimboFlowState() }
     val canHandleSystemBack = showQrScanner ||
         showAddDialog ||
         showTvSheetUrl != null ||
@@ -790,6 +797,8 @@ fun NimboMiniApp(
     BackHandler(enabled = canHandleSystemBack) {
         navigateBackInMiniApp()
     }
+
+    BackHandler(enabled = flow.visible) { flow.dismiss() }
 
     // OTA: check GitHub releases on launch, then show a dialog once per release
     // unless the user has explicitly pressed "Later" for that version. The check
@@ -1055,6 +1064,15 @@ fun NimboMiniApp(
         targetValue = if (showBottomControls && bottomControlsVisible) floatingNavHeight else 0.dp,
         animationSpec = if (miniMotionEnabled) tween(180) else snap(), label = "navigation-inset"
     )
+    val flowColors = LocalNebulaColors.current
+    com.danila.nimbo.shared.ui.NimboFlowHost(
+        flow, com.danila.nimbo.shared.ui.FlowColors(flowColors.surface, flowColors.textPrimary,
+            flowColors.accent, flowColors.panelBorder),
+        preferencesManager.interfaceStyle.value, preferencesManager.glassMotion.value,
+        miniMotionEnabled, androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en",
+        LocalReducedTransparencyEnabled.current, blurSupported = android.os.Build.VERSION.SDK_INT >= 31,
+        onImport = { onAddMethodRemembered(AddProfileAction.entries[it]) }
+    ) {
     CompositionLocalProvider(com.danila.nimbo.ui.components.LocalNimboImportAction provides onNeedSubscriptionRemembered,
         LocalNetworkEdgeBurstEmitter provides edgeBurstEmitter, LocalFloatingNavHeight provides 0.dp) {
     Box(
@@ -1337,7 +1355,7 @@ fun NimboMiniApp(
         }
         }
 
-        if (showBottomControls) {
+        if (showBottomControls && !flow.sheetVisible) {
             NimboBottomControls(
                 backdropLayer = backdropLayer,
                 onHeightMeasured = { floatingNavHeight = it },
@@ -1467,6 +1485,7 @@ fun NimboMiniApp(
                 }
             )
         }
+    }
     }
     }
 }
@@ -1858,14 +1877,31 @@ private fun NimboHomeScreen(
             pinned = preferencesManager.getPinnedServerKeys()
         }
         val mihomoHome = profile != null && com.danila.nimbo.mihomo.MihomoProfiles.isMihomo(profile)
+        val flow = com.danila.nimbo.shared.ui.LocalNimboFlowState
+        val openPicker = {
+            if (targetServer == null) onNeedSubscription()
+            else if (flow == null || profile == null) onOpenServers(true)
+            else {
+                val hidden = preferencesManager.getHiddenServerKeys()
+                val visible = profile.servers.filterNot { it.pingKey() in hidden }
+                val options = visible.map { server ->
+                    val ping = displayPingMs(server.ping, preferencesManager.pingProtocol)
+                    com.danila.nimbo.shared.ui.FlowServer(
+                        serverUiTitle(preferencesManager, server), serverSubtitle(server),
+                        if (ping != null && ping > 0) "$ping ms" else "—", targetServer.matchesSelection(server), server.name
+                    )
+                }
+                flow.showServers(options, { onOpenServers(true) }) { index -> onSelectServer(visible[index]) }
+            }
+        }
         val serverBar: @Composable () -> Unit = {
-            if (mihomoHome && profile != null) {
+            if (mihomoHome) {
                 MihomoHomeSelectedServerBar(profile, preferencesManager, mapConnected, onOpenMihomoProfiles)
             } else {
                 val pingDisplayMode by preferencesManager.pingDisplayModeState
                 WindowsSelectedServerBar(targetServer, preferencesManager,
-                    onServerClick = { if (targetServer == null) onNeedSubscription() else onOpenServers(true) },
-                    onListClick = { onOpenServers(false) }, isPinging = targetPinging,
+                    onServerClick = openPicker,
+                    onListClick = openPicker, isPinging = targetPinging,
                     pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
                     connected = mapConnected, showTopDivider = false, modifier = Modifier.fillMaxWidth())
             }
@@ -1973,7 +2009,8 @@ private fun NimboHomeScreen(
                     val key = targetServer.pingKey()
                     HomeFavoriteButton(key in pinned, Modifier.size(54.dp)
                         .border(1.dp, colors.panelBorder, RoundedCornerShape(14.dp))
-                        .background(colors.controlFill, RoundedCornerShape(14.dp))) { togglePin(key) }
+                        .background(colors.controlFill, RoundedCornerShape(14.dp)),
+                        shape = RoundedCornerShape(14.dp)) { togglePin(key) }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -2000,7 +2037,8 @@ private fun NimboHomeScreen(
                     else t("Текущий сервер не подходит для ядра ${requestedCore?.title ?: "VPN"}. Выберите другой сервер или переключите ядро.",
                         "The current server does not match the ${requestedCore?.title ?: "VPN"} core. Choose another server or switch cores."),
                         style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Button(onClick = { if (requestedCore == com.danila.nimbo.vpn.VpnCoreChoice.MIHOMO) onOpenMihomoProfiles() else onOpenProfiles() }) {
+                    Button(modifier = Modifier.nimboLens(CircleShape, primary = true),
+                        onClick = { if (requestedCore == com.danila.nimbo.vpn.VpnCoreChoice.MIHOMO) onOpenMihomoProfiles() else onOpenProfiles() }) {
                         Text(if (requestedCore == com.danila.nimbo.vpn.VpnCoreChoice.MIHOMO) t("Выбрать сервер Mihomo", "Choose a Mihomo server")
                             else t("Выбрать сервер", "Choose a server"))
                     }
@@ -2108,9 +2146,16 @@ private fun NimboHomeScreen(
 }
 
 @Composable
-private fun HomeFavoriteButton(favorite: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun HomeFavoriteButton(
+    favorite: Boolean,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    onClick: () -> Unit
+) {
     val colors = LocalNebulaColors.current
-    IconButton(onClick = onClick, modifier = modifier) {
+    val face = if (shape == CircleShape) modifier.nimboLens(shape, visualHeight = 38.dp, visualWidth = 38.dp)
+        else modifier.nimboLens(shape)
+    IconButton(onClick = onClick, modifier = face) {
         Icon(if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
             if (favorite) t("Убрать из избранного", "Remove favorite") else t("В избранное", "Favorite"),
             tint = if (favorite) colors.accent else colors.textSecondary)
@@ -2161,7 +2206,7 @@ private fun HomeServerPicks(
                         if (shortLabel) Modifier.semantics { contentDescription = allServers } else Modifier))
                 IconButton(onClick = onCheck) {
                     Icon(Icons.Default.NetworkCheck, t("Проверка сети", "Network check"), tint = colors.textPrimary,
-                        modifier = Modifier.size(34.dp).background(colors.surface, CircleShape)
+                        modifier = Modifier.size(34.dp).nimboLens(CircleShape).background(colors.surface, CircleShape)
                             .border(1.dp, colors.panelBorder, CircleShape).padding(6.dp))
                 }
             }
@@ -2169,7 +2214,7 @@ private fun HomeServerPicks(
         for (server in picks) {
             val key = server.pingKey()
             val favorite = key in pinned
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).nimboGlassRow().clip(RoundedCornerShape(14.dp))
                 .clickable(enabled = enabled) { onSelect(server) }, verticalAlignment = Alignment.CenterVertically) {
                 if (wide) {
                     com.danila.nimbo.ui.components.NimboServerFlag(extractFlagEmoji(server.name).orEmpty())
@@ -2185,6 +2230,7 @@ private fun HomeServerPicks(
                     Spacer(Modifier.width(8.dp))
                     PingValueContent(server.ping ?: -1, pingMode, colors.textSecondary)
                 }
+                Spacer(Modifier.width(6.dp))
                 HomeFavoriteButton(favorite) { togglePin(key) }
             }
         }
@@ -2306,7 +2352,7 @@ private fun SubscriptionOverviewPanel(
                                 onClick = onOpenSite,
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.weight(1f).height(34.dp)
+                                modifier = Modifier.weight(1f).height(34.dp).nimboLens(RoundedCornerShape(12.dp))
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(14.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -2318,7 +2364,7 @@ private fun SubscriptionOverviewPanel(
                                 onClick = onOpenSupport,
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.weight(1f).height(34.dp)
+                                modifier = Modifier.weight(1f).height(34.dp).nimboLens(RoundedCornerShape(12.dp))
                             ) {
                                 Icon(Icons.Default.SupportAgent, null, Modifier.size(14.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -2386,7 +2432,7 @@ private fun MihomoHomeSelectedServerBar(
     Column(Modifier.fillMaxWidth()) {
         HorizontalDivider(color = colors.divider)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(onClick = onOpenServers, modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            Surface(onClick = onOpenServers, modifier = Modifier.weight(1f).heightIn(min = 56.dp).nimboLens(),
                 color = Color.Transparent) {
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(32.dp).background(colors.controlFill, RoundedCornerShape(8.dp)),
@@ -2411,7 +2457,7 @@ private fun MihomoHomeSelectedServerBar(
                         style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 }
             }
-            IconButton(onOpenServers, Modifier.size(48.dp)) {
+            IconButton(onOpenServers, Modifier.size(48.dp).nimboIconLens()) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     t("Список серверов", "Server list"), tint = colors.textSecondary)
             }
@@ -2441,7 +2487,7 @@ private fun EmptyHomeProfilePanel(onAction: (AddProfileAction) -> Unit) {
 @Composable
 private fun AddSubscriptionPrimaryAction(onClick: () -> Unit) {
     val colors = LocalNebulaColors.current
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(RoundedCornerShape(14.dp), primary = true), shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent,
             contentColor = com.danila.nimbo.ui.components.contrastingLabel(colors.accent))) {
         Icon(Icons.Default.Add, null, Modifier.size(20.dp))
@@ -2494,7 +2540,7 @@ private fun AddMethodChip(
                 nimboControlBorderColor(nebulaColors.accent.copy(alpha = 0.18f)),
                 controlShape
             )
-            .clickable(
+            .nimboLens(controlShape).clickable(
                 indication = null,
                 interactionSource = interactionSource
             ) {
@@ -2685,7 +2731,8 @@ private fun WindowsSelectedServerBar(
                     }
                 }
             }
-            IconButton(onListClick, Modifier.size(48.dp)) {
+            Spacer(Modifier.width(6.dp))
+            IconButton(onListClick, Modifier.size(48.dp).nimboIconLens(diameter = 38.dp)) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, t("Список серверов", "Server list"), tint = colors.textSecondary)
             }
         }
@@ -2707,7 +2754,7 @@ private fun WindowsSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.height(56.dp),
+        modifier = modifier.height(56.dp).nimboLens(shape),
         singleLine = true,
         shape = shape,
         leadingIcon = {
@@ -2715,7 +2762,8 @@ private fun WindowsSearchField(
         },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = { onValueChange("") }) {
                     Icon(Icons.Default.Close, null, tint = nebulaColors.textTertiary, modifier = Modifier.size(20.dp))
                 }
             }
@@ -3079,7 +3127,7 @@ private fun SelectedServerOverviewLine(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .nimboLens(RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
             .background(nebulaColors.accent.copy(alpha = 0.10f))
             .border(1.dp, nebulaColors.accent.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
@@ -3342,12 +3390,7 @@ private fun NimboSubscriptionScreen(
                     active = showPinnedOnly
                 )
                 Spacer(Modifier.width(8.dp))
-                MiniSquareIconButton(
-                    icon = Icons.Default.Add,
-                    onClick = onAddSubscription,
-                    size = 48.dp,
-                    iconSize = 28.dp
-                )
+                com.danila.nimbo.shared.ui.NimboFlowAdd(Modifier.size(48.dp), onAddSubscription)
             } else {
                 MiniSquareIconButton(
                     icon = if (isPinging) Icons.Default.Close else Icons.Default.SignalCellularAlt,
@@ -3808,7 +3851,7 @@ private fun ProxyList(
                     }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .nimboLens(RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                             .background(badgeBgColor)
                             .border(1.dp, badgeBorderColor, RoundedCornerShape(8.dp))
                             .clickable {
@@ -3947,7 +3990,7 @@ private fun ServerSortRow(
                                 if (selected) nebulaColors.accent.copy(alpha = 0.60f) else windowsBorder(nebulaColors),
                                 tabShape
                             )
-                            .clickable(
+                            .nimboLens(tabShape).clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() },
                                 onClick = { onSelect(index) }
@@ -3992,7 +4035,7 @@ private fun ProxyRow(
     NimboPanel(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(onClick = onClick, modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                .semantics { this.selected = selected }, color = Color.Transparent) {
+                .semantics { this.selected = selected }.nimboLens(), color = Color.Transparent) {
                 Column(Modifier.padding(vertical = 6.dp)) {
                     Text(serverTitle(server), style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = colors.textPrimary)
@@ -4001,7 +4044,8 @@ private fun ProxyRow(
             }
             Spacer(Modifier.width(8.dp))
             val pingLabel = t("Проверить пинг", "Check ping")
-            Surface(onClick = onPingClick, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = pingLabel },
+            Surface(onClick = onPingClick, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = pingLabel }
+                    .nimboLens(RoundedCornerShape(12.dp)),
                 color = colors.controlFill, shape = RoundedCornerShape(12.dp)) {
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
                     WindowsPingPill(server.ping ?: -1, isPinging, pingDisplayMode)
@@ -4152,7 +4196,7 @@ private fun MiniPingBadge(
         }
         Row(
             modifier = Modifier
-            .clip(badgeShape)
+            .nimboLens(badgeShape).clip(badgeShape)
             .background(nebulaColors.surface.copy(alpha = 0.68f))
             .background(pingColor.copy(alpha = 0.22f))
             .border(1.dp, pingColor.copy(alpha = 0.52f), badgeShape)
@@ -4394,7 +4438,7 @@ private fun WindowsProfilesList(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                                 .clickable { collapsedCategories[catKey] = catExpanded }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4629,7 +4673,6 @@ private fun WindowsSubscriptionCard(
     onMoveDown: (() -> Unit)? = null
 ) {
     val colors = LocalNebulaColors.current
-    var menuExpanded by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     com.danila.nimbo.ui.components.NimboSubscriptionPanel(expanded, onToggleExpanded, Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4640,19 +4683,15 @@ private fun WindowsSubscriptionCard(
                         SubscriptionBrandLogo(profile.brandLogo, profile.brandLogoCache, size = 36.dp)
                     } else Icon(painterResource(com.danila.nimbo.R.drawable.nimbo_cloud), null, Modifier.size(36.dp), tint = colors.textPrimary)
                 }, trailing = {
-                    Box {
-                        IconButton({ menuExpanded = true }, Modifier.size(48.dp)) {
-                            Icon(Icons.Default.MoreVert, t("Действия с подпиской", "Subscription actions"), tint = colors.textSecondary)
-                        }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
-                            containerColor = colors.panelFill, shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, colors.panelBorder)) {
-                            DropdownMenuItem(text = { Text(t("Настройки", "Settings")) }, onClick = { menuExpanded = false; onOpenSettings() })
-                            if (onMoveUp != null) DropdownMenuItem(text = { Text(t("Переместить выше", "Move up")) }, onClick = { menuExpanded = false; onMoveUp() })
-                            if (onMoveDown != null) DropdownMenuItem(text = { Text(t("Переместить ниже", "Move down")) }, onClick = { menuExpanded = false; onMoveDown() })
-                            DropdownMenuItem(text = { Text(t("Удалить", "Delete"), color = colors.statusError) }, onClick = { menuExpanded = false; onDelete() })
-                        }
-                    }
+                    NimboFlowButton(Modifier.size(48.dp), t("Действия с подпиской", "Subscription actions"),
+                        listOfNotNull(
+                            FlowItem(t("Настройки", "Settings"), Icons.Default.Settings, onClick = onOpenSettings),
+                            if (onMoveUp == null) null else FlowItem(t("Переместить выше", "Move up"),
+                                Icons.Default.KeyboardArrowUp, onClick = onMoveUp),
+                            if (onMoveDown == null) null else FlowItem(t("Переместить ниже", "Move down"),
+                                Icons.Default.KeyboardArrowDown, onClick = onMoveDown),
+                            FlowItem(t("Удалить", "Delete"), Icons.Default.Delete, danger = true, onClick = onDelete)
+                        ))
                 })
             SubscriptionDescription(profile.announce)
             SubscriptionQuotaSummary(profile)
@@ -4845,7 +4884,7 @@ private fun ServerHealthAndRecentPanel(
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (autoFailover) colors.accent.copy(alpha = 0.16f) else colors.textPrimary.copy(alpha = 0.06f))
                         .border(1.dp, if (autoFailover) colors.accent.copy(alpha = 0.55f) else colors.panelBorder, RoundedCornerShape(10.dp))
-                        .clickable {
+                        .nimboLens(RoundedCornerShape(10.dp)).clickable {
                             autoFailover = !autoFailover
                             preferencesManager.autoFailoverEnabled = autoFailover
                         }
@@ -4864,7 +4903,7 @@ private fun ServerHealthAndRecentPanel(
                             .clip(RoundedCornerShape(10.dp))
                             .background(colors.accent.copy(alpha = 0.18f))
                             .border(1.dp, colors.accent.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .clickable { onSelectServer(fastest) }
+                            .nimboLens(RoundedCornerShape(10.dp)).clickable { onSelectServer(fastest) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -4910,7 +4949,7 @@ private fun ServerHealthAndRecentPanel(
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.textPrimary.copy(alpha = 0.05f))
                                 .border(1.dp, if (active) colors.accent else colors.panelBorder, RoundedCornerShape(999.dp))
-                                .clickable { onSelectServer(srv) }
+                                .nimboLens(RoundedCornerShape(999.dp)).clickable { onSelectServer(srv) }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -4969,7 +5008,7 @@ private fun ServerInspectorHost(
 
         val colors = LocalNebulaColors.current
         val shareText = remember(target.pingKey()) { ServerInspectorProbe.buildServerShareText(target) }
-        androidx.compose.material3.AlertDialog(
+        androidx.compose.material3.AlertDialog(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
             onDismissRequest = onDismiss,
             containerColor = colors.panelFill,
             titleContentColor = colors.textPrimary,
@@ -5049,7 +5088,7 @@ private fun ServerInspectorHost(
                         OutlinedButton(
                             onClick = { runProbe() },
                             enabled = !running,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).nimboLens(CircleShape, enabled = !running)
                         ) {
                             Text(
                                 text = if (running) t("Замер...", "Testing...") else t("Тест скорости", "Speed test"),
@@ -5058,7 +5097,7 @@ private fun ServerInspectorHost(
                         }
                         OutlinedButton(
                             onClick = { shareQrText = shareText },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).nimboLens(CircleShape)
                         ) {
                             Text("QR-код", maxLines = 1)
                         }
@@ -5074,13 +5113,13 @@ private fun ServerInspectorHost(
                                 cm.setPrimaryClip(ClipData.newPlainText("Nimbo Server", shareText))
                                 Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).nimboLens(CircleShape)
                         ) {
                             Text(t("Копировать", "Copy"), maxLines = 1)
                         }
                         Button(
                             onClick = { onConnect(target) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).nimboLens(CircleShape, primary = true)
                         ) {
                             Text(t("Подключиться", "Connect"), maxLines = 1)
                         }
@@ -5088,7 +5127,8 @@ private fun ServerInspectorHost(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                androidx.compose.material3.TextButton(modifier = Modifier.nimboLens(CircleShape),
+                    onClick = onDismiss) {
                     Text(t("Закрыть", "Close"))
                 }
             }
@@ -5173,7 +5213,7 @@ private fun WindowsLinkButton(icon: ImageVector, label: String, onClick: () -> U
             .clip(shape)
             .background(nimboControlContainer(nebulaColors.textPrimary.copy(alpha = 0.055f)))
             .then(if (manga) Modifier.border(1.5.dp, nebulaColors.panelBorder, shape) else Modifier)
-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .nimboLens(shape).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -5318,7 +5358,7 @@ private fun AndroidQuickFilterRow(
                         if (isSelected) nebulaColors.accent.copy(alpha = 0.65f) else nebulaColors.panelBorder,
                         shape
                     )
-                    .clickable { onSelect(filter) }
+                    .nimboLens(shape).clickable { onSelect(filter) }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -5365,7 +5405,7 @@ private fun WindowsPingPill(
     val pingColor by animateColorAsState(targetPingColor, animationSpec = tween(300), label = "ping_pill_color")
 
     val pingClickModifier = if (onClick != null) {
-        Modifier.clickable(
+        Modifier.nimboLens(CircleShape).clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = onClick
@@ -5563,10 +5603,6 @@ private fun ProfileCompactCard(
 ) {
     var showInfo by remember { mutableStateOf(false) }
     val nebulaColors = LocalNebulaColors.current
-    val menuContentColor = nebulaColors.textPrimary
-    val menuDestructiveColor = Color(0xFFFF8A8A)
-    var menuExpanded by remember { mutableStateOf(false) }
-
     GlassPanel(
         modifier = Modifier
             .fillMaxWidth()
@@ -5627,12 +5663,16 @@ private fun ProfileCompactCard(
                     }
                 }
                 Box {
-                    MiniSquareIconButton(
-                        icon = Icons.Default.MoreVert,
-                        onClick = { menuExpanded = true },
-                        size = 40.dp,
-                        iconSize = 22.dp
-                    )
+                    NimboFlowButton(Modifier.size(44.dp), t("Действия с подпиской", "Subscription actions"),
+                        listOf(
+                            FlowItem(t("Настройки", "Settings"), Icons.Default.Settings, onClick = onOpenSettings),
+                            FlowItem(t("Обновить", "Refresh"), Icons.Default.Refresh, onClick = onRefresh),
+                            FlowItem(t("Отправить на ТВ", "Send to TV"), Icons.Default.Tv, onClick = onSendTv),
+                            FlowItem(t("Поддержка", "Support"), Icons.Default.SupportAgent, onClick = onSupport),
+                            FlowItem(t("Переопределение", "Override"), Icons.Default.Tune, onClick = onOverride),
+                            FlowItem(t("Экспорт файла", "Export file"), Icons.Default.FileUpload, onClick = onExport),
+                            FlowItem(t("Удалить", "Delete"), Icons.Default.Delete, danger = true, onClick = onDelete)
+                        ))
                     if (profile.isLoading) {
                         Box(
                             modifier = Modifier
@@ -5644,56 +5684,6 @@ private fun ProfileCompactCard(
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.5.dp
                             )
-                        }
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier
-                            .width(260.dp)
-                            .background(
-                                color = windowsPanelFill(nebulaColors),
-                                shape = RoundedCornerShape(18.dp)
-                            ),
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                        border = BorderStroke(1.dp, windowsBorder(nebulaColors, 0.14f))
-                    ) {
-                        ProfileMenuItem(t("Настройки", "Settings"), color = menuContentColor, icon = Icons.Default.Settings) {
-                            menuExpanded = false
-                            onOpenSettings()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Обновить", "Refresh"), color = menuContentColor, icon = Icons.Default.Refresh) {
-                            menuExpanded = false
-                            onRefresh()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Отправить на ТВ", "Send to TV"), color = menuContentColor, icon = Icons.Default.Tv) {
-                            menuExpanded = false
-                            onSendTv()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Поддержка", "Support"), color = menuContentColor, icon = Icons.Default.SupportAgent) {
-                            menuExpanded = false
-                            onSupport()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Переопределение", "Override"), color = menuContentColor, icon = Icons.Default.Tune) {
-                            menuExpanded = false
-                            onOverride()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Экспорт файла", "Export file"), color = menuContentColor, icon = Icons.Default.FileUpload) {
-                            menuExpanded = false
-                            onExport()
-                        }
-                        ProfileMenuDivider(menuContentColor)
-                        ProfileMenuItem(t("Удалить", "Delete"), color = menuDestructiveColor, icon = Icons.Default.Delete) {
-                            menuExpanded = false
-                            onDelete()
                         }
                     }
                 }
@@ -5793,64 +5783,6 @@ private fun MiniProfileStat(
             )
         }
     }
-}
-
-@Composable
-private fun ProfileMenuItem(
-    text: String,
-    color: Color = LocalNebulaColors.current.textPrimary,
-    icon: ImageVector? = null,
-    onClick: () -> Unit
-) {
-    val accent = LocalNebulaColors.current.accent
-    val haptic = LocalHapticFeedback.current
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = text,
-                color = color,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
-            )
-        },
-        leadingIcon = icon?.let {
-            {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(color.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-        },
-        colors = androidx.compose.material3.MenuDefaults.itemColors(
-            textColor = color,
-            leadingIconColor = color,
-            trailingIconColor = accent
-        ),
-        onClick = {
-            haptic.tick()
-            onClick()
-        }
-    )
-}
-
-@Composable
-private fun ProfileMenuDivider(color: Color = LocalNebulaColors.current.accent) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(color.copy(alpha = 0.16f))
-    )
 }
 
 @Composable
@@ -6042,7 +5974,7 @@ private fun NimboSettingsScreen(
         }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), label = { Text(t("Поиск настроек", "Search settings")) },
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true), label = { Text(t("Поиск настроек", "Search settings")) },
             leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = LocalNebulaColors.current.textPrimary,
@@ -6315,7 +6247,7 @@ private fun ColumnScope.GeneralSettingsSection(
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Switch(
+                Switch(modifier = Modifier.nimboSwitchLens(),
                     checked = memoryLimitDisabled,
                     onCheckedChange = { on ->
                         memoryLimitDisabled = on
@@ -6353,7 +6285,7 @@ private fun ColumnScope.GeneralSettingsSection(
                 color = nebulaColors.textSecondary
             )
             Spacer(Modifier.height(8.dp))
-            Slider(
+            Slider(modifier = Modifier.nimboSliderLens(enabled = !memoryLimitDisabled),
                 value = memoryLimitMb.toFloat(),
                 onValueChange = rememberHapticSliderValueChange(
                     value = memoryLimitMb.toFloat(),
@@ -6524,7 +6456,7 @@ private fun SettingsNumberField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier
             .width(width)
-            .height(54.dp),
+            .height(54.dp).nimboLens(RoundedCornerShape(14.dp * cornerScale)),
         shape = RoundedCornerShape(14.dp * cornerScale),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = nebulaColors.textPrimary,
@@ -6756,7 +6688,7 @@ private fun ColumnScope.ServersSettingsSection(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .nimboLens(RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                                         .background(badgeBgColor)
                                         .border(1.dp, badgeBorderColor, RoundedCornerShape(8.dp))
                                         .clickable {
@@ -6887,7 +6819,8 @@ private fun ColumnScope.BackupSettingsSection(
                 label = { Text(t("Пароль (опционально)", "Password (optional)")) },
                 leadingIcon = { Icon(Icons.Default.Lock, null, tint = nebulaColors.textSecondary) },
                 trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = { passwordVisible = !passwordVisible }) {
                         Icon(Icons.Default.Key, if (passwordVisible) t("Скрыть пароль", "Hide password") else t("Показать пароль", "Show password"), tint = nebulaColors.textSecondary)
                     }
                 },
@@ -6896,7 +6829,7 @@ private fun ColumnScope.BackupSettingsSection(
                 } else {
                     androidx.compose.ui.text.input.PasswordVisualTransformation()
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = nebulaColors.textPrimary,
@@ -6936,7 +6869,7 @@ private fun ColumnScope.BackupSettingsSection(
 private fun BackupActionButton(label: String, icon: ImageVector, primary: Boolean,
     modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalNebulaColors.current
-    if (primary) Button(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+    if (primary) Button(onClick, modifier.heightIn(min = 48.dp).nimboLens(RoundedCornerShape(12.dp), primary = true), shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = contrastingLabel(colors.accent))) {
         Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label)
     } else NimboAction(icon, label, onClick, modifier)
@@ -8051,7 +7984,7 @@ private fun ColumnScope.FirewallScreenContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                         .background(pillBg)
                         .border(1.dp, pillBorderColor, RoundedCornerShape(12.dp))
                         .clickable {
@@ -8654,7 +8587,8 @@ private fun FirewallDetailDialog(
                             softWrap = true
                         )
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = onDismiss) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = t("Закрыть", "Close"),
@@ -8701,12 +8635,12 @@ private fun FirewallDetailDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 NimboToolActions {
-                    OutlinedButton(onClick = onQuickVpn, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = onQuickVpn, modifier = Modifier.weight(1f).nimboLens(CircleShape)) {
                         Icon(Icons.Default.Lock, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(t("Через VPN", "Via VPN"))
                     }
-                    OutlinedButton(onClick = onQuickDirect, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = onQuickDirect, modifier = Modifier.weight(1f).nimboLens(CircleShape)) {
                         Icon(Icons.Default.Language, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(t("Напрямую", "Direct"))
@@ -9179,7 +9113,7 @@ private fun SettingsSectionTab(
                 if (mangaStyle && selected) Modifier.border(2.dp, nebulaColors.accent, shape)
                 else Modifier
             )
-            .clickable(
+            .nimboLens(shape).clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
@@ -9681,7 +9615,7 @@ private fun SettingsStepperControl(
                 onValueChange((value - step).coerceAtLeast(min))
             },
             enabled = value > min,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(48.dp).nimboIconLens()
         ) {
             Icon(
                 imageVector = Icons.Default.Remove,
@@ -9705,7 +9639,7 @@ private fun SettingsStepperControl(
                 onValueChange((value + step).coerceAtMost(max))
             },
             enabled = value < max,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(48.dp).nimboIconLens()
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
@@ -9837,7 +9771,7 @@ private fun SettingsHapticStrengthButton(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             ) {
-                Slider(
+                Slider(modifier = Modifier.nimboSliderLens(),
                     value = safeStrength.toFloat(),
                     onValueChange = rememberHapticSliderValueChange(
                         value = safeStrength.toFloat(),
@@ -9920,7 +9854,7 @@ private fun SettingsHapticStrengthButton(
                                             else nebulaColors.textPrimary.copy(alpha = 0.09f),
                                             RoundedCornerShape(14.dp)
                                         )
-                                        .clickable(
+                                        .nimboLens(RoundedCornerShape(14.dp)).clickable(
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() }
                                         ) {
@@ -10037,7 +9971,7 @@ internal fun BoxScope.NimboBottomControls(
         } else androidx.compose.animation.fadeOut(tween(120)),
         label = "bottom-controls-visibility"
     ) {
-        NimboBottomControlsBar(onHeightMeasured, destination, navMotionEnabled, onDestinationChange)
+        NimboBottomControlsBar(onHeightMeasured, destination, navMotionEnabled, backdropLayer, onDestinationChange)
     }
 }
 
@@ -10046,6 +9980,7 @@ private fun NimboBottomControlsBar(
     onHeightMeasured: (Dp) -> Unit,
     destination: MiniDestination,
     navMotionEnabled: Boolean,
+    backdropLayer: GraphicsLayer,
     onDestinationChange: (MiniDestination) -> Unit
 ) {
     val colors = LocalNebulaColors.current
@@ -10062,10 +9997,26 @@ private fun NimboBottomControlsBar(
         when { it.first == MiniDestination.Home -> 0; "+" + keys[it.first] in tokens -> 1; else -> 2 }
     }
     val navDensity = androidx.compose.ui.platform.LocalDensity.current
+    val blur = colors.isLiquidGlass && !LocalReducedTransparencyEnabled.current && android.os.Build.VERSION.SDK_INT >= 31
+    val navShape = RoundedCornerShape(28.dp)
+    val blurLayer = if (blur) rememberGraphicsLayer() else null
+    var navOrigin by remember { mutableStateOf(Offset.Zero) }
+    val glassBackdrop = if (blurLayer == null) Modifier else Modifier.clip(navShape)
+        .onGloballyPositioned { navOrigin = it.positionInRoot() }
+        .drawWithContent {
+            val radius = 20.dp.toPx()
+            blurLayer.renderEffect = androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Clamp)
+            blurLayer.record {
+                translate(-navOrigin.x, -navOrigin.y) { drawLayer(backdropLayer) }
+            }
+            drawLayer(blurLayer)
+            drawContent()
+        }
     Surface(modifier = Modifier
         .onSizeChanged { onHeightMeasured(with(navDensity) { it.height.toDp() }) }.navigationBarsPadding()
-        .padding(horizontal = 10.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp), color = colors.controlFill,
+        .padding(horizontal = 10.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth()
+            .then(glassBackdrop).nimboLens(navShape, interactive = false),
+        shape = navShape, color = if (blur) colors.controlFill.copy(.67f) else colors.controlFill,
         border = BorderStroke(1.dp, colors.panelBorder), tonalElevation = 0.dp) {
         BoxWithConstraints(Modifier.padding(6.dp)) {
             val columns = entries.size
@@ -10095,6 +10046,7 @@ private fun NimboBottomControlsBar(
                             )
                             Box(modifier = Modifier.weight(fit.weights[index]).heightIn(min = 54.dp)
                                 .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .then(if (selected || pressed) Modifier.nimboLens(RoundedCornerShape(20.dp)) else Modifier)
                                 .clip(RoundedCornerShape(20.dp)).background(fill)
                                 .clickable(interactionSource = interaction, indication = null) { onDestinationChange(target) }
                                 .semantics {
@@ -10598,7 +10550,7 @@ private fun RowScope.MaterialYouBottomNavItem(
         modifier = Modifier
             .weight(1f + 2.2f * selection)
             .height(56.dp)
-            .clip(CircleShape)
+            .nimboLens(CircleShape).clip(CircleShape)
             .background(indicatorColor)
             .clickable(
                 interactionSource = interactionSource,
@@ -11092,7 +11044,7 @@ private fun NimboVpnFab(
                         mainButtonShape
                     )
                 )
-                .clickable(
+                .nimboLens(mainButtonShape).clickable(
                     indication = null,
                     interactionSource = interactionSource,
                     onClick = {
@@ -11258,7 +11210,7 @@ private fun NimboCircleActionButton(
                 )
             )
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .clickable(
+            .nimboLens(CircleShape).clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
@@ -11342,7 +11294,7 @@ private fun MiniSegmented(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNebulaColors.current
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+    Surface(modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), interactive = false), shape = RoundedCornerShape(14.dp),
         color = colors.panelFill, border = BorderStroke(1.dp, colors.panelBorder)) {
         Row(Modifier.padding(4.dp).height(IntrinsicSize.Min)) {
             SegmentChoice(left, leftSelected, onLeft, Modifier.weight(1f))
@@ -11357,7 +11309,7 @@ private fun SegmentChoice(text: String, selected: Boolean, onClick: () -> Unit,
     val colors = LocalNebulaColors.current
     Surface(onClick, modifier.fillMaxHeight().heightIn(min = 48.dp).semantics {
         this.selected = selected; role = Role.Tab
-    }, shape = RoundedCornerShape(10.dp),
+    }.nimboLens(RoundedCornerShape(10.dp), interactive = false), shape = RoundedCornerShape(10.dp),
         color = if (selected) colors.controlFill else Color.Transparent) {
         Box(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
             Text(text, color = if (selected) colors.accent else colors.textSecondary,
@@ -11438,7 +11390,7 @@ private fun MiniIconButton(
         modifier = Modifier
             .size(size)
             .scale(buttonScale)
-            .clip(shape)
+            .nimboLens(shape).clip(shape)
             .clickable(
                 indication = null,
                 interactionSource = interactionSource,
@@ -11478,6 +11430,7 @@ private fun Modifier.nimboClickable(
     } else if (nebulaColors.isLiquidGlass) {
         this
             .liquidTouchDeformation(depth = LiquidGlassDepth.CONTROL, interactive = enabled)
+            .nimboLens(enabled = enabled)
             .clickable(
                 enabled = enabled,
                 indication = null,
@@ -11683,12 +11636,13 @@ private fun NimboAddSubscriptionDialog(
         description = t("Ссылка на подписку или список серверов", "Subscription URL or a list of servers"),
         confirmButtonText = null, cancelButtonText = null, onConfirm = { onAdd(url.trim()) }
     ) {
-        OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth()
+                .nimboLens(RoundedCornerShape(10.dp), floatingLabel = true),
             label = { Text(t("Ссылка или конфигурация", "Link or configuration")) },
             placeholder = { Text("https://… / vless://…") },
             shape = RoundedCornerShape(10.dp), minLines = 2, maxLines = 5)
         Button(onClick = { onAdd(url.trim()) }, enabled = url.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(9.dp)) {
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(RoundedCornerShape(9.dp), primary = true), shape = RoundedCornerShape(9.dp)) {
             Text(t("Импортировать", "Import"))
         }
         HorizontalDivider(color = nebulaColors.divider)
@@ -11712,7 +11666,7 @@ private fun AddDialogMethodTile(
     val nebulaColors = LocalNebulaColors.current
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.nimboLens(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         color = windowsControlFill(nebulaColors),
         border = BorderStroke(1.dp, windowsBorder(nebulaColors, 0.16f))
@@ -11962,7 +11916,7 @@ private fun ColumnScope.PingSettingsSection(
                 ),
                 icon = Icons.Default.VpnLock
             ) {
-                Switch(
+                Switch(modifier = Modifier.nimboSwitchLens(),
                     checked = pingThroughProxy || pingProtocol == 5,
                     enabled = pingProtocol != 5,
                     onCheckedChange = { preferencesManager.pingThroughProxy = it }
@@ -12153,7 +12107,7 @@ private fun ConnectStyleOption(
                     Modifier.border(if (selected) 1.6.dp else 1.dp, borderColor, shape)
                 }
             )
-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .nimboLens(shape).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
             .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -12280,7 +12234,7 @@ private fun PingChoiceRow(
     Surface(onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 50.dp).semantics {
             this.selected = selected; role = Role.RadioButton
-        },
+        }.nimboLens(RoundedCornerShape(12.dp)),
         color = if (selected) colors.accent.copy(alpha = 0.13f) else colors.panelFill,
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder),
         shape = RoundedCornerShape(12.dp)) {
@@ -12310,7 +12264,7 @@ private fun PingUrlPresetChip(label: String, selected: Boolean, onClick: () -> U
     val colors = LocalNebulaColors.current
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 38.dp).semantics {
         this.selected = selected; role = Role.RadioButton
-    }, color = if (selected) colors.accent.copy(alpha = 0.15f) else colors.panelFill,
+    }.nimboLens(RoundedCornerShape(10.dp)), color = if (selected) colors.accent.copy(alpha = 0.15f) else colors.panelFill,
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder),
         shape = RoundedCornerShape(10.dp)) {
         Box(Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
@@ -12333,7 +12287,7 @@ private fun PingDisplayOption(display: PingDisplay, selected: Boolean, onClick: 
     }
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).semantics {
         this.selected = selected; role = Role.RadioButton
-    }, color = if (selected) colors.accent.copy(alpha = 0.13f) else colors.panelFill,
+    }.nimboLens(RoundedCornerShape(12.dp)), color = if (selected) colors.accent.copy(alpha = 0.13f) else colors.panelFill,
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder),
         shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -12375,7 +12329,7 @@ private fun PingSwitchRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Switch(
+        Switch(modifier = Modifier.nimboSwitchLens(),
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
@@ -12465,7 +12419,7 @@ private fun CollapsibleThemeSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .nimboLens(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
@@ -12532,7 +12486,7 @@ private fun AppIconAppearanceCard(
     GlassPanel(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .nimboLens(shape).clip(shape)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() }
@@ -13866,7 +13820,7 @@ private fun ResetLink(text: String, onClick: () -> Unit) {
     val nebulaColors = LocalNebulaColors.current
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -13893,7 +13847,7 @@ private fun SliderResetIcon(onReset: () -> Unit) {
         modifier = Modifier
             .padding(start = 2.dp)
             .size(28.dp)
-            .clip(CircleShape)
+            .nimboLens(CircleShape).clip(CircleShape)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onReset)
             .padding(5.dp)
     )
@@ -13905,7 +13859,7 @@ private fun ThemeSchemePill(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .nimboLens(RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
             .background(nebulaColors.accent)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
             .padding(horizontal = 18.dp),
@@ -13983,7 +13937,7 @@ private fun ThemePaletteTile(
                     )
                 }
             )
-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+            .nimboLens(shape).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         when {
@@ -14060,7 +14014,7 @@ private fun AccentPresetCard(
     )
     Column(
         modifier = modifier
-            .clip(shape)
+            .nimboLens(shape).clip(shape)
             .background(fill)
             .border(1.dp, borderColor, shape)
             .nimboClickable(onClick = onClick)
@@ -14219,7 +14173,7 @@ private fun ThemeSwitchRow(
                 )
             }
         }
-        Switch(
+        Switch(modifier = Modifier.nimboSwitchLens(),
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
@@ -14474,7 +14428,7 @@ internal fun CustomThemeColorDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(36.dp)
-                                    .clip(RoundedCornerShape(9.dp))
+                                    .nimboLens(RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp))
                                     .background(if (selected) nebulaColors.accent else Color.Transparent)
                                     .clickable {
                                         gradientCountState.value = count
@@ -14515,7 +14469,7 @@ internal fun CustomThemeColorDialog(
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) nebulaColors.accent.copy(alpha = 0.15f) else Color.Transparent)
                                         .border(1.dp, if (selected) nebulaColors.accent else Color.White.copy(alpha = 0.10f), RoundedCornerShape(8.dp))
-                                        .clickable { activeTabState.value = tab },
+                                        .nimboLens(RoundedCornerShape(8.dp)).clickable { activeTabState.value = tab },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -14655,7 +14609,7 @@ internal fun CustomThemeColorDialog(
                                             color = if (selected) Color.White else Color.White.copy(alpha = 0.20f),
                                             shape = CircleShape
                                         )
-                                        .clickable {
+                                        .nimboLens(CircleShape).clickable {
                                             val arr = FloatArray(3)
                                             android.graphics.Color.colorToHSV(color.toArgb(), arr)
                                             updateActiveColor(arr, color.alpha)
@@ -14698,7 +14652,7 @@ internal fun CustomThemeColorDialog(
                                             color = if (selected) nebulaColors.accent else Color.White.copy(alpha = 0.20f),
                                             shape = CircleShape
                                         )
-                                        .clickable {
+                                        .nimboLens(CircleShape).clickable {
                                             customColor1State.value = colors[0]
                                             if (colors.size > 1) customColor2State.value = colors[1]
                                             if (colors.size > 2) customColor3State.value = colors[2]
@@ -14742,7 +14696,7 @@ internal fun CustomThemeColorDialog(
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.08f))
                                         .border(1.dp, nebulaColors.accent.copy(alpha = 0.6f), CircleShape)
-                                        .clickable {
+                                        .nimboLens(CircleShape).clickable {
                                             val currentColors = when (gradientCount) {
                                                 1 -> listOf(customColor1.toArgb())
                                                 2 -> listOf(customColor1.toArgb(), customColor2.toArgb())
@@ -14785,7 +14739,7 @@ internal fun CustomThemeColorDialog(
                                                 color = if (selected) nebulaColors.accent else Color.White.copy(alpha = 0.20f),
                                                 shape = CircleShape
                                             )
-                                            .clickable(
+                                            .nimboLens(CircleShape).clickable(
                                                 indication = null,
                                                 interactionSource = remember { MutableInteractionSource() }
                                             ) {
@@ -14804,7 +14758,7 @@ internal fun CustomThemeColorDialog(
                                             .clip(CircleShape)
                                             .background(Color.Black.copy(alpha = 0.66f))
                                             .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                                            .clickable(
+                                            .nimboLens(CircleShape).clickable(
                                                 indication = null,
                                                 interactionSource = remember { MutableInteractionSource() }
                                             ) {
@@ -14836,7 +14790,7 @@ internal fun CustomThemeColorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
-                        Slider(
+                        Slider(modifier = Modifier.nimboSliderLens(),
                             value = currentHsv[0],
                             onValueChange = rememberHapticSliderValueChange(
                                 value = currentHsv[0],
@@ -14861,7 +14815,7 @@ internal fun CustomThemeColorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
-                        Slider(
+                        Slider(modifier = Modifier.nimboSliderLens(),
                             value = currentHsv[1],
                             onValueChange = rememberHapticSliderValueChange(
                                 value = currentHsv[1],
@@ -14886,7 +14840,7 @@ internal fun CustomThemeColorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
-                        Slider(
+                        Slider(modifier = Modifier.nimboSliderLens(),
                             value = currentHsv[2],
                             onValueChange = rememberHapticSliderValueChange(
                                 value = currentHsv[2],
@@ -14911,7 +14865,7 @@ internal fun CustomThemeColorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
-                        Slider(
+                        Slider(modifier = Modifier.nimboSliderLens(),
                             value = currentAlpha,
                             onValueChange = rememberHapticSliderValueChange(
                                 value = currentAlpha,
@@ -14935,10 +14889,12 @@ internal fun CustomThemeColorDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = onDismiss) {
+                        TextButton(modifier = Modifier.nimboLens(CircleShape),
+                            onClick = onDismiss) {
                             Text(t("Отмена", "Cancel"), color = nebulaColors.accent)
                         }
-                        TextButton(onClick = {
+                        TextButton(modifier = Modifier.nimboLens(CircleShape),
+                            onClick = {
                             preferencesManager.useDynamicColor = false
                             preferencesManager.isCustomAccent = true
                             preferencesManager.customAccentColor = customColor1.toArgb()
@@ -14995,7 +14951,7 @@ private fun ThemeModeChip(
                 )
             )
             .border(1.dp, nebulaColors.textSecondary.copy(alpha = borderAlpha), shape)
-            .clickable(
+            .nimboLens(shape).clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
@@ -15095,7 +15051,7 @@ private fun LanguagePreviewCard(
     )
     Column(
         modifier = modifier
-            .clip(shape)
+            .nimboLens(shape).clip(shape)
             .background(fill)
             .border(1.dp, borderColor, shape)
             .nimboClickable(onClick = onClick)
@@ -15237,7 +15193,7 @@ private fun ColumnScope.AboutSettingsContent() {
     NimboPanel(Modifier.fillMaxWidth()) {
         Column {
             Surface(onClick = { technicalDetails = !technicalDetails }, color = Color.Transparent,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).nimboLens()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Info, null, Modifier.size(22.dp), tint = nebulaColors.textSecondary)
                     Spacer(Modifier.width(12.dp))
@@ -15489,7 +15445,7 @@ internal fun NimboBackButton(onBack: () -> Unit) {
                 nimboControlBorderColor(nebulaColors.accent.copy(alpha = 0.22f)),
                 shape
             )
-            .clickable {
+            .nimboLens(shape).clickable {
                 haptic.tick()
                 onBack()
             }
@@ -15522,7 +15478,7 @@ internal fun NimboSubPageHeader(title: String, subtitle: String? = null, onBack:
     Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showBack) {
-                IconButton(onBack, Modifier.size(48.dp)) {
+                IconButton(onBack, Modifier.size(48.dp).nimboIconLens()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Назад", "Back"), Modifier.size(22.dp), tint = colors.textPrimary)
                 }
                 Spacer(Modifier.width(4.dp))
@@ -15582,7 +15538,7 @@ private fun ThemeDot(color: Color, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(42.dp)
-            .clip(CircleShape)
+            .nimboLens(CircleShape).clip(CircleShape)
             .background(color)
             .border(2.dp, if (selected) Color.White else Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
@@ -15622,7 +15578,7 @@ private fun NimboRenameServerDialog(
             leadingIcon = {
                 Icon(Icons.Default.Edit, null, tint = nebulaColors.accent)
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = nebulaColors.textPrimary,
@@ -15669,7 +15625,7 @@ private fun ProviderDialogLinkButton(
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .nimboLens(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
             .background(nebulaColors.accent.copy(alpha = 0.12f))
             .border(1.dp, nebulaColors.accent.copy(alpha = 0.32f), RoundedCornerShape(14.dp))
             .nimboClickable(onClick = onClick)
@@ -15908,7 +15864,7 @@ private fun DialogIconActionButton(
     val shape = nimboControlShape(14.dp, 2.dp)
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(52.dp),
+        modifier = Modifier.size(52.dp).nimboLens(shape),
         shape = shape,
         color = nimboControlContainer(containerColor),
         tonalElevation = 0.dp,

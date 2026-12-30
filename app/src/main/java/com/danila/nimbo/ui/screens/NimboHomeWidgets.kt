@@ -2,6 +2,9 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -322,7 +325,7 @@ internal fun NimboWidgetsScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                             .clickable { preferencesManager.compactConnectButton = !compactButton }
                             .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -333,7 +336,7 @@ internal fun NimboWidgetsScreen(
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
-                        androidx.compose.material3.Switch(
+                        androidx.compose.material3.Switch(modifier = Modifier.nimboSwitchLens(),
                             checked = compactButton,
                             onCheckedChange = { preferencesManager.compactConnectButton = it }
                         )
@@ -405,12 +408,12 @@ internal fun NimboWidgetsScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .nimboLens(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         preferencesManager.nimboHomeWidgets = list
                                         preferencesManager.showSpeed = "speed" in flatPreset
                                         preferencesManager.memoryMonitoring = "memory" in flatPreset
-                                    },
+                                    }.nimboLens(RoundedCornerShape(14.dp)),
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (active) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
                                 border = BorderStroke(
@@ -477,7 +480,7 @@ internal fun NimboWidgetsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
+                    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50)),
                         onClick = { preferencesManager.resetHomeWidgetsLayout() },
                         shape = RoundedCornerShape(50),
                         color = colors.controlFill,
@@ -686,7 +689,7 @@ internal fun NimboWidgetsScreen(
                                             }
                                         },
                                         enabled = activeOrder.size > 1,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(30.dp).nimboIconLens()
                                     ) {
                                         Icon(Icons.Default.Close, t("Убрать", "Remove"), Modifier.size(16.dp), tint = colors.textSecondary)
                                     }
@@ -699,7 +702,7 @@ internal fun NimboWidgetsScreen(
                                         },
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(32.dp)
+                                        modifier = Modifier.height(32.dp).nimboLens(RoundedCornerShape(10.dp))
                                     ) {
                                         Icon(Icons.Default.Add, null, Modifier.size(15.dp))
                                         Spacer(Modifier.width(4.dp))
@@ -775,7 +778,7 @@ private fun HeroChoiceCard(
     val colors = LocalNebulaColors.current
     val shape = RoundedCornerShape(14.dp)
     Surface(
-        modifier = modifier.clip(shape).clickable(onClick = onClick),
+        modifier = modifier.clip(shape).clickable(onClick = onClick).nimboLens(shape),
         shape = shape,
         color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.panelBorder)
@@ -876,7 +879,7 @@ private fun LayoutChoiceCard(
     val colors = LocalNebulaColors.current
     val shape = RoundedCornerShape(12.dp)
     Surface(
-        modifier = modifier.clip(shape).clickable(onClick = onClick),
+        modifier = modifier.clip(shape).clickable(onClick = onClick).nimboLens(shape),
         shape = shape,
         color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.controlFill,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.panelBorder)
@@ -926,7 +929,7 @@ private fun DensityPill(
     val onAccent = contrastOnAccent(colors.accent)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
             .background(if (selected) colors.accent else colors.controlFill)
             .border(1.dp, if (selected) colors.accent else colors.panelBorder, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -1208,7 +1211,7 @@ internal fun HomeTopQuickPillsRow(
                     shape = RoundedCornerShape(12.dp),
                     color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.controlFill,
                     border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).nimboLens(RoundedCornerShape(12.dp))
                 ) {
                     Row(
                         Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1242,7 +1245,7 @@ internal fun HomeTopQuickPillsRow(
             else -> colors.textSecondary
         }
         Surface(
-            modifier = Modifier.height(32.dp),
+            modifier = Modifier.height(32.dp).nimboLens(RoundedCornerShape(50), interactive = false),
             shape = RoundedCornerShape(50),
             color = if (bypassOn) colors.accent.copy(alpha = 0.14f) else colors.surface,
             border = BorderStroke(1.dp, if (bypassOn) colors.accent.copy(alpha = 0.55f) else colors.panelBorder)
@@ -1304,7 +1307,7 @@ internal fun HomeTopQuickPillsRow(
                 modifier = Modifier
                     .height(32.dp)
                     .clip(RoundedCornerShape(50))
-                    .clickable { showGeminiMenu = true },
+                    .clickable { showGeminiMenu = true }.nimboLens(RoundedCornerShape(50)),
                 shape = RoundedCornerShape(50),
                 color = if (geminiOn) colors.accent.copy(alpha = 0.14f) else colors.surface,
                 border = BorderStroke(1.dp, if (geminiOn) colors.accent.copy(alpha = 0.50f) else colors.panelBorder)
@@ -1684,7 +1687,7 @@ internal fun HomeMihomoGroupsCard(
                         group.members.take(maxChips).forEach { member ->
                             val selected = group.selected == member
                             val flag = extractFlagEmoji(member)
-                            FilterChip(
+                            FilterChip(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.small, visualHeight = 32.dp),
                                 selected = selected,
                                 enabled = group.selectable && !ui.busy,
                                 onClick = {

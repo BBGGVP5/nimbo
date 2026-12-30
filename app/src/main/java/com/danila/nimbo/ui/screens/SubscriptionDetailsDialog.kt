@@ -2,6 +2,7 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Public
@@ -164,7 +165,7 @@ internal fun SubscriptionDetailsDialog(profile: SubscriptionProfile, onDismiss: 
 private fun ProviderFact(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String,
     modifier: Modifier = Modifier) {
     val colors = LocalNebulaColors.current
-    Surface(modifier, shape = RoundedCornerShape(10.dp), color = colors.controlFill) {
+    Surface(modifier.nimboLens(RoundedCornerShape(10.dp), interactive = false), shape = RoundedCornerShape(10.dp), color = colors.controlFill) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, Modifier.size(17.dp), tint = colors.textSecondary)
             Text(value, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)

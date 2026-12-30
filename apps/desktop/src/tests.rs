@@ -1925,6 +1925,154 @@ fn desktop_shell_zapret_new_year() {
 }
 
 #[test]
+fn desktop_glass_workspace() {
+    use crate::appearance::{Appearance, Style};
+    let mut glass = Appearance::default();
+    glass.style = Style::Glass;
+    for (screen, name) in [
+        (Screen::Home, "Home"),
+        (Screen::Profiles, "Profiles"),
+        (Screen::Gaming, "Gaming"),
+        (Screen::Zapret, "Zapret"),
+        (Screen::Settings, "Settings"),
+    ] {
+        let mut h = shell_harness(shell_fixture(screen, false));
+        glass.save(&h.ctx);
+        h.run_steps(4);
+        assert_eq!(crate::appearance::get(&h.ctx).style, Style::Glass);
+        if let Some(dir) = std::env::var_os("NIMBO_FLOW_QA") {
+            h.render()
+                .unwrap()
+                .save(PathBuf::from(&dir).join(format!("Glass-{name}.png")))
+                .unwrap();
+        }
+    }
+}
+
+#[test]
+fn desktop_flow_glass() {
+    use crate::appearance::{Appearance, Style};
+    use egui_kittest::kittest::Queryable;
+    let mut appearance = Appearance::default();
+    appearance.style = Style::Glass;
+    let mut h = shell_harness(shell_fixture(Screen::Home, false));
+    appearance.save(&h.ctx);
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run_steps(15);
+    let save = |h: &mut Harness<'static, Fixture>, name: &str| {
+        if let Some(dir) = std::env::var_os("NIMBO_FLOW_QA") {
+            h.render()
+                .unwrap()
+                .save(PathBuf::from(&dir).join(format!("{name}.png")))
+                .unwrap();
+        }
+    };
+    save(&mut h, "Sheet");
+    h.get_by_role_and_label(egui::Role::Button, "Изменить высоту")
+        .click();
+    h.run_steps(15);
+    save(&mut h, "SheetFull");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(16);
+    assert!(h.query_by_label("Изменить высоту").is_none());
+    let mut h = shell_harness(shell_fixture(Screen::Profiles, false));
+    appearance.save(&h.ctx);
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Добавить подписку")
+        .click();
+    h.run_steps(14);
+    save(&mut h, "Plus");
+    h.get_by_role_and_label(egui::Role::Button, "Ввести ссылку")
+        .click();
+    h.run_steps(4);
+    assert!(h.state().view.show_add_sub);
+}
+
+#[test]
+fn desktop_flow_keyboard_selection() {
+    use crate::appearance::{Appearance, Style};
+    let mut appearance = Appearance::default();
+    appearance.style = Style::Glass;
+    for active in [false, true] {
+        let mut f = shell_fixture(Screen::Home, false);
+        if active {
+            connected(&mut f.view);
+        }
+        let mut h = shell_harness(f);
+        appearance.save(&h.ctx);
+        h.run_steps(3);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+        h.run_steps(15);
+        h.event(egui::Event::Text("Япония".into()));
+        h.run_steps(3);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(16);
+        let picked = h
+            .state()
+            .actions
+            .iter()
+            .filter(|a| match a {
+                Action::ConnectServer(id) => active && id == "srv-4",
+                Action::SelectServer(id) => !active && id == "srv-4",
+                _ => false,
+            })
+            .count();
+        assert_eq!(picked, 1, "active={active}");
+    }
+}
+
+/// Optional recording at a fixed timestep, using the real shell and input handlers.
+#[test]
+fn desktop_flow_preview() {
+    use crate::appearance::{Appearance, Style};
+    use egui_kittest::kittest::Queryable;
+    let Some(output) = std::env::var_os("NIMBO_FLOW_VIDEO") else {
+        return;
+    };
+    let dir = PathBuf::from(output);
+    std::fs::create_dir_all(&dir).unwrap();
+    let first = std::env::var("NIMBO_FLOW_FIRST_FRAME")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or_default();
+    let mut counter = 0;
+    for (screen, motion, length) in [
+        (Screen::Home, crate::flow::Motion::Bounce, 166),
+        (Screen::Profiles, crate::flow::Motion::Smooth, 60),
+        (Screen::Profiles, crate::flow::Motion::Cascade, 60),
+    ] {
+        let mut h = shell_harness_at(shell_fixture(screen, false), 1. / 30.);
+        let mut appearance = Appearance::default();
+        appearance.style = Style::Glass;
+        appearance.motion = motion;
+        appearance.save(&h.ctx);
+        h.run_steps(4);
+        for frame in 0..length {
+            match (screen, frame) {
+                (Screen::Home, 10) => h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K),
+                (Screen::Home, 46 | 87 | 115) => h
+                    .get_by_role_and_label(egui::Role::Button, "Изменить высоту")
+                    .click(),
+                (Screen::Home, 146) | (Screen::Profiles, 44) => h.key_press(egui::Key::Escape),
+                (Screen::Profiles, 8) => h
+                    .get_by_role_and_label(egui::Role::Button, "Добавить подписку")
+                    .click(),
+                _ => {}
+            }
+            h.run_steps(1);
+            if counter >= first {
+                h.render()
+                    .unwrap()
+                    .save(dir.join(format!("{counter:04}.png")))
+                    .unwrap();
+            }
+            counter += 1;
+        }
+    }
+}
+
+#[test]
 fn desktop_appearance_variants() {
     use crate::appearance::{Appearance, Style};
     use egui_kittest::kittest::Queryable;

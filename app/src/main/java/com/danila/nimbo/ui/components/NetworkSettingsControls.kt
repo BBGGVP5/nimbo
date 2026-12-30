@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -84,7 +85,7 @@ internal fun NetworkSettingsChoice(title: String, selected: Boolean, onClick: ()
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).semantics {
         this.selected = selected
         role = Role.RadioButton
-    }, color = if (selected) colors.controlFill else colors.panelFill,
+    }.nimboLens(RoundedCornerShape(12.dp)), color = if (selected) colors.controlFill else colors.panelFill,
         contentColor = colors.textPrimary, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -102,7 +103,7 @@ internal fun NetworkSettingsCompactChoice(title: String, selected: Boolean, onCl
     val colors = LocalNebulaColors.current
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).semantics {
         this.selected = selected; role = Role.RadioButton
-    }, color = if (selected) colors.controlFill else colors.panelFill,
+    }.nimboLens(RoundedCornerShape(12.dp)), color = if (selected) colors.controlFill else colors.panelFill,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.panelBorder)) {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -126,7 +127,8 @@ internal fun NetworkSettingsChoices(items: List<String>, selectedIndex: Int, onS
             }
         } else {
             val colors = LocalNebulaColors.current
-            Surface(Modifier.fillMaxWidth().testTag("network-choices-inline"), color = colors.controlFill,
+            Surface(Modifier.fillMaxWidth().testTag("network-choices-inline")
+                    .nimboLens(RoundedCornerShape(12.dp), interactive = false), color = colors.controlFill,
                 shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, colors.panelBorder)) {
                 Row(Modifier.padding(3.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     items.forEachIndexed { index, label ->
@@ -134,7 +136,7 @@ internal fun NetworkSettingsChoices(items: List<String>, selectedIndex: Int, onS
                         Surface(onClick = { select(index) },
                             modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics {
                                 this.selected = selected; role = Role.RadioButton
-                            }, shape = RoundedCornerShape(9.dp),
+                            }.nimboLens(RoundedCornerShape(9.dp)), shape = RoundedCornerShape(9.dp),
                             color = if (selected) colors.panelFill else androidx.compose.ui.graphics.Color.Transparent,
                             border = if (selected) BorderStroke(1.dp, colors.accent) else null) {
                             Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -155,7 +157,7 @@ internal fun NetworkSettingsChoices(items: List<String>, selectedIndex: Int, onS
 internal fun NetworkSettingsTextField(value: String, onValueChange: (String) -> Unit, label: String,
     modifier: Modifier = Modifier, singleLine: Boolean = true) {
     val colors = LocalNebulaColors.current
-    OutlinedTextField(value, onValueChange, modifier, singleLine = singleLine,
+    OutlinedTextField(value, onValueChange, modifier.nimboLens(RoundedCornerShape(12.dp), floatingLabel = true), singleLine = singleLine,
         label = { Text(label) }, shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = colors.controlFill, unfocusedContainerColor = colors.controlFill,

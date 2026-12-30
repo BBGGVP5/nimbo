@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,20 +67,22 @@ internal fun AdBlockingSettingsCard(preferences: PreferencesManager) {
                 }
                 Text(status, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f))
-                IconButton(onClick = { showInfo = true }) {
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = { showInfo = true }) {
                     Icon(Icons.Default.Info, t("Подробнее о блокировке рекламы", "Ad blocking details"),
                         modifier = Modifier.size(20.dp), tint = colors.textSecondary)
                 }
             }
         }
     }
-    if (showInfo) AlertDialog(
+    if (showInfo) AlertDialog(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
         onDismissRequest = { showInfo = false },
         title = { Text(t("Блокировка рекламы", "Ad blocking")) },
         text = { Text(t(
             "Xray и Mihomo фильтруют домены в трафике Nimbo. Mihomo требует режим rule. Встроенная реклама, обход Nimbo и собственный зашифрованный DNS приложений могут остаться. Правила подписки и ваши правила сохраняются и при выключенной опции.",
             "Xray and Mihomo filter domains in Nimbo traffic. Mihomo requires rule mode. In-app/video ads, bypass traffic and encrypted DNS may remain. Provider and custom rules are preserved, even when this option is off."
         )) },
-        confirmButton = { TextButton(onClick = { showInfo = false }) { Text(t("Понятно", "Got it")) } }
+        confirmButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = { showInfo = false }) { Text(t("Понятно", "Got it")) } }
     )
 }

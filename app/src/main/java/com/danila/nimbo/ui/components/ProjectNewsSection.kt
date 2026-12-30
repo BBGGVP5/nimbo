@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -101,7 +102,8 @@ fun ProjectNewsSection(client: ProjectNewsClient, modifier: Modifier = Modifier)
                             style = MaterialTheme.typography.bodyMedium,
                             color = nebulaColors.textSecondary
                         )
-                        TextButton(onClick = { attempt += 1 }) { Text(retryLabel) }
+                        TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+                            onClick = { attempt += 1 }) { Text(retryLabel) }
                     }
 
                     is ProjectNewsUiState.Ready -> {

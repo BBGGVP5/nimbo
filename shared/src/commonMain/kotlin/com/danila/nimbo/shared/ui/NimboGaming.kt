@@ -90,14 +90,15 @@ fun NimboGamingPanel(
         }.sortedBy { it.ping?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
     }
     val accent = if (connected) Color(0xff53c994) else c.primary
-    val tile = Modifier.fillMaxWidth().clip(gamingShape).background(c.surface)
+    fun tile(interactive: Boolean = false) = Modifier.fillMaxWidth()
+        .nimboLens(gamingShape, interactive = interactive).clip(gamingShape).background(c.surface)
         .border(1.dp, c.onSurface.copy(alpha = .10f), gamingShape)
     LazyColumn(modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Gaming", fontSize = 30.sp, fontWeight = FontWeight.Black, color = c.onBackground)
         }
         item {
-            Column(tile.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(tile().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(when { busy -> "ПЕРЕКЛЮЧЕНИЕ"; connected -> "VPN ПОДКЛЮЧЁН"; else -> "VPN ОТКЛЮЧЁН" },
@@ -110,15 +111,19 @@ fun NimboGamingPanel(
                 }
                 val needsServer = !connected && current == null
                 Button(onClick = if (needsServer) onOpenServers else onToggle, enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true, enabled = !busy)) {
                     Text(when { needsServer -> "Открыть серверы"; connected -> "Отключить"; else -> "Подключить" })
                 }
                 if (!connected && servers.size > 1) OutlinedButton(onClick = onBest, enabled = !testing && !busy,
-                    modifier = Modifier.fillMaxWidth()) { Text("Подключить самый быстрый") }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = !testing && !busy)) {
+                    Text("Подключить самый быстрый")
+                }
             }
         }
         item {
-            Column(tile.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(tile().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row {
                     val rtt = samples.lastOrNull()
                     for ((label, value) in listOf(
@@ -162,7 +167,7 @@ fun NimboGamingPanel(
                     textStyle = MaterialTheme.typography.labelMedium.copy(color = c.onSurface)
                 )
             }
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                 placeholder = { Text("Страна или протокол") }, singleLine = true, shape = RoundedCornerShape(16.dp))
         }
         if (rows.isEmpty()) item {
@@ -170,7 +175,7 @@ fun NimboGamingPanel(
                 color = c.onBackground)
         }
         items(rows, key = { "gaming-" + it.id }) { server ->
-            Row(tile.then(if (server.selected) Modifier.border(1.dp, c.primary, gamingShape) else Modifier)
+            Row(tile(interactive = !busy && !server.selected).then(if (server.selected) Modifier.border(1.dp, c.primary, gamingShape) else Modifier)
                 .clickable(enabled = !busy && !server.selected) { onSelect(server.id) }.padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CountryTile(server.name, c.onSurface)

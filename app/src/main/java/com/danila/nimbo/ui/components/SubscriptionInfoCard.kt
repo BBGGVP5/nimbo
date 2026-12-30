@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -171,7 +172,7 @@ fun SubscriptionInfoCard(
                             )
                         }
                         Spacer(Modifier.height(4.dp))
-                        Surface(
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(8.dp), interactive = false),
                             color = nebulaColors.accent.copy(alpha = 0.15f),
                             shape = RoundedCornerShape(8.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.2f))
@@ -213,7 +214,7 @@ fun SubscriptionInfoCard(
                     val expiryTint = if (daysUntilExpiry > 3) nebulaColors.accent else Color(0xFFFF5252)
                     val expiryBgAlpha = if (isDangerExpiry) expiryPulseAlpha * 0.22f else 0.12f
                     val expiryBorderAlpha = if (isDangerExpiry) expiryPulseAlpha * 0.55f else 0.25f
-                    Surface(
+                    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(10.dp), interactive = false),
                         color = expiryTint.copy(alpha = expiryBgAlpha),
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(
@@ -297,7 +298,7 @@ fun SubscriptionInfoCard(
             if (!announce.isNullOrBlank()) {
                 Spacer(Modifier.height(16.dp))
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(12.dp), interactive = false),
                     color = nebulaColors.accent.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.15f))
@@ -461,7 +462,7 @@ private fun SelectedServerSummary(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), interactive = false),
         color = nebulaColors.textPrimary.copy(alpha = 0.055f),
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.10f))
@@ -544,7 +545,7 @@ private fun StatItem(
     val iconColor = if (materialYou) MaterialTheme.colorScheme.primary else nebulaColors.accent
 
     Surface(
-        modifier = modifier,
+        modifier = modifier.nimboLens(RoundedCornerShape(18.dp), interactive = false),
         shape = RoundedCornerShape(18.dp),
         color = containerColor,
         border = borderStroke
@@ -739,7 +740,7 @@ private fun ActionBlock(
         onClick = onClick,
         modifier = modifier
             .height(68.dp)
-            .scale(pressScale),
+            .scale(pressScale).nimboLens(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         color = containerColor,
         border = borderStroke,
@@ -783,7 +784,7 @@ private fun LinkButton(icon: ImageVector, label: String, modifier: Modifier = Mo
         shape = RoundedCornerShape(14.dp),
         color = containerColor,
         border = borderStroke,
-        modifier = modifier.height(48.dp)
+        modifier = modifier.height(48.dp).nimboLens(RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),

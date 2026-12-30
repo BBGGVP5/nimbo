@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -235,7 +236,7 @@ fun NetworkPresetsScreen(
                 placeholder = { Text("Например: Домашний Wi-Fi") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.05f),
                     unfocusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.03f),
@@ -286,7 +287,7 @@ fun NetworkPresetsScreen(
                     placeholder = { Text("Например: 🔥") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(12.dp), floatingLabel = true),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.05f),
                         unfocusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.03f),
@@ -326,7 +327,7 @@ private fun PresetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
             .clickable { onActivate() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -468,7 +469,7 @@ private fun EditPresetDialog(
             placeholder = { Text("Название пресета") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.05f),
                 unfocusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.03f),
@@ -561,7 +562,7 @@ private fun EditPresetDialog(
                 placeholder = { Text("Например: 🛰") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(12.dp), floatingLabel = true),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.05f),
                     unfocusedContainerColor = nebulaColors.onSurface.copy(alpha = 0.03f),
@@ -617,7 +618,7 @@ private fun IconPickerCarousel(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                 .background(nebulaColors.onSurface.copy(alpha = 0.05f))
                 .border(0.5.dp, nebulaColors.textPrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                 .clickable { onAddClick() },
@@ -706,7 +707,7 @@ private fun MultiServerSelector(
             if (expanded) {
                 Spacer(Modifier.height(8.dp))
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), interactive = false),
                     shape = RoundedCornerShape(14.dp),
                     color = nebulaColors.onSurface.copy(alpha = 0.05f)
                 ) {

@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -227,9 +229,11 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                     Text(t("Профили", "Profiles"), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
                     Text("Mihomo  ·  ${declaredProxies.size} " + t("серверов", "servers") + "  ·  ${groups.size} " + t("групп", "groups"), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
-                IconButton(onClick = onAddSubscription) { Icon(Icons.Default.Add, t("Добавить подписку", "Add subscription"), tint = colors.textPrimary) }
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = onAddSubscription) { Icon(Icons.Default.Add, t("Добавить подписку", "Add subscription"), tint = colors.textPrimary) }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, t("Действия", "Actions"), tint = colors.textPrimary) }
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = { menu = true }) { Icon(Icons.Default.MoreVert, t("Действия", "Actions"), tint = colors.textPrimary) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(t("Импорт из файла", "Import file")) }, onClick = { menu = false; picker.launch(arrayOf("*/*")) })
                         DropdownMenuItem(text = { Text(t("Обновить подписки", "Refresh subscriptions")) }, enabled = !ui.busy,
@@ -242,7 +246,7 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
             Surface(onClick = { subscriptionExpanded = !subscriptionExpanded },
                 shape = RoundedCornerShape(22.dp), color = colors.surface,
                 border = BorderStroke(1.dp, colors.textSecondary.copy(alpha = .16f)),
-                modifier = Modifier.testTag("mihomo-subscription-card")) {
+                modifier = Modifier.testTag("mihomo-subscription-card").nimboLens(RoundedCornerShape(22.dp))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         SubscriptionBrandLogo(logo, logoCache, size = 42.dp)
@@ -264,20 +268,24 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilledTonalButton(onClick = ::toggleMeasurement, enabled = measurement != null || canMeasure,
-                            contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.weight(1f).testTag("mihomo-nimbo-ping")) {
+                            contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.weight(1f).testTag("mihomo-nimbo-ping")
+                                .nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true)) {
                             Icon(if (measurement != null) Icons.Default.Stop else Icons.Default.Speed,
                                 null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (measurement != null) "$measuredCount/$measurementTotal" else "Nimbo Ping", maxLines = 1)
                         }
                         TextButton(onClick = { chooseSubscription = true }, enabled = ui.profiles.isNotEmpty(),
-                            contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.testTag("mihomo-subscription-switch")) {
+                            contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.testTag("mihomo-subscription-switch")
+                                .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                             Text(t("Сменить", "Switch"))
                         }
-                        IconButton(onClick = { showInformation = true }, enabled = row != null) {
+                        IconButton(modifier = Modifier.nimboIconLens(),
+                            onClick = { showInformation = true }, enabled = row != null) {
                             Icon(Icons.Default.Info, t("О подписке", "Subscription information"), tint = colors.textSecondary)
                         }
-                        IconButton(onClick = { scope.launch { if (row != null) ui.perform { ui.refreshUrl(row) } else ui.refreshSubscriptions() } }, enabled = !ui.busy) {
+                        IconButton(modifier = Modifier.nimboIconLens(),
+                            onClick = { scope.launch { if (row != null) ui.perform { ui.refreshUrl(row) } else ui.refreshSubscriptions() } }, enabled = !ui.busy) {
                             Icon(Icons.Default.Refresh, t("Обновить", "Refresh"), tint = colors.textSecondary)
                         }
                     }
@@ -291,7 +299,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
         if (groups.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("mihomo-group-tabs")) {
                 items(groups, key = { it.name }) { tab ->
-                    FilterChip(selected = tab.name == group?.name, onClick = { groupName = tab.name; query = "" },
+                    FilterChip(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.small, visualHeight = 32.dp),
+                        selected = tab.name == group?.name, onClick = { groupName = tab.name; query = "" },
                         label = { Text(tab.name, maxLines = 1) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.accent.copy(alpha = .16f), selectedLabelColor = colors.accent))
                 }
@@ -299,7 +308,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
         }
         if (group != null) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        .nimboLens(RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp),
                     placeholder = { Text(t("Поиск прокси", "Search proxies")) }, leadingIcon = { Icon(Icons.Default.Search, null) })
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (group.selectable) t("Выберите сервер", "Choose a server") else t("Автоматическая группа", "Automatic group"),
@@ -334,7 +344,7 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                 modifier = Modifier.height(132.dp).testTag("mihomo-proxy-$member")
                     .combinedClickable(enabled = !ui.busy, onClick = selectMember,
                         onLongClick = { menuExpanded = true }, onLongClickLabel = t("Действия с сервером", "Server actions"))
-                    .semantics { this.selected = selected }) {
+                    .semantics { this.selected = selected }.nimboLens(RoundedCornerShape(18.dp), interactive = false)) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         Box(Modifier.weight(1f)) {
@@ -349,7 +359,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                                     onClick = { menuExpanded = false; measureOnly(member) })
                             }
                         }
-                        if (selected) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.accent) {
+                        if (selected) Surface(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, interactive = false),
+                            shape = androidx.compose.foundation.shape.CircleShape, color = colors.accent) {
                             Icon(Icons.Default.Check, t("Выбран", "Selected"), Modifier.padding(3.dp).size(18.dp),
                                 tint = com.danila.nimbo.ui.components.contrastingLabel(colors.accent))
                         }
@@ -359,7 +370,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(50),
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50), interactive = false),
+                            shape = RoundedCornerShape(50),
                             color = if (latency != null) colors.accent.copy(alpha = .14f) else colors.textSecondary.copy(alpha = .12f)) {
                             Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Speed, null, Modifier.size(14.dp), tint = if (latency != null) colors.accent else colors.textSecondary)
@@ -383,7 +395,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
         if (ui.loaded && row == null) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Добавьте подписку — её группы появятся здесь", "Add a subscription to see its groups here"), color = colors.textSecondary)
-                Button(onClick = onAddSubscription) { Text(t("Добавить подписку", "Add subscription")) }
+                Button(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true),
+                    onClick = onAddSubscription) { Text(t("Добавить подписку", "Add subscription")) }
             }
         }
     }
@@ -393,7 +406,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
         onSite = { subscriptionSource.websiteUrl?.let { runCatching { uriHandler.openUri(it) } } },
         serverCountOverride = declaredProxies.size
     )
-    if (chooseSubscription) ModalBottomSheet(onDismissRequest = { chooseSubscription = false },
+    if (chooseSubscription) ModalBottomSheet(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
+        onDismissRequest = { chooseSubscription = false },
         containerColor = colors.surface) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(t("Подписки", "Subscriptions"), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
@@ -404,7 +418,8 @@ internal fun MihomoProxiesScreen(onAddSubscription: () -> Unit) {
                 items(ui.profiles, key = { it.profile.url }) { item ->
                     val info = item.parent ?: item.profile
                     val current = item.profile.url == ui.selectedUrl
-                    Surface(onClick = { browsingUrl = item.profile.url; chooseSubscription = false
+                    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(18.dp)),
+                        onClick = { browsingUrl = item.profile.url; chooseSubscription = false
                         scope.launch { ui.perform { ui.select(item.profile) } } },
                         enabled = item.error == null && !ui.busy,
                         shape = RoundedCornerShape(18.dp), color = if (current) colors.accent.copy(alpha = .12f) else colors.background,

@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -67,7 +68,7 @@ fun PingSettingsScreen(
                     .padding(bottom = 200.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(16.dp)),
                     onClick = { navController.navigate("ping_tool") },
                     shape = RoundedCornerShape(16.dp),
                     color = nebulaColors.accent.copy(alpha = 0.16f),
@@ -229,7 +230,7 @@ fun PingSettingsScreen(
                                     val selected = pingDisplayMode == display.id
                                     Surface(
                                         onClick = { preferencesManager.pingDisplayMode = display.id },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f).nimboLens(RoundedCornerShape(12.dp)),
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (selected) nebulaColors.accent.copy(alpha = 0.12f) else nebulaColors.textPrimary.copy(alpha = 0.04f),
                                         border = BorderStroke(1.dp, if (selected) nebulaColors.accent else nebulaColors.textPrimary.copy(alpha = 0.10f))
@@ -311,7 +312,7 @@ fun PresetButton(text: String, selected: Boolean, modifier: Modifier = Modifier,
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = if (selected) nebulaColors.accent.copy(alpha = 0.16f) else nebulaColors.textPrimary.copy(alpha = 0.05f),
-        modifier = modifier
+        modifier = modifier.nimboLens(RoundedCornerShape(14.dp))
     ) {
         Text(
             text,

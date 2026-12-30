@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -45,7 +46,7 @@ internal fun SyncTransportSelector(mode: String, onSelect: (String) -> Unit) {
                     .testTag("sync-transport-$value").semantics {
                         this.selected = selected
                         role = Role.RadioButton
-                    },
+                    }.nimboLens(nimboControlShape(12.dp, 2.dp)),
                 shape = nimboControlShape(12.dp, 2.dp),
                 color = if (selected) colors.controlFill else colors.panelFill,
                 contentColor = colors.textPrimary,

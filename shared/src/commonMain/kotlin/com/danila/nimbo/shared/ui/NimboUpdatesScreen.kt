@@ -535,7 +535,7 @@ private fun NimboUpdateAction(
         Modifier.fillMaxWidth()
             .scale(scale)
             .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .nimboLens(RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
             .background(accent.copy(alpha = if (enabled) 1f else 0.55f))
             .then(
                 Modifier.nimboClickable(enabled = enabled, onClick = onClick)

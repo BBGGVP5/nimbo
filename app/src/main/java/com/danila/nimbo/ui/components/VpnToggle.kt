@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,7 +39,7 @@ fun VpnToggle(
         contentAlignment = Alignment.Center
     ) {
 
-        Switch(
+        Switch(modifier = Modifier.nimboSwitchLens(),
             checked = enabled,
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(

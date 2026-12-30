@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -554,7 +555,7 @@ fun CrossPlatformSyncScreen(
                     OutlinedButton(
                         onClick = ::openScanner,
                         enabled = selectedCount > 0,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(nimboControlShape(16.dp, 3.dp)),
                         shape = nimboControlShape(16.dp, 3.dp),
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -573,7 +574,7 @@ fun CrossPlatformSyncScreen(
                                 .onFailure { CrossSyncPairingEngine.error = it.message ?: "Не удалось создать QR" }
                         },
                         enabled = selectedCount > 0,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(nimboControlShape(16.dp, 3.dp)),
                         shape = nimboControlShape(16.dp, 3.dp),
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -585,7 +586,7 @@ fun CrossPlatformSyncScreen(
                         Text(t("Показать QR", "Show QR"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(onClick = { showManual = true }, enabled = selectedCount > 0,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape)) {
                         Text(t("Ввести данные QR вручную", "Enter QR payload manually"))
                     }
                 }
@@ -698,7 +699,7 @@ fun CrossPlatformSyncScreen(
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = ::applyDesktopData,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape, primary = true),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = contrastingLabel(colors.accent))
                     ) {
                         Text(t("Применить выбранное", "Apply selected"), fontWeight = FontWeight.Bold)
@@ -725,7 +726,7 @@ fun CrossPlatformSyncScreen(
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { resetSession(openScanner = true) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape, primary = true),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = contrastingLabel(colors.accent))
                     ) {
                         Icon(Icons.Default.QrCodeScanner, null)
@@ -779,7 +780,8 @@ fun CrossPlatformSyncScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { resetSession(openScanner = false) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { resetSession(openScanner = false) }, modifier = Modifier.fillMaxWidth()
+                            .nimboLens(CircleShape)) {
                         Text(t("Понятно", "Got it"))
                     }
                 }
@@ -823,7 +825,7 @@ fun CrossPlatformSyncScreen(
             confirmButtonText = t("Продолжить", "Continue"),
             onConfirm = { showManual = false; handleScanned(manualPayload.trim()); manualPayload = "" }) {
             OutlinedTextField(value = manualPayload, onValueChange = { manualPayload = it },
-                modifier = Modifier.fillMaxWidth(), label = { Text(t("Данные QR", "QR payload")) },
+                modifier = Modifier.fillMaxWidth().nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true), label = { Text(t("Данные QR", "QR payload")) },
                 minLines = 3, maxLines = 6)
         }
     }
@@ -1140,7 +1142,7 @@ internal fun SyncCategoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .nimboLens(shape).clip(shape)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp)
             .padding(vertical = 8.dp),
@@ -1410,7 +1412,7 @@ private fun DeviceDetailsSheet(
     onDismiss: () -> Unit
 ) {
     val colors = LocalNebulaColors.current
-    ModalBottomSheet(
+    ModalBottomSheet(modifier = Modifier.nimboLens(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), interactive = false),
         onDismissRequest = onDismiss,
         containerColor = colors.panelFill,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -1525,7 +1527,7 @@ private fun DeviceDetailsSheet(
             NimboAction(Icons.Default.Sync, t("Синхронизировать", "Sync now"), onSyncNow,
                 Modifier.fillMaxWidth(), busy = busy)
             OutlinedButton(onClick = onDelete, enabled = !busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape, enabled = !busy),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.statusError)) {
                 Text(t("Удалить устройство", "Remove device"))
             }
@@ -1680,7 +1682,7 @@ private fun DiscoveredPeerCard(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            Button(
+            Button(modifier = Modifier.nimboLens(nimboControlShape(12.dp, 2.dp), primary = true),
                 onClick = onConnect,
                 shape = nimboControlShape(12.dp, 2.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = contrastingLabel(colors.accent))

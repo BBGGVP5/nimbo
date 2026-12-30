@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -133,7 +134,7 @@ internal fun DiagnosticsToolTabs(selected: DiagnosticsTool, onSelect: (Diagnosti
 internal fun DiagnosticsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalNebulaColors.current
     val dot = colors.textPrimary.copy(alpha = 0.05f)
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(scaled(26.dp)), color = colors.panelFill,
+    Surface(modifier.fillMaxWidth().nimboLens(RoundedCornerShape(scaled(26.dp)), interactive = false), shape = RoundedCornerShape(scaled(26.dp)), color = colors.panelFill,
         contentColor = colors.textPrimary, border = BorderStroke(1.dp, colors.panelBorder)) {
         Column(Modifier.drawBehind {
             val step = 14.dp.toPx()
@@ -198,7 +199,7 @@ internal fun DiagnosticsPrimaryButton(text: String, icon: ImageVector, onClick: 
     modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
     val colors = LocalNebulaColors.current
     val label = contrastingLabel(colors.accent)
-    Button(onClick, modifier.fillMaxWidth().height(58.dp), enabled = enabled && !busy,
+    Button(onClick, modifier.fillMaxWidth().height(58.dp).nimboLens(RoundedCornerShape(scaled(29.dp)), primary = true), enabled = enabled && !busy,
         shape = RoundedCornerShape(scaled(29.dp)),
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = label,
             disabledContainerColor = colors.accent.copy(alpha = if (busy) 0.55f else 0.25f),
@@ -222,11 +223,11 @@ internal fun DiagnosticsSecondaryButton(text: String, icon: ImageVector, onClick
         Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
     if (tonal) {
-        Button(onClick, modifier.heightIn(min = 52.dp), enabled = enabled, shape = shape,
+        Button(onClick, modifier.heightIn(min = 52.dp).nimboLens(shape, primary = true, enabled = enabled), enabled = enabled, shape = shape,
             colors = ButtonDefaults.buttonColors(containerColor = colors.softFill, contentColor = colors.textPrimary,
                 disabledContainerColor = colors.controlFill, disabledContentColor = colors.textTertiary)) { content() }
     } else {
-        OutlinedButton(onClick, modifier.heightIn(min = 52.dp), enabled = enabled, shape = shape,
+        OutlinedButton(onClick, modifier.heightIn(min = 52.dp).nimboLens(shape, enabled = enabled), enabled = enabled, shape = shape,
             border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = if (enabled) 0.16f else 0.08f)),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary,
                 disabledContentColor = colors.textTertiary)) { content() }
@@ -238,7 +239,7 @@ internal fun DiagnosticsSectionHeader(title: String, actionLabel: String? = null
     val colors = LocalNebulaColors.current
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         DiagnosticsEyebrow(title, Modifier.weight(1f))
-        if (actionLabel != null) TextButton(onAction) {
+        if (actionLabel != null) TextButton(onAction, modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape)) {
             Text(actionLabel, color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold)
         }
@@ -276,7 +277,7 @@ internal fun DiagnosticsChips(
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { item ->
             val active = item == selected
-            Box(Modifier.heightIn(min = 44.dp).clip(shape)
+            Box(Modifier.heightIn(min = 44.dp).nimboLens(shape).clip(shape)
                 .background(if (active) colors.softFill else Color.Transparent)
                 .border(1.dp, colors.textPrimary.copy(alpha = if (active) 0.22f else 0.12f), shape)
                 .clickable { onPick(item) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
@@ -291,7 +292,7 @@ internal fun DiagnosticsChips(
 @Composable
 internal fun DiagnosticsSmallMetric(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
     val colors = LocalNebulaColors.current
-    Surface(modifier, shape = RoundedCornerShape(scaled(20.dp)), color = colors.panelFill,
+    Surface(modifier.nimboLens(RoundedCornerShape(scaled(20.dp)), interactive = false), shape = RoundedCornerShape(scaled(20.dp)), color = colors.panelFill,
         border = BorderStroke(1.dp, colors.panelBorder)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
             DiagnosticsEyebrow(label)

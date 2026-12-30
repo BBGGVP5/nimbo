@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -153,7 +154,8 @@ private fun VpnPillPreview(enabled: Boolean, resumed: Boolean, english: Boolean)
                 else Spacer(Modifier.size(0.dp))
             }
         }
-        TextButton(onClick = { replay++ }, enabled = enabled && motionAllowed) {
+        TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = { replay++ }, enabled = enabled && motionAllowed) {
             Text(t("Повторить", "Replay"))
         }
     }

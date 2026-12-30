@@ -637,7 +637,10 @@ fun NebulaGuardTheme(
                 primary = nebulaColors.accent, background = nebulaColors.background, onBackground = nebulaColors.textPrimary),
             typography = universalTypography(textScale, DisplayFontPreset.fromId(displayFont)),
             shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(20.dp)),
-            content = content
+            content = {
+                com.danila.nimbo.shared.ui.NimboLensTheme(nebulaColors.isLiquidGlass, nebulaColors.accent,
+                    darkTheme, backgroundAnimationEnabled, content)
+            }
         )
     }
 }

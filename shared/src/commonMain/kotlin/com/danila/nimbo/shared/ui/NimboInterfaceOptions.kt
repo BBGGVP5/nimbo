@@ -29,7 +29,7 @@ fun NimboStylePreviews(selected: String, onChange: (String) -> Unit) {
             val chosen = selected == key
             Column(Modifier.weight(1f).border(if (chosen) 2.dp else 1.dp,
                 if (chosen) c.primary else c.onSurface.copy(.16f), shape)
-                .selectable(chosen, role = Role.RadioButton, onClick = { onChange(key) })
+                .nimboLens(shape).selectable(chosen, role = Role.RadioButton, onClick = { onChange(key) })
                 .padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.fillMaxWidth().height(80.dp)) {
                     val w = size.width
@@ -80,16 +80,16 @@ fun NimboMenuEditor(preference: String, includeTools: Boolean = false, onChange:
             val hidden = "-" + tab.wireName in tokens
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tab.title, Modifier.weight(1f), color = c.onSurface.copy(if (hidden) .5f else 1f))
-                IconToggleButton(pinned, { onChange(toggleMenuToken(preference, tab.wireName, true)) }) {
+                IconToggleButton(pinned, { onChange(toggleMenuToken(preference, tab.wireName, true)) }, modifier = Modifier.nimboIconLens()) {
                     Icon(Icons.Filled.PushPin, if (pinned) "Открепить" else "Закрепить",
                         tint = if (pinned) c.primary else c.onSurface.copy(.42f))
                 }
-                IconButton({ onChange(toggleMenuToken(preference, tab.wireName, false)) }) {
+                IconButton({ onChange(toggleMenuToken(preference, tab.wireName, false)) }, modifier = Modifier.nimboIconLens()) {
                     Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                         if (hidden) "Показать" else "Скрыть", tint = c.onSurface.copy(if (hidden) .42f else 1f))
                 }
             }
         }
-        if (preference.isNotEmpty()) TextButton({ onChange("") }) { Text("Вернуть стандартное меню") }
+        if (preference.isNotEmpty()) TextButton({ onChange("") }, modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape)) { Text("Вернуть стандартное меню") }
     }
 }

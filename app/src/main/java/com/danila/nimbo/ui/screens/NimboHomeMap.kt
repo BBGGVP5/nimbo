@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.Context
 import android.graphics.Paint
 import android.provider.Settings
@@ -818,7 +819,7 @@ private fun MapZoomControls(
             shape = CircleShape,
             color = colors.panelFill.copy(alpha = 0.92f),
             border = BorderStroke(1.dp, colors.panelBorder),
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(34.dp).nimboLens(CircleShape)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Add, t("Приблизить", "Zoom in"), Modifier.size(16.dp), tint = colors.textPrimary)
@@ -829,7 +830,7 @@ private fun MapZoomControls(
             shape = CircleShape,
             color = colors.panelFill.copy(alpha = 0.92f),
             border = BorderStroke(1.dp, colors.panelBorder),
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(34.dp).nimboLens(CircleShape)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Remove, t("Отдалить", "Zoom out"), Modifier.size(16.dp), tint = colors.textPrimary)
@@ -841,7 +842,7 @@ private fun MapZoomControls(
                 shape = CircleShape,
                 color = colors.panelFill.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, colors.panelBorder),
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(34.dp).nimboLens(CircleShape)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.MyLocation, t("Показать маршрут", "Show route"), Modifier.size(16.dp), tint = colors.textPrimary)
@@ -872,9 +873,9 @@ private fun FlagBubble(
             shape = CircleShape,
             color = colors.panelFill,
             border = BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) colors.accent else colors.panelBorder),
-            modifier = Modifier.size(size).clip(CircleShape)
+            modifier = Modifier.size(size).nimboLens(CircleShape).clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onClick)
-                .semantics { this.contentDescription = contentDescription }
+                .semantics { this.contentDescription = contentDescription }.nimboLens(CircleShape)
         ) {
             Box(contentAlignment = Alignment.Center) { Text(emoji, fontSize = if (selected) 23.sp else 16.sp) }
         }
@@ -913,7 +914,7 @@ private fun EdgePointerChip(pointer: EdgePointer, density: androidx.compose.ui.u
         border = BorderStroke(1.dp, colors.panelBorder),
         modifier = Modifier.offset { IntOffset((pointer.pos.x - w / 2).toInt(), (pointer.pos.y - h / 2).toInt()) }
             .size(50.dp, 26.dp)
-            .semantics { contentDescription = countryDisplayName(pointer.flag.code) }) {
+            .semantics { contentDescription = countryDisplayName(pointer.flag.code) }.nimboLens(RoundedCornerShape(50))) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
             // Треугольник строго по лучу на страну (0° — вправо, по часовой — вниз).
             val arrowColor = colors.textSecondary

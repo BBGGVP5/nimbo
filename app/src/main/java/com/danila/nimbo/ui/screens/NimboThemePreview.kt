@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -70,7 +71,7 @@ internal fun NimboSeasonalThemeChooser(selected: String, dark: Boolean, onSelect
             Surface(
                 onClick = { onSelect(key) },
                 modifier = Modifier.weight(1f).semantics { this.selected = active; role = Role.RadioButton }
-                    .testTag("seasonal-theme-$key"),
+                    .testTag("seasonal-theme-$key").nimboLens(RoundedCornerShape(14.dp)),
                 shape = RoundedCornerShape(14.dp), color = outer.panelFill,
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) outer.accent else outer.panelBorder)
             ) {
@@ -107,11 +108,13 @@ private fun NimboThemePreviewOption(label: String, selected: Boolean, dark: Bool
     val outer = LocalNebulaColors.current
     val preview = universalColorScheme(dark, accent, seasonalTheme)
     val canvas = if (oled) Color.Black else preview.background
-    Surface(onClick, modifier.semantics { this.selected = selected; role = Role.RadioButton },
+    Surface(onClick, modifier.semantics { this.selected = selected; role = Role.RadioButton }
+            .nimboLens(RoundedCornerShape(14.dp), interactive = false),
         shape = RoundedCornerShape(14.dp), color = outer.panelFill,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) outer.accent else outer.panelBorder)) {
         Column(Modifier.padding(10.dp)) {
-            Surface(color = canvas, shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 124.dp).clearAndSetSemantics {}) {
+            Surface(color = canvas, shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 124.dp).clearAndSetSemantics {}
+                    .nimboLens(RoundedCornerShape(9.dp), interactive = false)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("nimbo", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = preview.onBackground)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -133,7 +133,7 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             ServerQuickFilter::Favorites
         };
     }
-    if icon_button(
+    let add = icon_button(
         ui,
         "profiles-add",
         plus,
@@ -144,10 +144,32 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         head_stroke,
         12,
     )
-    .on_hover_text(lang.tr("Добавить", "Add"))
-    .clicked()
-    {
-        app.show_add_sub = !app.show_add_sub;
+    .on_hover_text(lang.tr("Добавить", "Add"));
+    add.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            lang.tr("Добавить подписку", "Add subscription"),
+        )
+    });
+    if app.show_add_sub {
+        if add.clicked() {
+            app.show_add_sub = false;
+        }
+    } else if let Some(method) = crate::flow::menu(
+        ui,
+        app,
+        &add,
+        &[
+            lang.tr("Ввести ссылку", "Enter link"),
+            lang.tr("Вставить из буфера", "Paste from clipboard"),
+        ],
+        false,
+    ) {
+        app.show_add_sub = true;
+        if method == 1 {
+            actions.push(Action::PasteSubscription);
+        }
     }
     let mut y = top + 60.0 + 14.0;
 
@@ -524,53 +546,46 @@ fn profile_card(
         12,
     )
     .on_hover_text(lang.tr("Меню подписки", "Subscription menu"));
-    egui::Popup::menu(&menu).show(|ui| {
-        ui.set_min_width(200.0);
-        let home_label = if sub.show_on_home {
+    menu.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            lang.tr("Меню подписки", "Subscription menu"),
+        )
+    });
+    let labels = [
+        if sub.show_on_home {
             lang.tr("Скрыть с главной", "Hide from Home")
         } else {
             lang.tr("Показывать на главной", "Show on Home")
-        };
-        if ui.button(home_label).clicked() {
-            actions.push(Action::SetSubHome(sub.url.clone(), !sub.show_on_home));
-        }
-        if ui
-            .button(lang.tr("Серверы и описание", "Servers and description"))
-            .clicked()
-        {
+        },
+        lang.tr("Серверы и описание", "Servers and description"),
+        lang.tr("Настройки подписки", "Subscription settings"),
+        lang.tr("Информация", "Information"),
+        lang.tr("Переместить выше", "Move up"),
+        lang.tr("Переместить ниже", "Move down"),
+        lang.tr("Удалить", "Delete"),
+    ];
+    match crate::flow::menu(ui, app, &menu, &labels, true) {
+        Some(0) => actions.push(Action::SetSubHome(sub.url.clone(), !sub.show_on_home)),
+        Some(1) => {
             open_servers(ui.ctx(), &sub.url);
             actions.push(Action::Navigate(Screen::Servers));
         }
-        if ui
-            .button(lang.tr("Настройки подписки", "Subscription settings"))
-            .clicked()
-        {
+        Some(2) => {
             app.extras.sub_settings = Some(crate::model::SubSettingsDraft {
                 url: sub.url.clone(),
                 name: sub.name.clone(),
                 show_on_home: sub.show_on_home,
                 interval_minutes: sub.interval_minutes.unwrap_or(60),
-            });
+            })
         }
-        if ui.button(lang.tr("Информация", "Information")).clicked() {
-            app.extras.sub_info = Some(sub.url.clone());
-        }
-        if ui.button(lang.tr("Переместить выше", "Move up")).clicked() {
-            actions.push(Action::MoveSub(sub.url.clone(), -1));
-        }
-        if ui
-            .button(lang.tr("Переместить ниже", "Move down"))
-            .clicked()
-        {
-            actions.push(Action::MoveSub(sub.url.clone(), 1));
-        }
-        if ui
-            .button(egui::RichText::new(lang.tr("Удалить", "Delete")).color(p.red))
-            .clicked()
-        {
-            actions.push(Action::AskRemoveSub(sub.url.clone()));
-        }
-    });
+        Some(3) => app.extras.sub_info = Some(sub.url.clone()),
+        Some(4) => actions.push(Action::MoveSub(sub.url.clone(), -1)),
+        Some(5) => actions.push(Action::MoveSub(sub.url.clone(), 1)),
+        Some(6) => actions.push(Action::AskRemoveSub(sub.url.clone())),
+        _ => {}
+    }
 
     // Summary: remaining / total traffic and term, 11 px dim with 13 px icons.
     let summary_top = head_top + 48.0 + 14.0;
@@ -979,9 +994,11 @@ fn server_row(
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(lang.tr("Проверить пинг сервера", "Ping server"));
-    if ping_resp.hovered() {
+    let glass = crate::glass::active(ui);
+    if ping_resp.hovered() || glass {
+        let opacity = if ping_resp.hovered() { 0.14 } else { 0.035 };
         ui.painter()
-            .rect_filled(ping_btn, CornerRadius::same(8), alpha(p.accent, 0.14));
+            .rect_filled(ping_btn, CornerRadius::same(8), alpha(p.accent, opacity));
     }
     put(
         ui,
@@ -1020,9 +1037,10 @@ fn server_row(
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(lang.tr("Избранное", "Favorites"));
-    if star.hovered() {
+    if star.hovered() || glass {
+        let face = if glass { star_rect.shrink2(Vec2::new(1., 3.)) } else { star_rect };
         ui.painter()
-            .rect_filled(star_rect, CornerRadius::same(6), alpha(p.text, 0.06));
+            .rect_filled(face, CornerRadius::same(8), alpha(p.text, 0.06));
     }
     let star_icon = Rect::from_center_size(star_rect.center(), Vec2::splat(17.0));
     if fav {

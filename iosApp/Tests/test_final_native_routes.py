@@ -64,11 +64,19 @@ class FinalNativeRoutes(unittest.TestCase):
                     'connect-fastest', 'copy-text', 'export-module', 'ping-server', 'ping-all',
                     'import-subscription', 'import-clipboard', 'import-file', 'scan-qr', 'open-url',
                     'routing', 'open-screen', 'open-update', 'check-update', 'download-update',
-                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings'}
+                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings', 'flow-visible'}
         expected = {'com.nimbo.action.' + name for name in expected}
         self.assertEqual(set(constants.values()) | literal, expected)
         self.assertEqual(set(handlers), expected)
         self.assertEqual(len(handlers), len(set(handlers)), 'Each action must be handled exactly once')
+
+    def test_flow_visibility_hides_native_tabs_during_modal_interactions(self):
+        root = read('Nimbo/RootView.swift')
+        self.assertIn('flowVisible = (notification.object as? String) == "1"', root)
+        bar = root.split('NimboTabBar(selection: $selectedTab)', 1)[1].split('.onGeometryChange', 1)[0]
+        self.assertIn('.opacity(flowVisible ? 0 : 1)', bar)
+        self.assertIn('.allowsHitTesting(!flowVisible)', bar)
+        self.assertIn('.accessibilityHidden(flowVisible)', bar)
 
     def test_notification_extraction_resolves_separate_declarations_and_literal_routes(self):
         root = 'publisher(for: .nimboPingServer) publisher(for: Notification.Name("com.nimbo.action.on-demand-settings"))'

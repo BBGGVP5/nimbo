@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -84,7 +85,8 @@ fun ConnectionErrorDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth(0.92f)
-                .navigationBarsPadding().imePadding().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.88f).dp),
+                .navigationBarsPadding().imePadding().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.88f).dp)
+                .nimboLens(RoundedCornerShape(20.dp), interactive = false),
             shape = RoundedCornerShape(20.dp),
             color = surface,
             tonalElevation = 0.dp,
@@ -130,7 +132,7 @@ fun ConnectionErrorDialog(
                 )
 
                 if (onOpenRouting != null) {
-                    TextButton(onClick = onOpenRouting, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onOpenRouting, modifier = Modifier.fillMaxWidth().nimboLens(CircleShape)) {
                         Text(t("Открыть маршрутизацию", "Open routing settings"))
                     }
                 }
@@ -164,7 +166,7 @@ fun ConnectionErrorDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp),
+                        .heightIn(min = 54.dp).nimboLens(RoundedCornerShape(18.dp), primary = true),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent)
                 ) {
@@ -186,7 +188,7 @@ fun ConnectionErrorDialog(
                     onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp),
+                        .heightIn(min = 54.dp).nimboLens(RoundedCornerShape(18.dp)),
                     shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, outline),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = title)

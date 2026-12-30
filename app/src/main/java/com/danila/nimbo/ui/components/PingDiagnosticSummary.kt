@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,7 +25,8 @@ fun PingDiagnosticSummary(english: Boolean = false) {
     var copied by remember(summary) { mutableStateOf(false) }
     fun t(ru: String, en: String) = if (english) en else ru
     Column(Modifier.fillMaxWidth()) {
-        TextButton(onClick = { expanded = !expanded }) {
+        TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = { expanded = !expanded }) {
             Text(t("Диагностика Nimbo Ping", "Nimbo Ping diagnostics"), color = colors.textSecondary)
         }
         if (expanded) {
@@ -56,7 +58,7 @@ fun PingDiagnosticSummary(english: Boolean = false) {
                         "This is the latest probe, not necessarily the selected server. Probe one server to diagnose it. The report contains only a reason code, stages and timing, no addresses or keys."),
                     color = colors.textTertiary, style = MaterialTheme.typography.bodySmall
                 )
-                TextButton(
+                TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
                     enabled = summary.outcome != NimboPingOutcome.IN_PROGRESS,
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

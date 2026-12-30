@@ -13,6 +13,7 @@ struct RootView: View {
     @ObservedObject private var quickAction = NimboQuickAction.shared
     @State private var bottomBarHeight: CGFloat = 74
     @State private var keyboardVisible = false
+    @State private var flowVisible = false
     @State private var contentSafeBottom: CGFloat = 0
     @State private var fullConfiguration: NimboFullConfiguration?
     @State private var fullServerCount = 0
@@ -128,11 +129,17 @@ struct RootView: View {
                         // Above the keyboard the floating bar would cover the focused field.
                         if !keyboardVisible {
                             NimboTabBar(selection: $selectedTab)
+                                .opacity(flowVisible ? 0 : 1)
+                                .allowsHitTesting(!flowVisible)
+                                .accessibilityHidden(flowVisible)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                     bottomBarHeight = height
                                     IosComposeControllerKt.NimboSetIosBottomClearance(points: Double(height + contentSafeBottom + 12))
                                 }
                         }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.flow-visible"))) { notification in
+                        flowVisible = (notification.object as? String) == "1"
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                         keyboardVisible = true

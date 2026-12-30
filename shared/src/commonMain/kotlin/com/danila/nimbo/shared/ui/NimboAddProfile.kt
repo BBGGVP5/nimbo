@@ -40,7 +40,7 @@ internal fun NimboAddProfileCard(actions: NimboUiActions) {
 }
 
 @Composable
-private fun NimboAddProfileSheet(actions: NimboUiActions, onDismiss: () -> Unit) {
+internal fun NimboAddProfileSheet(actions: NimboUiActions, onDismiss: () -> Unit) {
     var link by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val ready = link.trim().isNotEmpty()

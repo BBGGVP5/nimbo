@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.material3.Checkbox
 
 import com.danila.nimbo.ui.components.*
@@ -399,7 +401,7 @@ private fun LogsSearchField(query: String, onValueChange: (String) -> Unit, modi
     androidx.compose.material3.OutlinedTextField(
         value = query,
         onValueChange = onValueChange,
-        modifier = modifier.heightIn(min = 56.dp),
+        modifier = modifier.heightIn(min = 56.dp).nimboLens(shape),
         singleLine = true,
         shape = shape,
         leadingIcon = {
@@ -407,7 +409,8 @@ private fun LogsSearchField(query: String, onValueChange: (String) -> Unit, modi
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = { onValueChange("") }) {
                     Icon(Icons.Default.Close, null, tint = nebulaColors.textTertiary, modifier = Modifier.size(20.dp))
                 }
             }
@@ -507,7 +510,7 @@ private fun LogsLevelFilter(selected: LogLevel?, onSelect: (LogLevel?) -> Unit) 
 private fun LogsCheck(label: String, checked: Boolean, onToggle: () -> Unit) {
     Row(Modifier.heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox,
         onValueChange = { onToggle() }).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onCheckedChange = null)
+        Checkbox(checked, onCheckedChange = null, modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, visualHeight = 20.dp, visualWidth = 20.dp))
         Spacer(Modifier.width(6.dp))
         Text(label, color = LocalNebulaColors.current.textPrimary, style = MaterialTheme.typography.bodySmall)
     }

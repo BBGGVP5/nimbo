@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSliderLens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -55,6 +57,11 @@ internal fun ColumnScope.UniversalAppearanceContent(
 
     SubPageSectionHeader(t("СТИЛЬ ИНТЕРФЕЙСА", "INTERFACE STYLE"))
     com.danila.nimbo.shared.ui.NimboStylePreviews(preferences.interfaceStyle.value, preferences::changeInterfaceStyle)
+    if (preferences.interfaceStyle.value == "glass") {
+        Spacer(Modifier.height(14.dp))
+        com.danila.nimbo.shared.ui.NimboMotionChoices(preferences.glassMotion.value, colors.textPrimary,
+            colors.accent, androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en", preferences::changeGlassMotion)
+    }
     Spacer(Modifier.height(20.dp))
     SubPageSectionHeader(t("НИЖНЕЕ МЕНЮ", "NAVIGATION"))
     com.danila.nimbo.shared.ui.NimboMenuEditor(preferences.mobileMenu.value, onChange = preferences::changeMobileMenu)
@@ -190,8 +197,10 @@ internal fun ColumnScope.UniversalAppearanceContent(
             Text(t("Размер текста", "Text size") + " · ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
             Text(t("Учитывает системный размер шрифта", "Also follows the system font size"),
                 style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-            Slider(value = textScale, onValueChange = { preferences.textScale = it }, valueRange = 0.85f..1.25f, steps = 7)
-            TextButton(onClick = { preferences.textScale = 1f }) { Text(t("Сбросить размер", "Reset size")) }
+            Slider(modifier = Modifier.nimboSliderLens(),
+                value = textScale, onValueChange = { preferences.textScale = it }, valueRange = 0.85f..1.25f, steps = 7)
+            TextButton(modifier = Modifier.nimboLens(CircleShape),
+                onClick = { preferences.textScale = 1f }) { Text(t("Сбросить размер", "Reset size")) }
         }
     }
     Spacer(Modifier.height(20.dp))
@@ -212,6 +221,7 @@ internal fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth()
+            .nimboLens(androidx.compose.foundation.shape.RoundedCornerShape(18.dp), interactive = false)
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -228,11 +238,11 @@ internal fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 Button(
                     onClick = onEnable,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = onAccent),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 44.dp).nimboLens(CircleShape, primary = true)
                 ) {
                     Text(t("Включить", "Enable"), color = onAccent)
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp).nimboLens(CircleShape)) {
                     Text(t("Не сейчас", "Not now"))
                 }
             }
@@ -245,7 +255,8 @@ internal fun SeasonalHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
 private fun AccentLivePreview(accent: Color) {
     val colors = LocalNebulaColors.current
     Surface(color = colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)), modifier = Modifier.fillMaxWidth()) {
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)), modifier = Modifier.fillMaxWidth()
+            .nimboLens(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), interactive = false)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(38.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
@@ -261,11 +272,13 @@ private fun AccentLivePreview(accent: Color) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(color = accent.copy(alpha = 0.15f), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
+                Surface(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.RoundedCornerShape(8.dp), interactive = false),
+                    color = accent.copy(alpha = 0.15f), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
                     Text(t("Выбрано", "Selected"), color = accent, style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
-                Surface(color = accent.copy(alpha = 0.15f), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
+                Surface(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.RoundedCornerShape(8.dp), interactive = false),
+                    color = accent.copy(alpha = 0.15f), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
                     Text("87 ms", color = accent, style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
@@ -289,7 +302,8 @@ private fun UniversalAccentColorDialog(preferences: PreferencesManager, onDismis
             Box(Modifier.size(40.dp).background(argb?.let { Color(it) } ?: colors.accent, CircleShape))
             Text(t("Акцент интерфейса", "Interface accent"), style = MaterialTheme.typography.bodyMedium)
         }
-        OutlinedTextField(value = hex, onValueChange = { hex = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = hex, onValueChange = { hex = it }, modifier = Modifier.fillMaxWidth()
+                .nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true),
             singleLine = true, label = { Text(t("Цвет HEX", "HEX color")) },
             placeholder = { Text("#7298EE") }, isError = argb == null,
             supportingText = { Text(t("Шесть символов: 0–9 и A–F", "Six characters: 0–9 and A–F")) })
@@ -298,7 +312,8 @@ private fun UniversalAccentColorDialog(preferences: PreferencesManager, onDismis
                 preferences.applyUniversalAccent(value)
                 onDismiss()
             }
-        }, enabled = argb != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        }, enabled = argb != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .nimboLens(androidx.compose.foundation.shape.RoundedCornerShape(9.dp), primary = true),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp)) {
             Text(t("Применить", "Apply"))
         }

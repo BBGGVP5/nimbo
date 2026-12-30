@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +47,7 @@ fun NebulaMorphicDialog(
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
     Dialog(onDismissRequest, properties = properties) {
         Surface(Modifier.widthIn(max = 620.dp).fillMaxWidth(0.94f).heightIn(max = maxHeight)
-            .navigationBarsPadding().imePadding(), shape = RoundedCornerShape(18.dp),
+            .navigationBarsPadding().imePadding().nimboLens(RoundedCornerShape(18.dp), interactive = false), shape = RoundedCornerShape(18.dp),
             color = colors.panelFill, contentColor = colors.textPrimary,
             border = BorderStroke(1.dp, colors.panelBorder), tonalElevation = 0.dp) {
             Column(Modifier.padding(16.dp),
@@ -57,7 +59,8 @@ fun NebulaMorphicDialog(
                         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() })
                     }
-                    IconButton(onDismissRequest, Modifier.size(48.dp)) {
+                    IconButton(onDismissRequest, Modifier.size(48.dp)
+                            .nimboIconLens()) {
                         Icon(Icons.Default.Close, t("Закрыть", "Close"), tint = colors.textSecondary)
                     }
                 }
@@ -71,13 +74,13 @@ fun NebulaMorphicDialog(
                     HorizontalDivider(color = colors.divider)
                     NimboToolActions {
                         if (cancelButtonText != null) OutlinedButton(onDismissRequest,
-                            Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+                            Modifier.weight(1f).heightIn(min = 48.dp).nimboLens(RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, colors.panelBorder),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary)) {
                             Text(cancelButtonText)
                         }
                         if (confirmButtonText != null) Button(onConfirm,
-                            Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+                            Modifier.weight(1f).heightIn(min = 48.dp).nimboLens(RoundedCornerShape(12.dp), primary = true), shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = contrastingLabel(accent))) {
                             Text(confirmButtonText)
                         }

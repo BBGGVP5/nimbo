@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -233,7 +235,7 @@ fun ProfileServersScreen(
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .nimboLens(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                                     .background(nebulaColors.textPrimary.copy(alpha = 0.08f))
                                     .clickable { navController.popBackStack() },
                                 contentAlignment = Alignment.Center
@@ -382,7 +384,7 @@ fun ProfileServersScreen(
                             onValueChange = { searchQuery = it },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(16.dp)).nimboLens(RoundedCornerShape(16.dp)),
                             placeholder = {
                                 Text(
                                     "Поиск серверов...",
@@ -398,7 +400,8 @@ fun ProfileServersScreen(
                             },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
+                                    IconButton(modifier = Modifier.nimboIconLens(),
+                                        onClick = { searchQuery = "" }) {
                                         Icon(
                                             Icons.Default.Close,
                                             null,
@@ -587,7 +590,7 @@ fun ProfileServersScreen(
                 OutlinedTextField(
                     value = renameValue,
                     onValueChange = { renameValue = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                     placeholder = { Text("Новое имя", color = nebulaColors.textTertiary) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(

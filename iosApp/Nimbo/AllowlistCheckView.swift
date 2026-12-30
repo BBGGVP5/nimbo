@@ -63,15 +63,15 @@ private struct NetworkToolTabs: View {
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .foregroundStyle(selection == item ? NimboNative.onAccent : NimboNative.ink)
-                        .background(selection == item ? NimboNative.accent : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 12))
+                        .nimboMaterial(selection == item ? NimboNative.accent : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 12), interactive: true, tinted: selection == item)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == item ? .isSelected : [])
             }
         }
         .padding(4)
-        .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16))
+        .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(NimboNative.border, lineWidth: 1))
     }
 }
@@ -109,7 +109,7 @@ private struct NetworkHeroCard<Footer: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24))
+        .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(NimboNative.border, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
@@ -131,7 +131,7 @@ private struct NetworkMetric: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 16))
+        .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 }
@@ -149,8 +149,8 @@ private struct NetworkChips: View {
                         Text(item).nimboFont(14, relativeTo: .subheadline, weight: .medium)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 40)
-                            .background(item == selected ? NimboNative.raised : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 12))
+                            .nimboMaterial(item == selected ? NimboNative.raised : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 12), interactive: true, tinted: item == selected)
                             .overlay(RoundedRectangle(cornerRadius: 12)
                                 .strokeBorder(NimboNative.border, lineWidth: 1))
                     }
@@ -434,7 +434,7 @@ private struct PingPane: View {
                 .submitLabel(.go)
                 .onSubmit { Task { await run() } }
                 .padding(14)
-                .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 14))
+                .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(NimboNative.border, lineWidth: 1))
             Text("БЫСТРЫЙ ВЫБОР").nimboFont(12, relativeTo: .caption, weight: .semibold)
                 .foregroundStyle(NimboNative.secondary)

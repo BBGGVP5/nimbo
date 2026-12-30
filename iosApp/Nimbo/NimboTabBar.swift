@@ -281,7 +281,7 @@ struct NimboWideSidebar: View {
                     .frame(minHeight: 48)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(selection == tab ? NimboNative.ink : NimboNative.secondary)
-                    .background(selection == tab ? NimboNative.raised : Color.clear,
+                    .nimboMaterial(selection == tab ? NimboNative.raised : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 14))
                     .contentShape(Rectangle())
                 }

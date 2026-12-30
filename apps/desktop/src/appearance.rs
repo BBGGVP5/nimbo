@@ -18,6 +18,7 @@ pub enum Style {
 #[serde(default)]
 pub struct Appearance {
     pub style: Style,
+    pub motion: crate::flow::Motion,
     pinned: Vec<String>,
     hidden: Vec<String>,
 }
@@ -129,6 +130,33 @@ pub fn settings(ui: &mut Ui, t: &Theme, l: Lang) {
                     .color(t.palette.text),
             );
             style_choices(ui, &mut a, t, l);
+            if a.style == Style::Glass {
+                use crate::flow::Motion;
+                ui.label(
+                    RichText::new(l.tr("Движение стекла", "Glass motion"))
+                        .font(theme::sans(14., 600))
+                        .color(t.palette.text),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    for (mode, title) in [
+                        (Motion::Smooth, l.tr("Плавно", "Smooth")),
+                        (Motion::Bounce, l.tr("Пружина", "Spring")),
+                        (Motion::Cascade, l.tr("Каскад", "Cascade")),
+                        (Motion::Off, l.tr("Без анимации", "Off")),
+                    ] {
+                        if ui
+                            .add(
+                                egui::Button::new(title)
+                                    .selected(a.motion == mode)
+                                    .min_size(vec2(0., 34.)),
+                            )
+                            .clicked()
+                        {
+                            a.motion = mode;
+                        }
+                    }
+                });
+            }
             ui.separator();
             sidebar_editor(ui, l, &mut a, t);
         });

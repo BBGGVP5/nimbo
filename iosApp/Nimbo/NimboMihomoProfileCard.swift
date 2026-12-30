@@ -103,7 +103,7 @@ struct NimboMihomoProfileCard: View {
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 160 : 132)
-                .background(selected ? NimboNative.raised : NimboNative.panel, in: RoundedRectangle(cornerRadius: 14))
+                .nimboMaterial(selected ? NimboNative.raised : NimboNative.panel, in: RoundedRectangle(cornerRadius: 14), interactive: true, tinted: selected)
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? NimboNative.ink : NimboNative.border, lineWidth: selected ? 1.5 : 1))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
             }

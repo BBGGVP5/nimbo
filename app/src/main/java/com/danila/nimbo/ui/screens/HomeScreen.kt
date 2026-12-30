@@ -1,5 +1,9 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSliderLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -820,7 +824,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 presets.forEach { preset ->
-                                    FilterChip(
+                                    FilterChip(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.small, visualHeight = 32.dp),
                                         selected = activePresetId == preset.id,
                                         onClick = {
                                             val applyResult = NetworkProfileManager.applyPresetById(
@@ -843,7 +847,7 @@ fun HomeScreen(
                                         label = { Text(preset.name) }
                                     )
                                 }
-                                FilterChip(
+                                FilterChip(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.small, visualHeight = 32.dp),
                                     selected = false,
                                     onClick = {
                                         navController.navigate("network_presets")
@@ -1582,7 +1586,7 @@ fun HomeScreen(
             OutlinedTextField(
                 value = renameValue,
                 onValueChange = { renameValue = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                 placeholder = { Text("Новое имя", color = nebulaColors.textTertiary) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -1638,7 +1642,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = nebulaColors.accent.copy(alpha = 0.15f),
                     border = BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.2f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(20.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -1679,7 +1683,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = Color.White.copy(alpha = 0.05f),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(20.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -1733,7 +1737,7 @@ fun HomeScreen(
             OutlinedTextField(
                 value = manualUrl,
                 onValueChange = { manualUrl = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                 placeholder = {
                     Text(
                         "https://example.com/sub",
@@ -1750,7 +1754,8 @@ fun HomeScreen(
                 ),
                 shape = RoundedCornerShape(16.dp),
                 trailingIcon = {
-                    IconButton(onClick = {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = {
                         try {
                             val cm =
                                 context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -1878,7 +1883,7 @@ private fun EmptySubscriptionAddServerCard(onAdd: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 18.dp)
             )
             Spacer(Modifier.height(18.dp))
-            Button(
+            Button(modifier = Modifier.nimboLens(RoundedCornerShape(18.dp), primary = true),
                 onClick = onAdd,
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -1935,7 +1940,7 @@ fun AvailableWidgetsPanelHome(
         onDismiss()
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(modifier = Modifier.nimboLens(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), interactive = false),
         onDismissRequest = { onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = nebulaColors.background.copy(alpha = 0.98f),
@@ -1982,7 +1987,7 @@ fun AvailableWidgetsPanelHome(
                     onClick = { onDismiss() },
                     shape = CircleShape,
                     color = nebulaColors.textPrimary.copy(alpha = 0.06f),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(36.dp).nimboLens(CircleShape)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Close, null, tint = nebulaColors.textSecondary, modifier = Modifier.size(18.dp))
@@ -2027,7 +2032,7 @@ fun AvailableWidgetsPanelHome(
                             Surface(
                                 shape = CircleShape,
                                 color = nebulaColors.accent.copy(alpha = 0.1f),
-                                modifier = Modifier.size(80.dp)
+                                modifier = Modifier.size(80.dp).nimboLens(CircleShape, interactive = false)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(Icons.Default.CheckCircle, null, tint = nebulaColors.accent, modifier = Modifier.size(40.dp))
@@ -2104,7 +2109,7 @@ fun AvailableWidgetsPanelHome(
                         shape = RoundedCornerShape(18.dp),
                         color = nebulaColors.textPrimary.copy(alpha = 0.04f),
                         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.08f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(18.dp), interactive = false)
                     ) {
                         val defaultScale = 1f
                         val isScaleChanged = kotlin.math.abs(connectButtonSizeScale - defaultScale) > 0.001f
@@ -2142,7 +2147,7 @@ fun AvailableWidgetsPanelHome(
                                         border = BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.35f * resetAlpha)),
                                         modifier = Modifier
                                             .alpha(resetAlpha)
-                                            .size(width = 34.dp, height = 28.dp)
+                                            .size(width = 34.dp, height = 28.dp).nimboLens(RoundedCornerShape(10.dp))
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
@@ -2156,7 +2161,7 @@ fun AvailableWidgetsPanelHome(
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
-                            Slider(
+                            Slider(modifier = Modifier.nimboSliderLens(),
                                 value = connectButtonSizeScale,
                                 onValueChange = rememberHapticSliderValueChange(
                                     value = connectButtonSizeScale,
@@ -2171,7 +2176,7 @@ fun AvailableWidgetsPanelHome(
                         shape = RoundedCornerShape(18.dp),
                         color = nebulaColors.textPrimary.copy(alpha = 0.04f),
                         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.08f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(18.dp), interactive = false)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
@@ -2215,7 +2220,8 @@ fun AvailableWidgetsPanelHome(
                                         )
                                         Surface(
                                             onClick = { preferencesManager.connectButtonStyle = value },
-                                            modifier = Modifier.weight(1f).scale(animatedScale),
+                                            modifier = Modifier.weight(1f).scale(animatedScale)
+                                                .nimboLens(RoundedCornerShape(12.dp)),
                                             shape = RoundedCornerShape(12.dp),
                                             color = if (isSelected) nebulaColors.accent.copy(alpha = animatedAlpha) else nebulaColors.textPrimary.copy(alpha = 0.04f),
                                             border = BorderStroke(
@@ -2261,7 +2267,7 @@ fun WidgetPreviewItem(
         shape = RoundedCornerShape(24.dp),
         color = nebulaColors.textPrimary.copy(alpha = 0.04f),
         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.08f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(24.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -2312,7 +2318,7 @@ fun WidgetPreviewItem(
                 Surface(
                     shape = CircleShape,
                     color = nebulaColors.accent.copy(alpha = 0.15f),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(36.dp).nimboLens(CircleShape, interactive = false)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Add, null, tint = nebulaColors.accent, modifier = Modifier.size(20.dp))
@@ -4480,7 +4486,7 @@ private fun SettingsToggleCard(
         shape = RoundedCornerShape(18.dp),
         color = nebulaColors.textPrimary.copy(alpha = 0.04f),
         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.08f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(18.dp), interactive = false)
     ) {
         Row(
             modifier = Modifier
@@ -4504,7 +4510,7 @@ private fun SettingsToggleCard(
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Switch(
+            Switch(modifier = Modifier.nimboSwitchLens(),
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(

@@ -1,5 +1,8 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -217,7 +220,7 @@ internal fun ServiceStatusSheet(onDismiss: () -> Unit) {
         if (session != null && ServiceStatusStore.needsRefresh(visible)) ServiceStatusStore.launchCheck(visible)
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface,
@@ -286,7 +289,8 @@ private fun unavailableReason(state: VpnState): String = when {
 private fun SheetRoundButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = LocalNebulaColors.current
     IconButton(onClick = onClick, enabled = enabled,
-        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.softFill)) {
+        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.softFill)
+            .nimboLens(CircleShape, enabled = enabled)) {
         Icon(icon, description, tint = if (enabled) colors.textPrimary else colors.textTertiary, modifier = Modifier.size(22.dp))
     }
 }
@@ -376,7 +380,8 @@ private fun ServiceStatusRow(
                 if (busy) {
                     ExpressiveCircularLoader(Modifier.size(20.dp), color = colors.textSecondary, strokeWidth = 2.dp)
                 } else {
-                    IconButton(onClick = onRefresh, enabled = canCheck) {
+                    IconButton(modifier = Modifier.nimboIconLens(enabled = canCheck),
+                        onClick = onRefresh, enabled = canCheck) {
                         Icon(Icons.Default.Refresh, t("Проверить ${target.name}", "Check ${target.name}"),
                             tint = if (canCheck) colors.textSecondary else colors.textTertiary, modifier = Modifier.size(20.dp))
                     }
@@ -397,7 +402,8 @@ private fun ServiceToggleRow(target: ServiceTarget, enabled: Boolean, onChange: 
         ServiceGlyph(target, null)
         Spacer(Modifier.width(12.dp))
         Text(target.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-        Switch(checked = enabled, onCheckedChange = onChange,
+        Switch(modifier = Modifier.nimboSwitchLens(),
+            checked = enabled, onCheckedChange = onChange,
             colors = SwitchDefaults.colors(checkedTrackColor = colors.accent))
     }
 }

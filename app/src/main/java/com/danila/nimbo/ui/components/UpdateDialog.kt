@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,7 +135,8 @@ fun UpdateDialog(
                 modifier = Modifier
                     .widthIn(max = 620.dp).fillMaxWidth(0.94f)
                     .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp).navigationBarsPadding().imePadding()
-                    .border(1.dp, colors.outline, RoundedCornerShape(24.dp)),
+                    .border(1.dp, colors.outline, RoundedCornerShape(24.dp))
+                    .nimboLens(RoundedCornerShape(24.dp), interactive = false),
                 shape = RoundedCornerShape(24.dp),
                 color = colors.surface,
                 tonalElevation = 0.dp,
@@ -410,6 +413,7 @@ private fun UpdateReleaseCard(
                 IconButton(
                     onClick = onPause,
                     modifier = Modifier.padding(start = 8.dp).size(48.dp)
+                        .nimboIconLens()
                 ) {
                     Icon(
                         Icons.Default.Pause,
@@ -496,6 +500,7 @@ private fun UpdatePopupActions(
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .nimboLens(androidx.compose.foundation.shape.CircleShape)
                     ) {
                         Text(
                             t("Позже", "Later"),
@@ -565,7 +570,7 @@ private fun UpdateFilledButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 48.dp).nimboLens(RoundedCornerShape(12.dp), primary = true),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.accent,
@@ -591,7 +596,7 @@ private fun UpdateOutlinedButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 48.dp).nimboLens(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, colors.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.title)

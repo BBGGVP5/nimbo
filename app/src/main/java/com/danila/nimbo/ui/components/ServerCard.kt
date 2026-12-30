@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -145,7 +146,7 @@ fun ServerCard(server: Server, ping: Int? = null, onClick: () -> Unit, onPing: (
                 if (elementStyle == ElementStyleMode.NOTHING_DOTS) {
                     Modifier.dotPatternOverlay(nebulaColors.textPrimary, spacing = 11.dp, radius = 0.8.dp, alpha = 0.11f)
                 } else Modifier
-            ),
+            ).nimboLens(cardShape),
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = androidx.compose.foundation.BorderStroke(
@@ -218,7 +219,7 @@ fun ServerCard(server: Server, ping: Int? = null, onClick: () -> Unit, onPing: (
 
                 val pingText = if (ping == -1) "н/д" else "${ping}мс"
 
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(8.dp), interactive = false),
                     color = pingColor.copy(alpha = 0.15f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -242,7 +243,7 @@ fun ServerCard(server: Server, ping: Int? = null, onClick: () -> Unit, onPing: (
                     }
                 }
             } else {
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(8.dp), interactive = false),
                     color = nebulaColors.textTertiary.copy(alpha = 0.15f),
                     shape = RoundedCornerShape(8.dp)
                 ) {

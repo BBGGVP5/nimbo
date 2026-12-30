@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -208,7 +209,7 @@ fun OnboardingScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = nebulaColors.textSecondary),
                         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.18f)),
-                        modifier = Modifier.height(46.dp)
+                        modifier = Modifier.height(46.dp).nimboLens(RoundedCornerShape(14.dp))
                     ) {
                         Text("Пропустить")
                     }
@@ -248,7 +249,7 @@ fun OnboardingScreen(
                             .graphicsLayer {
                                 scaleX = nextScale
                                 scaleY = nextScale
-                            },
+                            }.nimboLens(RoundedCornerShape(14.dp), primary = true),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent
@@ -294,7 +295,7 @@ fun OnboardingScreen(
                                 1.dp,
                                 nebulaColors.accent.copy(alpha = 0.36f),
                                 RoundedCornerShape(14.dp)
-                            ),
+                            ).nimboLens(RoundedCornerShape(14.dp), primary = true),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent
@@ -332,7 +333,7 @@ fun OnboardingScreen(
                                 1.dp,
                                 nebulaColors.accent.copy(alpha = 0.34f),
                                 RoundedCornerShape(14.dp)
-                            ),
+                            ).nimboLens(RoundedCornerShape(14.dp), primary = true),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
@@ -382,7 +383,7 @@ fun OnboardingScreen(
                             .graphicsLayer {
                                 scaleX = startScale
                                 scaleY = startScale
-                            },
+                            }.nimboLens(RoundedCornerShape(14.dp), primary = true),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent

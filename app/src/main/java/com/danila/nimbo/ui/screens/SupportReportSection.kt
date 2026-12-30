@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +40,8 @@ internal fun SupportReportSection() {
             "Сначала проверьте содержимое каждого файла (до 32 КиБ). Подготовка не подключает VPN и ничего не отправляет. Поделиться можно отдельно через выбранное приложение.",
             "Review each file first (up to 32 KiB). Preparing does not connect the VPN or send anything. Share separately through an app you choose."
         ), color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-        Button(enabled = !busy, onClick = {
+        Button(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true, enabled = !busy),
+            enabled = !busy, onClick = {
             busy = true
             error = false
             preview = null
@@ -62,7 +64,8 @@ internal fun SupportReportSection() {
             Text(t("Предпросмотр файлов", "File previews"), color = colors.textPrimary,
                 style = MaterialTheme.typography.titleMedium)
             prepared.entries.forEachIndexed { index, entry ->
-                FilterChip(selected = selected == index, onClick = { selected = index },
+                FilterChip(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.small, visualHeight = 32.dp),
+                    selected = selected == index, onClick = { selected = index },
                     label = { Text(entry.file.name) })
             }
             key(prepared, selected) {
@@ -79,7 +82,8 @@ internal fun SupportReportSection() {
             Text(t("Будут отправлены все три файла с показанным содержимым.",
                 "All three files will be shared with the contents shown here."),
                 color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = {
+            Button(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true),
+                onClick = {
                 error = false
                 try {
                     SupportDiagnosticStore.share(context, prepared.entries.map { it.file }, shareTitle)

@@ -608,6 +608,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             g.auto = false;
         }
         ui.add_space(14.);
+        let glass = crate::glass::active(ui);
         for s in rows.iter().take(300) {
             ui.add_space(8.);
             let r = reserve(ui, 65.);
@@ -630,7 +631,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 continue;
             }
             let sel = choice == Some(*s);
-            if sel || hit.hovered() {
+            if sel || hit.hovered() || glass {
                 ui.painter()
                     .rect_filled(r, 13, if sel { p.control } else { p.surface });
             }

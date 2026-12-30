@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -145,7 +146,8 @@ fun NotificationSurface(
                         maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
                 if (actionIcon != null && onAction != null) IconButton(onAction,
-                    Modifier.size(if (compact) 38.dp else 48.dp).testTag("notification-action")) {
+                    Modifier.size(if (compact) 38.dp else 48.dp).testTag("notification-action")
+                        .nimboIconLens()) {
                     Icon(actionIcon, actionDescription, tint = colors.textSecondary, modifier = Modifier.size(if (compact) 18.dp else 20.dp))
                 }
             }

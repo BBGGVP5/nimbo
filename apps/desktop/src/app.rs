@@ -3467,7 +3467,9 @@ impl NimboApp {
                     response.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::Role::Button, enabled, title)
                     });
-                    if response.hovered() {
+                    if crate::glass::active(ui) {
+                        ui.painter().rect_filled(r.shrink(1.), 10., p.control);
+                    } else if response.hovered() {
                         ui.painter().rect_filled(r, 10., p.control);
                     }
                     let s = if forward { 1. } else { -1. };
@@ -4006,7 +4008,9 @@ impl eframe::App for NimboApp {
 /// snapshot tests so the sidebar, breadcrumb bar and content never diverge.
 pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<Action>) {
     let base = view.theme.clone();
-    let style = crate::appearance::get(ui.ctx()).style;
+    let appearance = crate::appearance::get(ui.ctx());
+    let style = appearance.style;
+    crate::glass::begin(ui.ctx(), style);
     crate::appearance::remember_source(ui.ctx(), &base);
     style.apply(&mut view.theme);
     let theme = view.theme.clone();
@@ -4070,6 +4074,9 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
         );
         let time = ui.ctx().input(|input| input.time) as f32;
         widgets::paint_garland(ui, strip, theme.garland, theme.garland_ice, time);
+    }
+    if style == crate::appearance::Style::Glass {
+        crate::glass::finish(ui.ctx(), view, appearance.motion);
     }
     view.theme = base;
 }
@@ -4497,23 +4504,17 @@ fn nav_item(
         .on_hover_text(label);
     use crate::appearance::Style;
     let style = crate::appearance::get(ui.ctx()).style;
-    if selected || response.hovered() {
+    if selected || response.hovered() || style == Style::Glass {
         let fill = if selected {
             p.accent
                 .gamma_multiply(if style == Style::Material { 0.20 } else { 0.14 })
+        } else if style == Style::Glass && !response.hovered() {
+            p.text.gamma_multiply(0.026)
         } else {
             p.surface_strong
         };
         let round = if style == Style::Material { 24 } else { 12 };
         ui.painter().rect_filled(rect, round, fill);
-        if style == Style::Glass {
-            ui.painter().rect_stroke(
-                rect,
-                round,
-                Stroke::new(1., p.border),
-                egui::StrokeKind::Inside,
-            );
-        }
     }
     if selected && style != Style::Material {
         let indicator = Rect::from_center_size(
@@ -4602,7 +4603,7 @@ fn sidebar_toggle(ui: &egui::Ui, rect: Rect, theme: &Theme, hovered: bool, expan
     let p = theme.palette;
     let outline = Rect::from_center_size(rect.center(), Vec2::new(20., 16.));
     let ink = if hovered { p.text } else { p.text_secondary };
-    if hovered {
+    if hovered || crate::glass::active(ui) {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }

@@ -319,7 +319,9 @@ data class NimboUiActions(
     /** Native on-demand settings; absent when the platform has no such sheet. */
     val onOpenOnDemandSettings: (() -> Unit)? = null,
     /** Native core selector; absent on clients that do not provide this sheet. */
-    val onOpenCoreSettings: (() -> Unit)? = null
+    val onOpenCoreSettings: (() -> Unit)? = null,
+    /** Keep native tab bars below modal content for its entire lifetime, including dismissal. */
+    val onFlowVisibility: (Boolean) -> Unit = {}
 )
 
 @Composable
@@ -383,6 +385,25 @@ fun NimboAppShell(
             onSurface = NimboPalette.Text
         )
     ) {
+        val flow = remember(selectedScreen) { NimboFlowState() }
+        var link by remember { mutableStateOf(false) }
+        if (flow.visible || link) {
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                actions.onFlowVisibility(true)
+                onDispose { actions.onFlowVisibility(false) }
+            }
+        }
+        NimboFlowHost(flow, FlowColors(NimboPalette.Surface, NimboPalette.Text, NimboPalette.Accent, NimboPalette.Border),
+            appearance.interfaceStyle, appearance.glassMotion, state.navIconMotion,
+            reduceTransparency = appearance.reduceTransparency, onImport = { index ->
+                when (index) {
+                    0 -> link = true
+                    1 -> actions.onImportClipboard()
+                    2 -> actions.onImportFile()
+                    3 -> actions.onScanQr()
+                }
+            }) {
+        if (link) NimboAddProfileSheet(actions) { link = false }
         Box(modifier = Modifier.fillMaxSize().nimboEdgeBack {
             backActions.back {
                 val parent = when (selectedScreen) {
@@ -393,7 +414,7 @@ fun NimboAppShell(
                 routedActions.onOpenScreen(parent.wireName)
             }
         }) {
-            // Universal-v2 has one matte canvas; persisted legacy styles cannot replace it.
+            // The seasonal backdrop supplies its own light and color.
             if (appearance.seasonalTheme == NimboSeasonalTheme.NEW_YEAR) {
                 NewYearBackdrop(
                     dark = dark,
@@ -401,7 +422,7 @@ fun NimboAppShell(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(NimboPalette.Background))
+                Box(Modifier.fillMaxSize().background(NimboPalette.Background)) { NimboLensBackdrop() }
             }
 
             Row(Modifier.align(Alignment.TopCenter)
@@ -466,7 +487,7 @@ fun NimboAppShell(
                 }
             }
 
-            if (showBottomBar && !wideNavigation) {
+            if (showBottomBar && !wideNavigation && !flow.sheetVisible) {
                 NimboBottomNavigation(
                     selected = selectedScreen,
                     onSelected = { internalScreen = it },
@@ -474,6 +495,7 @@ fun NimboAppShell(
                         .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
                 )
             }
+        }
         }
     }
     }
@@ -503,7 +525,7 @@ private fun NimboDesktopNavigation(selected: NimboScreen, onSelected: (NimboScre
             screens.forEach { screen ->
                 val active = screen == selected
                 val shape = RoundedCornerShape(14.dp)
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(shape).clip(shape)
                     .background(if (active) NimboPalette.Soft else Color.Transparent)
                     .semantics {
                         contentDescription = "Навигация: ${screen.title}"
@@ -566,6 +588,7 @@ private fun NimboBottomNavigation(
                         modifier = Modifier
                             .weight(fit.weights[index])
                             .heightIn(min = 56.dp)
+                            .then(if (isSelected) Modifier.nimboLens(shape) else Modifier)
                             .clip(shape)
                             .background(
                                 nimboStyledContainer(

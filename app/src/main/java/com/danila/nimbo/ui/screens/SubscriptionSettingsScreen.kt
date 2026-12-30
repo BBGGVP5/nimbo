@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -137,7 +138,7 @@ fun SubscriptionSettingsScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
+                            .padding(top = 8.dp).nimboLens(RoundedCornerShape(18.dp), interactive = false),
                         shape = RoundedCornerShape(18.dp),
                         color = Color(0x33FF4D67),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FF4D67))
@@ -257,7 +258,8 @@ fun SubscriptionSettingsScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .nimboLens(RoundedCornerShape(16.dp), interactive = false),
                         shape = RoundedCornerShape(16.dp),
                         color = nebulaColors.accent.copy(alpha = 0.08f),
                         border = androidx.compose.foundation.BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.15f))

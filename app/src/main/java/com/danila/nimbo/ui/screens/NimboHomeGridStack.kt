@@ -2,6 +2,7 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -340,7 +341,7 @@ internal fun NimboInteractiveWidgetBoard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (editMode) {
-                    Surface(
+                    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50)),
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             showAddBar = false
@@ -368,7 +369,7 @@ internal fun NimboInteractiveWidgetBoard(
                     }
                 }
                 if (editMode && hiddenSpecs.isNotEmpty()) {
-                    Surface(
+                    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50)),
                         onClick = { showAddBar = !showAddBar },
                         shape = RoundedCornerShape(50),
                         color = if (showAddBar) colors.accent.copy(alpha = 0.16f) else colors.surface,
@@ -407,7 +408,7 @@ internal fun NimboInteractiveWidgetBoard(
                     border = BorderStroke(1.dp, if (editMode) colors.accent else colors.panelBorder)
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        Modifier.nimboLens(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -434,7 +435,7 @@ internal fun NimboInteractiveWidgetBoard(
                 shape = RoundedCornerShape(14.dp),
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.40f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), interactive = false)
             ) {
                 FlowRow(
                     modifier = Modifier.padding(10.dp),
@@ -442,7 +443,7 @@ internal fun NimboInteractiveWidgetBoard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     hiddenSpecs.forEach { spec ->
-                        Surface(
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(10.dp)),
                             onClick = {
                                 val updated = slots.toMutableList().apply { add(listOf(spec.id)) }
                                 preferencesManager.nimboHomeWidgets = encodeHomeWidgetSlots(updated)
@@ -885,7 +886,7 @@ internal fun NimboInteractiveWidgetBoard(
                                             .align(Alignment.BottomEnd)
                                             .padding(end = 30.dp, bottom = 7.dp)
                                     ) {
-                                        Surface(
+                                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50), interactive = false),
                                             shape = RoundedCornerShape(50),
                                             color = colors.accent
                                         ) {
@@ -932,7 +933,7 @@ internal fun NimboInteractiveWidgetBoard(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
                                                 .offset(x = 5.dp, y = (-5).dp)
-                                                .size(21.dp)
+                                                .size(21.dp).nimboLens(CircleShape)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(Icons.Default.Close, null, Modifier.size(12.dp), tint = colors.textSecondary)
@@ -972,7 +973,7 @@ internal fun NimboInteractiveWidgetBoard(
                                                 .background(colors.accent.copy(alpha = 0.16f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Surface(
+                                            Surface(modifier = Modifier.nimboLens(RoundedCornerShape(50), interactive = false),
                                                 shape = RoundedCornerShape(50),
                                                 color = colors.accent
                                             ) {
@@ -1285,6 +1286,7 @@ private fun NimboStackPopupMenu(
                         menuBounds = coords.boundsInWindow()
                     }
                     .pointerInput(Unit) { detectTapGestures { /* absorb taps inside popup */ } }
+                    .nimboLens(RoundedCornerShape(22.dp), interactive = false)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -1325,7 +1327,7 @@ private fun NimboStackPopupMenu(
                             onClick = onDismiss,
                             shape = CircleShape,
                             color = colors.controlFill,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(28.dp).nimboLens(CircleShape)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Close, null, Modifier.size(15.dp), tint = colors.textSecondary)
@@ -1496,7 +1498,7 @@ private fun NimboStackPopupMenu(
                         color = colors.surface,
                         border = BorderStroke(2.dp, colors.accent),
                         shadowElevation = 16.dp,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().nimboLens(RoundedCornerShape(18.dp), interactive = false)
                     ) {
                         Box(Modifier.fillMaxSize()) {
                             renderWidget(activeDragId, 4, 1, true, Modifier.fillMaxSize())
@@ -1506,7 +1508,7 @@ private fun NimboStackPopupMenu(
                                     color = colors.accent,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
-                                        .padding(top = 8.dp)
+                                        .padding(top = 8.dp).nimboLens(RoundedCornerShape(50), interactive = false)
                                 ) {
                                     Row(
                                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1688,7 +1690,7 @@ private fun NimboWidgetStackCard(
             border = BorderStroke(1.dp, if (editMode) colors.accent.copy(alpha = 0.70f) else colors.panelBorder.copy(alpha = 0.85f)),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 6.dp)
+                .padding(end = 6.dp).nimboLens(RoundedCornerShape(50))
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 5.dp),

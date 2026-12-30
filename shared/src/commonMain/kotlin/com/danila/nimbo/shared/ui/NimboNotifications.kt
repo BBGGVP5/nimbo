@@ -101,7 +101,7 @@ internal fun NimboToast(notification: NimboNotification, onDismiss: () -> Unit) 
                 BasicText(notification.message, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     style = NimboBodyStyle.copy(color = NimboPalette.Text))
             }
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDismiss)
+            Box(Modifier.size(48.dp).nimboLens(CircleShape).clip(CircleShape).clickable(role = Role.Button, onClick = onDismiss)
                 .testTag("notification-action").semantics { contentDescription = "Закрыть уведомление" },
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Close, null, Modifier.size(20.dp), tint = NimboPalette.TextSecondary)

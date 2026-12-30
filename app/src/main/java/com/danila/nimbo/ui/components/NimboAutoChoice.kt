@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,8 @@ fun NimboAutoChoice(selected: Boolean, subtitle: String, onSelect: () -> Unit,
     modifier: Modifier = Modifier, busy: Boolean = false) {
     val colors = LocalNebulaColors.current
     Surface(onClick = onSelect, modifier = modifier.fillMaxWidth().heightIn(min = 64.dp)
-        .testTag("auto-mode-choice").semantics { this.selected = selected; role = Role.RadioButton },
+        .testTag("auto-mode-choice").semantics { this.selected = selected; role = Role.RadioButton }
+            .nimboLens(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) colors.accent.copy(alpha = .08f) else colors.panelFill,
         border = BorderStroke(1.dp, if (selected) colors.accent.copy(alpha = .55f) else colors.panelBorder)) {
@@ -34,7 +36,7 @@ fun NimboAutoChoice(selected: Boolean, subtitle: String, onSelect: () -> Unit,
                     color = if (selected) colors.accent else colors.textPrimary)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }
-            RadioButton(selected, onClick = null)
+            RadioButton(selected, onClick = null, modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, visualHeight = 20.dp, visualWidth = 20.dp))
         }
     }
 }

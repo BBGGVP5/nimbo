@@ -51,7 +51,7 @@ fun NimboSectionButton(
         contentAlignment = Alignment.Center
     ) {
         Row(
-            Modifier.background(accent.copy(alpha = .12f).compositeOver(surface), CircleShape)
+            Modifier.nimboLens(CircleShape, enabled = enabled).background(accent.copy(alpha = .12f).compositeOver(surface), CircleShape)
                 .border(1.dp, accent.copy(alpha = .28f), CircleShape)
                 .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -314,6 +314,12 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
     // 1.3 redesign is the interface, not a selectable visual preset.
     val interfaceStyle = mutableStateOf(sharedPreferences.getString("interface_style_v2", "classic") ?: "classic")
     val mobileMenu = mutableStateOf(sharedPreferences.getString("mobile_navigation", "") ?: "")
+    val glassMotion = mutableStateOf(sharedPreferences.getString("glass_motion", "smooth") ?: "smooth")
+    fun changeGlassMotion(value: String) {
+        if (value !in setOf("smooth", "bounce", "cascade", "off")) return
+        sharedPreferences.edit().putString("glass_motion", value).apply()
+        glassMotion.value = value
+    }
     fun changeInterfaceStyle(value: String) {
         if (value !in setOf("classic", "glass", "material")) return
         sharedPreferences.edit().putString("interface_style_v2", value).apply()
@@ -677,6 +683,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
                 if (!prefs.contains(KEY_BACKGROUND_PALETTE)) backgroundPaletteState.value = readBackgroundPalette()
             }
             KEY_BACKGROUND_PALETTE -> backgroundPaletteState.value = readBackgroundPalette()
+            "glass_motion" -> glassMotion.value = prefs.getString("glass_motion", "smooth") ?: "smooth"
             "interface_style_v2" -> interfaceStyle.value = prefs.getString("interface_style_v2", "classic") ?: "classic"
             "mobile_navigation" -> mobileMenu.value = prefs.getString("mobile_navigation", "") ?: ""
             KEY_ELEMENT_STYLE -> {
@@ -2596,6 +2603,7 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             seasonalThemeState.value =
                 NimboSeasonalTheme.normalize(sharedPreferences.getString(KEY_SEASONAL_THEME, NimboSeasonalTheme.DEFAULT))
             seasonalHintDismissedState.value = sharedPreferences.getBoolean(KEY_SEASONAL_HINT_DISMISSED, false)
+            glassMotion.value = sharedPreferences.getString("glass_motion", "smooth") ?: "smooth"
             interfaceStyle.value = sharedPreferences.getString("interface_style_v2", "classic") ?: "classic"
             mobileMenu.value = sharedPreferences.getString("mobile_navigation", "") ?: ""
             val legacyStyle = sharedPreferences.getInt(KEY_VISUAL_STYLE, 0)

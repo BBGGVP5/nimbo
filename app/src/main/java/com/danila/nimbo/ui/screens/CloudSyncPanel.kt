@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,7 +45,8 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
         saved = loaded
         knownEtag = loaded?.let { withContext(Dispatchers.IO) { vault.readRevision(it.url) } }
     }
-    Surface(shape = RoundedCornerShape(22.dp), color = colors.surface) {
+    Surface(modifier = Modifier.nimboLens(RoundedCornerShape(22.dp), interactive = false),
+        shape = RoundedCornerShape(22.dp), color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row {
                 Icon(Icons.Default.CloudSync, null, tint = colors.accent)
@@ -57,8 +59,10 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent)
             notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = !busy, onClick = { showSettings = true }) { Text(t("Настроить", "Configure")) }
-                TextButton(enabled = saved != null && !busy, onClick = { scope.launch {
+                OutlinedButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = !busy),
+                    enabled = !busy, onClick = { showSettings = true }) { Text(t("Настроить", "Configure")) }
+                TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+                    enabled = saved != null && !busy, onClick = { scope.launch {
                     busy = true; notice = null
                     try {
                         val settings = saved ?: return@launch
@@ -69,7 +73,8 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
                     } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; notice = if ((e as? CloudFailure)?.reason == "CONFLICT") conflict else failed }
                     finally { busy = false }
                 } }) { Text(t("Отправить", "Upload")) }
-                TextButton(enabled = saved != null && !busy, onClick = { scope.launch {
+                TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+                    enabled = saved != null && !busy, onClick = { scope.launch {
                     busy = true; notice = null
                     try {
                         val result = withContext(Dispatchers.IO) { client.download(saved ?: error("No settings")) }
@@ -82,10 +87,12 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
             }
         }
     }
-    if (pending != null) AlertDialog(onDismissRequest = { pending = null }, title = { Text(t("Применить профили?", "Apply profiles?")) },
+    if (pending != null) AlertDialog(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
+        onDismissRequest = { pending = null }, title = { Text(t("Применить профили?", "Apply profiles?")) },
         text = { Text(t("Подписки с совпадающими адресами обновятся. Остальные локальные профили сохранятся. VPN не будет запущен.",
             "Subscriptions with matching addresses will be updated. Other local profiles will be kept. VPN will not start.")) },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = {
             val incoming = pending.orEmpty(); pending = null
             scope.launch {
                 try {
@@ -100,24 +107,27 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
                     notice = imported
                 } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; notice = disconnected }
             }
-        }) { Text(t("Применить", "Apply")) } }, dismissButton = { TextButton(onClick = { pending = null }) { Text(t("Отмена", "Cancel")) } })
+        }) { Text(t("Применить", "Apply")) } }, dismissButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = { pending = null }) { Text(t("Отмена", "Cancel")) } })
     if (showSettings) {
         var url by remember { mutableStateOf(saved?.url.orEmpty()) }
         var user by remember { mutableStateOf(saved?.user.orEmpty()) }
         var password by remember { mutableStateOf(saved?.password.orEmpty()) }
         var encryption by remember { mutableStateOf(saved?.encryptionPassword.orEmpty()) }
         var settingsError by remember { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("WebDAV") }, text = {
+        AlertDialog(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
+            onDismissRequest = { showSettings = false }, title = { Text("WebDAV") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t("Полный HTTPS-адрес файла nimbo.json в существующей папке облака. Используйте пароль приложения WebDAV.",
                     "Full HTTPS URL of nimbo.json in an existing cloud folder. Use a WebDAV app password."), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(url, { url = it }, label = { Text(t("Адрес файла", "File URL")) }, singleLine = true)
-                OutlinedTextField(user, { user = it }, label = { Text(t("Логин", "Username")) }, singleLine = true)
-                OutlinedTextField(password, { password = it }, label = { Text(t("Пароль WebDAV", "WebDAV password")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                OutlinedTextField(encryption, { encryption = it }, label = { Text(t("Пароль шифрования · от 8 знаков", "Encryption password · 8+ characters")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                OutlinedTextField(url, { url = it }, label = { Text(t("Адрес файла", "File URL")) }, singleLine = true, modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true))
+                OutlinedTextField(user, { user = it }, label = { Text(t("Логин", "Username")) }, singleLine = true, modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true))
+                OutlinedTextField(password, { password = it }, label = { Text(t("Пароль WebDAV", "WebDAV password")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true))
+                OutlinedTextField(encryption, { encryption = it }, label = { Text(t("Пароль шифрования · от 8 знаков", "Encryption password · 8+ characters")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true))
                 if (settingsError) Text(failed)
             }
-        }, confirmButton = { TextButton(enabled = !busy, onClick = {
+        }, confirmButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = !busy),
+            enabled = !busy, onClick = {
             if (!url.startsWith("https://") || encryption.length < 8) { settingsError = true; return@TextButton }
             scope.launch {
                 busy = true
@@ -128,6 +138,7 @@ internal fun CloudSyncPanel(preferences: PreferencesManager) {
                 } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; settingsError = true }
                 finally { busy = false }
             }
-        }) { Text(t("Сохранить", "Save")) } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text(t("Отмена", "Cancel")) } })
+        }) { Text(t("Сохранить", "Save")) } }, dismissButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+            onClick = { showSettings = false }) { Text(t("Отмена", "Cancel")) } })
     }
 }

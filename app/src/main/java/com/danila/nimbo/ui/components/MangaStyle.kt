@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,7 +93,7 @@ fun NimboStyleSwitch(
 ) {
     val colors = LocalNebulaColors.current
     Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 48.dp).nimboSwitchLens(enabled = enabled),
         colors = SwitchDefaults.colors(
             checkedTrackColor = colors.accent, checkedThumbColor = contrastingLabel(colors.accent),
             uncheckedTrackColor = colors.controlFill, uncheckedThumbColor = colors.textSecondary,

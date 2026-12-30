@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,7 +21,7 @@ fun GlassHeader(title: String, icon: ImageVector, iconColor: Color, subtitle: St
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
         NimboBrandHeader()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) TextButton(onBack, contentPadding = PaddingValues(0.dp)) {
+            if (onBack != null) TextButton(onBack, contentPadding = PaddingValues(0.dp), modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(t("Назад", "Back"), style = MaterialTheme.typography.bodySmall)

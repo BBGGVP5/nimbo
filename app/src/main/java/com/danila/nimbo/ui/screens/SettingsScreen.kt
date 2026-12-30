@@ -1,5 +1,8 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSliderLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -456,7 +459,7 @@ private fun QuickToggleTileLarge(
     Box(
         modifier = modifier
             .height(178.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .nimboLens(RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
             .background(nebulaColors.textPrimary.copy(alpha = if (enabled) 0.05f else 0.025f))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(14.dp)
@@ -484,7 +487,7 @@ private fun QuickToggleTileLarge(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Switch(
+                Switch(modifier = Modifier.nimboSwitchLens(enabled = enabled),
                     checked = checked,
                     onCheckedChange = if (enabled) onCheckedChange else null,
                     enabled = enabled,
@@ -548,7 +551,7 @@ private fun MemoryLimitCard(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Switch(
+                Switch(modifier = Modifier.nimboSwitchLens(),
                     checked = memoryLimitDisabled,
                     onCheckedChange = onUnlimitedChange,
                     colors = SwitchDefaults.colors(
@@ -579,7 +582,7 @@ private fun MemoryLimitCard(
                 color = nebulaColors.textSecondary
             )
             Spacer(Modifier.height(6.dp))
-            Slider(
+            Slider(modifier = Modifier.nimboSliderLens(enabled = !memoryLimitDisabled),
                 value = sliderValue,
                 onValueChange = rememberHapticSliderValueChange(
                     value = sliderValue,

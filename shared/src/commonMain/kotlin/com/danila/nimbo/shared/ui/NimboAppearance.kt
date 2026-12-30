@@ -16,9 +16,13 @@ data class NimboAppearance(
     val refraction: Boolean = true,
     val haptics: Boolean = true,
     val interfaceStyle: String = "classic",
-    val navigation: String = ""
+    val navigation: String = "",
+    val glassMotion: String = "smooth",
+    /** System accessibility override. Never replaces the saved interface style. */
+    val reduceTransparency: Boolean = false
 ) {
     fun normalized(): NimboAppearance = copy(
+        glassMotion = glassMotion.takeIf { it in setOf("smooth", "bounce", "cascade", "off") } ?: "smooth",
         interfaceStyle = interfaceStyle.takeIf { it == "glass" || it == "material" } ?: "classic",
         themeMode = themeMode.takeIf { it in listOf("system", "light", "dark", "oled") } ?: "system",
         accentHex = accentHex.removePrefix("#").uppercase().takeIf {
@@ -55,6 +59,7 @@ internal data class NimboColors(
 internal fun nimboColors(appearance: NimboAppearance, systemDark: Boolean): NimboColors {
     val settings = appearance.normalized()
     val base = baseNimboColors(settings, systemDark)
+    if (settings.interfaceStyle == "glass" && settings.reduceTransparency) return base
     fun tinted(color: Color) = androidx.compose.ui.graphics.lerp(color, base.accent, .085f)
     return when (settings.interfaceStyle) {
         "glass" -> base.copy(surface = base.surface.copy(.68f), surfaceStrong = base.surfaceStrong.copy(.82f),

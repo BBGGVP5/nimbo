@@ -88,7 +88,7 @@ internal fun NimboSettingsScreen(state: NimboUiState, actions: NimboUiActions) {
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(CircleShape)
+                                    .nimboLens(CircleShape).clip(CircleShape)
                                     .clickable(role = Role.Button) { query = "" }
                                     .semantics { contentDescription = "Очистить поиск" },
                                 contentAlignment = Alignment.Center
@@ -414,7 +414,7 @@ internal fun NimboSettingsBack(title: String, onClick: () -> Unit) {
 
 @Composable
 internal fun NimboSettingsAction(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+    Box(modifier.heightIn(min = 44.dp).nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
         .nimboClickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         BasicText(title, style = NimboBodyStyle.copy(color = if (enabled) NimboPalette.Text else NimboPalette.TextTertiary))
@@ -424,7 +424,7 @@ internal fun NimboSettingsAction(title: String, modifier: Modifier = Modifier, e
 @Composable
 internal fun NimboSettingsInfo(title: String, message: String) {
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.size(44.dp).clip(CircleShape).nimboClickable { open = true }
+    Box(Modifier.size(44.dp).nimboLens(CircleShape).clip(CircleShape).nimboClickable { open = true }
         .semantics { contentDescription = "Информация: $title" }, contentAlignment = Alignment.Center) {
         NimboIcon(NimboIconName.INFO, tint = NimboPalette.TextSecondary, modifier = Modifier.size(20.dp))
     }

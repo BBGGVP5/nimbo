@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -79,7 +81,8 @@ fun SettingsSwitch(icon: ImageVector, title: String, subtitle: String, checked: 
     enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
     SettingsEntry(icon, title, subtitle, enabled = enabled) {
         Switch(checked, onCheckedChange, enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = title })
+            modifier = Modifier.semantics { contentDescription = title }
+                .nimboSwitchLens(enabled = enabled))
     }
 }
 
@@ -137,7 +140,7 @@ fun NebulaInputField(
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             shape = shape,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(shape, floatingLabel = true),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,

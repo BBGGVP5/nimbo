@@ -145,27 +145,20 @@ private fun HomeHeader(state: NimboUiState, actions: NimboUiActions) {
     val fontScale = LocalDensity.current.fontScale
     val controls: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
+            Box(Modifier.size(44.dp).nimboLens(CircleShape).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
                 .background(NimboPalette.Surface).semantics { contentDescription = "Проверка сети" }
                 .nimboClickable(onClick = actions.onOpenNetworkCheck), contentAlignment = Alignment.Center) {
                 NimboIcon(NimboIconName.PING, Modifier.size(20.dp))
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
+                Modifier.size(44.dp).nimboLens(CircleShape).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
                     .background(NimboPalette.Surface).semantics { contentDescription = "Переключить тему" }
                     .nimboClickable { actions.onSetAppearance("themeMode", if (dark) "light" else "dark") },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.DarkMode, null, Modifier.size(20.dp), tint = NimboPalette.Text)
             }
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).border(1.dp, NimboPalette.Border, CircleShape)
-                    .background(NimboPalette.Surface).semantics { contentDescription = "Добавить" }
-                    .nimboClickable(onClick = actions.onAddProfile),
-                contentAlignment = Alignment.Center
-            ) {
-                NimboIcon(NimboIconName.ADD, Modifier.size(22.dp))
-            }
+            NimboFlowAdd(Modifier.size(44.dp), actions.onAddProfile)
         }
     }
     val brand: @Composable (Modifier) -> Unit = { modifier ->

@@ -241,10 +241,7 @@ internal fun NimboSurface(
                     NimboElementStyle.NIMBO_GLASS -> Modifier
                         .clip(shape)
                         .background(if (strong) NimboPalette.SurfaceStrong else NimboPalette.Surface)
-                        .then(if (LocalNimboAppearance.current.interfaceStyle == "glass")
-                            Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(NimboPalette.Text.copy(.11f), Color.Transparent, NimboPalette.Accent.copy(.055f))))
-                        else Modifier)
+                        .nimboLens(shape, interactive = false)
                         .border(1.dp, NimboPalette.Border, shape)
                     // Material You: плотная тональная поверхность, подкрашенная
                     // акцентом, и никаких волосяных границ.
@@ -549,7 +546,7 @@ internal fun Modifier.nimboControlSurface(
 ): Modifier {
     val style = LocalNimboElementStyle.current
     return when (style) {
-        NimboElementStyle.NIMBO_GLASS -> this.clip(shape)
+        NimboElementStyle.NIMBO_GLASS -> this.nimboLens(shape).clip(shape)
             .background(if (accented) NimboPalette.Soft else NimboPalette.Control)
             .border(1.dp, if (accented) NimboPalette.TextSecondary else NimboPalette.Border, shape)
         NimboElementStyle.MANGA -> this
@@ -589,6 +586,7 @@ internal fun NimboIconPill(
     Row(
         modifier = modifier
             .heightIn(min = if (onClick != null) 44.dp else 0.dp)
+            .nimboLens(shape, interactive = onClick != null)
             .clip(shape)
             .background(nimboStyledContainer(NimboPalette.Control))
             .border(
@@ -632,6 +630,7 @@ internal fun NimboPill(
         text = text,
         modifier = modifier
             .heightIn(min = if (onClick != null) 44.dp else 0.dp)
+            .nimboLens(shape, interactive = onClick != null)
             .clip(shape)
             .background(
                 nimboStyledContainer(
@@ -702,7 +701,7 @@ internal fun NimboToggle(
             )
         }
     } else {
-        Switch(
+        Switch(modifier = Modifier.nimboSwitchLens(enabled = enabled),
             checked = checked,
             enabled = enabled,
             onCheckedChange = change,

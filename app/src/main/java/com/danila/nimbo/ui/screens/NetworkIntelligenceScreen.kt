@@ -1,5 +1,8 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import com.danila.nimbo.ui.components.*
 
 import android.content.Context
@@ -137,7 +140,8 @@ fun NetworkIntelligenceScreen(
                         }
                     )
                 }
-                IconButton(onClick = ::reload) {
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = ::reload) {
                     Icon(
                         Icons.Default.Refresh,
                         loc("Обновить", "Refresh"),
@@ -147,7 +151,7 @@ fun NetworkIntelligenceScreen(
             }
             if (contextSnapshot.captivePortal) {
                 Spacer(Modifier.height(8.dp))
-                Button(
+                Button(modifier = Modifier.nimboLens(RoundedCornerShape(15.dp), primary = true),
                     onClick = { openCaptivePortal(context) },
                     shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -178,7 +182,7 @@ fun NetworkIntelligenceScreen(
                         )
                     )
                 }
-                Switch(
+                Switch(modifier = Modifier.nimboSwitchLens(),
                     checked = autoApply,
                     onCheckedChange = {
                         autoApply = it
@@ -206,7 +210,7 @@ fun NetworkIntelligenceScreen(
             OutlinedTextField(
                 value = profileName,
                 onValueChange = { profileName = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
                 label = { Text(loc("Название профиля для этой сети", "Profile name for this network")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -248,7 +252,7 @@ fun NetworkIntelligenceScreen(
                     reload()
                 },
                 enabled = presets.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(15.dp)),
                 shape = RoundedCornerShape(15.dp),
                 border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.28f)),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -279,7 +283,8 @@ fun NetworkIntelligenceScreen(
                         Text(group.name, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                         SecondaryText("${group.serverKeys.size} · ${group.strategy.name.lowercase()}")
                     }
-                    IconButton(onClick = { SmartServerGroupStore.deleteGroup(context, group.id); reload() }) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = { SmartServerGroupStore.deleteGroup(context, group.id); reload() }) {
                         Icon(
                             Icons.Default.Delete,
                             loc("Удалить", "Delete"),
@@ -304,7 +309,7 @@ fun NetworkIntelligenceScreen(
                     reload()
                 },
                 enabled = servers.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(15.dp)),
                 shape = RoundedCornerShape(15.dp),
                 border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.28f)),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -334,7 +339,8 @@ fun NetworkIntelligenceScreen(
                             "${formatBudgetBytes(used)} / ${formatBudgetBytes(budget.limitBytes)} · $percent%"
                         )
                     }
-                    IconButton(onClick = { TrafficBudgetStore.deleteBudget(context, budget.id); reload() }) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = { TrafficBudgetStore.deleteBudget(context, budget.id); reload() }) {
                         Icon(
                             Icons.Default.Delete,
                             loc("Удалить", "Delete"),
@@ -360,7 +366,7 @@ fun NetworkIntelligenceScreen(
             OutlinedTextField(
                 value = budgetGb,
                 onValueChange = { budgetGb = it.filter { ch -> ch.isDigit() || ch == '.' }.take(6) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
                 label = { Text(loc("Лимит в ГБ на месяц", "Monthly limit in GB")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -392,7 +398,7 @@ fun NetworkIntelligenceScreen(
                     )
                     reload()
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(15.dp)),
                 shape = RoundedCornerShape(15.dp),
                 border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.28f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary)

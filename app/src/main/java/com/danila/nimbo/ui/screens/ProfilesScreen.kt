@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -308,6 +310,7 @@ fun ProfilesScreen(
                         contentColor = Color.White,
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.padding(bottom = 90.dp, end = 16.dp)
+                            .nimboLens(RoundedCornerShape(20.dp), primary = true)
                     ) {
                         Icon(Icons.Default.Add, "Добавить")
                     }
@@ -333,7 +336,7 @@ fun ProfilesScreen(
                             color = nebulaColors.textPrimary,
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Surface(
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(10.dp), interactive = false),
                             color = nebulaColors.accent.copy(alpha = 0.12f),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
@@ -531,7 +534,7 @@ fun ProfileCard(
             .combinedClickable(
                 onClick = onOpenServers,
                 onLongClick = { menuExpanded = true }
-            ),
+            ).nimboLens(RoundedCornerShape(18.dp), interactive = false),
         shape = RoundedCornerShape(18.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.12f))
@@ -638,7 +641,7 @@ fun ProfileCard(
                 val total = if (profile.totalTraffic > 0) formatBytes(profile.totalTraffic) else "∞"
                 
                 Surface(
-                    modifier = Modifier.weight(1.1f),
+                    modifier = Modifier.weight(1.1f).nimboLens(RoundedCornerShape(12.dp), interactive = false),
                     shape = RoundedCornerShape(12.dp),
                     color = nebulaColors.textPrimary.copy(alpha = 0.04f),
                     border = BorderStroke(0.5.dp, nebulaColors.textPrimary.copy(alpha = 0.08f))
@@ -660,7 +663,7 @@ fun ProfileCard(
 
                 // Устройства
                 Surface(
-                    modifier = Modifier.weight(0.9f),
+                    modifier = Modifier.weight(0.9f).nimboLens(RoundedCornerShape(12.dp), interactive = false),
                     shape = RoundedCornerShape(12.dp),
                     color = nebulaColors.textPrimary.copy(alpha = 0.04f),
                     border = BorderStroke(0.5.dp, nebulaColors.textPrimary.copy(alpha = 0.08f))
@@ -749,7 +752,7 @@ private fun ProfileOrderControl(
         shape = RoundedCornerShape(14.dp),
         color = nebulaColors.textPrimary.copy(alpha = 0.06f),
         border = BorderStroke(1.dp, nebulaColors.textPrimary.copy(alpha = 0.12f)),
-        modifier = Modifier.height(48.dp)
+        modifier = Modifier.height(48.dp).nimboLens(RoundedCornerShape(14.dp), interactive = false)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 2.dp),
@@ -758,7 +761,7 @@ private fun ProfileOrderControl(
             IconButton(
                 onClick = onMoveUp,
                 enabled = canMoveUp,
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier.size(46.dp).nimboIconLens(enabled = canMoveUp)
             ) {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowUp,
@@ -774,7 +777,7 @@ private fun ProfileOrderControl(
             IconButton(
                 onClick = onMoveDown,
                 enabled = canMoveDown,
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier.size(46.dp).nimboIconLens(enabled = canMoveDown)
             ) {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
@@ -808,7 +811,7 @@ fun GlassIconButton(
             nimboControlBorderWidth(),
             nimboControlBorderColor(colors.panelBorder)
         ),
-        modifier = modifier.size(42.dp)
+        modifier = modifier.size(42.dp).nimboLens(shape, enabled = enabled)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -847,7 +850,7 @@ fun AddSubscriptionDialog(
                 shape = RoundedCornerShape(20.dp),
                 color = nebulaColors.accent.copy(alpha = 0.15f),
                 border = BorderStroke(1.dp, nebulaColors.accent.copy(alpha = 0.2f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(20.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -879,7 +882,7 @@ fun AddSubscriptionDialog(
                 shape = RoundedCornerShape(20.dp),
                 color = Color.White.copy(alpha = 0.05f),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(20.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -928,7 +931,7 @@ fun ManualInputDialog(
         OutlinedTextField(
             value = url,
             onValueChange = onUrlChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
             placeholder = { Text("Ссылка подписки", color = nebulaColors.textTertiary) },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
@@ -940,7 +943,8 @@ fun ManualInputDialog(
             ),
             shape = RoundedCornerShape(16.dp),
             trailingIcon = {
-                IconButton(onClick = onPaste) {
+                IconButton(modifier = Modifier.nimboIconLens(),
+                    onClick = onPaste) {
                     Icon(Icons.Default.ContentPaste, "Вставить", tint = nebulaColors.accent)
                 }
             }

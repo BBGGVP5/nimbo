@@ -469,7 +469,7 @@ internal fun NimboSharedInteractiveWidgetBoard(
                     hiddenSpecs.forEach { spec ->
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                                 .background(NimboPalette.Control)
                                 .border(1.dp, NimboPalette.Border, RoundedCornerShape(10.dp))
                                 .clickable(role = Role.Button) {
@@ -1215,7 +1215,7 @@ private fun ToolbarPill(
 ) {
     Row(
         modifier = Modifier
-            .clip(CircleShape)
+            .nimboLens(CircleShape).clip(CircleShape)
             .background(if (active) accent else NimboPalette.Surface)
             .border(1.dp, if (active) accent else NimboPalette.Border, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1332,7 +1332,7 @@ private fun NimboSharedStackPopupMenu(
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
-                                .clip(CircleShape)
+                                .nimboLens(CircleShape).clip(CircleShape)
                                 .background(NimboPalette.Control)
                                 .clickable(role = Role.Button, onClick = onDismiss),
                             contentAlignment = Alignment.Center

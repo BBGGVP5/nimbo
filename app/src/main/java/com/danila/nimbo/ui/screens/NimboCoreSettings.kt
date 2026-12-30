@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -82,12 +83,14 @@ internal fun NimboCoreSettingsContent(
                 }
                 Surface(onClick = { if (chosen != choice) onCoreChange(choice.id) }, enabled = enabled,
                     modifier = Modifier.fillMaxWidth().testTag("vpn-core-${choice.id}")
-                        .semantics { selected = isSelected; role = Role.RadioButton },
+                        .semantics { selected = isSelected; role = Role.RadioButton }
+                        .nimboLens(RoundedCornerShape(16.dp), enabled = enabled),
                     color = colors.panelFill, shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.panelBorder)) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RadioButton(selected = isSelected, onClick = null, enabled = enabled,
+                        RadioButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = enabled, visualHeight = 20.dp, visualWidth = 20.dp),
+                            selected = isSelected, onClick = null, enabled = enabled,
                             colors = RadioButtonDefaults.colors(selectedColor = colors.accent))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(title, style = MaterialTheme.typography.titleMedium,
@@ -99,7 +102,7 @@ internal fun NimboCoreSettingsContent(
             }
         }
         OutlinedButton(onClick = onOpenMihomoProfiles, modifier = Modifier.fillMaxWidth()
-            .testTag("mihomo-open-profiles"), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent)) {
+            .testTag("mihomo-open-profiles").nimboLens(androidx.compose.foundation.shape.CircleShape), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent)) {
             Text(t("Профили и группы Mihomo", "Mihomo profiles and groups"))
         }
         if (chosen == null) Text(t("Сохранённое ядро не распознано. Выберите один из доступных вариантов.",

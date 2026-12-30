@@ -487,7 +487,7 @@ struct NimboMapHomeView: View {
             }
         }
         .frame(minHeight: 280, maxHeight: .infinity)
-        .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
@@ -729,7 +729,7 @@ struct NimboMapHomeView: View {
                 Text(server == nil ? NimboServerCountry.flag(for: exitCode) : NimboServerCountry.flag(for: code))
                     .font(.system(size: 26))
                     .frame(width: 44, height: 44)
-                    .background(NimboNative.raised, in: Circle())
+                    .nimboMaterial(NimboNative.raised, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).nimboFont(16, weight: .semibold).lineLimit(1)
@@ -754,7 +754,7 @@ struct NimboMapHomeView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: true)
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -814,7 +814,7 @@ struct NimboMapHomeView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 3) {
@@ -838,7 +838,7 @@ struct NimboMapHomeView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .nimboMaterial(NimboNative.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(NimboNative.border, lineWidth: 1))
         }
     }

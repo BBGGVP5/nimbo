@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -171,7 +172,7 @@ fun MorphButton(
         },
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
-        modifier = modifier,
+        modifier = modifier.nimboLens(RoundedCornerShape(16.dp)),
         interactionSource = interactionSource
     ) {
         Box(

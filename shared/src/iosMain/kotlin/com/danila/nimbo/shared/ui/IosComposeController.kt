@@ -25,6 +25,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUUID
 import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
+import platform.UIKit.UIAccessibilityIsReduceTransparencyEnabled
 import platform.UIKit.UIViewController
 
 private const val ToggleVpnAction = "com.nimbo.action.toggle-vpn"
@@ -77,6 +78,8 @@ private fun appearanceFloat(key: String, default: Float): Float {
 
 private fun loadAppearance(): NimboAppearance = NimboAppearance(
     interfaceStyle = appearanceText("interfaceStyle", "classic"),
+    glassMotion = appearanceText("glassMotion", "smooth"),
+    reduceTransparency = UIAccessibilityIsReduceTransparencyEnabled(),
     navigation = appearanceText("navigation", ""),
     themeMode = appearanceText("themeMode", "system"),
     accentHex = appearanceText("accentHex", "E8E8E8"),
@@ -225,7 +228,7 @@ private fun applyUpdateChange(key: String, value: String) {
 }
 
 private fun applyAppearanceChange(key: String, value: String) {
-    if (key !in setOf("navigation", "interfaceStyle", "themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
+    if (key !in setOf("navigation", "interfaceStyle", "glassMotion", "themeMode", "accentHex", "seasonalTheme", "textScale", "haptics", "navIconMotion",
             "showSpeedWidget", "showMemoryWidget", "settingsAdvanced", "serverSort", "favoritesFirst",
             "groupServersByCategory", "pingOnLaunch", "pingAfterRefresh", "refreshOnLaunch", "connectStyle", "homeLayout",
             "homeWidgets", "homeWidgetSizes", "homeWidgetLayoutMode", "homeWidgetDensity",
@@ -237,7 +240,7 @@ private fun applyAppearanceChange(key: String, value: String) {
             val range = 0.85..1.25
             defaults.setDouble(number.coerceIn(range), AppearanceDefaultsPrefix + key)
         }
-        "navigation", "interfaceStyle", "serverSort", "themeMode", "accentHex" ->
+        "navigation", "interfaceStyle", "glassMotion", "serverSort", "themeMode", "accentHex" ->
             defaults.setObject(value, AppearanceDefaultsPrefix + key)
         "seasonalTheme" -> {
             if (value !in setOf(NimboSeasonalTheme.DEFAULT, NimboSeasonalTheme.NEW_YEAR)) return
@@ -291,7 +294,7 @@ private fun applyAppearanceChange(key: String, value: String) {
         backgroundStyle = 0,
         backgroundPalette = 0,
         backgroundMotion = motionAllowed(),
-        navIconMotion = appearanceFlag("navIconMotion", true),
+        navIconMotion = motionAllowed() && appearanceFlag("navIconMotion", true),
         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
         settingsAdvanced = appearanceFlag("settingsAdvanced", false),
@@ -951,7 +954,7 @@ fun NimboUpdateIosUiState(
         backgroundStyle = 0,
         backgroundPalette = 0,
         backgroundMotion = motionAllowed(),
-        navIconMotion = appearanceFlag("navIconMotion", true),
+        navIconMotion = motionAllowed() && appearanceFlag("navIconMotion", true),
         showSpeedWidget = appearanceFlag("showSpeedWidget", true),
         showMemoryWidget = appearanceFlag("showMemoryWidget", true),
         settingsAdvanced = appearanceFlag("settingsAdvanced", false),
@@ -1082,6 +1085,9 @@ fun NimboComposeViewController(screenName: String): UIViewController =
             externalScreen = iosScreen.value,
             state = iosUiState.value,
             actions = NimboUiActions(
+                onFlowVisibility = { visible ->
+                    postIosAction("com.nimbo.action.flow-visible", if (visible) "1" else "0")
+                },
                 onToggleVpn = { postIosAction(ToggleVpnAction) },
                 onAddProfile = { postIosAction(AddProfileAction) },
                 onRefreshProfile = { postIosAction(RefreshProfileAction) },

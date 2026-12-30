@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,7 +34,8 @@ fun PingTimeoutControl(seconds: Int, onSecondsChange: (Int) -> Unit, english: Bo
     var editing by rememberSaveable { mutableStateOf(false) }
     val unit = t("с", "s")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = { onSecondsChange(seconds - 1) }, enabled = seconds > 1) {
+        IconButton(modifier = Modifier.nimboIconLens(),
+            onClick = { onSecondsChange(seconds - 1) }, enabled = seconds > 1) {
             Icon(Icons.Default.Remove, t("Уменьшить таймаут на секунду", "Decrease timeout by one second"),
                 tint = if (seconds > 1) colors.textPrimary else colors.textTertiary)
         }
@@ -40,14 +43,15 @@ fun PingTimeoutControl(seconds: Int, onSecondsChange: (Int) -> Unit, english: Bo
             onClick = { editing = true },
             modifier = Modifier.testTag("ping-timeout-edit").semantics {
                 contentDescription = t("Таймаут $seconds секунд. Ввести число", "Timeout $seconds seconds. Enter a number")
-            },
+            }.nimboLens(androidx.compose.foundation.shape.CircleShape),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary)
         ) {
             Text("$seconds $unit")
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
         }
-        IconButton(onClick = { onSecondsChange(seconds + 1) }, enabled = seconds < 10) {
+        IconButton(modifier = Modifier.nimboIconLens(),
+            onClick = { onSecondsChange(seconds + 1) }, enabled = seconds < 10) {
             Icon(Icons.Default.Add, t("Увеличить таймаут на секунду", "Increase timeout by one second"),
                 tint = if (seconds < 10) colors.textPrimary else colors.textTertiary)
         }
@@ -63,7 +67,7 @@ fun PingTimeoutControl(seconds: Int, onSecondsChange: (Int) -> Unit, english: Bo
             Unit
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        AlertDialog(
+        AlertDialog(modifier = Modifier.nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraLarge, interactive = false),
             onDismissRequest = { editing = false },
             containerColor = colors.surface,
             titleContentColor = colors.textPrimary,
@@ -73,7 +77,8 @@ fun PingTimeoutControl(seconds: Int, onSecondsChange: (Int) -> Unit, english: Bo
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("ping-timeout-input"),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("ping-timeout-input")
+                        .nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, floatingLabel = true),
                     label = { Text(t("Секунды", "Seconds")) },
                     suffix = { Text(unit) },
                     supportingText = { Text(t("От 1 до 10 с. Пинг сервера — в мс.", "1–10 s. Server latency is shown in ms.")) },
@@ -90,11 +95,13 @@ fun PingTimeoutControl(seconds: Int, onSecondsChange: (Int) -> Unit, english: Bo
                 )
             },
             confirmButton = {
-                TextButton(onClick = save, enabled = parsed != null, modifier = Modifier.testTag("ping-timeout-save")) {
+                TextButton(onClick = save, enabled = parsed != null, modifier = Modifier.testTag("ping-timeout-save")
+                        .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                     Text(t("Сохранить", "Save"))
                 }
             },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text(t("Отмена", "Cancel")) } }
+            dismissButton = { TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+                onClick = { editing = false }) { Text(t("Отмена", "Cancel")) } }
         )
     }
 }

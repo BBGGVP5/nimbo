@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
@@ -62,7 +64,8 @@ fun NotificationHistoryScreen(onNavigateBack: () -> Unit) {
         NimboSubPageHeader(t("Уведомления", "Notifications"),
             t("${history.size} событий в истории", "${history.size} events in history"), onNavigateBack,
             trailing = {
-                if (history.isNotEmpty()) IconButton(onClick = { showClearConfirmation = true }, modifier = Modifier.size(48.dp)) {
+                if (history.isNotEmpty()) IconButton(onClick = { showClearConfirmation = true }, modifier = Modifier.size(48.dp)
+                        .nimboIconLens()) {
                     Icon(Icons.Default.DeleteSweep, t("Очистить историю", "Clear history"), tint = colors.textSecondary)
                 }
             })
@@ -106,7 +109,8 @@ fun NotificationHistoryScreen(onNavigateBack: () -> Unit) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(NotificationFilter.entries, key = { it.name }) { filter ->
                         FilterChip(selected = selectedFilter == filter, onClick = { selectedFilter = filter },
-                            modifier = Modifier.heightIn(min = 48.dp), label = { Text(filterLabel(filter)) })
+                            modifier = Modifier.heightIn(min = 48.dp)
+                                .nimboLens(androidx.compose.material3.MaterialTheme.shapes.small), label = { Text(filterLabel(filter)) })
                     }
                 }
             }

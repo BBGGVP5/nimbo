@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -65,7 +66,7 @@ fun NimboExpandingChoiceCard(
                 expanded = false
                 true
             } else false
-        },
+        }.nimboLens(shape, interactive = false),
         shape = shape, color = colors.panelFill,
         border = BorderStroke(1.dp, colors.panelBorder)
     ) {
@@ -115,7 +116,8 @@ fun NimboExpandingChoiceCard(
                                     .heightIn(min = 64.dp).padding(horizontal = 6.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = option.value == selectedValue, onClick = null,
+                                RadioButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = expanded, visualHeight = 20.dp, visualWidth = 20.dp),
+                                    selected = option.value == selectedValue, onClick = null,
                                     enabled = expanded,
                                     colors = RadioButtonDefaults.colors(selectedColor = colors.accent,
                                         unselectedColor = colors.textSecondary))

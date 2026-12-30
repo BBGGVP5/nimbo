@@ -27,7 +27,7 @@ struct NimboSyncView: View {
                         TextField("nimbo-sync://pair?…", text: $manualLink, axis: .vertical)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .padding(12).frame(minHeight: 48)
-                            .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
+                            .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
                             .accessibilityLabel("Ссылка синхронизации")
                         Button("Начать") { engine.start(link: manualLink) }
                             .buttonStyle(NimboActionStyle())

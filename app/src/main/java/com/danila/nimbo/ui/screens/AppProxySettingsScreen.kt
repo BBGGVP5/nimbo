@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import com.danila.nimbo.ui.components.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -242,7 +244,7 @@ fun AppProxySettingsScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Box {
-                    IconButton(onClick = { toolbarExpanded = true }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { toolbarExpanded = true }, modifier = Modifier.size(48.dp).nimboIconLens()) {
                         Icon(Icons.Default.MoreVert, t("Действия и сортировка", "Actions and sorting"), tint = nebulaColors.textSecondary)
                     }
                     DropdownMenu(expanded = toolbarExpanded, onDismissRequest = { toolbarExpanded = false }) {
@@ -279,7 +281,8 @@ fun AppProxySettingsScreen(
                                     AppSortMode.Az -> t("По имени: А–Я", "Name: A–Z")
                                     AppSortMode.Za -> t("По имени: Я–А", "Name: Z–A")
                                 }) },
-                                leadingIcon = { RadioButton(selected = sortMode == mode, onClick = null) },
+                                leadingIcon = { RadioButton(modifier = Modifier.nimboLens(CircleShape, visualHeight = 20.dp, visualWidth = 20.dp),
+                                    selected = sortMode == mode, onClick = null) },
                                 onClick = { sortMode = mode; toolbarExpanded = false }
                             )
                         }
@@ -300,7 +303,7 @@ fun AppProxySettingsScreen(
             if (android.os.Build.VERSION.SDK_INT >= 37) {
                 TextButton(
                     onClick = { systemHelpExpanded = !systemHelpExpanded },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape),
                     contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
                     Icon(Icons.Default.Info, null, modifier = Modifier.size(18.dp))
@@ -326,7 +329,7 @@ fun AppProxySettingsScreen(
                         }.onFailure {
                             android.widget.Toast.makeText(context, failedToOpenSettingsMsg, android.widget.Toast.LENGTH_SHORT).show()
                         }
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    }, modifier = Modifier.heightIn(min = 48.dp).nimboLens(CircleShape)) {
                         Text(t("Открыть настройки", "Open settings"))
                     }
                 }
@@ -611,7 +614,8 @@ private fun WindowsAppSearchField(
                     innerTextField()
                 }
                 if (value.isNotEmpty()) {
-                    IconButton(onClick = { onValueChange("") }) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = { onValueChange("") }) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = t("Очистить", "Clear"),
@@ -687,7 +691,7 @@ private fun WindowsCustomRow(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(48.dp).nimboIconLens()) {
                 Icon(Icons.Default.Delete, contentDescription = t("Удалить", "Delete"), tint = nebulaColors.textTertiary)
             }
         }
@@ -738,7 +742,8 @@ private fun AddCustomRuleDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 620.dp).heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp).imePadding().navigationBarsPadding(),
+            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 620.dp).heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp).imePadding().navigationBarsPadding()
+                .nimboLens(RoundedCornerShape(18.dp), interactive = false),
             shape = RoundedCornerShape(18.dp),
             color = nebulaColors.surface,
             border = BorderStroke(1.dp, appBorder(nebulaColors))
@@ -801,7 +806,7 @@ private fun AddCustomRuleDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         text = app.packageName
                                         pickedIconSource = "app:${app.packageName}"
@@ -919,18 +924,20 @@ private fun AddCustomRuleDialog(
                 // ── Actions ──────────────────────────────────────────────
                 NimboToolActions {
                     if (showAppPicker) {
-                        TextButton(onClick = {
+                        TextButton(modifier = Modifier.nimboLens(CircleShape),
+                            onClick = {
                             showAppPicker = false
                             appQuery = ""
                         }) {
                             Text(t("Назад", "Back"), color = accent, fontWeight = FontWeight.ExtraBold)
                         }
                     } else {
-                        TextButton(onClick = onDismiss) {
+                        TextButton(modifier = Modifier.nimboLens(CircleShape),
+                            onClick = onDismiss) {
                             Text(t("Отмена", "Cancel"), color = nebulaColors.textSecondary, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.width(8.dp))
-                        Surface(
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(14.dp)),
                             onClick = { onAdd(trimmed, effectiveSource) },
                             enabled = trimmed.isNotBlank(),
                             shape = RoundedCornerShape(14.dp),
@@ -1012,7 +1019,7 @@ private fun WindowsAppListPanel(content: @Composable ColumnScope.() -> Unit) {
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().nimboLens(shape, interactive = false),
         shape = shape,
         color = nimboControlContainer(fillColor),
         border = borderCol
@@ -1089,7 +1096,8 @@ private fun WindowsAppRow(
             }
             Spacer(Modifier.width(8.dp))
             Checkbox(
-                checked = isSelected, onCheckedChange = null, modifier = Modifier.size(48.dp),
+                checked = isSelected, onCheckedChange = null, modifier = Modifier.size(48.dp)
+                    .nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, visualHeight = 20.dp, visualWidth = 20.dp),
                 colors = CheckboxDefaults.colors(
                     checkedColor = nebulaColors.accent,
                     uncheckedColor = nebulaColors.textTertiary,
@@ -1129,7 +1137,7 @@ fun TabItem(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
+            .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
             .background(bgColor)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -1172,7 +1180,7 @@ fun ProxyModeCard(
         modifier = modifier
             .height(104.dp)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick).nimboLens(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         color = cardColor,
         border = BorderStroke(1.dp, borderColor)
@@ -1224,7 +1232,8 @@ fun AppProxyItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = onToggle),
+            .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = onToggle)
+            .nimboLens(RoundedCornerShape(16.dp), interactive = false),
         shape = RoundedCornerShape(16.dp),
         color = Color.White.copy(alpha = if (isSelected) 0.07f else 0.028f),
         border = BorderStroke(
@@ -1277,7 +1286,7 @@ fun AppProxyItem(
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = null,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).nimboLens(androidx.compose.material3.MaterialTheme.shapes.extraSmall, visualHeight = 20.dp, visualWidth = 20.dp),
                 colors = CheckboxDefaults.colors(
                     checkedColor = nebulaColors.accent,
                     uncheckedColor = nebulaColors.textTertiary.copy(alpha = 0.4f),

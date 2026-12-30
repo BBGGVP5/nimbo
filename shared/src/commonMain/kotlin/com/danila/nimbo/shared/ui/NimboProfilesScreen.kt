@@ -91,7 +91,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
                     quickFilter = if (favoritesOnly) NimboQuickFilter.ALL else NimboQuickFilter.FAVORITES
                 })
                 Spacer(Modifier.width(8.dp))
-                NimboIconButton(NimboIconName.ADD, Modifier.size(44.dp), onClick = actions.onAddProfile)
+                NimboFlowAdd(Modifier.size(44.dp), actions.onAddProfile)
             }
         }
         item {
@@ -175,7 +175,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                                     .clickable { collapsedCategories[section.category] = catExpanded }
                                     .padding(horizontal = 6.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -347,7 +347,7 @@ internal fun ProfileServerCard(
     val shape = nimboStyledShape(14.dp)
     var menuExpanded by remember(server.id) { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
-    Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).nimboPressFeedback(interaction).clip(shape)
+    Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).nimboPressFeedback(interaction).nimboLens(shape).clip(shape)
         .background(if (server.selected) NimboPalette.Accent.copy(alpha = .22f) else NimboPalette.Surface)
         .border(if (server.selected) 2.dp else 1.dp, if (server.selected) NimboPalette.Accent else NimboPalette.Border, shape)
         .combinedClickable(interactionSource = interaction, indication = null,
@@ -444,7 +444,7 @@ internal fun ProfileServerCard(
                     Box(
                         Modifier
                             .testTag("server-latency-${server.id}")
-                            .clip(RoundedCornerShape(999.dp))
+                            .nimboLens(RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
                             .clickable(onClick = { onPing(server.id) })
                     ) {
                         NimboPingBadge(server, selected = server.selected)

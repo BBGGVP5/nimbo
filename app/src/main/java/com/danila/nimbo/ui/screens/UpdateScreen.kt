@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -695,7 +697,7 @@ private fun UpdateActionButton(
         Modifier.fillMaxWidth()
             .graphicsScale(scale)
             .heightIn(min = 62.dp)
-            .clip(CircleShape)
+            .nimboLens(CircleShape).clip(CircleShape)
             .background(if (enabled) fill else fill.copy(alpha = 0.55f))
             .clickable(
                 enabled = enabled,
@@ -886,7 +888,7 @@ private fun UpdateNotesCard(
                 color = colors.accent,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .padding(vertical = 6.dp, horizontal = 2.dp)
             )
@@ -899,7 +901,7 @@ private fun UpdateNotesCard(
                 color = colors.textTertiary,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button) { uri.openUri(releaseUrl) }
                     .padding(vertical = 6.dp, horizontal = 2.dp)
             )
@@ -1036,7 +1038,7 @@ private fun UpdateToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.semantics { contentDescription = title }.nimboSwitchLens(),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = colors.textPrimary.copy(alpha = 0.92f),
@@ -1137,7 +1139,7 @@ private fun UpdateChannelPicker(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 40.dp)
-                                .clip(itemShape)
+                                .nimboLens(itemShape).clip(itemShape)
                                 .background(if (selected) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
                                 .clickable(role = Role.Button) {
                                     expanded = false
@@ -1270,7 +1272,7 @@ private fun BackgroundThrottleCard(health: BackgroundHealth) {
             color = colors.accent,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .nimboLens(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button) {
                     runCatching {
                         context.startActivity(
@@ -1299,7 +1301,7 @@ internal fun UpdateReleaseNotes(content: String, maxHeight: Dp? = null) {
         TextButton(
             onClick = { expanded = !expanded },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .semantics { stateDescription = stateLabel },
+                .semantics { stateDescription = stateLabel }.nimboLens(RoundedCornerShape(12.dp)),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = colors.textPrimary),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)

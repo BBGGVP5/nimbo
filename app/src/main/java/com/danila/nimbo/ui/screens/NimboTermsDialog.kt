@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +36,7 @@ internal fun NimboTermsDialog(onDismiss: () -> Unit, onExit: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Text(t("Условия использования", "Terms of use"), Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                        IconButton(onDismiss, Modifier.size(48.dp)) {
+                        IconButton(onDismiss, Modifier.size(48.dp).nimboIconLens()) {
                             Icon(Icons.Default.Close, t("Закрыть", "Close"), tint = colors.textSecondary)
                         }
                     }
@@ -51,11 +53,13 @@ internal fun NimboTermsDialog(onDismiss: () -> Unit, onExit: () -> Unit) {
                             "The developers accept no liability for any commercial activity carried out with this software."))
                     }
                     Spacer(Modifier.height(20.dp))
-                    Button(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+                    Button(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .nimboLens(RoundedCornerShape(12.dp), primary = true), shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = contrastingLabel(colors.accent))) {
                         Text(t("Согласен", "Agree"))
                     }
-                    TextButton(onExit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    TextButton(onExit, Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                         Text(t("Выйти из приложения", "Exit application"), color = colors.textSecondary)
                     }
                 }

@@ -106,7 +106,7 @@ internal fun NimboPageHeading(title: String, subtitle: String = "", actions: (@C
 internal fun NimboPrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: NimboIconName? = null) {
     val accent = NimboPalette.Accent
     val ink = if (accent.luminance() > .5f) Color(0xFF202020) else Color.White
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+    Box(modifier.heightIn(min = 48.dp).nimboLens(RoundedCornerShape(14.dp), primary = true, enabled = enabled).clip(RoundedCornerShape(14.dp))
         .background(accent.copy(alpha = if (enabled) 1f else .45f))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -159,6 +159,16 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
     val selected = state.servers.firstOrNull { it.id == state.activeServerId }
         ?: state.servers.firstOrNull { it.selected }
     val openServers = { actions.onOpenScreen(NimboScreen.PROFILES.wireName) }
+    val flow = LocalNimboFlowState
+    val protocol = LocalNimboPingProtocol.current
+    val pickServer = {
+        if (flow == null || state.connectionBusy) openServers() else {
+            flow.showServers(state.servers.map { server ->
+                FlowServer(server.name, server.connectionLabel,
+                    pingDisplayLabel(server.ping, server.pingInProgress, protocol), server == selected)
+            }, openServers) { index -> actions.onSelectServer(state.servers[index].id) }
+        }
+    }
     val name = selected?.name ?: state.activeServerName
     val country = remember(name) { dashboardCountry(name) }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -191,9 +201,9 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
                 zone = if (connected) state.dashboardZone else null)
         } else Spacer(Modifier.height(12.dp))
         if (state.servers.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(18.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).nimboLens(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
                 .background(NimboPalette.Surface).border(1.dp, NimboPalette.Border, RoundedCornerShape(18.dp))
-                .clickable(role = Role.Button, onClick = openServers)
+                .clickable(role = Role.Button, onClick = pickServer)
                 .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (LocalDensity.current.fontScale <= 1.3f) {
@@ -228,7 +238,7 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
                     scaleY = motion.scale.value
                     translationY = (1f - motion.scale.value) * 20.dp.toPx()
                 }
-                .clip(RoundedCornerShape(20.dp)).background(fill)
+                .nimboLens(RoundedCornerShape(20.dp), primary = true, enabled = actionEnabled).clip(RoundedCornerShape(20.dp)).background(fill)
                 .semantics { contentDescription = actionLabel }
                 .clickable(enabled = actionEnabled, role = Role.Button,
                     interactionSource = interactionSource, indication = null, onClick = toggle)
@@ -248,7 +258,7 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
             }
                 .border(1.dp, NimboPalette.Border, CircleShape), contentAlignment = Alignment.Center) {
                 NimboConnectionHalo(motion, fill, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().padding(7.dp).clip(CircleShape).background(fill)
+                Box(Modifier.fillMaxSize().padding(7.dp).nimboLens(CircleShape, primary = true, enabled = actionEnabled).clip(CircleShape).background(fill)
                     .semantics { contentDescription = actionLabel }
                     .clickable(enabled = actionEnabled, role = Role.Button,
                         interactionSource = interactionSource, indication = null, onClick = toggle), contentAlignment = Alignment.Center) {
@@ -288,7 +298,7 @@ private fun DashboardPicks(state: NimboUiState, actions: NimboUiActions, openSer
     }
     favorites.ifEmpty { alternatives }.take(2).forEach { server ->
         val favorite = server.id in state.favoriteServerIds
-        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).nimboGlassRow()
             .clickable(enabled = !state.connectionBusy, role = Role.Button) { actions.onSelectServer(server.id) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
@@ -329,7 +339,7 @@ internal fun serverCountLabel(count: Int): String {
 
 @Composable
 private fun SubscriptionAction(icon: NimboIconName, text: String, enabled: Boolean = true, description: String = icon.accessibleLabel, onClick: () -> Unit) {
-    Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(NimboPalette.Control)
+    Row(Modifier.heightIn(min = 44.dp).nimboLens(RoundedCornerShape(10.dp), enabled = enabled).clip(RoundedCornerShape(10.dp)).background(NimboPalette.Control)
         .semantics { contentDescription = description }
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -372,7 +382,7 @@ internal fun NimboSubscriptionHeader(
                     }
                     Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = NimboPalette.TextSecondary)
                 }
-                Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = "Информация" }.clickable(role = Role.Button) { info = true }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).nimboLens(CircleShape).clip(CircleShape).semantics { contentDescription = "Информация" }.clickable(role = Role.Button) { info = true }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Info, null, Modifier.size(21.dp), tint = NimboPalette.Text)
                 }
             }

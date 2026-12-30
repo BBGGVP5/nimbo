@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -286,7 +287,7 @@ fun DeviceManagementScreen(
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                 placeholder = { Text("Мой телефон", color = nebulaColors.textTertiary) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -512,7 +513,7 @@ fun DeviceItem(
                     
                     if (isCustomName) {
                         Spacer(Modifier.width(8.dp))
-                        Surface(
+                        Surface(modifier = Modifier.nimboLens(RoundedCornerShape(6.dp), interactive = false),
                             color = nebulaColors.accent.copy(alpha = 0.1f),
                             shape = RoundedCornerShape(6.dp),
                             border = androidx.compose.foundation.BorderStroke(
@@ -554,7 +555,7 @@ fun DeviceItem(
             }
 
             if (device.isCurrent) {
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(8.dp), interactive = false),
                     color = nebulaColors.accent.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(8.dp),
                     border = androidx.compose.foundation.BorderStroke(0.8.dp, nebulaColors.accent.copy(alpha = 0.4f))
@@ -587,7 +588,7 @@ fun MorphicSmallButton(icon: ImageVector, onClick: () -> Unit, tint: Color) {
     val nebulaColors = LocalNebulaColors.current
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(36.dp),
+        modifier = Modifier.size(36.dp).nimboLens(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = nebulaColors.textPrimary.copy(alpha = 0.08f),
         border = androidx.compose.foundation.BorderStroke(
@@ -662,7 +663,7 @@ fun MorphicHeaderButton(
 
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(40.dp).nimboLens(CircleShape),
         shape = CircleShape,
         color = nebulaColors.textPrimary.copy(alpha = 0.08f),
         border = androidx.compose.foundation.BorderStroke(

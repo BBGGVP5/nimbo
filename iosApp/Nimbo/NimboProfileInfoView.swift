@@ -19,7 +19,7 @@ struct NimboProfileInfoView: View {
                     Text(String((meta.title ?? title).prefix(2)).uppercased())
                         .nimboFont(18, weight: .semibold)
                         .frame(width: 51, height: 51)
-                        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
+                        .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 14))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(meta.title ?? title).nimboFont(20, relativeTo: .title3, weight: .semibold)
@@ -67,7 +67,7 @@ struct NimboProfileInfoView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-        .background(NimboNative.raised, in: RoundedRectangle(cornerRadius: 10))
+        .nimboMaterial(NimboNative.raised, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
     }
 

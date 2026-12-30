@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
+import com.danila.nimbo.shared.ui.nimboSwitchLens
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -118,7 +120,7 @@ internal fun IconChoiceTile(
     Surface(
         modifier = Modifier.fillMaxWidth().clip(shape)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = description },
+            .semantics(mergeDescendants = true) { contentDescription = description }.nimboLens(shape, interactive = false),
         color = if (selected) colors.surfaceVariant else Color.Transparent,
         shape = shape,
         border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant)
@@ -153,7 +155,7 @@ internal fun IconEditorHeading(title: String) {
 internal fun IconEditorToggle(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
             .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
@@ -162,7 +164,8 @@ internal fun IconEditorToggle(title: String, subtitle: String, checked: Boolean,
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(modifier = Modifier.nimboSwitchLens(),
+            checked = checked, onCheckedChange = null)
     }
 }
 
@@ -199,7 +202,8 @@ internal fun IconColorRow(
             }
             if (onOpenPalette != null) {
                 IconButton(onClick = onOpenPalette, modifier = Modifier.size(48.dp)
-                    .semantics { contentDescription = "Выбрать свой цвет. Текущий #%06X".format(selectedColor and 0xFFFFFF) }) {
+                    .semantics { contentDescription = "Выбрать свой цвет. Текущий #%06X".format(selectedColor and 0xFFFFFF) }
+                        .nimboLens(CircleShape)) {
                     Canvas(Modifier.size(34.dp)) {
                         drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green,
                             Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))

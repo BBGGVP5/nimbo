@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -89,7 +90,7 @@ fun QrCodeDisplayBottomSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 18.dp)
         ) {
-            Surface(
+            Surface(modifier = Modifier.nimboLens(RoundedCornerShape(24.dp), interactive = false),
                 shape = RoundedCornerShape(24.dp),
                 color = colors.controlFill,
                 border = BorderStroke(1.dp, colors.panelBorder),
@@ -144,7 +145,7 @@ fun QrCodeDisplayBottomSheet(
                 )
             } else {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp), interactive = false),
                     shape = RoundedCornerShape(16.dp),
                     color = colors.controlFill,
                     border = BorderStroke(1.dp, colors.panelBorder),
@@ -173,7 +174,7 @@ fun QrCodeDisplayBottomSheet(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            modifier = Modifier.size(42.dp),
+                            modifier = Modifier.size(42.dp).nimboLens(RoundedCornerShape(13.dp)),
                             shape = RoundedCornerShape(13.dp),
                             color = colors.softFill,
                             border = BorderStroke(1.dp, colors.panelBorder)
@@ -200,7 +201,7 @@ fun QrCodeDisplayBottomSheet(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
+                        .height(50.dp).nimboLens(RoundedCornerShape(15.dp), primary = true),
                     shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,

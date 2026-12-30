@@ -30,6 +30,11 @@ internal fun NimboAppearanceDetails(state: NimboUiState, actions: NimboUiActions
     val settings = state.appearance
     SettingsSection("Стиль интерфейса") {
         NimboStylePreviews(settings.interfaceStyle) { actions.onSetAppearance("interfaceStyle", it) }
+        if (settings.interfaceStyle == "glass") {
+            NimboMotionChoices(settings.glassMotion, NimboPalette.Text, NimboPalette.Accent) {
+                actions.onSetAppearance("glassMotion", it)
+            }
+        }
     }
     SettingsSection("Меню") {
         NimboMenuEditor(settings.navigation, includeTools = true) { actions.onSetAppearance("navigation", it) }
@@ -145,7 +150,8 @@ private fun AppearanceSlider(title: String, key: String, value: Float, range: Cl
             }
         }
         Slider(value = value.coerceIn(range), onValueChange = { actions.onSetAppearance(key, it.toString()) }, valueRange = range,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = title },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = title }
+                .nimboSliderLens(),
             colors = SliderDefaults.colors(thumbColor = NimboPalette.Accent, activeTrackColor = NimboPalette.Accent,
                 inactiveTrackColor = NimboPalette.Border))
     }

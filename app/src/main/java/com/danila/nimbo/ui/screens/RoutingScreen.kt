@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import com.danila.nimbo.ui.components.*
 import androidx.compose.foundation.layout.*
 
@@ -197,7 +199,7 @@ fun RoutingScreen(onNavigateBack: () -> Unit, onOpenModules: () -> Unit = {}) {
             OutlinedTextField(
                 value = importText,
                 onValueChange = { importText = it },
-                modifier = Modifier.fillMaxWidth().height(140.dp),
+                modifier = Modifier.fillMaxWidth().height(140.dp).nimboLens(RoundedCornerShape(16.dp)),
                 textStyle = MaterialTheme.typography.bodySmall,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = nebulaColors.textPrimary,
@@ -305,14 +307,16 @@ fun RoutingScreen(onNavigateBack: () -> Unit, onOpenModules: () -> Unit = {}) {
                 .border(1.dp, nebulaColors.panelBorder, groupShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onOpenModules, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            TextButton(onClick = onOpenModules, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                 Icon(Icons.Default.Extension, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(t("Модули", "Modules"))
             }
             Box(Modifier.width(1.dp).height(24.dp).background(nebulaColors.divider))
             Box(Modifier.weight(1f)) {
-                TextButton(onClick = { importMenuExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                TextButton(onClick = { importMenuExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                     Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(t("Импорт", "Import"))
@@ -349,7 +353,8 @@ fun RoutingScreen(onNavigateBack: () -> Unit, onOpenModules: () -> Unit = {}) {
                 modifier = Modifier.weight(1f)
             )
             if (preferencesManager.hasDeletedBuiltinRoutingProfiles()) {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape),
+                    onClick = {
                     preferencesManager.restoreDeletedBuiltinRoutingProfiles()
                     builtinProfiles = preferencesManager.builtinRoutingProfiles()
                 }) {
@@ -411,7 +416,8 @@ private fun RoutingOverviewCard(activeName: String, enabled: Boolean, profile: R
                 )
             }
             if (enabled && profile != null) {
-                IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(48.dp)
+                        .nimboIconLens()) {
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         if (expanded) t("Скрыть детали", "Hide details") else t("Детали режима", "Mode details"), tint = colors.textSecondary)
                 }
@@ -453,7 +459,7 @@ private fun RoutingProfileRow(
                     .heightIn(min = 64.dp).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RadioButton(
+                RadioButton(modifier = Modifier.nimboLens(androidx.compose.foundation.shape.CircleShape, visualHeight = 20.dp, visualWidth = 20.dp),
                     selected = active, onClick = null,
                     colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.textTertiary)
                 )
@@ -472,7 +478,8 @@ private fun RoutingProfileRow(
                 }
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)
+                        .nimboIconLens()) {
                     Icon(Icons.Default.MoreVert, t("Действия профиля: $displayName", "Profile actions: $displayName"), tint = colors.textSecondary)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -500,7 +507,8 @@ private fun RoutingProfileRow(
                 Text(profile.description?.takeIf { it.isNotBlank() } ?: t(preset.descriptionRu, preset.descriptionEn),
                     style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 RoutingTechnicalDetails(profile, profile.domainStrategy ?: preset.domainStrategy, profile.ruleOrder ?: preset.mode)
-                TextButton(onClick = { detailsExpanded = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = { detailsExpanded = false }, modifier = Modifier.heightIn(min = 48.dp)
+                        .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
                     Text(t("Скрыть подробности", "Hide details"))
                 }
             }
@@ -593,7 +601,7 @@ private fun BuiltinRoutingProfileEditorDialog(
         Spacer(Modifier.height(7.dp))
         Button(
             onClick = { globalProxy = !globalProxy },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), primary = true),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (globalProxy) LocalNebulaColors.current.accent else LocalNebulaColors.current.softFill,
                 contentColor = if (globalProxy) contrastingLabel(LocalNebulaColors.current.accent) else LocalNebulaColors.current.textPrimary
@@ -609,7 +617,7 @@ private fun BuiltinRoutingProfileEditorDialog(
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = { bypassLocalIp = !bypassLocalIp },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(14.dp), primary = true),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (bypassLocalIp) LocalNebulaColors.current.softFill else LocalNebulaColors.current.controlFill,
                 contentColor = LocalNebulaColors.current.textPrimary
@@ -635,7 +643,7 @@ private fun BuiltinRoutingProfileEditorDialog(
                 val selected = domainStrategy == strategy
                 Button(
                     onClick = { domainStrategy = strategy },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).nimboLens(RoundedCornerShape(10.dp), primary = true),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (selected) LocalNebulaColors.current.accent.copy(alpha = 0.85f) else LocalNebulaColors.current.softFill,
                         contentColor = if (selected) contrastingLabel(LocalNebulaColors.current.accent) else LocalNebulaColors.current.textSecondary
@@ -671,7 +679,8 @@ private fun BuiltinRoutingProfileEditorDialog(
         RoutingEditorTextField(t("Блокируемые сайты", "Blocked domains"), blockSites, { blockSites = it })
         Spacer(Modifier.height(9.dp))
         RoutingEditorTextField(t("Блокируемые IP", "Blocked IPs"), blockIp, { blockIp = it })
-        TextButton(onClick = onReset, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        TextButton(onClick = onReset, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                .nimboLens(androidx.compose.foundation.shape.CircleShape)) {
             Text(t("Сбросить к версии приложения", "Reset to app defaults"))
         }
     }
@@ -689,7 +698,8 @@ private fun RoutingEditorTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (singleLine) 56.dp else minHeight),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (singleLine) 56.dp else minHeight)
+            .nimboLens(RoundedCornerShape(14.dp), floatingLabel = true),
         label = { Text(label) },
         textStyle = MaterialTheme.typography.bodySmall,
         singleLine = singleLine,

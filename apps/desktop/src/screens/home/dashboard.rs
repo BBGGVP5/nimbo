@@ -3,6 +3,7 @@ use crate::screens::profiles;
 
 #[derive(Clone, Default)]
 struct Picker {
+    sheet: crate::flow::Sheet,
     query: String,
     favorites: bool,
     by_ping: bool,
@@ -68,144 +69,171 @@ pub(in crate::screens) fn server_picker(
     } else {
         ctx.tr("Выбрать сервер", "Select server")
     };
-    let close =
-        widgets::universal_dialog(gui, "quick-server", ctx.theme, title, 530., |ui, close| {
-            let (r, _) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 42.), Sense::hover());
-            ui.painter().rect_filled(r, 10, p.control);
-            icon(
-                ui,
-                "bd3a8118",
-                r.left() + 12.,
-                r.top() + 12.,
-                18.,
-                p.text_secondary,
-            );
-            let mut input = r.shrink(10.);
-            input.min.x += 28.;
-            let search = profiles::text_input(
-                ui,
-                input,
-                &mut picker.query,
-                ctx.tr(
-                    "Страна, сервер или подписка",
-                    "Country, server or subscription",
-                ),
-                sans(14., 500),
-                ctx.theme,
-            );
-            if !picker.focused {
-                search.request_focus();
-                picker.focused = true;
-            }
-            ui.horizontal_wrapped(|ui| {
-                if pill_button(
-                    ui,
-                    ctx.theme,
-                    ctx.tr("Все", "All"),
-                    !picker.favorites,
-                    p.accent,
-                    None,
-                    None,
-                )
-                .clicked()
-                {
-                    picker.favorites = false;
-                }
-                if pill_button(
-                    ui,
-                    ctx.theme,
-                    ctx.tr("Избранное", "Favorites"),
-                    picker.favorites,
-                    p.accent,
-                    None,
-                    None,
-                )
-                .clicked()
-                {
-                    picker.favorites = true;
-                }
-                if pill_button(
-                    ui,
-                    ctx.theme,
-                    ctx.tr("По пингу", "By ping"),
-                    picker.by_ping,
-                    p.accent,
-                    None,
-                    None,
-                )
-                .clicked()
-                {
-                    picker.by_ping = !picker.by_ping;
-                }
-            });
-            let query = picker.query.trim().to_lowercase();
-            let mut rows: Vec<_> = app
-                .servers
-                .iter()
-                .filter(|s| {
-                    (!picker.favorites || favs.contains(&s.id))
-                        && (s.matches_search(&query)
-                            || s.subscription.to_lowercase().contains(&query)
-                            || flags::country_code(&s.name).is_some_and(|code| {
-                                country_name(code, ctx.ru).to_lowercase().contains(&query)
-                            }))
-                })
-                .collect();
-            if picker.by_ping {
-                rows.sort_by_key(|s| s.ping_ms.unwrap_or(u64::MAX));
-            }
-            if let [server] = rows.as_slice() {
-                if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    *close = choose(&ctx, server, actions);
-                }
-            }
-            if rows.is_empty() {
+    let glass = crate::appearance::get(gui).style == crate::appearance::Style::Glass;
+    let mut body = |ui: &mut Ui, close: &mut bool, scroll: bool| {
+        if glass && ui.available_height() < 112. {
+            if let Some(server) = ctx.server.or_else(|| app.servers.first()) {
+                let (r, _) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 60.), Sense::hover());
+                *close = server_row(ui, &ctx, r, server, favs.contains(&server.id), actions);
+            } else {
                 widgets::muted(
                     ui,
                     ctx.theme,
-                    if app.servers.is_empty() {
-                        ctx.tr(
-                            "Добавьте подписку в разделе серверов",
-                            "Add a subscription under Servers",
-                        )
-                    } else {
-                        ctx.tr("Нет подходящих серверов", "No matches")
-                    },
+                    ctx.tr(
+                        "Добавьте подписку в разделе серверов",
+                        "Add a subscription under Servers",
+                    ),
                 );
-                if widgets::secondary_button(
-                    ui,
-                    ctx.theme,
-                    ctx.tr("Открыть серверы", "Open servers"),
-                )
-                .clicked()
-                {
-                    actions.push(Action::Navigate(Screen::Profiles));
-                    *close = true;
-                }
-            } else {
-                ui.spacing_mut().item_spacing.y = 0.;
-                let height = (gui.content_rect().height() - 260.)
-                    .clamp(60., 410.)
-                    .min(rows.len() as f32 * 60.);
-                egui::ScrollArea::vertical()
-                    .id_salt(("picks", &picker.query, picker.favorites, picker.by_ping))
-                    .min_scrolled_height(height)
-                    .max_height(height)
-                    .show_rows(ui, 60., rows.len(), |ui, range| {
-                        for idx in range {
-                            let s = rows[idx];
-                            let (r, _) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width() - 8., 60.),
-                                Sense::hover(),
-                            );
-                            if server_row(ui, &ctx, r, s, favs.contains(&s.id), actions) {
-                                *close = true;
-                            }
-                        }
-                    });
+            }
+            return;
+        }
+        let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 42.), Sense::hover());
+        ui.painter().rect_filled(r, 10, p.control);
+        icon(
+            ui,
+            "bd3a8118",
+            r.left() + 12.,
+            r.top() + 12.,
+            18.,
+            p.text_secondary,
+        );
+        let mut input = r.shrink(10.);
+        input.min.x += 28.;
+        let search = profiles::text_input(
+            ui,
+            input,
+            &mut picker.query,
+            ctx.tr(
+                "Страна, сервер или подписка",
+                "Country, server or subscription",
+            ),
+            sans(14., 500),
+            ctx.theme,
+        );
+        if !picker.focused {
+            search.request_focus();
+            picker.focused = true;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if pill_button(
+                ui,
+                ctx.theme,
+                ctx.tr("Все", "All"),
+                !picker.favorites,
+                p.accent,
+                None,
+                None,
+            )
+            .clicked()
+            {
+                picker.favorites = false;
+            }
+            if pill_button(
+                ui,
+                ctx.theme,
+                ctx.tr("Избранное", "Favorites"),
+                picker.favorites,
+                p.accent,
+                None,
+                None,
+            )
+            .clicked()
+            {
+                picker.favorites = true;
+            }
+            if pill_button(
+                ui,
+                ctx.theme,
+                ctx.tr("По пингу", "By ping"),
+                picker.by_ping,
+                p.accent,
+                None,
+                None,
+            )
+            .clicked()
+            {
+                picker.by_ping = !picker.by_ping;
             }
         });
+        let query = picker.query.trim().to_lowercase();
+        let mut rows: Vec<_> = app
+            .servers
+            .iter()
+            .filter(|s| {
+                (!picker.favorites || favs.contains(&s.id))
+                    && (s.matches_search(&query)
+                        || s.subscription.to_lowercase().contains(&query)
+                        || flags::country_code(&s.name).is_some_and(|code| {
+                            country_name(code, ctx.ru).to_lowercase().contains(&query)
+                        }))
+            })
+            .collect();
+        if picker.by_ping {
+            rows.sort_by_key(|s| s.ping_ms.unwrap_or(u64::MAX));
+        }
+        if let [server] = rows.as_slice() {
+            if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                *close = choose(&ctx, server, actions);
+            }
+        }
+        if rows.is_empty() {
+            widgets::muted(
+                ui,
+                ctx.theme,
+                if app.servers.is_empty() {
+                    ctx.tr(
+                        "Добавьте подписку в разделе серверов",
+                        "Add a subscription under Servers",
+                    )
+                } else {
+                    ctx.tr("Нет подходящих серверов", "No matches")
+                },
+            );
+            if widgets::secondary_button(ui, ctx.theme, ctx.tr("Открыть серверы", "Open servers"))
+                .clicked()
+            {
+                actions.push(Action::Navigate(Screen::Profiles));
+                *close = true;
+            }
+        } else {
+            ui.spacing_mut().item_spacing.y = 0.;
+            let height = if glass {
+                ui.available_height().max(1.)
+            } else {
+                (gui.content_rect().height() - 260.).clamp(60., 410.)
+            }
+            .min(rows.len() as f32 * 60.);
+            egui::ScrollArea::vertical()
+                .scroll_source(if scroll {
+                    egui::scroll_area::ScrollSource::default()
+                } else {
+                    egui::scroll_area::ScrollSource::NONE
+                })
+                .id_salt(("picks", &picker.query, picker.favorites, picker.by_ping))
+                .min_scrolled_height(height)
+                .max_height(height)
+                .show_rows(ui, 60., rows.len(), |ui, range| {
+                    for idx in range {
+                        let s = rows[idx];
+                        let (r, _) = ui.allocate_exact_size(
+                            Vec2::new(ui.available_width() - 8., 60.),
+                            Sense::hover(),
+                        );
+                        if server_row(ui, &ctx, r, s, favs.contains(&s.id), actions) {
+                            *close = true;
+                        }
+                    }
+                });
+        }
+    };
+    let close = if glass {
+        picker.sheet.show(gui, app, title, body)
+    } else {
+        widgets::universal_dialog(gui, "quick-server", ctx.theme, title, 530., |ui, close| {
+            body(ui, close, true)
+        })
+    };
     gui.data_mut(|d| {
         if close {
             d.remove::<Picker>(picker_id());
@@ -225,7 +253,12 @@ fn favorite_button(ui: &Ui, ctx: &Ctx, r: Rect, s: &ServerRow, selected: bool) {
         } else {
             ctx.tr("В избранное", "Add to favorites")
         });
-    if resp.hovered() {
+    if crate::glass::active(ui) {
+        // The large connect panel already paints its own favorite button.
+        if r.width() <= 34. {
+            ui.painter().rect_filled(r.shrink(2.), 10, p.control);
+        }
+    } else if resp.hovered() {
         ui.painter().rect_filled(r, 10, p.control);
     }
     icons::paint(
@@ -316,14 +349,16 @@ fn server_row(
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(&s.name);
     let active = ctx.server.is_some_and(|row| row.id == s.id);
-    if resp.hovered() || active {
+    if resp.hovered() || active || crate::glass::active(ui) {
         ui.painter().rect_filled(
             body.shrink2(egui::vec2(0., 2.)),
             10,
             if resp.hovered() {
                 p.control
-            } else {
+            } else if active {
                 fade(p.accent, 0.07)
+            } else {
+                fade(p.text, 0.018)
             },
         );
     }

@@ -1,5 +1,7 @@
 package com.danila.nimbo.ui.components
 
+import com.danila.nimbo.shared.ui.nimboIconLens
+import com.danila.nimbo.shared.ui.nimboLens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -90,7 +92,8 @@ fun EditModeTopBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onCancel) {
+            IconButton(modifier = Modifier.nimboIconLens(),
+                onClick = onCancel) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Отмена",
@@ -100,7 +103,8 @@ fun EditModeTopBar(
         },
         actions = {
             // Кнопка добавления виджета
-            IconButton(onClick = onAddWidget) {
+            IconButton(modifier = Modifier.nimboIconLens(),
+                onClick = onAddWidget) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -129,7 +133,7 @@ fun EditModeTopBar(
                 enter = fadeIn(animationSpec = tween(200)),
                 exit = fadeOut(animationSpec = tween(200))
             ) {
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(10.dp)),
                     onClick = onSave,
                     shape = RoundedCornerShape(10.dp),
                     color = StatusConnected.copy(alpha = 0.15f)
@@ -339,7 +343,7 @@ fun EditableWidgetCard(
 
             // Кнопка удаления/добавления
             if (isEditMode) {
-                Surface(
+                Surface(modifier = Modifier.nimboLens(RoundedCornerShape(10.dp), enabled = canRemove),
                     onClick = {
                         if (canRemove) {
                             onRemove()
@@ -486,7 +490,8 @@ fun AvailableWidgetsPanel(
                         style = MaterialTheme.typography.titleLarge,
                         color = nebulaColors.textPrimary
                     )
-                    IconButton(onClick = onDismiss) {
+                    IconButton(modifier = Modifier.nimboIconLens(),
+                        onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Закрыть",

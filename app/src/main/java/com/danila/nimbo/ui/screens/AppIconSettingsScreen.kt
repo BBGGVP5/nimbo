@@ -1,5 +1,6 @@
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.nimboLens
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.util.Base64
@@ -201,13 +202,15 @@ fun AppIconSettingsScreen(onNavigateBack: () -> Unit) {
                         }
                     }
                     OutlinedButton(onClick = { galleryLauncher.launch(arrayOf("image/*")) },
-                        enabled = !importingImage, modifier = Modifier.fillMaxWidth()) {
+                        enabled = !importingImage, modifier = Modifier.fillMaxWidth()
+                            .nimboLens(CircleShape, enabled = !importingImage)) {
                         Text(if (importingImage) "Загрузка…" else if (customIconBase64.isNullOrBlank()) "Загрузить изображение" else "Заменить изображение")
                     }
                     if (!customIconBase64.isNullOrBlank()) {
                         IconEditorToggle("Своё изображение", "Использовать вместо облака", customIconUseImported,
                             onCheckedChange = { customIconUseImported = it })
-                        TextButton(onClick = {
+                        TextButton(modifier = Modifier.nimboLens(CircleShape),
+                            onClick = {
                             customIconBase64 = null
                             customIconUseImported = false
                             preferencesManager.customAppIconBase64 = null
@@ -240,7 +243,7 @@ fun AppIconSettingsScreen(onNavigateBack: () -> Unit) {
                                 onSelected = { customIconCloudColor = it })
                         }
                     }
-                    Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).nimboLens(CircleShape, primary = true),
                         enabled = !applyingShortcut && !importingImage,
                         onClick = {
                             val requestedConfig = customConfig
@@ -357,7 +360,8 @@ private fun FullColorPickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp).imePadding(),
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp).imePadding()
+                .nimboLens(RoundedCornerShape(18.dp), interactive = false),
             color = surfaceColor.copy(alpha = 0.98f),
             shape = RoundedCornerShape(18.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.42f))
@@ -451,8 +455,10 @@ private fun FullColorPickerDialog(
                 }
 
                 NimboToolActions {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(onClick = { onApply(selectedColorInt) }) {
+                    TextButton(modifier = Modifier.nimboLens(CircleShape),
+                        onClick = onDismiss) { Text("Отмена") }
+                    TextButton(modifier = Modifier.nimboLens(CircleShape),
+                        onClick = { onApply(selectedColorInt) }) {
                         Text("Применить", color = accent, fontWeight = FontWeight.Bold)
                     }
                 }
