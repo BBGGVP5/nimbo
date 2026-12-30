@@ -283,8 +283,8 @@ private fun DashboardPicks(state: NimboUiState, actions: NimboUiActions, openSer
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(if (favorites.isEmpty()) "Другие серверы" else "Избранное", Modifier.weight(1f),
             style = NimboSectionTitleStyle.copy(fontSize = 16.sp))
-        BasicText("Все серверы  ›", Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = openServers)
-            .padding(vertical = 12.dp), style = NimboBodyStyle.copy(color = NimboPalette.Text, fontSize = 12.sp))
+        Spacer(Modifier.width(8.dp))
+        NimboSectionButton("Все серверы", openServers)
     }
     favorites.ifEmpty { alternatives }.take(2).forEach { server ->
         val favorite = server.id in state.favoriteServerIds

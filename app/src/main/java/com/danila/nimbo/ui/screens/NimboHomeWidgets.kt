@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Add
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
@@ -52,8 +54,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -105,6 +105,7 @@ import com.danila.nimbo.mihomo.mihomoProxyGroups
 import com.danila.nimbo.model.Server
 import com.danila.nimbo.network.MihomoPingCache
 import com.danila.nimbo.service.SubscriptionUpdateEvents
+import com.danila.nimbo.shared.ui.NimboSectionButton
 import com.danila.nimbo.ui.components.LocalFloatingNavHeight
 import com.danila.nimbo.ui.components.NebulaMorphicDialog
 import com.danila.nimbo.ui.components.NimboPanel
@@ -121,6 +122,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+@Composable
+internal fun HomeSectionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight
+) {
+    val colors = LocalNebulaColors.current
+    NimboSectionButton(
+        label, onClick, modifier, icon,
+        accent = colors.accent, surface = colors.surface,
+        textStyle = MaterialTheme.typography.labelMedium.copy(color = colors.textPrimary)
+    )
+}
 
 internal data class HomeWidgetSpec(
     val id: String,
@@ -264,22 +280,7 @@ internal fun NimboWidgetsScreen(
             showBack = onBack != null,
             horizontalPadding = 0.dp,
             trailing = {
-                Button(
-                    onClick = onOpenHome,
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = onAccent
-                    )
-                ) {
-                    Text(
-                        t("На главную →", "To Home →"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = onAccent
-                    )
-                }
+                HomeSectionButton(t("На главную", "To Home"), onOpenHome, icon = Icons.Default.Home)
             }
         )
 
@@ -1611,15 +1612,7 @@ internal fun HomeMihomoGroupsCard(
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    t("Все →", "All →"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onOpenMihomo)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                HomeSectionButton(t("Все", "All"), onOpenMihomo)
             }
 
             if (row == null || groups.isEmpty()) {

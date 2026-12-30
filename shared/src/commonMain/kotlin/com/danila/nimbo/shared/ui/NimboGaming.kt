@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -154,9 +155,12 @@ fun NimboGamingPanel(
         if (servers.isNotEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Серверы · ${rows.size}", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = c.onBackground)
-                TextButton(onClick = onTest, enabled = !testing && !busy && servers.isNotEmpty()) {
-                    Text(if (testing) "Проверка…" else "Проверить")
-                }
+                NimboSectionButton(
+                    if (testing) "Проверка…" else "Проверить", onTest,
+                    icon = Icons.Filled.Speed, enabled = !testing && !busy,
+                    accent = c.primary, surface = c.surface,
+                    textStyle = MaterialTheme.typography.labelMedium.copy(color = c.onSurface)
+                )
             }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                 placeholder = { Text("Страна или протокол") }, singleLine = true, shape = RoundedCornerShape(16.dp))

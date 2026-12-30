@@ -3,6 +3,7 @@ package com.danila.nimbo.shared.ui
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -29,8 +30,10 @@ class NimboMobileFeedbackLayoutTest {
                 showMemoryWidget = false, showSpeedWidget = false
             )
             for (page in listOf(NimboScreen.HOME, NimboScreen.SETTINGS)) {
+                val opened = mutableListOf<String>()
                 ImageComposeScene(width, 932) {
-                    NimboAppShell(page, state, NimboUiActions(onOpenCoreSettings = {}, onOpenOnDemandSettings = {}), showBottomBar = false)
+                    NimboAppShell(page, state, NimboUiActions(onOpenCoreSettings = {}, onOpenOnDemandSettings = {},
+                        onOpenScreen = { opened.add(it) }), showBottomBar = false)
                 }.use { scene ->
                     repeat(4) { scene.render(it * 1_000_000_000L).close() }
                     val nodes = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
@@ -48,7 +51,7 @@ class NimboMobileFeedbackLayoutTest {
                         val announcementLayout = announcementLayouts.single()
                         assertTrue(announcementLayout.lineCount == 5 && !announcementLayout.isLineEllipsized(4),
                             "Provider announcement truncated at $width/$theme")
-                        val baselines = listOf("Мои подписки", "Все профили ↗").map { label ->
+                        val baselines = listOf("Мои подписки", "Все профили").map { label ->
                             val node = nodes.single { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == label } }
                             val layouts = mutableListOf<TextLayoutResult>()
                             assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
@@ -62,6 +65,15 @@ class NimboMobileFeedbackLayoutTest {
                             node.boundsInRoot.top + layouts.single().firstBaseline
                         }
                         assertTrue(abs(baselines[0] - baselines[1]) <= 1f, "Section baselines differ: $baselines")
+                        val profiles = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = true) }
+                            .single { it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == "Все профили" } }
+                        assertTrue(profiles.config[SemanticsProperties.Role] == Role.Button)
+                        assertTrue(profiles.boundsInRoot.height >= 48f)
+                        // The space above the visible capsule must be part of the tap target.
+                        val tap = profiles.boundsInRoot.center.copy(y = profiles.boundsInRoot.top + 2f)
+                        scene.sendPointerEvent(PointerEventType.Press, tap, type = PointerType.Touch)
+                        scene.sendPointerEvent(PointerEventType.Release, tap, type = PointerType.Touch)
+                        assertTrue(opened == listOf(NimboScreen.PROFILES.wireName), "Profile tap at $width/$theme: $opened")
                     } else {
                         val title = nodes.single { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Настройки" } }
                         assertTrue(title.boundsInRoot.top >= 59f, "Controls must remain below the system status area")

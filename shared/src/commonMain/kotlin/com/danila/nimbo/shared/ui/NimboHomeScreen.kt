@@ -214,7 +214,8 @@ private fun HomeSubscriptionsWidget(
         ) {
             if (!inStack && cols >= 3) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 32.dp),
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BasicText(
@@ -224,13 +225,7 @@ private fun HomeSubscriptionsWidget(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Box(
-                        Modifier.alignByBaseline()
-                            .nimboClickable(onClick = onOpenProfiles)
-                            .padding(vertical = 6.dp)
-                    ) {
-                        BasicText("Все профили ↗", style = NimboBodyStyle.copy(fontSize = 12.sp))
-                    }
+                    NimboSectionButton("Все профили", onOpenProfiles, Modifier.alignByBaseline())
                 }
             }
             if (state.profileCount == 0) {

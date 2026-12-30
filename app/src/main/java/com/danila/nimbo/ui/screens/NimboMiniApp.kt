@@ -249,8 +249,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -1913,10 +1913,8 @@ private fun NimboHomeScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (expanded) {
                     val mapExit = rememberExitCountry(mapConnected, VpnManager.connectedServer.value?.pingMeasurementKey())
-                    TextButton(onClick = { mapExpanded = false }) {
-                        Icon(Icons.Default.KeyboardArrowUp, null)
-                        Text(t("Свернуть карту", "Collapse map"))
-                    }
+                    HomeSectionButton(t("Свернуть карту", "Collapse map"), { mapExpanded = false },
+                        icon = Icons.Default.KeyboardArrowUp)
                     val flatMapHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(228.dp, 310.dp)
                     val animatedMapHeight by animateDpAsState(
                         targetValue = if (homeMapGlobe) 236.dp else flatMapHeight,
@@ -2065,17 +2063,15 @@ private fun NimboHomeScreen(
                     "subscriptions" -> {
                         val subsContent: @Composable (Modifier) -> Unit = { mod ->
                             Column(mod) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(t("Мои подписки", "My subscriptions"), Modifier.weight(1f).alignByBaseline(),
                                         color = colors.textPrimary, style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cols >= 3) {
-                                        Box(Modifier.alignByBaseline().padding(end = 18.dp).clip(RoundedCornerShape(10.dp))
-                                            .clickable(role = Role.Button, onClick = if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles)
-                                            .padding(horizontal = 8.dp, vertical = if (dense) 4.dp else 6.dp)) {
-                                            Text(t("Все профили ↗", "All profiles ↗"), style = MaterialTheme.typography.labelSmall,
-                                                color = colors.textSecondary)
-                                        }
+                                        HomeSectionButton(t("Все профили", "All profiles"),
+                                            if (mihomoHome) onOpenMihomoProfiles else onOpenProfiles,
+                                            Modifier.alignByBaseline())
                                     }
                                 }
                                 Spacer(Modifier.height(if (dense) 4.dp else 6.dp))
@@ -2147,22 +2143,27 @@ private fun HomeServerPicks(
         favorites.ifEmpty { recent }.ifEmpty { options }.take(2)
     }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (wide) {
-                Text(when {
-                    mihomo -> "Mihomo"
-                    picks.any { it.pingKey() in pinned } -> t("Избранное", "Favorites")
-                    else -> t("Быстрый выбор", "Quick picks")
-                }, Modifier.weight(1f), color = colors.textPrimary, style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            TextButton(onClick = onAll, modifier = if (wide) Modifier else Modifier.weight(1f)) {
-                Text(if (wide) t("Все серверы", "All servers") else t("Все", "All"),
-                    color = colors.textPrimary, style = MaterialTheme.typography.labelMedium)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp), tint = colors.textSecondary)
-            }
-            IconButton(onClick = onCheck) {
-                Icon(Icons.Default.NetworkCheck, t("Проверка сети", "Network check"), tint = colors.textSecondary)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val allServers = t("Все серверы", "All servers")
+            val shortLabel = !wide || maxWidth < 320.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (wide) {
+                    Text(when {
+                        mihomo -> "Mihomo"
+                        picks.any { it.pingKey() in pinned } -> t("Избранное", "Favorites")
+                        else -> t("Быстрый выбор", "Quick picks")
+                    }, Modifier.weight(1f), color = colors.textPrimary, style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                HomeSectionButton(if (shortLabel) t("Все", "All") else allServers, onAll,
+                    (if (wide) Modifier else Modifier.weight(1f)).then(
+                        if (shortLabel) Modifier.semantics { contentDescription = allServers } else Modifier))
+                IconButton(onClick = onCheck) {
+                    Icon(Icons.Default.NetworkCheck, t("Проверка сети", "Network check"), tint = colors.textPrimary,
+                        modifier = Modifier.size(34.dp).background(colors.surface, CircleShape)
+                            .border(1.dp, colors.panelBorder, CircleShape).padding(6.dp))
+                }
             }
         }
         for (server in picks) {

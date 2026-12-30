@@ -144,7 +144,7 @@ class NimboRedesignInteractionTest {
             }
             assertTrue("Избранное" in scene.texts())
             click("Berlin")
-            click("Все серверы  ›")
+            click("Все серверы")
             scene.settle()
             assertEquals(listOf("three", "profiles"), calls)
             assertTrue("По задержке" in scene.texts(), "Server sort controls should be immediately available")
