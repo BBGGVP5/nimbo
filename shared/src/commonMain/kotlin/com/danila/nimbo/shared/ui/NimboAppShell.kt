@@ -67,6 +67,7 @@ data class NimboUiState(
     val appearance: NimboAppearance = NimboAppearance(),
     /** Seasonal offer in appearance settings; host decides the window. */
     val seasonalHintVisible: Boolean = false,
+    val gamingBaseline: Int? = null,
     val gamingSamples: List<Int> = emptyList(),
     val vpnState: String = "idle",
     /** Measured native overlay height in points; content scrolls clear of the floating bar. */
@@ -265,6 +266,7 @@ data class NimboUiActions(
     /** Измерить задержку до одного сервера. */
     val onPingServer: (String) -> Unit = {},
     /** Перемерить весь список сразу. */
+    val onGamingBaseline: (() -> Unit)? = null,
     val onPingAll: () -> Unit = {},
     /** Замерить узлы и подключиться к самому быстрому. */
     val onConnectFastest: () -> Unit = {},
@@ -452,6 +454,7 @@ fun NimboAppShell(
                         servers = state.servers.map { it.copy(selected = it.id == state.activeServerId || it.selected) },
                         connected = state.vpnState == "connected",
                         busy = state.vpnState in listOf("preparing", "connecting", "disconnecting", "recovering"),
+                        baseline = state.gamingBaseline, onBaseline = routedActions.onGamingBaseline,
                         testing = state.pingInProgress, samples = state.gamingSamples,
                         down = state.downloadSpeed, up = state.uploadSpeed,
                         onToggle = routedActions.onToggleVpn, onSelect = routedActions.onSelectServer,

@@ -64,7 +64,7 @@ class FinalNativeRoutes(unittest.TestCase):
                     'connect-fastest', 'copy-text', 'export-module', 'ping-server', 'ping-all',
                     'import-subscription', 'import-clipboard', 'import-file', 'scan-qr', 'open-url',
                     'routing', 'open-screen', 'open-update', 'check-update', 'download-update',
-                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings', 'flow-visible'}
+                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings', 'flow-visible', 'gaming-baseline'}
         expected = {'com.nimbo.action.' + name for name in expected}
         self.assertEqual(set(constants.values()) | literal, expected)
         self.assertEqual(set(handlers), expected)

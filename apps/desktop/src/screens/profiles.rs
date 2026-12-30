@@ -38,6 +38,151 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     sub_dialogs(ui, app, actions);
 }
 
+fn library_mode(ctx: &egui::Context) -> usize {
+    ctx.data_mut(|d| *d.get_persisted_mut_or_default::<usize>(egui::Id::unique("library-layout")))
+        .min(2)
+}
+
+fn library_toolbar(
+    ui: &mut Ui,
+    app: &mut AppView,
+    actions: &mut Vec<Action>,
+    x: f32,
+    y: f32,
+    width: f32,
+) -> f32 {
+    let l = app.lang;
+    let p = app.theme.palette;
+    let countries = app
+        .servers
+        .iter()
+        .filter_map(|s| flags::country_code(&s.name))
+        .collect::<std::collections::BTreeSet<_>>();
+    let lib = &mut app.library;
+    let known: HashSet<_> = app.servers.iter().map(|s| s.id.as_str()).collect();
+    lib.compared.retain(|id| known.contains(id.as_str()));
+    lib.history.retain(|id, _| known.contains(id.as_str()));
+    if lib
+        .region
+        .as_ref()
+        .is_some_and(|r| !countries.contains(r.as_str()))
+    {
+        lib.region = None;
+    }
+    let mut bar = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(Rect::from_min_size(Pos2::new(x, y), Vec2::new(width, 0.)))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    bar.spacing_mut().interact_size.y = 32.;
+    bar.spacing_mut().item_spacing = Vec2::new(8., 8.);
+    bar.visuals_mut().selection.bg_fill = alpha(p.accent, 0.17);
+    bar.visuals_mut().selection.stroke = Stroke::new(1., p.text);
+    let mut mode = library_mode(ui.ctx());
+    bar.horizontal_wrapped(|ui| {
+        for (idx, title) in [
+            l.tr("Сетка", "Grid"),
+            l.tr("Список", "List"),
+            l.tr("Страны", "Countries"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            if ui.selectable_value(&mut mode, idx, *title).changed() {
+                ui.ctx()
+                    .data_mut(|d| d.insert_persisted(egui::Id::unique("library-layout"), mode));
+            }
+        }
+        if !countries.is_empty() {
+            egui::ComboBox::from_id_salt("library-country")
+                .width(110.)
+                .selected_text(
+                    lib.region
+                        .as_deref()
+                        .unwrap_or(l.tr("Все страны", "All regions")),
+                )
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut lib.region, None, l.tr("Все страны", "All regions"));
+                    for code in countries {
+                        ui.selectable_value(&mut lib.region, Some(code.to_owned()), code);
+                    }
+                });
+        }
+        ui.toggle_value(&mut lib.recent, l.tr("Недавние", "Recent"));
+        ui.toggle_value(
+            &mut lib.comparing,
+            format!("{}  {}/3", l.tr("Сравнить", "Compare"), lib.compared.len()),
+        );
+    });
+    if lib.comparing {
+        bar.label(
+            egui::RichText::new(l.tr(
+                "Выберите до трёх карточек. График показывает последние 12 замеров.",
+                "Pick up to three cards. Charts show the last 12 measurements.",
+            ))
+            .color(p.text_secondary),
+        );
+        for id in lib.compared.clone() {
+            if let Some(s) = app.servers.iter().find(|s| s.id == id) {
+                bar.horizontal_wrapped(|ui| {
+                    if ui
+                        .button("×")
+                        .on_hover_text(l.tr("Убрать", "Remove"))
+                        .clicked()
+                    {
+                        lib.toggle(&id);
+                    }
+                    ui.add_sized(
+                        [(width * 0.35).min(280.), 30.],
+                        egui::Label::new(egui::RichText::new(&s.name).strong().color(p.text)).truncate(),
+                    );
+                    ui.label(&s.protocol);
+                    if let Some(series) = lib.history.get(&id).filter(|v| v.len() > 1) {
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(88., 25.), Sense::hover());
+                        let max = series.iter().flatten().copied().max().unwrap_or(1).max(1);
+                        let mut last = None;
+                        for (i, &sample) in series.iter().enumerate() {
+                            let point = Pos2::new(
+                                r.left() + r.width() * i as f32 / (series.len() - 1) as f32,
+                                r.bottom() - r.height() * sample.unwrap_or(0) as f32 / max as f32,
+                            );
+                            if let Some(prev) = last.filter(|_| sample.is_some()) {
+                                ui.painter()
+                                    .line_segment([prev, point], Stroke::new(1.5, p.accent));
+                            }
+                            ui.painter().circle_filled(
+                                point,
+                                2.,
+                                if sample.is_some() { p.accent } else { p.red },
+                            );
+                            last = sample.map(|_| point);
+                        }
+                    }
+                    if ui
+                        .add_enabled(
+                            app.busy.is_none(),
+                            egui::Button::new(latency_label_for(
+                                s.ping_ms,
+                                &app.settings.latency_protocol,
+                                &app.settings.prefs.latency_display_format,
+                            )),
+                        )
+                        .on_hover_text(l.tr("Проверить пинг", "Ping"))
+                        .clicked()
+                    {
+                        actions.push(Action::PingServer(id.clone()));
+                    }
+                    if ui.button(l.tr("Выбрать", "Select")).clicked() {
+                        actions.push(Action::SelectServer(id.clone()));
+                        lib.comparing = false;
+                    }
+                });
+            }
+        }
+    }
+    bar.min_rect().bottom() + 16.
+}
+
 fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let theme = app.theme.clone();
     let lang = app.lang;
@@ -239,7 +384,15 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     y = quick_filter_bar(ui, app, actions, x0, y, width) + 18.0;
 
     let needle = app.search.trim().to_lowercase();
-    let has_filter = !needle.is_empty() || app.server_quick_filter != ServerQuickFilter::All;
+    if !app.servers.is_empty() {
+        y = library_toolbar(ui, app, actions, x0, y, width);
+    }
+    let mode = library_mode(ui.ctx());
+    let recent = recent_servers(ui.ctx());
+    let has_filter = !needle.is_empty()
+        || app.server_quick_filter != ServerQuickFilter::All
+        || app.library.region.is_some()
+        || app.library.recent;
     let subs = app.subscriptions.clone();
     let draggable = subs.len() > 1 && !has_filter;
     let drag_id = egui::Id::unique("profiles-drag-sub");
@@ -252,8 +405,18 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let mut card_rects: Vec<(String, Rect)> = Vec::with_capacity(subs.len());
     let mut drawn = 0;
     for sub in &subs {
-        let (all_count, servers) =
+        let (all_count, mut servers) =
             filter_and_sort_servers(app, sub, &favorites, app.server_quick_filter, &needle);
+        if let Some(region) = &app.library.region {
+            servers.retain(|s| flags::country_code(&s.name) == Some(region.as_str()));
+        }
+        if app.library.recent {
+            servers.retain(|s| recent.contains(&s.id));
+            servers.sort_by_key(|s| recent.iter().position(|id| id == &s.id));
+        }
+        if mode == 2 {
+            servers.sort_by_cached_key(|s| flags::country_code(&s.name).unwrap_or("~"));
+        }
         if has_filter && servers.is_empty() {
             continue;
         }
@@ -354,7 +517,23 @@ fn profile_card(
     let cols = ((iw + gap) / (366. * row_scale + gap))
         .floor()
         .clamp(1., 3.) as usize;
-    let cols = cols.min((servers.len() + usize::from(show_auto)).max(1));
+    let mode = library_mode(ui.ctx());
+    let cols = if mode == 0 {
+        cols.min((servers.len() + usize::from(show_auto)).max(1))
+    } else {
+        1
+    };
+    let mut groups = Vec::new();
+    if mode == 2 && !collapsed {
+        let mut last = None;
+        for (i, s) in servers.iter().enumerate() {
+            let code = flags::country_code(&s.name).unwrap_or("—");
+            if last != Some(code) {
+                groups.push((i, code));
+                last = Some(code);
+            }
+        }
+    }
     let col_w = (iw - gap * (cols - 1) as f32) / cols as f32;
     let compact_header = iw >= 760.;
     let footer_h = if compact_header { 0. } else { 55. };
@@ -376,7 +555,7 @@ fn profile_card(
         let list = if servers.is_empty() {
             51.0
         } else {
-            count.div_ceil(cols) as f32 * (row_h + gap) - gap
+            count.div_ceil(cols) as f32 * (row_h + gap) - gap + groups.len() as f32 * 33.
         };
         if compact_header {
             16. + list
@@ -747,8 +926,33 @@ fn profile_card(
                 iw,
             );
         }
+        let mut header_index = 0;
         for (idx, server) in servers.iter().enumerate() {
-            let rect = slot(idx + usize::from(show_auto), ry);
+            if let Some(&(start, code)) =
+                groups.get(header_index).filter(|(start, _)| *start == idx)
+            {
+                let stop = groups
+                    .get(header_index + 1)
+                    .map(|g| g.0)
+                    .unwrap_or(servers.len());
+                let place = slot(idx + usize::from(show_auto), ry + 33. * header_index as f32);
+                paint_flag(
+                    ui,
+                    Rect::from_min_size(place.min + Vec2::new(8., 3.), Vec2::new(24., 18.)),
+                    &server.name,
+                    3,
+                    p.text_secondary,
+                );
+                ui.painter().text(
+                    place.min + Vec2::new(44., 12.),
+                    Align2::LEFT_CENTER,
+                    format!("{code}   ·   {}", stop - start),
+                    theme::sans(13., 700),
+                    p.text_secondary,
+                );
+                header_index += 1;
+            }
+            let rect = slot(idx + usize::from(show_auto), ry + 33. * header_index as f32);
             if ui.is_rect_visible(rect) {
                 server_row(ui, app, actions, server, favorites, rect);
             }
@@ -856,7 +1060,7 @@ fn auto_row(
 /// `.parity-server-row`: flag tile, name + "PROTO · TRANSPORT", latency, ✓ and star.
 fn server_row(
     ui: &mut Ui,
-    app: &AppView,
+    app: &mut AppView,
     actions: &mut Vec<Action>,
     server: &ServerRow,
     favorites: &HashSet<String>,
@@ -876,8 +1080,20 @@ fn server_row(
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = response.on_hover_text(&server.name);
-    let highlighted = server.active || response.hovered();
+    let alias_id = egui::Id::unique(("server-alias", &server.id));
+    let mut alias = ui
+        .ctx()
+        .data_mut(|d| d.get_persisted::<String>(alias_id))
+        .unwrap_or_default();
+    let response = response.on_hover_ui(|ui| {
+        ui.label(egui::RichText::new(&server.name).strong().color(p.text));
+        ui.label(server_detail(app, server));
+        ui.label(&server.subscription);
+        ui.weak(lang.tr("Правый клик для действий", "Right-click for actions"));
+    });
+    let comparing = app.library.comparing;
+    let marked = app.library.compared.contains(&server.id);
+    let highlighted = server.active || response.hovered() || (comparing && marked);
     let fill = if server.active {
         alpha(p.accent, 0.10)
     } else if highlighted {
@@ -916,7 +1132,11 @@ fn server_row(
         p.text_secondary,
     );
 
-    let check_w = if server.active { 23.0 } else { 0.0 };
+    let check_w = if server.active || comparing {
+        23.0
+    } else {
+        0.0
+    };
     let latency = latency_label_for(
         server.ping_ms,
         &app.settings.latency_protocol,
@@ -952,7 +1172,11 @@ fn server_row(
         rect.left() + 66.0,
         text_top,
         20.3,
-        &flags::title(&server.name),
+        &if alias.is_empty() {
+            flags::title(&server.name)
+        } else {
+            alias.clone()
+        },
         theme::sans(14.0, 650),
         p.text,
         0.0,
@@ -994,9 +1218,8 @@ fn server_row(
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(lang.tr("Проверить пинг сервера", "Ping server"));
-    let glass = crate::glass::active(ui);
-    if ping_resp.hovered() || glass {
-        let opacity = if ping_resp.hovered() { 0.14 } else { 0.035 };
+    if ping_resp.hovered() {
+        let opacity = 0.14;
         ui.painter()
             .rect_filled(ping_btn, CornerRadius::same(8), alpha(p.accent, opacity));
     }
@@ -1009,7 +1232,15 @@ fn server_row(
     if ping_resp.clicked() {
         actions.push(Action::PingServer(server.id.clone()));
     }
-    if server.active {
+    if comparing && !marked {
+        ui.painter().text(
+            Pos2::new(select.right() - 13., rect.center().y),
+            Align2::CENTER_CENTER,
+            "+",
+            theme::sans(19., 500),
+            p.text_secondary,
+        );
+    } else if server.active || (comparing && marked) {
         // "✓" (13 px text): Golos has no U+2713, so it is stroked.
         let c = Pos2::new(select.right() - 13.0, rect.center().y);
         ui.painter().add(egui::Shape::line(
@@ -1037,10 +1268,9 @@ fn server_row(
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(lang.tr("Избранное", "Favorites"));
-    if star.hovered() || glass {
-        let face = if glass { star_rect.shrink2(Vec2::new(1., 3.)) } else { star_rect };
+    if star.hovered() {
         ui.painter()
-            .rect_filled(face, CornerRadius::same(8), alpha(p.text, 0.06));
+            .rect_filled(star_rect, CornerRadius::same(8), alpha(p.text, 0.06));
     }
     let star_icon = Rect::from_center_size(star_rect.center(), Vec2::splat(17.0));
     if fav {
@@ -1052,6 +1282,32 @@ fn server_row(
         toggle_favorite(ui.ctx(), &server.id);
     }
     response.context_menu(|ui| {
+        ui.label(lang.tr("Название в списке", "List name"));
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut alias)
+                    .char_limit(48)
+                    .hint_text(flags::title(&server.name)),
+            )
+            .changed()
+        {
+            ui.ctx()
+                .data_mut(|d| d.insert_persisted(alias_id, alias.clone()));
+        }
+        if ui
+            .add_enabled(
+                marked || app.library.compared.len() < 3,
+                egui::Button::new(if marked {
+                    lang.tr("Убрать из сравнения", "Remove from comparison")
+                } else {
+                    lang.tr("Сравнить", "Compare")
+                }),
+            )
+            .clicked()
+        {
+            app.library.toggle(&server.id);
+            ui.close();
+        }
         if ui.button(lang.tr("Подключиться", "Connect")).clicked() {
             actions.push(Action::ConnectServer(server.id.clone()));
             ui.close();
@@ -1088,7 +1344,11 @@ fn server_row(
         }
     });
     if response.clicked() && !ping_resp.clicked() && !star.clicked() {
-        actions.push(Action::ConnectServer(server.id.clone()));
+        if comparing {
+            app.library.toggle(&server.id);
+        } else {
+            actions.push(Action::ConnectServer(server.id.clone()));
+        }
     }
 }
 

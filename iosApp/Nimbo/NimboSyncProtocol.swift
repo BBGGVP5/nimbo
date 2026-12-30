@@ -287,6 +287,10 @@ struct NimboSyncCategories: Codable {
 
 struct NimboSyncRequest: Codable {
     let action: String
+    var requestID: String?
+    var ticket: String?
+    var command: String?
+    var server: Int?
     let deviceId: String?
     let deviceName: String?
     let bundle: NimboSyncBundle?
@@ -294,7 +298,8 @@ struct NimboSyncRequest: Codable {
     let categories: NimboSyncCategories?
 
     enum CodingKeys: String, CodingKey {
-        case action, bundle, direction, categories
+        case action, bundle, direction, categories, ticket, command, server
+        case requestID = "request_id"
         case deviceId = "device_id"
         case deviceName = "device_name"
     }
@@ -326,9 +331,17 @@ struct NimboSyncResponse: Codable {
     let deviceId: String?
     let pairedKey: String?
     let direction: String?
+    var requestID: String?
+    var ticket: String?
+    var servers: [String]?
+    var connected: Bool?
+    var busy: Bool?
+    var remaining: Int?
+    var current: Int?
 
     enum CodingKeys: String, CodingKey {
-        case state, message, paired, direction
+        case state, message, paired, direction, ticket, servers, connected, busy, remaining, current
+        case requestID = "request_id"
         case comparisonCode = "comparison_code"
         case desktopBundle = "desktop_bundle"
         case desktopDeviceInfo = "desktop_device_info"

@@ -392,6 +392,8 @@ pub struct AppPreferences {
     pub bypass_yt_discord: bool,
     #[serde(default)]
     pub zapret2_telegram: bool,
+    #[serde(default)]
+    pub service_checks: crate::service_checks::Registry,
     #[serde(default = "default_bypass_strategy")]
     pub bypass_strategy: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -597,6 +599,7 @@ impl Default for AppPreferences {
             display_font: DisplayFont::default(),
             bypass_yt_discord: false,
             zapret2_telegram: false,
+            service_checks: Default::default(),
             bypass_strategy: default_bypass_strategy(),
             recent_bypass_strategies: Vec::new(),
             gemini_routing_enabled: false,
@@ -755,6 +758,7 @@ pub struct RuntimeState {
     pub bypass_proxy_snapshot: Option<SystemProxySnapshot>,
     pub bypass_active: bool,
     pub zapret2_strategy: Option<&'static str>,
+    pub checks_report: Option<crate::service_checks::Report>,
     #[cfg(all(windows, target_arch = "x86_64"))]
     pub(crate) telegram_proxy: Option<crate::zapret2::TelegramProxy>,
     pub system_proxy_snapshot: Option<SystemProxySnapshot>,

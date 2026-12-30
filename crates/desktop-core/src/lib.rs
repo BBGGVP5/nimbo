@@ -28,6 +28,7 @@ pub mod on_demand;
 pub mod platform;
 pub mod recovery_policy;
 pub mod resources;
+pub mod service_checks;
 pub mod state;
 pub mod trusttunnel_runtime;
 pub mod updater;

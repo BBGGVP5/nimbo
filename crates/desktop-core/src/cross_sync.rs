@@ -19,6 +19,9 @@ use uuid::Uuid;
 
 use crate::state::{AccentMode, AppState, Language, PersistedState, ThemeMode, UpdateChannel};
 
+mod remote;
+pub use remote::{RemoteCommand, RemoteStatus};
+
 const SYNC_SCHEMA: &str = "nimbo-cross-sync-v1";
 const AAD_PREFIX: &str = "nimbo-sync-v1:";
 const SESSION_LIFETIME_MS: u64 = 60_000;
@@ -533,6 +536,7 @@ pub struct CrossSyncManager {
 
 #[derive(Default)]
 struct ManagerInner {
+    remote: Option<remote::Grant>,
     pairing: Option<ActiveSession>,
     server: Option<ServerRuntime>,
     app_handle: Option<AppHandle>,
@@ -899,44 +903,60 @@ async fn handle_stream(
     };
     let app_state = app_handle.state();
 
-    let (key, session_id, response) = if let Some(device_id) = envelope.sid.strip_prefix("resume:")
-    {
-        let device = app_state
-            .snapshot()
-            .paired_devices
-            .into_iter()
-            .find(|device| device.device_id == device_id)
-            .ok_or_else(|| "device_not_paired".to_string())?;
-        let key = decode_key(&device.key)?;
-        let plaintext = decrypt(&key, &envelope)?;
-        let request: WireRequest =
-            serde_json::from_slice(&plaintext).map_err(|error| error.to_string())?;
-        let response = process_resume_request(app_state, &device, request)?;
-        (key, envelope.sid.clone(), response)
-    } else {
-        let (key, session_id) = {
-            let guard = lock_inner(&inner);
-            let session = guard
-                .pairing
-                .as_ref()
-                .ok_or_else(|| "session missing".to_string())?;
-            if session.generation != generation
-                || session.consumed
-                || now_ms() >= session.expires_at_ms
-                || envelope.sid != session.id
-            {
-                return Err("session mismatch or expired".into());
-            }
-            (session.key, session.id.clone())
+    let (key, session_id, response_json) =
+        if let Some(device_id) = envelope.sid.strip_prefix("resume:") {
+            let device = app_state
+                .snapshot()
+                .paired_devices
+                .into_iter()
+                .find(|device| device.device_id == device_id)
+                .ok_or_else(|| "device_not_paired".to_string())?;
+            let key = decode_key(&device.key)?;
+            let plaintext = decrypt(&key, &envelope)?;
+            let request: WireRequest =
+                serde_json::from_slice(&plaintext).map_err(|error| error.to_string())?;
+            let data = if request.action == "remote" {
+                if request.device_id.as_deref() != Some(device_id) {
+                    return Err("caller mismatch".into());
+                }
+                remote::exchange(&mut lock_inner(&inner), &device, &plaintext)?
+            } else {
+                if request.action == "unpair" {
+                    let mut guard = lock_inner(&inner);
+                    if guard.remote.as_ref().is_some_and(|g| g.matches(device_id)) {
+                        guard.remote = None;
+                    }
+                }
+                serde_json::to_vec(&process_resume_request(app_state, &device, request)?)
+                    .map_err(|e| e.to_string())?
+            };
+            (key, envelope.sid.clone(), data)
+        } else {
+            let (key, session_id) = {
+                let guard = lock_inner(&inner);
+                let session = guard
+                    .pairing
+                    .as_ref()
+                    .ok_or_else(|| "session missing".to_string())?;
+                if session.generation != generation
+                    || session.consumed
+                    || now_ms() >= session.expires_at_ms
+                    || envelope.sid != session.id
+                {
+                    return Err("session mismatch or expired".into());
+                }
+                (session.key, session.id.clone())
+            };
+            let plaintext = decrypt(&key, &envelope)?;
+            let request: WireRequest =
+                serde_json::from_slice(&plaintext).map_err(|error| error.to_string())?;
+            let response = process_pairing_request(&inner, generation, request, app_state)?;
+            (
+                key,
+                session_id,
+                serde_json::to_vec(&response).map_err(|error| error.to_string())?,
+            )
         };
-        let plaintext = decrypt(&key, &envelope)?;
-        let request: WireRequest =
-            serde_json::from_slice(&plaintext).map_err(|error| error.to_string())?;
-        let response = process_pairing_request(&inner, generation, request, app_state)?;
-        (key, session_id, response)
-    };
-
-    let response_json = serde_json::to_vec(&response).map_err(|error| error.to_string())?;
     let encrypted = encrypt(&key, &session_id, &response_json)?;
     let response_frame = serde_json::to_vec(&encrypted).map_err(|error| error.to_string())?;
     if response_frame.len() > MAX_FRAME_BYTES {
@@ -962,6 +982,9 @@ fn process_pairing_request(
 ) -> Result<WireResponse, String> {
     let local_device_id = get_or_create_local_device_id(app_state)?;
     let mut guard = lock_inner(inner);
+    if matches!(request.action.as_str(), "commit" | "receipt") {
+        guard.remote = None;
+    }
     let server_port = guard.server.as_ref().map(|server| server.port);
     let session = guard
         .pairing

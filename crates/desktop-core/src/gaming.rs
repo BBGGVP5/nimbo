@@ -92,6 +92,30 @@ pub(crate) async fn target() -> Result<SocketAddr, String> {
     })
     .ok_or_else(|| "STUN DNS unavailable".into())
 }
+/// One lightweight STUN exchange on the current system route. A missing reply
+/// is distinct from an unavailable resolver or local socket.
+pub async fn live_probe() -> Result<Option<u32>, String> {
+    let addr = target().await?;
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(|e| e.to_string())?;
+    socket.connect(addr).await.map_err(|e| e.to_string())?;
+    let msg = request();
+    let mut buffer = [0; 1500];
+    let start = Instant::now();
+    socket.send(&msg).await.map_err(|e| e.to_string())?;
+    let result = tokio::time::timeout(Duration::from_secs(1), async {
+        loop {
+            let n = socket.recv(&mut buffer).await.map_err(|e| e.to_string())?;
+            if reply(&buffer[..n]) == Some(&msg[8..]) {
+                return Ok(Some(start.elapsed().as_millis().max(1) as u32));
+            }
+        }
+    })
+    .await;
+    result.unwrap_or(Ok(None))
+}
+
 pub(crate) async fn sample(addr: SocketAddr) -> std::io::Result<Sample> {
     let s = UdpSocket::bind("0.0.0.0:0").await?;
     s.connect(addr).await?;

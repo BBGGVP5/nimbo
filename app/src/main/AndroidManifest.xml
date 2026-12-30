@@ -415,6 +415,11 @@
             </intent-filter>
         </activity-alias>
         
+        <receiver android:name=".ConnectionWidget" android:exported="false" android:label="@string/app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/nimbo_connection_widget" />
+        </receiver>
+
         <!-- Ярлык для быстрого подключения -->
         <activity android:name=".QuickControlsActivity" android:exported="true"
             android:label="@string/app_name" android:theme="@style/Theme.NebulaGuard" />

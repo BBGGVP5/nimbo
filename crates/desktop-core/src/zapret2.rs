@@ -187,6 +187,7 @@ impl Trial {
     }
 }
 
+#[cfg(test)]
 async fn telegram_probe(port: u16) -> bool {
     let Ok(proxy) = reqwest::Proxy::https(format!("socks5h://127.0.0.1:{port}")) else {
         return false;
@@ -216,13 +217,8 @@ pub async fn start(state: &AppState, id: &str) -> Result<(), String> {
     if state.read(|snapshot| snapshot.connected) {
         return Err("ZAPRET2_DISCONNECT_VPN".into());
     }
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .pool_max_idle_per_host(0)
-        .timeout(Duration::from_secs(5))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|error| error.to_string())?;
+    let plugin = state.read(|s| s.preferences.service_checks.active());
+    state.runtime(|r| r.checks_report = None);
     super::dpi_bypass::stop_standalone_bypass(state)?;
     state.transaction(|snapshot| {
         snapshot.preferences.bypass_yt_discord = false;
@@ -234,27 +230,94 @@ pub async fn start(state: &AppState, id: &str) -> Result<(), String> {
         "zapret2_disorder" => &STRATEGIES[1..],
         _ => STRATEGIES,
     };
-    for &candidate in candidates {
-        let mut trial = Trial::start(&dir, candidate, with_telegram).await?;
-        if !auto {
-            return trial.activate(state, candidate);
-        }
-        let (youtube, discord, tg) = tokio::join!(
-            client.get("https://www.youtube.com/generate_204").send(),
-            client.get("https://discord.com/api/v10/gateway").send(),
-            async {
-                !with_telegram || telegram_probe(crate::dpi_bypass::TELEGRAM_PROXY_PORT).await
-            },
-        );
-        if state.read(|snapshot| snapshot.connected) {
+    if !auto {
+        let trial = Trial::start(&dir, candidates[0], with_telegram).await?;
+        return trial.activate(state, candidates[0]);
+    }
+
+    use crate::service_checks::{Report, ResultRow, check};
+    let mut report = Report {
+        plugin: plugin.name.clone(),
+        ..Report::default()
+    };
+    let mut last_error = None;
+    // Run one process at a time. Drop the first trial (and its local proxy)
+    // before comparing the second, so it cannot affect those measurements.
+    let mut current = None;
+    for (i, &candidate) in candidates.iter().enumerate() {
+        if state.read(|s| s.connected) {
             return Err("ZAPRET2_DISCONNECT_VPN".into());
         }
-        if trial.running()
-            && tg
-            && youtube.is_ok_and(|response| response.status() == reqwest::StatusCode::NO_CONTENT)
-            && discord.is_ok_and(|response| response.status() == reqwest::StatusCode::OK)
-        {
-            return trial.activate(state, candidate);
+        match Trial::start(&dir, candidate, with_telegram).await {
+            Ok(mut trial) => {
+                let mut row = check(&plugin, with_telegram, candidate).await;
+                row.available &= trial.running();
+                report.rows.push(row);
+                if i + 1 == candidates.len() {
+                    current = Some((candidate, trial));
+                }
+            }
+            Err(e) => {
+                last_error = Some(e);
+                report.rows.push(ResultRow {
+                    strategy: candidate,
+                    checks: vec![],
+                    available: false,
+                });
+            }
+        }
+        state.runtime(|r| r.checks_report = Some(report.clone()));
+    }
+    let mut eligible: Vec<_> = report
+        .rows
+        .iter()
+        .filter_map(|row| row.rank().map(|rank| (rank, row.strategy)))
+        .collect();
+    eligible.sort_by_key(|r| r.0);
+    for (_, winner) in eligible {
+        if state.read(|s| s.connected) {
+            return Err("ZAPRET2_DISCONNECT_VPN".into());
+        }
+        let restarting = current.as_ref().is_none_or(|(name, _)| *name != winner);
+        let mut trial = match current.take() {
+            Some((name, trial)) if name == winner => trial,
+            other => {
+                drop(other);
+                match Trial::start(&dir, winner, with_telegram).await {
+                    Ok(trial) => trial,
+                    Err(e) => {
+                        last_error = Some(e);
+                        report.failed_restarts.push(winner);
+                        state.runtime(|r| r.checks_report = Some(report.clone()));
+                        continue;
+                    }
+                }
+            }
+        };
+        // Measurements describe the original process. Confirm a fresh instance
+        // before making it active, then try the next qualified strategy on error.
+        let confirmed = if restarting {
+            let probe = crate::service_checks::Plugin {
+                rounds: 1,
+                ..plugin.clone()
+            };
+            check(&probe, with_telegram, winner).await.rank().is_some()
+        } else {
+            true
+        };
+        if !confirmed || !trial.running() || trial.1.as_ref().is_some_and(|p| !p.running()) {
+            report.failed_restarts.push(winner);
+            state.runtime(|r| r.checks_report = Some(report.clone()));
+            continue;
+        }
+        trial.activate(state, winner)?;
+        report.selected = Some(winner);
+        state.runtime(|r| r.checks_report = Some(report));
+        return Ok(());
+    }
+    if report.rows.iter().all(|row| !row.available) {
+        if let Some(message) = last_error {
+            return Err(message);
         }
     }
     Err(if with_telegram {

@@ -1145,6 +1145,19 @@ pub struct GamingView {
     pub selected: Option<String>,
     pub query: String,
     pub samples: std::collections::HashMap<String, Option<nimbo_desktop_core::gaming::Sample>>,
+    pub baseline: Option<nimbo_desktop_core::gaming::Sample>,
+    pub live: Vec<(Instant, Option<u32>)>,
+    pub route: Option<String>,
+    pub next_probe: Option<Instant>,
+    pub live_generation: u64,
+    #[cfg(windows)]
+    pub watching: [Option<bool>; 3],
+    #[cfg(windows)]
+    pub next_game_check: Option<Instant>,
+    pub monitor: bool,
+    pub region: Option<String>,
+    pub preset: usize,
+    pub live_error: bool,
     pub run: u64,
     pub pending: usize,
     pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
@@ -1153,8 +1166,37 @@ pub struct GamingView {
     pub checked_at: Option<Instant>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct ServerLibrary {
+    pub region: Option<String>,
+    pub recent: bool,
+    pub comparing: bool,
+    pub compared: Vec<String>,
+    pub history: std::collections::HashMap<String, Vec<Option<u64>>>,
+}
+
+impl ServerLibrary {
+    pub fn record(&mut self, id: &str, ms: Option<u64>) {
+        let series = self.history.entry(id.to_owned()).or_default();
+        if series.len() >= 12 {
+            series.remove(0);
+        }
+        series.push(ms);
+    }
+
+    pub fn toggle(&mut self, id: &str) {
+        if self.compared.iter().any(|key| key == id) {
+            self.compared.retain(|key| key != id);
+        } else if self.compared.len() < 3 {
+            self.compared.push(id.to_owned());
+            self.comparing = true;
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AppView {
+    pub library: ServerLibrary,
     pub gaming: GamingView,
     pub screen: Screen,
     pub lang: Lang,
@@ -1179,6 +1221,7 @@ pub struct AppView {
     pub mihomo: MihomoView,
     pub notifications: Vec<NotificationRow>,
     pub notif_filter: NotifFilter,
+    pub remote: Option<(String, u64)>,
     pub sync_devices: Vec<SyncDeviceRow>,
     pub sync_expanded: Option<String>,
     pub sync_pair_code: Option<String>,
@@ -1211,6 +1254,8 @@ pub struct AppView {
     /// State of the settings / profiles / mihomo / routing parity tools.
     pub extras: ExtrasView,
     pub bypass: BypassView,
+    pub checks: Option<nimbo_desktop_core::service_checks::Report>,
+    pub checking_services: bool,
     pub ping_progress: Option<(usize, usize)>,
     pub sidebar_collapsed: Option<bool>,
     pub workspace_expanded: bool,
@@ -1228,6 +1273,7 @@ impl AppView {
             lang,
             theme,
             status: StatusView::empty(mode),
+            library: ServerLibrary::default(),
             servers: Vec::new(),
             subscriptions: Vec::new(),
             routing: Vec::new(),
@@ -1247,6 +1293,7 @@ impl AppView {
             mihomo: MihomoView::default(),
             notifications: Vec::new(),
             notif_filter: NotifFilter::All,
+            remote: None,
             sync_devices: Vec::new(),
             sync_expanded: None,
             sync_pair_code: None,
@@ -1273,6 +1320,8 @@ impl AppView {
             mihomo_name: String::new(),
             extras: ExtrasView::default(),
             bypass: BypassView::default(),
+            checks: None,
+            checking_services: false,
             ping_progress: None,
             sidebar_collapsed: None,
             workspace_expanded: false,
@@ -1465,6 +1514,7 @@ pub enum Action {
     /// Per-app rule from a live connection: (executable path, display name, proxy?).
     RouteProcess(String, String, bool),
     SyncStart,
+    RemoteAccess(Option<String>),
     SyncRemoveDevice(String),
     SetSyncAuto(String, bool),
     SetSyncDeviceCategories(String, [bool; 5]),
@@ -1494,6 +1544,8 @@ pub enum Action {
     PasteRouting,
     CopyRouting(String),
     OpenRoutingFolder,
+    InstallRulePack(String),
+    CheckServices,
     ToggleYtDiscordBypass,
     OpenTelegramProxy,
     SelectBypassStrategy(String),
@@ -1626,6 +1678,7 @@ pub enum PrefField {
     DisplayFont(nimbo_desktop_core::state::DisplayFont),
     BypassStrategy(String),
     ZapretTelegram(bool),
+    CheckPlugins(nimbo_desktop_core::service_checks::Registry),
     GeminiRoutingEnabled(bool),
     NavIconMotion(bool),
     ShowSubscriptionLogo(bool),
@@ -1691,6 +1744,7 @@ impl PrefField {
             PrefField::HomeWidgetSizes(v) => p.home_widget_sizes = v.clone(),
             PrefField::DisplayFont(v) => p.display_font = *v,
             PrefField::BypassStrategy(v) => select_bypass_strategy(p, v),
+            PrefField::CheckPlugins(v) => p.service_checks = v.clone(),
             PrefField::ZapretTelegram(enabled) => {
                 p.zapret2_telegram = *enabled;
                 if *enabled && !p.bypass_strategy.starts_with("zapret2_") {

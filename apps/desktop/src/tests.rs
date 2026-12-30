@@ -955,6 +955,46 @@ fn desktop_routing_profiles() {
 }
 
 #[test]
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn desktop_check_plugins_install_example() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness(fixture(ThemeMode::Dark, Lang::Ru, Screen::Modules, false));
+    h.set_size(egui::vec2(920., 1230.));
+    h.run();
+    h.get_by_label("Управление плагинами").click();
+    h.run();
+    h.get_by_label("Вставить пример").click();
+    h.run();
+    h.get_by_label("Установить · Voice").click();
+    h.run();
+    assert!(matches!(
+        h.state().actions.last(),
+        Some(Action::PatchPreferences(model::PrefsPatch::Pref(model::PrefField::CheckPlugins(r))))
+        if r.plugins.len() == 1 && r.plugins[0].name == "Voice" && r.active().name == "Баланс"
+    ));
+}
+
+#[test]
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn desktop_check_services_separate_from_retest() {
+    use egui_kittest::kittest::Queryable;
+    let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Zapret, false);
+    f.view.bypass.strategy_id = "zapret2_auto".into();
+    f.view.bypass.zapret2_installed = true;
+    f.view.bypass.active = true;
+    f.view.status.state = ConnState::Disconnected;
+    let mut h = shell_harness(f);
+    h.set_size(egui::vec2(1250., 1060.));
+    h.run();
+    h.get_by_label("Проверить сейчас").click();
+    h.run();
+    assert!(matches!(h.state().actions.last(), Some(Action::CheckServices)));
+    h.get_by_label("Подобрать заново").click();
+    h.run();
+    assert!(matches!(h.state().actions.last(), Some(Action::SelectBypassStrategy(id)) if id == "zapret2_auto"));
+}
+
+#[test]
 fn desktop_modules_list() {
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Modules, false);
     populated(&mut f.view);
@@ -1934,9 +1974,17 @@ fn desktop_glass_workspace() {
         (Screen::Profiles, "Profiles"),
         (Screen::Gaming, "Gaming"),
         (Screen::Zapret, "Zapret"),
+        (Screen::Modules, "Plugins"),
         (Screen::Settings, "Settings"),
     ] {
-        let mut h = shell_harness(shell_fixture(screen, false));
+        let mut preview = shell_fixture(screen, false);
+        preview.view.subscriptions[0].expire = None;
+        if screen == Screen::Zapret {
+            preview.view.bypass.strategy_id = "zapret2_auto".into();
+            preview.view.bypass.zapret2_installed = true;
+            preview.view.status.state = ConnState::Disconnected;
+        }
+        let mut h = shell_harness(preview);
         glass.save(&h.ctx);
         h.run_steps(4);
         assert_eq!(crate::appearance::get(&h.ctx).style, Style::Glass);

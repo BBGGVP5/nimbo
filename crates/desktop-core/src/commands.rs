@@ -3087,6 +3087,7 @@ pub async fn gaming_check(
     app: AppHandle,
     ids: Vec<String>,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    on_baseline: impl FnOnce(crate::gaming::Sample) + Send,
     on_result: impl Fn(String, Option<crate::gaming::Sample>) + Send + Sync,
 ) -> Result<(), String> {
     let state = app.state();
@@ -3096,6 +3097,12 @@ pub async fn gaming_check(
         return Err("Gaming test requires 1–12 servers and a disconnected session".into());
     }
     let target = crate::gaming::target().await?;
+    if let Ok(baseline) = crate::gaming::sample(target).await {
+        if cancel.load(Ordering::Relaxed) || intent != CONNECTION_INTENT.load(Ordering::SeqCst) {
+            return Err("CONNECTION_CANCELLED".into());
+        }
+        on_baseline(baseline);
+    }
     let binary = ensure_xray_binary(&app).await?;
     let parent = nimbo_data_dir()?.join("diagnostics");
     let valid =
@@ -12336,6 +12343,59 @@ pub async fn reset_kill_switch(state: &AppState) -> Result<(), String> {
 /// Список модулей маршрутизации.
 pub fn list_routing_modules(state: &AppState) -> Vec<nimbo_xray_config::RoutingModule> {
     state.snapshot().routing_modules
+}
+
+/// Validate an imported rule pack before adding it to the module library.
+pub fn inspect_rule_pack(text: &str) -> Result<(String, usize), String> {
+    if text.len() > 65536 {
+        return Err("Максимальный размер модуля 64 КБ".into());
+    }
+    let parsed = nimbo_xray_config::parse_module(text);
+    let name = parsed
+        .name
+        .filter(|n| {
+            !n.trim().is_empty() && n.chars().count() <= 64 && !n.chars().any(char::is_control)
+        })
+        .ok_or("Укажите название в первой строке #!name=")?;
+    if parsed.rules.is_empty() || parsed.skipped_lines > 0 || parsed.rules.len() > 512 {
+        return Err("Нужен раздел [Rule] с 1–512 корректными правилами".into());
+    }
+    Ok((name, parsed.rules.len()))
+}
+
+/// Install as disabled. No imported rules are applied without a separate toggle.
+pub fn install_rule_pack(state: &AppState, text: String) -> Result<(), String> {
+    let (name, _) = inspect_rule_pack(&text)?;
+    state.transaction(|s| {
+        if s.routing_modules
+            .iter()
+            .any(|m| m.name.to_lowercase() == name.to_lowercase())
+        {
+            return Err("Модуль с таким именем уже установлен".into());
+        }
+        s.routing_modules.push(nimbo_xray_config::RoutingModule {
+            id: format!("module-{}", uuid::Uuid::new_v4()),
+            name,
+            enabled: false,
+            text,
+        });
+        Ok(())
+    })
+}
+
+#[test]
+fn inspect_rule_pack_enforces_import_limits() {
+    let valid = "#!name=Test\n[Rule]\nDOMAIN,example.org,PROXY";
+    assert_eq!(inspect_rule_pack(valid).unwrap(), ("Test".to_owned(), 1));
+    for bad in [
+        valid.replace("Test", " "),
+        valid.replace("[Rule]", "[Wrong]"),
+        format!("{valid}\nunsupported"),
+        format!("{valid}\n#{}", "a".repeat(65536)),
+        format!("{valid}{}", "\nDOMAIN,example.org,DIRECT".repeat(512)),
+    ] {
+        assert!(inspect_rule_pack(&bad).is_err());
+    }
 }
 
 /// Создать или обновить модуль.

@@ -14,6 +14,34 @@ import androidx.compose.ui.unit.dp
 import kotlin.test.*
 
 class NimboFlowTest {
+    @Test fun mobileGamingAndLibrary() {
+        val output = System.getenv("NIMBO_FLOW_PREVIEW")?.let { java.io.File(it).apply { mkdirs() } }
+        val servers = List(16) { i ->
+            val city = listOf("Amsterdam", "Helsinki", "Frankfurt", "Warsaw")[i % 4]
+            NimboServerUi(i.toString(), "$city · #${i / 4 + 1}", if (i%2 == 0) "vless" else "trojan",
+                security = "tls", selected = i == 0)
+        }
+        val model = NimboUiState(servers = servers, serverCount = servers.size, profileCount = 1,
+            activeProfileName = "Nimbo Premium", activeServerId = "0", activeServerName = servers.first().name,
+            connectStyle = "compact", appearance = NimboAppearance(themeMode = "dark", interfaceStyle = "glass"))
+        for ((screen, name) in listOf(NimboScreen.HOME to "MobileHome", NimboScreen.GAMING to "MobileGaming",
+                NimboScreen.PROFILES to "MobileServers")) {
+            ImageComposeScene(780, 1688, density = androidx.compose.ui.unit.Density(2f)) {
+                NimboAppShell(screen, model, NimboUiActions(onGamingBaseline = {}))
+            }.use { scene ->
+                repeat(6) { frame ->
+                    scene.render((frame + 1L) * 90_000_000L).use { image ->
+                        if (output != null && frame == 5) image.encodeToData()!!.use { data ->
+                            java.io.File(output, "$name.png").writeBytes(data.bytes)
+                        }
+                    }
+                }
+                if (screen == NimboScreen.PROFILES) scene.center("Страны")
+                if (screen == NimboScreen.GAMING) scene.center("Gaming 2.0")
+            }
+        }
+    }
+
     /** Optional frame capture from the same composables and input events as the app. */
     @Test fun previewMotion() {
         val output = System.getenv("NIMBO_FLOW_PREVIEW")?.let { java.io.File(it).apply { mkdirs() } } ?: return
@@ -36,7 +64,7 @@ class NimboFlowTest {
                     scene.sendPointerEvent(PointerEventType.Press, p, type = PointerType.Touch)
                     scene.sendPointerEvent(PointerEventType.Release, p, type = PointerType.Touch)
                 }
-                repeat(if (motion == "bounce") 239 else 68) { frame ->
+                repeat(if (motion == "bounce") 258 else 68) { frame ->
                     when (frame) {
                         10 -> tap(scene.center("Добавить подписку"))
                         51, 213 -> tap(Offset(36f, 332f))

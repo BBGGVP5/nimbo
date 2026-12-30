@@ -31,7 +31,20 @@ internal fun gamingSpread(samples: List<Int>): Int? {
     return if (valid.size < 2) null else valid.max() - valid.min()
 }
 
-internal fun gamingFlag(name: String): String? = dashboardCountry(name)?.let { code ->
+internal fun gamingMedian(samples: List<Int>): Int? {
+    val valid = samples.filter { it > 0 }.sorted()
+    if (valid.isEmpty()) return null
+    return ((valid[(valid.size - 1) / 2].toLong() + valid[valid.size / 2]) / 2).toInt()
+}
+
+internal fun gamingJitter(samples: List<Int>): Int? {
+    val changes = samples.zipWithNext().mapNotNull { (a,b) ->
+        if (a > 0 && b > 0) kotlin.math.abs(a - b) else null
+    }
+    return changes.takeIf { it.isNotEmpty() }?.average()?.toInt()
+}
+
+fun gamingFlag(name: String): String? = dashboardCountry(name)?.let { code ->
     buildString { code.forEach { append('\uD83C'); append('\uDDE6' + (it - 'A')) } }
 }
 
@@ -79,15 +92,22 @@ fun NimboGamingPanel(
     samples: List<Int>, down: Long, up: Long, onToggle: () -> Unit,
     onSelect: (String) -> Unit, onTest: () -> Unit, onBest: () -> Unit, onOpenServers: () -> Unit,
     modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp),
+    baseline: Int? = null, onBaseline: (() -> Unit)? = null,
     extra: (@Composable () -> Unit)? = null
 ) {
     val c = MaterialTheme.colorScheme
     val current = servers.firstOrNull { it.selected }
     var query by remember { mutableStateOf("") }
-    val rows = remember(servers, query) {
+    val countries = remember(servers) { servers.mapNotNull { dashboardCountry(it.name) }.distinct().sorted() }
+    var region by remember { mutableStateOf<String?>(null) }
+    val filter = region?.takeIf { it in countries }
+    val recent = samples.takeLast(15)
+    var snapshot by remember(connected, current?.id) { mutableStateOf<List<Int>?>(null) }
+    val history = snapshot ?: recent
+    val rows = remember(servers, query, filter) {
         servers.distinctBy { it.id }.filter {
             it.name.contains(query.trim(), true) || it.connectionLabel.contains(query.trim(), true)
-        }.sortedBy { it.ping?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
+        }.filter { filter == null || dashboardCountry(it.name) == filter }.sortedBy { it.ping?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
     }
     val accent = if (connected) Color(0xff53c994) else c.primary
     fun tile(interactive: Boolean = false) = Modifier.fillMaxWidth()
@@ -95,7 +115,7 @@ fun NimboGamingPanel(
         .border(1.dp, c.onSurface.copy(alpha = .10f), gamingShape)
     LazyColumn(modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Gaming", fontSize = 30.sp, fontWeight = FontWeight.Black, color = c.onBackground)
+            Text("Gaming 2.0", fontSize = 30.sp, fontWeight = FontWeight.Black, color = c.onBackground)
         }
         item {
             Column(tile().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -115,7 +135,7 @@ fun NimboGamingPanel(
                         .nimboLens(androidx.compose.foundation.shape.CircleShape, primary = true, enabled = !busy)) {
                     Text(when { needsServer -> "Открыть серверы"; connected -> "Отключить"; else -> "Подключить" })
                 }
-                if (!connected && servers.size > 1) OutlinedButton(onClick = onBest, enabled = !testing && !busy,
+                if (!connected && servers.size > 1 && filter == null && query.isBlank()) OutlinedButton(onClick = onBest, enabled = !testing && !busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .nimboLens(androidx.compose.foundation.shape.CircleShape, enabled = !testing && !busy)) {
                     Text("Подключить самый быстрый")
@@ -125,10 +145,11 @@ fun NimboGamingPanel(
         item {
             Column(tile().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row {
-                    val rtt = samples.lastOrNull()
+                    val rtt = history.lastOrNull()
                     for ((label, value) in listOf(
                         "Пинг HTTPS" to when { rtt == null -> "—"; rtt <= 0 -> "Тайм-аут"; else -> "$rtt мс" },
-                        "Разброс" to (gamingSpread(samples)?.let { "$it мс" } ?: "—")
+                        "Джиттер" to (gamingJitter(history)?.let { "$it мс" } ?: "—"),
+                        "Сбои HTTPS" to (if (history.isEmpty()) "—" else "${100 * history.count { it <= 0 } / history.size}%")
                     )) {
                         Column(Modifier.weight(1f)) {
                             Text(label, color = c.onSurface.copy(.65f), fontSize = 12.sp)
@@ -136,23 +157,48 @@ fun NimboGamingPanel(
                         }
                     }
                 }
+                if (connected) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (snapshot != null) "Снимок" else "За минуту · ${recent.size}/15", Modifier.weight(1f),
+                        color = c.onSurface, fontSize = 13.sp)
+                    TextButton({ snapshot = if (snapshot == null) recent else null },
+                        enabled = history.isNotEmpty(), modifier = Modifier.nimboLens()) {
+                        Text(if (snapshot == null) "Зафиксировать" else "В эфир")
+                    }
+                }
                 if (connected) Canvas(Modifier.fillMaxWidth().height(46.dp)) {
-                    val peak = (samples.maxOrNull() ?: 1).coerceAtLeast(1)
+                    val peak = (history.maxOrNull() ?: 1).coerceAtLeast(1)
                     drawLine(c.onSurface.copy(.12f), Offset(0f, size.height), Offset(size.width, size.height))
                     var previous: Offset? = null
-                    samples.forEachIndexed { index, ms ->
+                    history.forEachIndexed { index, ms ->
                         if (ms > 0) {
-                            val point = Offset(size.width * (index + .5f) / samples.size,
+                            val point = Offset(size.width * (index + .5f) / history.size,
                                 size.height * (.94f - .86f * ms / peak))
                             previous?.let { drawLine(accent, it, point, 2.dp.toPx()) }
                             drawCircle(accent, 3.dp.toPx(), point)
                             previous = point
-                        } else previous = null
+                        } else {
+                            drawCircle(c.error, 3.dp.toPx(), Offset(size.width * (index + .5f) / history.size, size.height))
+                            previous = null
+                        }
                     }
                 }
-                Text(if (connected) "↓ ${down / 1024} КБ/с     ↑ ${up / 1024} КБ/с" else "Подключите VPN для замера",
+                if (baseline != null) {
+                    val delta = if (connected && baseline > 0) gamingMedian(history)?.minus(baseline) else null
+                    Text(when {
+                        baseline == 0 -> "Замеряем без Nimbo…"
+                        baseline < 0 -> "Нет ответа без Nimbo"
+                        else -> "Без Nimbo · $baseline мс" + (delta?.let {
+                            "   /   Разница · " + (if (it > 0) "+" else "") + "$it мс"
+                        } ?: "")
+                    }, fontWeight = FontWeight.SemiBold, color = c.onSurface, fontSize = 13.sp)
+                }
+                if (!connected && onBaseline != null) OutlinedButton(onBaseline, enabled = !busy && baseline != 0,
+                    modifier = Modifier.fillMaxWidth().nimboLens(androidx.compose.foundation.shape.CircleShape)) {
+                    Text("Замерить без Nimbo")
+                }
+                Text(if (connected) "↓ ${down / 1024} КБ/с     ↑ ${up / 1024} КБ/с" else "Подключите VPN для мониторинга",
                     fontSize = 14.sp, color = c.onSurface)
-                if (connected) Text("До Google через текущую сеть каждые 4 с. Задержка до игры может отличаться.",
+                Text("Замер до Google каждые 4 с при включённом VPN. Пинг в игре может отличаться.",
                     color = c.onSurface.copy(.67f), fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
@@ -169,6 +215,14 @@ fun NimboGamingPanel(
             }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().nimboLens(RoundedCornerShape(16.dp)),
                 placeholder = { Text("Страна или протокол") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+        }
+        if (countries.size > 1) item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NimboPill("Все страны", selected = filter == null, onClick = { region = null })
+                countries.forEach { code ->
+                    NimboPill("${gamingFlag(code).orEmpty()} $code", selected = filter == code, onClick = { region = code })
+                }
+            }
         }
         if (rows.isEmpty()) item {
             Text(if (servers.isEmpty()) "Добавьте подписку в разделе «Серверы»" else "Серверы не найдены",

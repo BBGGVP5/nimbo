@@ -253,12 +253,7 @@ fn favorite_button(ui: &Ui, ctx: &Ctx, r: Rect, s: &ServerRow, selected: bool) {
         } else {
             ctx.tr("В избранное", "Add to favorites")
         });
-    if crate::glass::active(ui) {
-        // The large connect panel already paints its own favorite button.
-        if r.width() <= 34. {
-            ui.painter().rect_filled(r.shrink(2.), 10, p.control);
-        }
-    } else if resp.hovered() {
+    if resp.hovered() {
         ui.painter().rect_filled(r, 10, p.control);
     }
     icons::paint(
@@ -349,16 +344,14 @@ fn server_row(
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(&s.name);
     let active = ctx.server.is_some_and(|row| row.id == s.id);
-    if resp.hovered() || active || crate::glass::active(ui) {
+    if resp.hovered() || active {
         ui.painter().rect_filled(
             body.shrink2(egui::vec2(0., 2.)),
             10,
             if resp.hovered() {
                 p.control
-            } else if active {
-                fade(p.accent, 0.07)
             } else {
-                fade(p.text, 0.018)
+                fade(p.accent, 0.07)
             },
         );
     }

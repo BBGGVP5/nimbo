@@ -2,6 +2,8 @@
 
 package com.danila.nimbo.ui.screens
 
+import com.danila.nimbo.shared.ui.serverSwipe
+import com.danila.nimbo.shared.ui.serverExplorerRows
 import com.danila.nimbo.shared.ui.nimboIconLens
 import com.danila.nimbo.shared.ui.nimboLens
 import com.danila.nimbo.shared.ui.nimboSliderLens
@@ -1108,6 +1110,7 @@ fun NimboMiniApp(
                     val candidates = remember(loaded) {
                         loaded.filterNot { it.configType == "mihomo" && it.mihomoParentUrl != null }
                             .flatMap { it.servers }.distinctBy { it.selectionKey() }
+                            .filterNot { preferencesManager.isServerHidden(it.pingKey()) }
                     }
                     val state by VpnManager.state
                     val connected = state == VpnState.CONNECTED
@@ -1115,6 +1118,12 @@ fun NimboMiniApp(
                     val target = candidates.firstOrNull { chosen?.matchesSelection(it) == true }
                         ?: candidates.firstOrNull()?.takeUnless { connected }
                     val monitor = com.danila.nimbo.vpn.GamingMonitor
+                    val sampler = rememberCoroutineScope()
+                    var baseline by remember { mutableStateOf<Int?>(null) }
+                    var revision by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(revision) {
+                        if (revision > 0) { kotlinx.coroutines.delay(300_000); baseline = null }
+                    }
                     GamingVisibility()
                     com.danila.nimbo.shared.ui.NimboGamingPanel(
                         servers = candidates.mapIndexed { index, server ->
@@ -1126,6 +1135,17 @@ fun NimboMiniApp(
                                 selected = server === target, ping = server.ping)
                         },
                         connected = connected, busy = state == VpnState.CONNECTING, testing = isPinging,
+                        baseline = baseline,
+                        onBaseline = {
+                            if (baseline != 0 && VpnManager.state.value == VpnState.DISCONNECTED) {
+                                baseline = 0
+                                revision++
+                                sampler.launch {
+                                    val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { monitor.measureHttps() }
+                                    baseline = result.takeIf { VpnManager.state.value == VpnState.DISCONNECTED }
+                                }
+                            }
+                        },
                         samples = monitor.samples.value, down = VpnManager.downloadSpeed.value,
                         up = VpnManager.uploadSpeed.value,
                         onToggle = {
@@ -1899,11 +1919,22 @@ private fun NimboHomeScreen(
                 MihomoHomeSelectedServerBar(profile, preferencesManager, mapConnected, onOpenMihomoProfiles)
             } else {
                 val pingDisplayMode by preferencesManager.pingDisplayModeState
+                val options = remember(profile, pinned, targetServer) {
+                    val hidden = preferencesManager.getHiddenServerKeys()
+                    val visible = profile?.servers.orEmpty().filterNot { it.pingKey() in hidden }
+                        .distinctBy { it.selectionKey() }
+                    val favorites = visible.filter { it.pingKey() in pinned || targetServer?.matchesSelection(it) == true }
+                    if (favorites.size > 1) favorites else visible
+                }
                 WindowsSelectedServerBar(targetServer, preferencesManager,
                     onServerClick = openPicker,
                     onListClick = openPicker, isPinging = targetPinging,
                     pingDisplayMode = pingDisplayMode, autoSelected = autoProgress.selected,
-                    connected = mapConnected, showTopDivider = false, modifier = Modifier.fillMaxWidth())
+                    connected = mapConnected, showTopDivider = false, modifier = Modifier.fillMaxWidth()
+                        .serverSwipe(options.size, options.indexOfFirst { targetServer?.matchesSelection(it) == true },
+                            vpnState == VpnState.DISCONNECTED && recoveryStatus == VpnRecoveryStatus.IDLE) {
+                            onSelectServer(options[it])
+                        })
             }
         }
         val recovering = recoveryStatus != VpnRecoveryStatus.IDLE
@@ -2705,7 +2736,9 @@ private fun WindowsSelectedServerBar(
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(32.dp).background(colors.controlFill, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                         if (autoSelected) Icon(Icons.Default.AutoAwesome, null, Modifier.size(20.dp), tint = colors.accent)
-                        else com.danila.nimbo.ui.components.NimboServerFlag(server?.let { extractFlagEmoji(it.name) }.orEmpty())
+                        else com.danila.nimbo.ui.components.NimboServerFlag(server?.let {
+                            extractFlagEmoji(it.name).ifBlank { com.danila.nimbo.shared.ui.gamingFlag(it.name).orEmpty() }
+                        }.orEmpty())
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -4331,6 +4364,42 @@ private fun WindowsProfilesList(
     val recentKeys = remember(selectedServer, serverUiVersion) { preferencesManager.getRecentServerKeys() }
     val allProfileServers = remember(visibleProfiles) {
         visibleProfiles.flatMap { (_, list) -> list.map { it.second.server } }
+    }
+    val indexed = remember(profiles, hiddenKeys) {
+        profiles.flatMap { it.servers }.filterNot { it.pingKey() in hiddenKeys }.associateBy { it.selectionKey() }
+    }
+    val entries = remember(indexed, selectedServer, activePingKeys, isPinging, serverUiVersion) {
+        indexed.map { (id, srv) ->
+            val flag = extractFlagEmoji(srv.name)
+            val title = serverUiTitle(preferencesManager, srv)
+            com.danila.nimbo.shared.ui.NimboServerUi(id,
+                if (flag.isBlank() || title.startsWith(flag)) title else "$flag $title",
+                srv.protocol, srv.network.orEmpty(), srv.security.orEmpty(),
+                selected = selectedServer?.matchesSelection(srv) == true, ping = srv.ping,
+                pingInProgress = isPinging && srv.pingMeasurementKey() in activePingKeys)
+        }
+    }
+    val explorer = com.danila.nimbo.shared.ui.rememberServerExplorer(entries)
+    if (entries.isNotEmpty()) {
+        com.danila.nimbo.shared.ui.ServerExplorerTabs(explorer, Modifier.padding(bottom = 10.dp))
+        if (explorer.mode != 0) {
+            val visibleIds = remember(allProfileServers) { allProfileServers.mapTo(hashSetOf()) { it.selectionKey() } }
+            val keyToId = remember(indexed) { indexed.entries.associate { (id, srv) -> srv.pingKey() to id } }
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = LocalFloatingNavHeight.current + 16.dp)) {
+                serverExplorerRows(explorer, entries, entries.filter { it.id in visibleIds },
+                    pinnedServerKeys.mapNotNullTo(hashSetOf(), keyToId::get), recentKeys.mapNotNull(keyToId::get), isPinging,
+                    onSelect = { key -> indexed[key]?.let(onSelectServer) },
+                    onFavorite = { key -> indexed[key]?.pingKey()?.let { pin ->
+                        if (pin in pinnedServerKeys) preferencesManager.unpinServer(pin) else preferencesManager.pinServer(pin)
+                        pinnedServerKeys = preferencesManager.getPinnedServerKeys()
+                        onServerUiChanged()
+                    } },
+                    onPing = { key -> indexed[key]?.let(onPingServer) },
+                    onTest = { if (allProfileServers.isNotEmpty()) onPingProfile(allProfileServers) })
+            }
+            return
+        }
     }
     NimboSubscriptionPullRefresh(profiles.any { it.isLoading }, profiles.isNotEmpty() && query.isBlank(), {
         profiles.filterNot { it.isLoading }.forEach { onRefreshProfile(it.url) }

@@ -5,6 +5,53 @@ struct NimboSyncView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var manualLink = ""
     @State private var showScanner = false
+    @State private var remoteOpened = false
+    @State private var chosen = 0
+
+    private var remotePanel: some View {
+        NimboSection(title: "NIMBO REMOTE") {
+            if engine.hasPC {
+                Button(remoteOpened ? "Закрыть пульт" : "Управлять VPN на ПК") { remoteOpened.toggle() }
+                    .buttonStyle(NimboActionStyle())
+                if remoteOpened {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let status = engine.remoteStatus {
+                            let servers = status.servers ?? []
+                            let active = status.current.flatMap { servers.indices.contains($0) ? servers[$0] : nil }
+                            let allowed = !engine.fetching && status.ticket != nil
+                            Text(status.busy == true ? "Выполняется…" : status.connected == true ? "VPN · " + (active ?? "Подключён") : "VPN отключён")
+                            Text("Доступ ещё \(status.remaining ?? 0) с").font(.caption).foregroundStyle(.secondary)
+                            if !servers.isEmpty {
+                                Picker("Сервер", selection: $chosen) {
+                                    ForEach(servers.indices, id: \.self) { i in Text(servers[i]).tag(i) }
+                                }.pickerStyle(.menu)
+                                Button(status.connected == true ? "Сменить сервер на ПК" : "Подключить ПК") {
+                                    Task { await engine.control("connect", index: chosen) }
+                                }.buttonStyle(NimboActionStyle(prominent: true))
+                                    .disabled(!allowed || !servers.indices.contains(chosen) || (status.connected == true && chosen == status.current))
+                            }
+                            if status.connected == true {
+                                Button("Отключить VPN на ПК") { Task { await engine.control("disconnect") } }
+                                    .buttonStyle(NimboActionStyle()).disabled(!allowed)
+                            }
+                        } else if let reason = engine.remoteError {
+                            Text(reason)
+                            Button("Обновить") { Task { await engine.control() } }.buttonStyle(NimboActionStyle())
+                        } else { ProgressView() }
+                        Button("Забыть ПК на iPhone", role: .destructive) { engine.forgetPC(); remoteOpened = false }
+                    }.task {
+                        repeat {
+                            await engine.control()
+                            try? await Task.sleep(nanoseconds: engine.remoteStatus?.busy == true ? 1_500_000_000 : 6_000_000_000)
+                        } while !Task.isCancelled && engine.remoteStatus != nil
+                    }
+                }
+            } else {
+                Text("Для управления VPN выполните сопряжение по QR и разрешите доступ на ПК на 15 минут.")
+                    .font(.subheadline)
+            }
+        }
+    }
 
     private var canStart: Bool {
         switch engine.stage {
@@ -18,6 +65,7 @@ struct NimboSyncView: View {
             NimboPage {
                 NimboNotice(title: "Перенос подписок и настроек", detail: "Откройте синхронизацию на компьютере или Android, покажите QR и отсканируйте его здесь.", symbol: "arrow.left.arrow.right")
                 stageCard
+                if canStart { remotePanel }
                 if case .chooseDirection = engine.stage { directionButtons }
                 if canStart {
                     Button { showScanner = true } label: {

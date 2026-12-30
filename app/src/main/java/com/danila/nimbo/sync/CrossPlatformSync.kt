@@ -168,7 +168,11 @@ data class SyncWireRequest(
     @SerializedName("device_name") val deviceName: String? = null,
     @SerializedName("bundle") val bundle: CrossSyncBundle? = null,
     @SerializedName("direction") val direction: SyncDirection? = null,
-    @SerializedName("categories") val categories: SyncCategories? = null
+    @SerializedName("categories") val categories: SyncCategories? = null,
+    @SerializedName("request_id") val requestId: String? = null,
+    @SerializedName("ticket") val ticket: String? = null,
+    @SerializedName("command") val command: String? = null,
+    @SerializedName("server") val server: Int? = null
 )
 
 data class SyncWireResponse(
@@ -187,7 +191,14 @@ data class SyncWireResponse(
     @SerializedName("applied") val applied: Boolean = false,
     @SerializedName("applied_categories") val appliedCategories: List<String>? = null,
     @SerializedName("added_subscriptions") val addedSubscriptions: List<String>? = null,
-    @SerializedName("direction") val direction: SyncDirection? = null
+    @SerializedName("direction") val direction: SyncDirection? = null,
+    @SerializedName("request_id") val requestId: String? = null,
+    @SerializedName("ticket") val ticket: String? = null,
+    @SerializedName("servers") val servers: List<String>? = null,
+    @SerializedName("connected") val connected: Boolean = false,
+    @SerializedName("busy") val busy: Boolean = false,
+    @SerializedName("current") val current: Int? = null,
+    @SerializedName("remaining") val remaining: Long = 0
 )
 
 data class PairedDesktopDevice(

@@ -1618,6 +1618,16 @@ fn device_row(
                         actions.push(Action::SetSyncAuto(device.id.clone(), auto));
                     }
                     ui.add_space(12.0);
+                    let allowed=app.remote.as_ref().filter(|(id,_)|id==&device.id);
+                    let label=if let Some((_,secs))=allowed{
+                        format!("Nimbo Remote  ·  {}  {:02}:{:02}",lang.tr("Отключить","Revoke"),secs/60,secs%60)
+                    }else{lang.tr("Nimbo Remote  ·  Разрешить на 15 мин","Nimbo Remote  ·  Allow for 15 min").to_string()};
+                    ui.label(egui::RichText::new(lang.tr("С телефона можно будет подключать и отключать VPN на ПК и менять сервер.","This phone can start or stop the PC VPN and switch servers.")).size(12.).color(theme.palette.text_secondary));
+                    ui.add_space(6.);
+                    if ui.add_sized([inner,40.],egui::Button::new(label).corner_radius(12.)).clicked(){
+                        actions.push(Action::RemoteAccess(allowed.is_none().then(||device.id.clone())));
+                    }
+                    ui.add_space(12.);
                     // Actions: "Sync now" (primary) left, "Remove" (surface, error text) right.
                     let (row, _) = ui.allocate_exact_size(Vec2::new(inner, 44.0), Sense::hover());
                     let now_label = ui.painter().layout_no_wrap(

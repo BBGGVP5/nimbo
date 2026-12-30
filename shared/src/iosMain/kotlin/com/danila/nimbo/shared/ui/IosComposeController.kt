@@ -847,6 +847,10 @@ fun NimboUpdateIosMetrics(
 
 private val iosUiState = mutableStateOf(NimboUiState())
 
+fun NimboGamingBaseline(milliseconds: Int) {
+    iosUiState.value = iosUiState.value.copy(gamingBaseline = milliseconds.takeUnless { it == -2 })
+}
+
 fun NimboGamingSample(milliseconds: Int) {
     val state = iosUiState.value
     iosUiState.value = state.copy(gamingSamples = if (milliseconds == 0) emptyList()
@@ -1103,6 +1107,7 @@ fun NimboComposeViewController(screenName: String): UIViewController =
                 onOpenUrl = { postIosAction(OpenUrlAction, it) },
                 onToggleFavorite = { toggleFavoriteServer(it) },
                 onPingServer = { postIosAction(PingServerAction, it) },
+                onGamingBaseline = { postIosAction("com.nimbo.action.gaming-baseline") },
                 onPingAll = { postIosAction(PingAllAction) },
                 onConnectFastest = { postIosAction(ConnectFastestAction) },
                 onImportSubscription = { postIosAction(ImportSubscriptionAction, it) },

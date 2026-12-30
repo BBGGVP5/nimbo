@@ -102,9 +102,9 @@ object LiquidGlassMaterialPolicy {
 
     // Quiet content surfaces; floating navigation keeps the stronger glass edge.
     fun chromeStrength(depth: LiquidGlassDepth): Float = when (depth) {
-        LiquidGlassDepth.CONTROL -> 0.38f
-        LiquidGlassDepth.PANEL -> 0.55f
-        LiquidGlassDepth.FLOATING -> 1f
+        LiquidGlassDepth.CONTROL -> 0.19f
+        LiquidGlassDepth.PANEL -> 0.34f
+        LiquidGlassDepth.FLOATING -> 0.69f
     }
 
     fun sheenAlpha(depth: LiquidGlassDepth, isDark: Boolean, effectStrength: Float): Float =

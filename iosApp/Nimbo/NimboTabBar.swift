@@ -270,20 +270,7 @@ struct NimboWideSidebar: View {
                     }
                     if haptics { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: tab.symbol).frame(width: 20)
-                            .accessibilityHidden(true)
-                        Text(tab.title).nimboFont(14, relativeTo: .body,
-                                                weight: selection == tab ? .semibold : .regular)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 48)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(selection == tab ? NimboNative.ink : NimboNative.secondary)
-                    .nimboMaterial(selection == tab ? NimboNative.raised : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 14))
-                    .contentShape(Rectangle())
+                    sidebarLabel(tab, selected: selection == tab)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(tab.title))
@@ -291,5 +278,27 @@ struct NimboWideSidebar: View {
                 .accessibilityIdentifier("nimbo.sidebar.\(tab.rawValue)")
             }
         }
+    }
+
+    private func sidebarLabel(_ tab: NimboTab, selected: Bool) -> some View {
+        let weight: Font.Weight = selected ? .semibold : .regular
+        let ink: Color = selected ? NimboNative.ink : NimboNative.secondary
+        return HStack(spacing: 12) {
+            Image(systemName: tab.symbol)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            Text(tab.title).nimboFont(14, relativeTo: .body, weight: weight)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(ink)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 14).fill(NimboNative.raised)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }

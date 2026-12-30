@@ -76,6 +76,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
         sections.size >= 2 ||
             sections.any { it.category == NimboServerCategory.FAVORITES || it.category == NimboServerCategory.MIHOMO }
         )
+    val explorer = rememberServerExplorer(state.servers)
     val showServers = expanded || query.isNotBlank() || quickFilter != NimboQuickFilter.ALL
     var searchFocused by remember { mutableStateOf(false) }
     NimboPullRefresh(state.profileRefreshing, state.profileCount > 0 && !searchFocused,
@@ -109,6 +110,15 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
         if (state.profileCount == 0) {
             item { NimboAddProfileCard(actions) }
         } else {
+            if (state.servers.isNotEmpty()) {
+                item { ServerExplorerTabs(explorer) }
+                if (explorer.mode != 0) {
+                    serverExplorerRows(explorer, state.servers, visibleServers, state.favoriteServerIds,
+                        recentIds, state.pingInProgress, onSelectServerWithRecent, actions.onToggleFavorite,
+                        actions.onPingServer, actions.onPingAll)
+                    return@LazyColumn
+                }
+            }
             item { NimboSubscriptionHeader(state, actions, showServers) { expanded = !showServers; if (!expanded) { query = ""; quickFilter = NimboQuickFilter.ALL } } }
             if (showServers) {
                 item {

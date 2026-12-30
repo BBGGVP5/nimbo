@@ -68,6 +68,8 @@ enum Msg {
     Prefs(Result<Box<AppPreferences>, String>),
     GameSample(u64, String, Option<nimbo_desktop_core::gaming::Sample>),
     GameEnd(u64, Result<(), String>),
+    GameBaseline(u64, nimbo_desktop_core::gaming::Sample),
+    GameLive(u64, Result<Option<u32>, String>),
     PingProgress(ServerPing),
     Pings(Result<Vec<ServerPing>, String>),
     News(NewsSnapshot),
@@ -86,6 +88,7 @@ enum Msg {
     Mihomo(Result<Option<Toast>, String>),
     MihomoInspect(Result<nimbo_mihomo::ProfileSummary, String>),
     MihomoSnapshot(String, Result<nimbo_mihomo::wire::Snapshot, String>),
+    CheckedServices(nimbo_desktop_core::service_checks::Report),
     BypassDone(Result<nimbo_desktop_core::dpi_bypass::BypassStatus, String>),
     ZapretInstalled(Result<std::path::PathBuf, String>),
     Apps(Vec<nimbo_desktop_core::commands::InstalledApp>),
@@ -133,6 +136,7 @@ pub struct NimboApp {
     connections_pending: bool,
     tray_hidden_since: Option<Instant>,
     tray_economizing: bool,
+    last_remote_tick: Instant,
     last_sync_poll: Instant,
     last_sub_auto_check: Instant,
     last_failover_check: Instant,
@@ -212,6 +216,7 @@ impl NimboApp {
             connections_pending: false,
             tray_hidden_since: None,
             tray_economizing: false,
+            last_remote_tick: Instant::now(),
             last_sync_poll: Instant::now() - Duration::from_secs(5),
             last_sub_auto_check: Instant::now(),
             last_failover_check: Instant::now(),
@@ -236,6 +241,7 @@ impl NimboApp {
             app.prefs.seasonal_theme == "new_year",
             app.hint_dismissed,
         );
+        app.sync.attach(app.handle.clone());
         app.reload_routing();
         app.reload_modules();
         app.reload_app_rules();
@@ -1156,7 +1162,86 @@ impl NimboApp {
                 }
             }
         }
+        #[cfg(windows)]
+        if let Some(id) = screens::gaming::auto_route(&mut self.view, ctx, now) {
+            self.connect(id, ctx);
+        }
         self.poll_stats(now, ctx);
+        let gaming = &mut self.view.gaming;
+        let route = (self.view.screen == Screen::Gaming
+            && !self.tray_economizing
+            && gaming.monitor
+            && self.view.status.state == ConnState::Connected
+            && self.view.status.mode.uses_tun())
+        .then(|| self.view.status.server_id.clone())
+        .flatten();
+        if gaming.route != route {
+            gaming.live.clear();
+            gaming.next_probe = None;
+            gaming.live_generation += 1;
+            gaming.live_error = false;
+            gaming.route = route;
+        }
+        if gaming.route.is_some() && gaming.next_probe.is_none_or(|next| now >= next) {
+            let epoch = gaming.live_generation;
+            gaming.next_probe = Some(now + Duration::from_secs(4));
+            self.spawn(ctx, async move {
+                Msg::GameLive(epoch, nimbo_desktop_core::gaming::live_probe().await)
+            });
+        }
+        if self.view.remote.is_some()
+            && now.duration_since(self.last_remote_tick) >= Duration::from_millis(250)
+        {
+            self.last_remote_tick = now;
+            self.view.remote = self.sync.remote_active();
+            if let Some((id, _)) = &self.view.remote {
+                if !self
+                    .handle
+                    .state()
+                    .read(|s| s.paired_devices.iter().any(|d| &d.device_id == id))
+                {
+                    self.sync.set_remote(None);
+                    self.view.remote = None;
+                }
+            }
+            let status = cross_sync::RemoteStatus {
+                connected: self.view.status.state == ConnState::Connected,
+                busy: self.view.busy.is_some()
+                    || self.view.status.state == ConnState::Connecting
+                    || self.view.gaming.cancel.is_some(),
+                current: self.view.status.server_id.clone(),
+                servers: self
+                    .view
+                    .servers
+                    .iter()
+                    .take(500)
+                    .enumerate()
+                    .map(|(i, row)| {
+                        let name = if row.name.contains("://")
+                            || row.name.contains('@')
+                            || row.name.contains('?')
+                        {
+                            format!("Server {}", i + 1)
+                        } else {
+                            row.name
+                                .chars()
+                                .filter(|c| !c.is_control())
+                                .take(72)
+                                .collect()
+                        };
+                        (row.id.clone(), name)
+                    })
+                    .collect(),
+            };
+            if let Some(cmd) = self.sync.remote_tick(status) {
+                self.view
+                    .push_toast("Nimbo Remote".to_string(), ToastKind::Info);
+                match cmd {
+                    cross_sync::RemoteCommand::Connect(id) => self.connect(id, ctx),
+                    cross_sync::RemoteCommand::Disconnect => self.disconnect(ctx),
+                }
+            }
+        }
         if self.view.screen == Screen::Sync
             && now.duration_since(self.last_sync_poll) >= Duration::from_millis(800)
         {
@@ -1474,6 +1559,24 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::GameLive(epoch, result) => {
+                let game = &mut self.view.gaming;
+                if game.live_generation == epoch {
+                    let now = Instant::now();
+                    game.live
+                        .retain(|(at, _)| now.duration_since(*at) < Duration::from_secs(60));
+                    game.live_error = result.is_err();
+                    if let Ok(value) = result {
+                        game.live.push((now, value))
+                    }
+                }
+            }
+            Msg::GameBaseline(run, report) => {
+                let game = &mut self.view.gaming;
+                if game.run == run && game.cancel.is_some() {
+                    game.baseline = Some(report);
+                }
+            }
             Msg::GameSample(run, id, sample) => {
                 let game = &mut self.view.gaming;
                 if game.run == run && game.cancel.is_some() {
@@ -1645,7 +1748,14 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::CheckedServices(report) => {
+                self.view.checking_services = false;
+                self.view.checks = Some(report);
+            }
             Msg::BypassDone(result) => {
+                if let Some(report) = self.handle.state().runtime(|r| r.checks_report.take()) {
+                    self.view.checks = Some(report);
+                }
                 self.view.bypass.busy = false;
                 self.prefs = commands::get_preferences(self.handle.state());
                 self.view.settings.prefs = self.prefs.clone();
@@ -1697,8 +1807,8 @@ impl NimboApp {
                                 "Не все проверки прошли. Попробуйте выбрать Split или Disorder вручную.",
                                 "Some checks failed. Try selecting Split or Disorder manually.")),
                             "ZAPRET2_AUTO_NO_MATCH" => Some(self.view.lang.tr(
-                                "Автоподбор не нашёл стратегию, с которой доступны YouTube и Discord",
-                                "No tested strategy could reach both YouTube and Discord")),
+                                "Ни одна стратегия не прошла выбранные проверки. Подробнее в отчёте.",
+                                "No strategy passed all selected checks. See report.")),
                             _ => None,
                         } {
                             self.view.screen = Screen::Zapret;
@@ -1883,6 +1993,7 @@ impl NimboApp {
                     .find(|row| row.id == ping.server_id)
                 {
                     row.ping_ms = ping.latency_ms;
+                    self.view.library.record(&row.id, ping.latency_ms);
                 }
                 if let Some((done, total)) = self.view.ping_progress.as_mut() {
                     *done = (*done + 1).min(*total);
@@ -2190,6 +2301,16 @@ impl NimboApp {
                     });
                 }
             }
+            Action::InstallRulePack(text)=>{
+                match commands::install_rule_pack(self.handle.state(),text){
+                    Ok(())=>{
+                        self.reload_modules();
+                        ctx.data_mut(|d|d.remove::<String>(egui::Id::unique("rule-pack")));
+                        self.view.push_toast(self.view.lang.tr("Модуль установлен и выключен","Module installed and disabled"),ToastKind::Success);
+                    }
+                    Err(e)=>self.view.push_toast(e,ToastKind::Error),
+                }
+            }
             Action::SaveModule(draft) => {
                 let id = if draft.id.trim().is_empty() {
                     format!("module-{}", news::now_epoch_millis())
@@ -2353,6 +2474,24 @@ impl NimboApp {
                 }
                 Err(error) => screens::backend_error(&mut self.view, error),
             },
+            Action::RemoteAccess(id) => {
+                self.sync.set_remote(id);
+                self.view.remote = self.sync.remote_active();
+                if self.view.remote.is_some() {
+                    let manager = self.sync.clone();
+                    let handle = self.handle.clone();
+                    self.spawn(ctx, async move {
+                        let outcome = manager.ensure_server().await;
+                        if outcome.is_err() {
+                            manager.set_remote(None);
+                        }
+                        Msg::SyncSession(
+                            outcome
+                                .map(|_| cross_sync::cross_sync_status(handle.state(), &manager)),
+                        )
+                    });
+                }
+            }
             Action::SyncStart => {
                 self.view.sync_session.busy = true;
                 self.view.sync_session.error = None;
@@ -2386,6 +2525,8 @@ impl NimboApp {
                 self.apply_message(Msg::SyncSession(result), ctx);
             }
             Action::SyncRemoveDevice(id) => {
+                self.sync.set_remote(None);
+                self.view.remote = None;
                 match cross_sync::cross_sync_remove_device(self.handle.state(), id) {
                     Ok(devices) => {
                         self.view.sync_devices = devices.into_iter().map(sync_device_row).collect();
@@ -2467,6 +2608,7 @@ impl NimboApp {
                 g.run += 1;
                 g.error = None;
                 g.samples.clear();
+                g.baseline = None;
                 g.checked_at = None;
                 g.pending = ids.len();
                 let token = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -2476,10 +2618,19 @@ impl NimboApp {
                 let repaint = ctx.clone();
                 let handle = self.handle.clone();
                 self.spawn(ctx, async move {
-                    let res = commands::gaming_check(handle, ids, token, move |id, report| {
-                        let _ = tx.send(Msg::GameSample(run, id, report));
-                        repaint.request_repaint();
-                    })
+                    let baseline_tx = tx.clone();
+                    let res = commands::gaming_check(
+                        handle,
+                        ids,
+                        token,
+                        move |report| {
+                            let _ = baseline_tx.send(Msg::GameBaseline(run, report));
+                        },
+                        move |id, report| {
+                            let _ = tx.send(Msg::GameSample(run, id, report));
+                            repaint.request_repaint();
+                        },
+                    )
                     .await;
                     Msg::GameEnd(run, res)
                 });
@@ -2491,6 +2642,7 @@ impl NimboApp {
                 }
                 g.run += 1;
                 g.samples.clear();
+                g.baseline = None;
                 g.checked_at = None;
             }
             Action::PingAll => {
@@ -3139,8 +3291,29 @@ impl NimboApp {
                     }
                 }
             }
+            Action::CheckServices => {
+                if self.view.checking_services
+                    || self.view.bypass.busy
+                    || self.view.busy.is_some()
+                    || self.view.status.state != ConnState::Disconnected
+                {
+                    return;
+                }
+                self.view.checking_services = true;
+                let spec = self.prefs.service_checks.active();
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    use nimbo_desktop_core::service_checks::{check_current, Report};
+                    let row = check_current(&spec, handle.state()).await;
+                    Msg::CheckedServices(Report {
+                        plugin: spec.name,
+                        rows: vec![row],
+                        ..Report::default()
+                    })
+                });
+            }
             Action::ToggleYtDiscordBypass => {
-                if self.view.bypass.busy {
+                if self.view.bypass.busy || self.view.checking_services {
                     return;
                 }
                 self.view.bypass.busy = true;
@@ -3158,7 +3331,7 @@ impl NimboApp {
                 });
             }
             Action::SelectBypassStrategy(strategy_id) => {
-                if self.view.bypass.busy {
+                if self.view.bypass.busy || self.view.checking_services {
                     return;
                 }
                 if self.view.bypass.active {
@@ -3199,7 +3372,7 @@ impl NimboApp {
                 }
             }
             Action::DownloadZapret | Action::DownloadZapret2 => {
-                if self.view.bypass.busy {
+                if self.view.bypass.busy || self.view.checking_services {
                     return;
                 }
                 let version_two = matches!(action, Action::DownloadZapret2);
@@ -3290,15 +3463,37 @@ impl NimboApp {
         let lang = view.lang;
         let rect = ui.max_rect();
         let compact = rect.height() < 680.;
-        let padding = if rail { 10. } else { 14. };
-        let inner = rect.shrink2(Vec2::new(padding, if compact { 10. } else { 18. }));
-        ui.painter()
-            .rect_filled(rect, CornerRadius::ZERO, p.surface);
-        ui.painter().vline(
-            rect.right() - 0.5,
-            rect.y_range(),
-            Stroke::new(1., p.border),
-        );
+        let glass = crate::appearance::get(ui.ctx()).style == crate::appearance::Style::Glass;
+        let padding = if rail {
+            10.
+        } else if glass {
+            16.
+        } else {
+            14.
+        };
+        let inner = rect.shrink2(Vec2::new(
+            padding,
+            if compact && glass {
+                14.
+            } else if compact {
+                10.
+            } else {
+                18.
+            },
+        ));
+        if glass {
+            // One translucent pane for the whole sidebar.
+            let pane = rect.shrink2(Vec2::new(if rail { 4. } else { 6. }, 6.));
+            crate::glass::sidebar(ui, pane, view);
+        } else {
+            ui.painter()
+                .rect_filled(rect, CornerRadius::ZERO, p.surface);
+            ui.painter().vline(
+                rect.right() - 0.5,
+                rect.y_range(),
+                Stroke::new(1., p.border),
+            );
+        }
         let mut menu = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(inner)
@@ -3467,9 +3662,7 @@ impl NimboApp {
                     response.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::Role::Button, enabled, title)
                     });
-                    if crate::glass::active(ui) {
-                        ui.painter().rect_filled(r.shrink(1.), 10., p.control);
-                    } else if response.hovered() {
+                    if response.hovered() {
                         ui.painter().rect_filled(r, 10., p.control);
                     }
                     let s = if forward { 1. } else { -1. };
@@ -4075,9 +4268,6 @@ pub(crate) fn shell_ui(ui: &mut egui::Ui, view: &mut AppView, actions: &mut Vec<
         let time = ui.ctx().input(|input| input.time) as f32;
         widgets::paint_garland(ui, strip, theme.garland, theme.garland_ice, time);
     }
-    if style == crate::appearance::Style::Glass {
-        crate::glass::finish(ui.ctx(), view, appearance.motion);
-    }
     view.theme = base;
 }
 
@@ -4504,19 +4694,30 @@ fn nav_item(
         .on_hover_text(label);
     use crate::appearance::Style;
     let style = crate::appearance::get(ui.ctx()).style;
-    if selected || response.hovered() || style == Style::Glass {
+    if style == Style::Glass {
+        let radius = (height / 2.).min(21.) as u8;
+        let face = rect.shrink2(Vec2::new(if rail { 3. } else { 0. }, 1.));
+        if selected {
+            ui.painter().rect_filled(
+                face,
+                radius,
+                p.accent
+                    .gamma_multiply(if theme.dark { 0.14 } else { 0.10 }),
+            );
+        } else if response.hovered() {
+            ui.painter().rect_filled(face, radius, p.text.gamma_multiply(0.055));
+        }
+    } else if selected || response.hovered() {
         let fill = if selected {
             p.accent
                 .gamma_multiply(if style == Style::Material { 0.20 } else { 0.14 })
-        } else if style == Style::Glass && !response.hovered() {
-            p.text.gamma_multiply(0.026)
         } else {
             p.surface_strong
         };
         let round = if style == Style::Material { 24 } else { 12 };
         ui.painter().rect_filled(rect, round, fill);
     }
-    if selected && style != Style::Material {
+    if selected && style != Style::Material && style != Style::Glass {
         let indicator = Rect::from_center_size(
             rect.left_center() + Vec2::new(2., 0.),
             Vec2::new(4., height * 0.5),
@@ -4603,7 +4804,7 @@ fn sidebar_toggle(ui: &egui::Ui, rect: Rect, theme: &Theme, hovered: bool, expan
     let p = theme.palette;
     let outline = Rect::from_center_size(rect.center(), Vec2::new(20., 16.));
     let ink = if hovered { p.text } else { p.text_secondary };
-    if hovered || crate::glass::active(ui) {
+    if hovered {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }

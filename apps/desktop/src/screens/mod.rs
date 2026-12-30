@@ -3,6 +3,7 @@
 
 pub mod about;
 pub mod applications;
+mod checks;
 pub mod gaming;
 pub mod home;
 pub mod mihomo;

@@ -37,7 +37,7 @@ fun NimboLensTheme(glass: Boolean, accent: Color, dark: Boolean, animate: Boolea
 
 fun Modifier.nimboGlassRow(): Modifier = composed {
     if (LocalLensStyle.current == null) this
-    else padding(vertical = 3.dp).nimboLens().padding(horizontal = 10.dp, vertical = 3.dp)
+    else padding(vertical = 3.dp).nimboLens(quiet = true).padding(horizontal = 10.dp, vertical = 3.dp)
 }
 
 // Material reserves more space for touch than it paints. Match the size of the
@@ -59,7 +59,8 @@ fun Modifier.nimboLens(
     enabled: Boolean = true,
     visualHeight: Dp = Dp.Unspecified,
     visualWidth: Dp = Dp.Unspecified,
-    floatingLabel: Boolean = false
+    floatingLabel: Boolean = false,
+    quiet: Boolean = false
 ): Modifier = composed {
     val style = LocalLensStyle.current ?: return@composed this
     val moving = enabled && interactive && style.motion != "off"
@@ -101,12 +102,19 @@ fun Modifier.nimboLens(
             addOutline(outline)
             if (origin != Offset.Zero) translate(origin)
         }
-        val strength = (if (!enabled) .45f else if (interactive) 1f else .68f)
+        // Keep list rows and small inline icons flat until touched.
+        val restingEdge = !quiet && !visualWidth.isSpecified && !floatingLabel
+        val strength = when {
+            !enabled -> .10f
+            primary -> .32f
+            interactive -> .26f
+            else -> .18f
+        }
         val white = Color.White
         val edge = Brush.linearGradient(
             0f to white.copy(.74f * strength),
             .19f to white.copy(.25f * strength),
-            .42f to white.copy(.035f),
+            .42f to white.copy(.035f * strength),
             .73f to style.accent.copy(.16f * strength),
             1f to white.copy(.48f * strength)
         )
@@ -123,21 +131,22 @@ fun Modifier.nimboLens(
             Offset(size.width * .15f, -size.height * .25f),
             size.maxDimension * .68f
         )
-        val rimWidth = 2.dp.toPx()
+        val rimWidth = 1.25.dp.toPx()
         val radius = size.maxDimension * if (style.motion == "cascade") .80f else .53f
         onDrawWithContent {
             drawContent()
             clipPath(mask) {
-                drawRect(sheen)
-                drawRect(gleam)
-                // Labelled fields already draw a notched outline under their label.
-                if (!floatingLabel) drawPath(mask, edge, style = Stroke(rimWidth))
+                if (restingEdge) {
+                    drawRect(sheen)
+                    if (primary) drawRect(gleam)
+                    drawPath(mask, edge, style = Stroke(rimWidth))
+                }
                 val power = pressure?.value?.coerceIn(0f, 1.18f) ?: 0f
                 if (power > .003f) {
                     val spread = radius * (.5f + power * .5f)
-                    drawCircle(Brush.radialGradient(listOf(white.copy(.21f * power), style.accent.copy(.065f * power),
+                    drawCircle(Brush.radialGradient(listOf(white.copy(.105f * power), style.accent.copy(.035f * power),
                         Color.Transparent), contact, spread), spread, contact)
-                    if (!floatingLabel) drawPath(mask, white.copy(.36f * power), style = Stroke(rimWidth * (1f + power)))
+                    if (!floatingLabel) drawPath(mask, white.copy(.16f * power), style = Stroke(rimWidth * (1f + power)))
                 }
             }
         }
@@ -150,13 +159,10 @@ fun NimboLensBackdrop() {
     val style = LocalLensStyle.current ?: return
     Canvas(Modifier.fillMaxSize()) {
         val light = style.accent
-        val base = if (style.dark) .18f else .11f
+        val base = if (style.dark) .085f else .055f
         drawRect(Brush.radialGradient(listOf(light.copy(base), Color.Transparent),
             Offset(size.width * .9f, size.height * .08f), size.minDimension * 1.04f))
         drawRect(Brush.radialGradient(listOf(light.copy(base * .72f), Color.Transparent),
             Offset(0f, size.height * .74f), size.minDimension * .94f))
-        drawRect(Brush.linearGradient(0f to Color.Transparent, .41f to Color.Transparent,
-            .55f to light.copy(.055f), .59f to Color.Transparent, 1f to Color.Transparent,
-            start = Offset(0f, size.height * .2f), end = Offset(size.width, size.height * .84f)))
     }
 }

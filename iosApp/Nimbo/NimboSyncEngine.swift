@@ -1,10 +1,42 @@
 import Foundation
 import SwiftUI
 import UIKit
+import Security
 
 /// Ход сопряжения и обмена — повторяет `CrossSyncPairingEngine` на Android:
 /// `hello` → ожидание подтверждения на втором устройстве → `commit` с
 /// выбранным направлением → `receipt`.
+private struct RemotePeer: Codable {
+    let host: String
+    let port: Int
+    let caller: String
+    let key: Data
+
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.nimbo.remote",
+         kSecAttrAccount as String: "paired-desktop"]
+    }
+    static func remove() { SecItemDelete(query as CFDictionary) }
+    static func read() -> RemotePeer? {
+        var attrs = query
+        attrs[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(attrs as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+    func save() -> Bool {
+        guard let data = try? JSONEncoder().encode(self) else { return false }
+        let attrs: [String: Any] = [kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        let result = SecItemUpdate(Self.query as CFDictionary, attrs as CFDictionary)
+        if result == errSecItemNotFound {
+            return SecItemAdd(Self.query.merging(attrs) { _, value in value } as CFDictionary, nil) == errSecSuccess
+        }
+        return result == errSecSuccess
+    }
+}
+
 @MainActor
 final class NimboSyncEngine: ObservableObject {
     enum Stage: Equatable {
@@ -19,6 +51,51 @@ final class NimboSyncEngine: ObservableObject {
 
     @Published private(set) var stage: Stage = .idle
     @Published private(set) var peerName: String = ""
+
+    @Published private(set) var hasPC = RemotePeer.read() != nil
+    @Published private(set) var remoteStatus: NimboSyncResponse?
+    @Published private(set) var remoteError: String?
+    @Published private(set) var fetching = false
+    private var epoch = UUID()
+
+    func forgetPC() {
+        epoch = UUID()
+        RemotePeer.remove()
+        hasPC = false
+        remoteStatus = nil
+        remoteError = nil
+    }
+
+    func control(_ command: String? = nil, index: Int? = nil) async {
+        guard !fetching, let pc = RemotePeer.read(), pc.caller == deviceId,
+              NimboSyncProtocol.isPrivateIPv4(pc.host), (1024...65535).contains(pc.port),
+              command == nil || remoteStatus?.ticket != nil else { return }
+        let started = epoch
+        fetching = true
+        defer { fetching = false }
+        do {
+            let channel = NimboSyncProtocol.PairingSession(host: pc.host, port: pc.port,
+                sessionId: "resume:" + deviceId, key: pc.key, expiresAtMs: Int64.max, comparisonCode: nil)
+            var request = NimboSyncRequest(action: "remote", deviceId: deviceId)
+            request.requestID = UUID().uuidString
+            request.ticket = command == nil ? nil : remoteStatus?.ticket
+            request.command = command
+            request.server = index
+            let reply = try await NimboSyncTransport.exchange(session: channel, request: request)
+            guard started == epoch else { return }
+            guard reply.requestID == request.requestID, ["remote", "queued"].contains(reply.state) else {
+                remoteStatus = nil
+                remoteError = "На ПК откройте «Синхронизация» и разрешите управление для iPhone."
+                return
+            }
+            remoteStatus = reply
+            remoteError = nil
+        } catch {
+            guard started == epoch else { return }
+            remoteStatus = nil
+            remoteError = "Проверьте Wi-Fi и разрешение на ПК. Обновите состояние."
+        }
+    }
 
     private var session: NimboSyncProtocol.PairingSession?
     private var pollTask: Task<Void, Never>?
@@ -149,6 +226,13 @@ final class NimboSyncEngine: ObservableObject {
     }
 
     private func apply(_ response: NimboSyncResponse) {
+        if let source = session, let secret = response.pairedKey,
+           let key = NimboSyncProtocol.decodeBase64Url(secret), key.count == 32,
+           RemotePeer(host: source.host, port: source.port, caller: deviceId, key: key).save() {
+            epoch = UUID()
+            hasPC = true
+            remoteStatus = nil
+        }
         if let name = response.desktopDeviceInfo?.name, !name.isEmpty {
             peerName = name
         }

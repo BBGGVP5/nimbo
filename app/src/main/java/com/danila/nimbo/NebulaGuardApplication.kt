@@ -50,6 +50,7 @@ class NebulaGuardApplication : Application() {
             return
         }
         registerActivityLifecycleCallbacks(AppVisibilityTracker)
+        ConnectionWidget.observe(this)
         preferencesManager = com.danila.nimbo.utils.PreferencesManager(this)
         Logger.init(this)
         // HWID обязан уходить с любым запросом подписки, а не только из UI.

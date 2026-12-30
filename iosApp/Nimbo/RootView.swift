@@ -59,6 +59,7 @@ struct RootView: View {
     @State private var showQrScanner = false
     @State private var showFileImporter = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var baselineTask: Task<Void, Never>?
     @State private var metricsRequestInFlight = false
     @State private var metricsGeneration: UInt64 = 0
     /// Последнее обработанное состояние VPN: повтор того же значения не трогает State.
@@ -304,6 +305,9 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .nimboPingServer)) { notification in
                 guard let serverID = notification.object as? String else { return }
                 togglePing(serverID: serverID)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.gaming-baseline"))) { _ in
+                measureGamingBaseline()
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboPingAll)) { _ in
                 togglePing(serverID: nil)
@@ -806,6 +810,27 @@ struct RootView: View {
         } catch {
             notify("error", "Не удалось подготовить файл модуля")
             return nil
+        }
+    }
+
+    @MainActor
+    private func measureGamingBaseline() {
+        guard vpn.state == .idle, selectedTab == .gaming,
+              let url = URL(string: "https://www.gstatic.com/generate_204") else { return }
+        baselineTask?.cancel()
+        IosComposeControllerKt.NimboGamingBaseline(milliseconds: 0)
+        baselineTask = Task { @MainActor in
+            let session = URLSession(configuration: .ephemeral)
+            let start = ProcessInfo.processInfo.systemUptime
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+            let response = try? await session.data(for: request)
+            session.invalidateAndCancel()
+            guard !Task.isCancelled else { return }
+            let ok = (response?.1 as? HTTPURLResponse)?.statusCode == 204
+            let ms: Int32 = ok ? max(1, Int32((ProcessInfo.processInfo.systemUptime - start) * 1000)) : -1
+            IosComposeControllerKt.NimboGamingBaseline(milliseconds: vpn.state == .idle ? ms : -2)
+            do { try await Task.sleep(nanoseconds: 300_000_000_000) } catch { return }
+            IosComposeControllerKt.NimboGamingBaseline(milliseconds: -2)
         }
     }
 

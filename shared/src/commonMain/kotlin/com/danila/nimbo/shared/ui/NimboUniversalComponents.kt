@@ -203,6 +203,9 @@ internal fun NimboConnectionPanel(state: NimboUiState, actions: NimboUiActions) 
         if (state.servers.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).nimboLens(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
                 .background(NimboPalette.Surface).border(1.dp, NimboPalette.Border, RoundedCornerShape(18.dp))
+                .serverSwipe(state.servers.size, state.servers.indexOf(selected), !connected && !state.connectionBusy) {
+                    actions.onSelectServer(state.servers[it].id)
+                }
                 .clickable(role = Role.Button, onClick = pickServer)
                 .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

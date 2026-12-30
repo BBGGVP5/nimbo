@@ -40,7 +40,7 @@ fn preferred(app: &AppView, engine: BypassEngine) -> &'static BypassStrategy {
 pub fn show(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
     let lang = app.lang;
     let state = &app.bypass;
-    let ready = !state.busy && app.busy != Some(Busy::Preferences);
+    let ready = !state.busy && !app.checking_services && app.busy != Some(Busy::Preferences);
     let selected = strategy_by_id(&state.strategy_id);
     let engine = selected.engine;
     let p = app.theme.palette;
@@ -190,16 +190,18 @@ pub fn show(ui: &mut Ui, app: &AppView, actions: &mut Vec<Action>) {
             });
             strategies(ui, app, actions, engine, ready);
             let detail=match selected.id {
-                "zapret2_auto" if state.active && state.zapret2_strategy.is_some()=>lang.tr("Подходящий вариант выбран при запуске. Для повторной проверки перезапустите обход.","A strategy was selected at startup. Restart bypass to run the check again."),
-                "zapret2_auto"=>lang.tr("При запуске Nimbo проверит YouTube и Discord и выберет Split или Disorder.","At startup Nimbo checks YouTube and Discord and selects Split or Disorder."),
+                "zapret2_auto" if state.active && state.zapret2_strategy.is_some()=>lang.tr("Отчёт о выборе стратегии доступен ниже.","See the report below for results."),
+                "zapret2_auto"=>lang.tr("Nimbo сравнит Split и Disorder. Сначала учитываются сбои, затем задержка.","Compares Split and Disorder by failures, then latency."),
                 "zapret2_split"|"zapret2_disorder"=>lang.tr("Выбранный вариант запускается сразу, без автоматической проверки.","The selected strategy starts directly, without an automatic check."),
                 _ if engine==XrayFragment=>lang.tr("Встроенный режим работает без установки Zapret.","Built-in mode runs without installing Zapret."),
                 _=>lang.tr("Начните с General. Если сервис недоступен, выберите другой вариант.","Start with General. If a service is unavailable, try another option."),
             };
             widgets::muted(ui, &app.theme, detail);
         });
+        ui.add_space(12.);
+        super::checks::diagnostics(ui,app,actions);
         if ZAPRET2_SUPPORTED {
-            ui.add_space(4.);
+            ui.add_space(12.);
             telegram(ui, app, actions, engine, ready);
         }
         ui.add_space(18.);

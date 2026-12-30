@@ -13,7 +13,7 @@ pub fn expand_button(ui: &mut Ui, theme: &Theme, expanded: bool, label: &str) ->
         .on_hover_text(label);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let p = theme.palette;
-    if response.hovered() || expanded || crate::glass::active(ui) {
+    if response.hovered() || expanded {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(9), p.surface_strong);
     }
@@ -152,6 +152,7 @@ pub fn primary_button(ui: &mut Ui, theme: &Theme, text: &str, enabled: bool) -> 
 
     let mut response = ui.add_enabled(enabled, button);
     if enabled && response.hovered() {
+        crate::glass::highlight(ui, &response, theme, 12);
         response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     }
     paint_brushable_snow_cap(ui, theme, response.id, response.rect, 12.0);
@@ -165,6 +166,7 @@ pub fn secondary_button(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Respons
         .corner_radius(CornerRadius::same(11))
         .min_size(Vec2::new(0.0, 34.0));
     let response = ui.add(button);
+    crate::glass::highlight(ui, &response, theme, 11);
     paint_brushable_snow_cap(ui, theme, response.id, response.rect, 11.0);
     response
 }

@@ -385,6 +385,7 @@ fun CrossPlatformSyncScreen(
                 t("Телефоны и компьютеры Nimbo", "Nimbo phones and computers"), onBack)
         }
 
+        item { NimboRemoteCard(preferencesManager, pairedDevices) }
         item { CloudSyncPanel(preferencesManager) }
 
         if (pairedDevices.isNotEmpty()) {

@@ -68,7 +68,7 @@ internal object GamingMonitor {
         }
     }
 
-    private fun measureHttps(): Int = runCatching {
+    fun measureHttps(): Int = runCatching {
         val connection = URL("https://www.gstatic.com/generate_204").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 2400

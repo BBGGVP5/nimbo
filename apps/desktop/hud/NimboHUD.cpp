@@ -7,6 +7,10 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <pdh.h>
+#include <pdhmsg.h>
+#include <vector>
+#pragma comment(lib, "pdh.lib")
 #include <iphlpapi.h>
 #include <evntrace.h>
 #include <evntcons.h>
@@ -201,11 +205,49 @@ ULONGLONG ticks(FILETIME f) {
   a.HighPart = f.dwHighDateTime;
   return a.QuadPart;
 }
-double down = -1, up = -1, cpu = -1, ram = -1, fps = -1;
+// Highest engine utilization attributed to the foreground process. Optional on
+// older drivers. No process handle, injection or elevated privileges required.
+struct GpuMeter {
+  PDH_HQUERY query = nullptr;
+  PDH_HCOUNTER counter = nullptr;
+  ~GpuMeter() { stop(); }
+  void stop() {
+    if (query) PdhCloseQuery(query);
+    query = nullptr;
+    counter = nullptr;
+  }
+  double read(DWORD pid) {
+    if (!query) {
+      if (PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS) return -1;
+      if (PdhAddEnglishCounterW(query, L"\\GPU Engine(*)\\Utilization Percentage", 0, &counter) != ERROR_SUCCESS)
+        counter = nullptr;
+    }
+    if (!pid || !counter || PdhCollectQueryData(query) != ERROR_SUCCESS) return -1;
+    DWORD size = 0, count = 0;
+    if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &size, &count, nullptr) != PDH_MORE_DATA ||
+        !size || size > 8388608) return -1;
+    std::vector<unsigned char> data(size);
+    auto rows = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(data.data());
+    if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &size, &count, rows) != ERROR_SUCCESS) return -1;
+    const auto prefix = L"pid_" + std::to_wstring(pid) + L"_";
+    double peak = -1;
+    for (DWORD i = 0; i < count; ++i) {
+      const auto &v = rows[i].FmtValue;
+      if (rows[i].szName && wcsncmp(rows[i].szName, prefix.c_str(), prefix.size()) == 0 &&
+          (v.CStatus == PDH_CSTATUS_VALID_DATA || v.CStatus == PDH_CSTATUS_NEW_DATA))
+        peak = std::max(peak, v.doubleValue);
+    }
+    return std::min(100., peak);
+  }
+} gpuMeter;
+
+unsigned mask = 15, corner = 0;
+double down = -1, up = -1, cpu = -1, ram = -1, fps = -1, gpu = -1;
 void sample() {
   DWORD id = 0;
   GetWindowThreadProcessId(GetForegroundWindow(), &id);
   frames.foreground(id);
+  if (mask & 16) gpu = gpuMeter.read(id);
   FILETIME time{}, i{}, k{}, u{};
   GetSystemTimeAsFileTime(&time);
   fps = frames.rate(ticks(time));
@@ -246,7 +288,6 @@ void sample() {
 }
 
 bool show = true, etw = false;
-unsigned mask = 15, corner = 0;
 HWND window = nullptr;
 NOTIFYICONDATAW tray{};
 int scale(int x) { return MulDiv(x, int(GetDpiForWindow(window)), 96); }
@@ -260,7 +301,7 @@ void layout() {
   else
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &a, 0);
   int rows = 0;
-  for (int bit = 1; bit < 16; bit *= 2)
+  for (int bit = 1; bit < 32; bit *= 2)
     if (mask & bit)
       ++rows;
   int w = scale(244), h = scale(44 + rows * 27);
@@ -320,6 +361,8 @@ void render(HDC dc) {
     row(L"↓ ↑  Мбит/с", number(down, 1) + L"   /   " + number(up, 1), white);
   if (mask & 8)
     row(L"CPU  /  RAM", number(cpu) + L"%   /   " + number(ram) + L"%", white);
+  if (mask & 16)
+    row(L"GPU  /  окно", gpu >= 0 ? number(gpu) + L"%" : L"—", white);
   BitBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
   SelectObject(mem, oldFont);
   DeleteObject(label);
@@ -344,6 +387,7 @@ void menu() {
   item(3, L"Пинг TCP до 1.1.1.1", mask & 2);
   item(4, L"Сеть  ·  приём и отдача", mask & 4);
   item(5, L"Процессор и память", mask & 8);
+  item(6, L"GPU активного окна · пиковый движок", mask & 16);
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   item(10, L"Слева вверху", corner == 0);
   item(11, L"Справа вверху", corner == 1);
@@ -364,13 +408,14 @@ void menu() {
   }
   if (cmd == 1)
     show = !show;
-  if (cmd >= 2 && cmd <= 5) {
+  if (cmd >= 2 && cmd <= 6) {
     unsigned change = 1u << (cmd - 2);
     if (mask != change)
       mask ^= change;
   }
   if (cmd >= 10 && cmd <= 13)
     corner = cmd - 10;
+  if (!(mask & 16)) { gpuMeter.stop(); gpu = -1; }
   if ((mask & 1) && !etw)
     etw = trace.start();
   if (!(mask & 1) && etw) {

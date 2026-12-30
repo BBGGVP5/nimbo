@@ -215,11 +215,11 @@ impl Style {
         match self {
             Self::Classic => {}
             Self::Glass => {
-                p.surface = p.surface.gamma_multiply(0.65);
-                p.surface_strong = blend(p.surface_strong, p.text, 0.06).gamma_multiply(0.77);
-                p.control = blend(p.control, p.text, 0.045).gamma_multiply(0.7);
-                p.border = p.text.gamma_multiply(0.19);
-                p.soft = p.soft.gamma_multiply(0.77);
+                p.surface = p.surface.gamma_multiply(0.80);
+                p.surface_strong = p.surface_strong.gamma_multiply(0.90);
+                p.control = blend(p.control, p.text, 0.024).gamma_multiply(0.82);
+                p.border = p.text.gamma_multiply(if t.dark { 0.09 } else { 0.12 });
+                p.soft = p.soft.gamma_multiply(0.85);
             }
             Self::Material => {
                 p.background = blend(p.background, p.accent, 0.035);
@@ -237,14 +237,11 @@ impl Style {
             return;
         }
         let p = t.palette;
-        let pointer = ui.input(|i| i.pointer.hover_pos().unwrap_or(r.center()));
-        let drift = (pointer - r.center()) * 0.024;
         for (x, y, rx, ry, amt) in [
-            (0.23, 0.08, 0.6, 0.55, 0.27),
-            (0.96, 0.54, 0.48, 0.83, 0.19),
-            (0.16, 1.08, 0.6, 0.5, 0.21),
+            (0.15, 0.02, 0.58, 0.65, 0.105),
+            (0.96, 0.63, 0.50, 0.86, 0.055),
         ] {
-            let origin = r.min + vec2(r.width() * x, r.height() * y) + drift;
+            let origin = r.min + vec2(r.width() * x, r.height() * y);
             let mut m = egui::Mesh::default();
             m.colored_vertex(origin, p.accent.gamma_multiply(amt));
             for n in 0..=96 {
@@ -381,7 +378,7 @@ fn preview(ui: &Ui, r: Rect, style: Style, source: &Theme) {
                 paint.circle_filled(
                     v(x, y),
                     rad * k * j as f32 / 28.,
-                    p.accent.gamma_multiply(0.032),
+                    p.accent.gamma_multiply(0.008),
                 );
             }
         }

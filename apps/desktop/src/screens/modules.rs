@@ -20,7 +20,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let origin = ui.cursor().min;
         let width = ui.available_width();
-        let title = lang.tr("Модули маршрутизации", "Routing modules");
+        let title = lang.tr("Модули и плагины", "Modules and plugins");
         let new_label = lang.tr("Новый модуль", "New module");
 
         let (header_h, clicked) = secondary_header(
@@ -30,8 +30,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             Rect::from_min_size(origin, Vec2::new(width, 0.0)),
             title,
             lang.tr(
-                "Свои правила поверх активного профиля — без изменения его настроек.",
-                "Your rules on top of the active profile, without changing its settings.",
+                "Добавьте правила маршрутизации или настройте проверки для Zapret.",
+                "Add routing rules or customize service checks for Zapret.",
             ),
             &[
                 secondary_btn(&theme, lang.tr("Маршрутизация", "Routing")),
@@ -52,7 +52,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             Pos2::new(origin.x, metrics_top),
             width,
             [
-                (title, app.modules.len().to_string()),
+                (lang.tr("Модули маршрутизации", "Routing modules"), app.modules.len().to_string()),
                 (
                     lang.tr("Включены", "Enabled"),
                     app.modules
@@ -70,6 +70,9 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             Sense::hover(),
         );
 
+        super::checks::plugins(ui, app, actions);
+        ui.add_space(16.);
+        top = ui.cursor().min.y;
         if let Some(draft) = app.module_draft.as_mut() {
             editor_card(ui, &theme, draft, lang, actions);
             ui.add_space(24.0);

@@ -273,6 +273,106 @@ fn put(ui: &Ui, r: Rect, s: &str, size: f32, c: Color32) {
     ui.painter()
         .galley(r.left_center() - vec2(0., g.size().y / 2.), g, c);
 }
+#[cfg(windows)]
+fn game_binding(ctx: &egui::Context, idx: usize) -> String {
+    ctx.data_mut(|d| {
+        d.get_persisted(egui::Id::unique(("gaming-bind", idx)))
+            .unwrap_or_default()
+    })
+}
+
+#[cfg(windows)]
+fn running_games() -> Option<[bool; 3]> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+        System::Diagnostics::ToolHelp::*,
+    };
+    let names = ["cs2.exe", "dota2.exe", "VALORANT-Win64-Shipping.exe"];
+    let mut running = [false; 3];
+    // Read executable names only. Do not retain, log or open any process.
+    unsafe {
+        let handle = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if handle == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut row: PROCESSENTRY32W = std::mem::zeroed();
+        row.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut valid = Process32FirstW(handle, &mut row) != 0;
+        if !valid {
+            CloseHandle(handle);
+            return None;
+        }
+        while valid {
+            let end = row
+                .szExeFile
+                .iter()
+                .position(|&n| n == 0)
+                .unwrap_or(row.szExeFile.len());
+            for (i, &name) in names.iter().enumerate() {
+                if end == name.len()
+                    && row.szExeFile[..end]
+                        .iter()
+                        .zip(name.bytes())
+                        .all(|(&c, b)| c < 128 && (c as u8).eq_ignore_ascii_case(&b))
+                {
+                    running[i] = true;
+                }
+            }
+            valid = Process32NextW(handle, &mut row) != 0;
+        }
+        CloseHandle(handle);
+    }
+    Some(running)
+}
+
+#[cfg(windows)]
+pub fn auto_route(
+    app: &mut AppView,
+    ctx: &egui::Context,
+    now: std::time::Instant,
+) -> Option<String> {
+    let g = &mut app.gaming;
+    if g.next_game_check.is_some_and(|t| t > now) {
+        return None;
+    }
+    g.next_game_check = Some(now + Duration::from_secs(4));
+    let bindings = [0, 1, 2].map(|i| game_binding(ctx, i));
+    if bindings.iter().all(String::is_empty) {
+        g.watching = [None; 3];
+        return None;
+    }
+    let running = running_games()?;
+    let mut candidate = None;
+    for (i, id) in bindings.into_iter().enumerate() {
+        let previous = g.watching[i].replace(running[i]);
+        if previous == Some(false)
+            && running[i]
+            && !id.is_empty()
+            && app.servers.iter().any(|s| s.id == id)
+        {
+            candidate.get_or_insert(id);
+        }
+    }
+    candidate.filter(|_| {
+        app.status.state == ConnState::Disconnected && app.busy.is_none() && g.cancel.is_none()
+    })
+}
+
+fn rank(sample: &Sample, preset: usize) -> Option<u32> {
+    sample.score()?;
+    let (jitter, loss) = match preset {
+        1 => (4, 8),
+        2 => (2, 12),
+        3 => (5, 10),
+        _ => (2, 5),
+    };
+    Some(
+        sample
+            .median()?
+            .saturating_add(sample.jitter()?.saturating_mul(jitter))
+            .saturating_add(sample.loss() * loss),
+    )
+}
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let p = app.theme.palette;
     let l = app.lang;
@@ -283,25 +383,45 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     let fresh = g
         .checked_at
         .is_some_and(|t| t.elapsed() < Duration::from_secs(300));
-    let quality = |id: &str| g.samples.get(id).and_then(Option::as_ref);
+    let quality = |id: &str| {
+        g.samples
+            .get(id)
+            .and_then(Option::as_ref)
+            .filter(|_| fresh || running)
+    };
+    let regions = app
+        .servers
+        .iter()
+        .filter_map(|s| crate::flags::country_code(&s.name))
+        .collect::<std::collections::BTreeSet<_>>();
+    let preset = g.preset;
+    if g.region.as_deref().is_some_and(|r| !regions.contains(r)) {
+        g.region = None;
+    }
+    let tune = |s: &Sample| rank(s, preset);
     let query = g.query.to_lowercase();
     let mut rows: Vec<_> = app
         .servers
         .iter()
         .filter(|s| {
-            s.name.to_lowercase().contains(&query) || s.subscription.to_lowercase().contains(&query)
+            g.region
+                .as_deref()
+                .is_none_or(|r| crate::flags::country_code(&s.name) == Some(r))
+                && (s.name.to_lowercase().contains(&query)
+                    || s.subscription.to_lowercase().contains(&query)
+                    || s.protocol.to_lowercase().contains(&query))
         })
         .collect();
     rows.sort_by_key(|s| {
         (
-            quality(&s.id).and_then(Sample::score).unwrap_or(u32::MAX),
+            quality(&s.id).and_then(tune).unwrap_or(u32::MAX),
             s.ping_ms.unwrap_or(u64::MAX),
         )
     });
     let best = rows
         .iter()
         .copied()
-        .find(|s| quality(&s.id).and_then(Sample::score).is_some());
+        .find(|s| quality(&s.id).and_then(tune).is_some());
     let active = app.status.server_id.as_deref();
     let choice = if connected {
         app.servers.iter().find(|s| Some(s.id.as_str()) == active)
@@ -313,7 +433,15 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             .find(|s| Some(s.id.as_str()) == g.selected.as_deref().or(active))
             .or_else(|| rows.first().copied())
     };
-    let sample = choice.and_then(|s| quality(&s.id));
+    let live = Sample {
+        rtt: g.live.iter().map(|(_, ms)| *ms).collect(),
+    };
+    let sample = if connected {
+        (!live.rtt.is_empty()).then_some(&live)
+    } else {
+        choice.and_then(|s| quality(&s.id))
+    };
+    let tun = app.status.mode.uses_tun();
     let ms = l.tr("мс", "ms");
     let time = |v: Option<u32>| v.map_or("—".to_string(), |n| format!("{n} {ms}"));
     super::scroll_page(ui, "gaming", |ui| {
@@ -344,7 +472,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         } else if running {
             l.tr("ЗАМЕР UDP", "UDP TEST")
         } else {
-            l.tr("ИГРОВОЙ РЕЖИМ", "GAME MODE")
+            "GAMING   /   2.0"
         };
         put(
             ui,
@@ -383,7 +511,15 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         let status = if running {
             format!("UDP   {} / {}", g.samples.len(), g.pending)
         } else if connected {
-            l.tr("Текущий маршрут VPN", "Current VPN route").to_owned()
+            if tun {
+                l.tr(
+                    "Ноутбук  ·  TUN  ·  системный маршрут",
+                    "Device  ·  TUN  ·  system route",
+                )
+            } else {
+                l.tr("Прокси  ·  UDP вне туннеля", "Proxy  ·  UDP outside tunnel")
+            }
+            .to_owned()
         } else if g.auto {
             l.tr(
                 "Автовыбор по задержке, джиттеру и потерям",
@@ -426,7 +562,15 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         let test_label = if running {
             l.tr("Отменить", "Cancel")
         } else {
-            l.tr("Тест UDP", "UDP test")
+            if connected {
+                if g.monitor {
+                    l.tr("Стоп", "Pause")
+                } else {
+                    l.tr("Эфир", "Live")
+                }
+            } else {
+                l.tr("Тест UDP", "UDP test")
+            }
         };
         if button(
             ui,
@@ -434,10 +578,12 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             test_label,
             p,
             false,
-            running || free && !connected && !rows.is_empty(),
+            running || free && (if connected { tun } else { !rows.is_empty() }),
         ) {
             if running {
                 actions.push(Action::GamingCancel)
+            } else if connected {
+                g.monitor = !g.monitor;
             } else {
                 let mut ids = Vec::new();
                 if let Some(s) = choice {
@@ -469,7 +615,11 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         let values = [
             (
                 l.tr("Пинг UDP", "UDP ping"),
-                time(sample.and_then(Sample::median)),
+                if connected {
+                    time(live.rtt.last().copied().flatten())
+                } else {
+                    time(sample.and_then(Sample::median))
+                },
             ),
             (
                 l.tr("Джиттер", "Jitter"),
@@ -510,12 +660,38 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             }
         }
         ui.add_space(10.);
+        if !connected && fresh {
+            if let (Some(base), Some(measured)) = (
+                g.baseline.as_ref().and_then(Sample::median),
+                sample.and_then(Sample::median),
+            ) {
+                let delta = measured as i64 - base as i64;
+                let label = format!(
+                    "{}  {base} {ms}     /     {}  {measured} {ms}     ·     {delta:+} {ms}",
+                    l.tr("Без Nimbo", "Without Nimbo"),
+                    l.tr("Через сервер", "Via server")
+                );
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(label)
+                            .size(14.)
+                            .strong()
+                            .color(if delta < 0 { p.green } else { p.text }),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(8.);
+            }
+        }
         let tip = if let Some(err) = g.error.as_deref() {
             err
         } else if connected {
             l.tr(
-                "Для сравнения маршрутов отключите VPN в Nimbo.",
-                "Disconnect Nimbo VPN before comparing routes.",
+                if !tun {"В режиме прокси UDP может идти вне VPN. Для эфира выберите TUN."}
+                else if g.live_error {"Проба не выполнена. Проверьте сеть и DNS."}
+                else if g.monitor {"Эфир · за 60 с · Cloudflare STUN каждые 4 с по системному маршруту. Это не пинг до игры."}
+                else {"Нажмите «Эфир» для замеров UDP по системному маршруту."},
+                if !tun {"Use TUN for UDP monitoring."}else if g.monitor {"Live · last 60 s · system route to Cloudflare STUN every 4 s."}else{"Press Live to measure UDP on the system route."},
             )
         } else if g.checked_at.is_some() && !fresh {
             l.tr(
@@ -536,8 +712,8 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         {
             let hud = reserve(ui, if small { 78. } else { 42. });
             let msg = l.tr(
-                "FPS, пинг TCP, сеть, CPU и RAM  ·  Ctrl+Alt+F8",
-                "FPS, TCP ping, network, CPU and RAM  ·  Ctrl+Alt+F8",
+                "FPS, пинг TCP, сеть, CPU, GPU и RAM  ·  Ctrl+Alt+F8",
+                "FPS, TCP ping, network, CPU, GPU and RAM  ·  Ctrl+Alt+F8",
             );
             let action = Rect::from_min_size(
                 if small {
@@ -579,6 +755,83 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             }
             ui.add_space(16.);
         }
+        let modes = [l.tr("Баланс", "Balanced"), "CS2", "Dota 2", "VALORANT"];
+        ui.spacing_mut().item_spacing = vec2(8., 8.);
+        ui.horizontal_wrapped(|ui| {
+            ui.set_min_height(34.);
+            egui::ComboBox::from_id_salt("game-presets")
+                .selected_text(modes[g.preset])
+                .width(130.)
+                .show_ui(ui, |ui| {
+                    for (idx, label) in modes.iter().enumerate() {
+                        ui.selectable_value(&mut g.preset, idx, *label);
+                    }
+                });
+            egui::ComboBox::from_id_salt("game-region")
+                .selected_text(
+                    g.region
+                        .as_deref()
+                        .unwrap_or(l.tr("Все страны", "All regions")),
+                )
+                .width(138.)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut g.region, None, l.tr("Все страны", "All regions"));
+                    for code in regions {
+                        ui.selectable_value(&mut g.region, Some(code.to_owned()), code);
+                    }
+                });
+            let desc = match g.preset {
+                2 => l.tr("Приоритет потерь", "Loss first"),
+                1 | 3 => l.tr("Приоритет стабильности", "Stability first"),
+                _ => l.tr("Пинг, джиттер и потери", "Ping, jitter and loss"),
+            };
+            ui.label(egui::RichText::new(desc).size(12.).color(p.text_secondary));
+        });
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        ui.add_space(12.);
+        #[cfg(windows)]
+        if g.preset > 0 {
+            let index = g.preset - 1;
+            let saved = game_binding(ui.ctx(), index);
+            let name = app
+                .servers
+                .iter()
+                .find(|s| s.id == saved)
+                .map(|s| s.name.as_str());
+            let mut enabled = !saved.is_empty();
+            let caption = if enabled {
+                format!(
+                    "{} · {}",
+                    l.tr("При запуске", "On launch"),
+                    name.unwrap_or(l.tr("Сервер удалён", "Missing server"))
+                )
+            } else {
+                format!(
+                    "{} {}",
+                    l.tr("Включать VPN при запуске", "Start VPN with"),
+                    modes[g.preset]
+                )
+            };
+            if ui
+                .add_enabled(
+                    enabled || choice.is_some(),
+                    egui::Checkbox::new(&mut enabled, caption),
+                )
+                .changed()
+            {
+                let id = choice
+                    .filter(|_| enabled)
+                    .map(|s| s.id.clone())
+                    .unwrap_or_default();
+                ui.ctx()
+                    .data_mut(|d| d.insert_persisted(egui::Id::unique(("gaming-bind", index)), id));
+                g.watching[index] = None;
+                g.next_game_check = None;
+            }
+            ui.add_space(5.);
+            ui.small(l.tr("Пока Nimbo запущен. Подключает выбранный сервер, если VPN выключен. После игры VPN остаётся включён.","While Nimbo is running. Connects only when VPN is off. VPN remains on after the game."));
+            ui.add_space(14.);
+        }
         let head = reserve(ui, 40.);
         let bw = if small { 90. } else { 142. };
         let search = Rect::from_min_max(head.min, head.max - vec2(bw * 2. + 22., 0.));
@@ -608,7 +861,6 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             g.auto = false;
         }
         ui.add_space(14.);
-        let glass = crate::glass::active(ui);
         for s in rows.iter().take(300) {
             ui.add_space(8.);
             let r = reserve(ui, 65.);
@@ -631,7 +883,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
                 continue;
             }
             let sel = choice == Some(*s);
-            if sel || hit.hovered() || glass {
+            if sel || hit.hovered() {
                 ui.painter()
                     .rect_filled(r, 13, if sel { p.control } else { p.surface });
             }
