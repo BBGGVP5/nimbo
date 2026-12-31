@@ -63,7 +63,7 @@ object MihomoBridge {
             it["sourceSHA256"]?.asString != MihomoProtocol.sourceHash(yaml)) throw MihomoException("SOURCE_MISMATCH")
     }
 
-    internal fun androidStartFields(dataDir: String, ipv6: Boolean, physicalDns: List<String>, adBlocking: Boolean = false): JsonObject =
+    internal fun androidStartFields(dataDir: String, ipv6: Boolean, physicalDns: List<String>, adBlocking: Boolean = false, gaming: Boolean = false): JsonObject =
         JsonObject().apply {
             add("options", JsonObject().apply {
                 addProperty("networkOwner", "android-vpn")
@@ -72,12 +72,13 @@ object MihomoBridge {
                 addProperty("androidIPv6", ipv6)
                 // Old native binaries reject unknown fields; default-off remains compatible.
                 if (adBlocking) addProperty("adBlocking", true)
+                if (gaming) addProperty("gaming", true)
                 add("androidSystemDNS", com.google.gson.JsonArray().apply { physicalDns.forEach { add(it) } })
             })
         }
-    fun startAndroid(yaml: String, dataDir: String, fd: Long, requestId: String, ipv6: Boolean, physicalDns: List<String> = emptyList(), adBlocking: Boolean = false): JsonObject {
+    fun startAndroid(yaml: String, dataDir: String, fd: Long, requestId: String, ipv6: Boolean, physicalDns: List<String> = emptyList(), adBlocking: Boolean = false, gaming: Boolean = false): JsonObject {
         val request = MihomoProtocol.request("start", yaml,
-            fields = androidStartFields(dataDir, ipv6, physicalDns, adBlocking), requestId = requestId)
+            fields = androidStartFields(dataDir, ipv6, physicalDns, adBlocking, gaming), requestId = requestId)
         return decode(invokeNative("nimboMihomoStartAndroid", arrayOf(String::class.java, java.lang.Long.TYPE),
             request.toString(), fd), requestId).data
     }

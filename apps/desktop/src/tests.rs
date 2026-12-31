@@ -1395,7 +1395,7 @@ fn desktop_gaming_routes_and_controls() {
     h.get_by_role_and_label(egui::Role::Button, "Подключить")
         .click();
     h.run_steps(3);
-    assert!(matches!(h.state().actions.last(),Some(Action::ConnectServer(id)) if id=="srv-2"));
+    assert!(matches!(h.state().actions.last(),Some(Action::ConnectGaming(id)) if id=="srv-2"));
     h.get_by_role_and_label(egui::Role::Button, "Тест UDP")
         .click();
     h.run_steps(3);

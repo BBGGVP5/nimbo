@@ -311,13 +311,14 @@ pub async fn connect_auto_server(
             return Err("Выбор Авто отменён новым действием".into());
         }
         let already_active =
-            state.snapshot().connected && state.snapshot().active_server_id.as_deref() == Some(&id);
+            !snapshot.session_gaming && state.snapshot().connected && state.snapshot().active_server_id.as_deref() == Some(&id);
         if !already_active
-            && commands::connect_server_inner(
+            && commands::start_server_session(
                 app.clone(),
                 state,
                 id.clone(),
                 snapshot.core_profiles.preferred_core,
+                false,
             )
             .await
             .is_err()

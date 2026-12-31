@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "scope": "Modules compiled into the four-ABI merged Android LibXray AAR",
   "libXrayVersion": "26.12.22",
-  "aarSHA256": "27efcd6b413a9991e8c91308d4d66d33104c924c9b4bee50d551e76a2267fe6a",
+  "aarSHA256": "a294855f56cb4d926681c06e9fe327321e26dd6b35607d765fe9999106f6a10a",
   "goVersion": "go1.27.5",
   "goModSHA256": "cd2888b3dfaa2cc0d746803770bce9051e5bca97048420a66e3be6ccdbe4fa43",
   "goSumSHA256": "d26ece7d7b4a18f0e69af97174e14fdada8af68e9a5e336299621585b27bbf3c",
-  "verifiedSourceManifestSHA256": "07c73f76908bb5cd53d2c0fd31b5c2ca7f6783a50d6b361cf5298cf3012e35ed",
+  "verifiedSourceManifestSHA256": "7d0e27a6a5c5c24b0d705defa78e56b2d7322ab164f515c083232e5cb59aa21d",
   "modules": [
     {
       "module": "github.com/RyuaNerin/go-krypto",

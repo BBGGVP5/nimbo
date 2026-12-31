@@ -647,6 +647,7 @@ async fn connect_tun_inner(
             .iter()
             .find(|sub| sub.meta.mihomo_profile_id.as_deref() == Some(&profile.id))
             .map(|sub| sub.url.clone());
+        s.session_gaming = false;
         s.core_profiles.active_profile_id = Some(profile.id.clone());
         s.session_core_preference = Some(nimbo_mihomo::selection::CorePreference::from(
             snapshot.core_profiles.preferred_core,
@@ -784,6 +785,7 @@ pub(crate) async fn connect_profile_inner(
             .iter()
             .find(|sub| sub.meta.mihomo_profile_id.as_deref() == Some(&profile_id))
             .map(|sub| sub.url.clone());
+        s.session_gaming = false;
         s.core_profiles.active_profile_id = Some(profile_id);
         s.session_core_preference = Some(nimbo_mihomo::selection::CorePreference::from(
             snapshot.core_profiles.preferred_core,

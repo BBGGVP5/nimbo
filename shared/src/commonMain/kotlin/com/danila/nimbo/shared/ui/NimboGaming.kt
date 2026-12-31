@@ -93,6 +93,7 @@ fun NimboGamingPanel(
     onSelect: (String) -> Unit, onTest: () -> Unit, onBest: () -> Unit, onOpenServers: () -> Unit,
     modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp),
     baseline: Int? = null, onBaseline: (() -> Unit)? = null,
+    directRussiaAvailable: Boolean = true,
     extra: (@Composable () -> Unit)? = null
 ) {
     val c = MaterialTheme.colorScheme
@@ -128,6 +129,10 @@ fun NimboGamingPanel(
                         current?.let { Text(it.connectionLabel, color = c.onSurface.copy(.68f), fontSize = 12.sp) }
                     }
                     GamingPulse(connected, busy, accent)
+                }
+                if (!connected && current != null) {
+                    Text(if (directRussiaAvailable) "Сервисы РФ напрямую" else "Маршруты задаёт профиль WireGuard",
+                        color = c.onSurface.copy(.72f), fontSize = 12.sp)
                 }
                 val needsServer = !connected && current == null
                 Button(onClick = if (needsServer) onOpenServers else onToggle, enabled = !busy,

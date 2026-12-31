@@ -15,6 +15,7 @@ import com.danila.nimbo.ui.components.TopNotification
 @Composable
 fun MainScreen(
     onConnect: (Server) -> Unit,
+    onGamingConnect: (Server) -> Unit,
     onAutoConnect: (List<Server>) -> Unit,
     onDisconnect: () -> Unit,
     onSubscriptionAdded: (String) -> Unit,
@@ -31,6 +32,7 @@ fun MainScreen(
             mainViewModel = viewModel,
             profiles = profiles,
             onConnect = onConnect,
+            onGamingConnect = onGamingConnect,
             onAutoConnect = onAutoConnect,
             onDisconnect = onDisconnect,
             onSubscriptionAdded = onSubscriptionAdded,

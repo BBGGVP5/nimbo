@@ -133,7 +133,7 @@ final class MihomoPacketBridge {
         return candidate
     }
 
-    func start(source: Data, directory: URL, flow: NEPacketTunnelFlow, selections: [String: String], adBlocking: Bool = false) throws {
+    func start(source: Data, directory: URL, flow: NEPacketTunnelFlow, selections: [String: String], adBlocking: Bool = false, gaming: Bool = false) throws {
         guard currentGeneration == nil, let binding = currentBinding, binding.isReady,
               let text = NimboMihomoSessionPolicy.exactUTF8(source) else {
             throw MihomoPacketError.configuration
@@ -151,6 +151,7 @@ final class MihomoPacketBridge {
             var options: [String: Any] = ["dataDir": directory.path, "networkOwner": "ios-packet-flow",
                 "packetIPv6": true, "startupTimeoutMs": 20_000]
             if adBlocking { options["adBlocking"] = true }
+            if gaming { options["gaming"] = true }
             let request: [String: Any] = ["apiVersion": 1, "requestId": requestID, "operation": "start",
                 "yaml": text, "options": options]
             let json = String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)

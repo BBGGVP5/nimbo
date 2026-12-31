@@ -131,6 +131,25 @@ internal fun mihomoRequireAdBlockingRuleMode(enabled: Boolean, inspect: () -> Js
     if (!mode.equals("rule", ignoreCase = true)) throw MihomoException("AD_BLOCKING_REQUIRES_RULE_MODE")
 }
 
+internal fun requireGamingMode(available: Boolean, inspect: () -> JsonObject) {
+    if (!available) throw MihomoException("GAMING_UPDATE_REQUIRED")
+    val mode = inspect().getAsJsonObject("declaredGraph")?.get("mode")?.asString
+    if (!mode.equals("rule", ignoreCase = true)) throw MihomoException("GAMING_REQUIRES_RULE_MODE")
+}
+
+internal fun mihomoGamingFailure(error: Throwable, english: Boolean): ConnectionFailure? {
+    val code = (error as? MihomoException)?.code ?: return null
+    val summary = when (code) {
+        "GAMING_UPDATE_REQUIRED" -> if (english) "This Mihomo build lacks Gaming routing."
+            else "В этой версии Mihomo нет маршрутизации Gaming."
+        "GAMING_REQUIRES_RULE_MODE" -> if (english) "Gaming needs a Mihomo profile in rule mode."
+            else "Для Gaming нужен профиль Mihomo в режиме rule."
+        else -> return null
+    }
+    return ConnectionFailure(summary, if (english) "Choose an Xray server or connect from Home."
+        else "Выберите сервер Xray или подключитесь с главной.", code)
+}
+
 internal fun mihomoAdBlockingModeFailure(error: Throwable, english: Boolean): ConnectionFailure? {
     if ((error as? MihomoException)?.code != "AD_BLOCKING_REQUIRES_RULE_MODE") return null
     return ConnectionFailure(
@@ -218,7 +237,7 @@ object MihomoManager {
         "connection tuning and bypass/rotation strategies do not apply. Native readiness is not external connectivity."
 
     /** Pure native policy admission: no TUN, sockets, listeners, or live session mutations. */
-    fun prepare(context: Context, server: Server): String {
+    fun prepare(context: Context, server: Server, gaming: Boolean = false): String {
         check(MihomoBridge.available()) { "Mihomo Android adapter is unavailable" }
         val prefs = PreferencesManager(context)
         options(prefs).requireCompatible()
@@ -235,12 +254,14 @@ object MihomoManager {
                 context.packageManager.getApplicationInfo(it, 0)
             }
         return MihomoProfiles.source(context, server).also { yaml ->
-            mihomoRequireAdBlockingRuleMode(prefs.adBlockingEnabled) { MihomoBridge.inspect(yaml) }
+            val inspection by lazy { MihomoBridge.inspect(yaml) }
+            if (gaming) requireGamingMode(MihomoBridge.capabilities()["gamingRouting"]?.asBoolean == true) { inspection }
+            mihomoRequireAdBlockingRuleMode(prefs.adBlockingEnabled) { inspection }
             MihomoBridge.preflight(yaml)
         }
     }
 
-    suspend fun connect(context: Context, yaml: String, service: VpnService, network: Network): Boolean =
+    suspend fun connect(context: Context, yaml: String, service: VpnService, network: Network, gaming: Boolean = false): Boolean =
         suspendCancellableCoroutine { continuation ->
             val ticket = epoch.get()
             val requestId = UUID.randomUUID().toString()
@@ -299,7 +320,7 @@ object MihomoManager {
                         val status = MihomoBridge.startAndroid(
                             yaml, dataDir.absolutePath, tun.fd.toLong(), requestId,
                             ipv6 = prefs.vpnIpType.equals("dual", ignoreCase = true),
-                            adBlocking = adBlocking,
+                            adBlocking = adBlocking, gaming = gaming,
                             physicalDns = service.getSystemService(android.net.ConnectivityManager::class.java)
                                 .getLinkProperties(network)?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
                         )

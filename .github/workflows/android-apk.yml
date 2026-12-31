@@ -72,11 +72,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(python3 -c "import json;print(json.load(open('app/src/main/assets/third_party/libxray.json'))['version'])")
+          asset=$(python3 -c "import json;print(json.load(open('app/src/main/assets/third_party/libxray.json'))['aarAsset'])")
           expected=$(python3 -c "import json;print(json.load(open('app/src/main/assets/third_party/libxray.json'))['aarSha256'])")
           mkdir -p app/libs
           gh release download android-deps --repo "$GITHUB_REPOSITORY" \
-            --pattern "libxray-${version}.aar" --output app/libs/libxray.aar
+            --pattern "$asset" --output app/libs/libxray.aar
           actual=$(sha256sum app/libs/libxray.aar | cut -d' ' -f1)
           if [ "$actual" != "$expected" ]; then
             echo "::error::libxray.aar не совпадает с libxray.json: $actual != $expected"

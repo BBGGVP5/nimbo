@@ -357,6 +357,10 @@ private const val KEY_CROSS_SYNC_PAIRED_DEVICES = "cross_sync_paired_devices_v2"
             sharedPreferences.edit().putString("vpn_core", value).apply()
             vpnCoreState.value = value
         }
+    var activeGamingRoute: Boolean
+        get() = sharedPreferences.getBoolean("active_gaming_route", false)
+        set(value) { sharedPreferences.edit().putBoolean("active_gaming_route", value).apply() }
+
     var activeVpnCore: String
         get() = readVpnCorePreference("active_vpn_core")
         set(value) { sharedPreferences.edit().putString("active_vpn_core", value).apply() }

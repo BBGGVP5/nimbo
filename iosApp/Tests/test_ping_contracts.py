@@ -236,11 +236,11 @@ class PingContracts(unittest.TestCase):
         root = read('iosApp/Nimbo/RootView.swift')
         self.assertNotIn('NimboPingPolicy.displayMilliseconds(', root)
         self.assertNotIn('/ 3.3', root)
-        start = root.index('private func connectFastest()')
+        start = root.index('private func connectFastest(gaming: Bool)')
         auto = root[start:root.find('private func ', start + 1)]
         self.assertIn('NimboStagingPayload.automaticServer(in: profile)', auto)
         self.assertIn('NimboStagingPayload.automaticServerID', auto)
-        self.assertIn('await vpn.connect()', auto)
+        self.assertIn('await vpn.connect(gaming: gaming)', auto)
         self.assertNotIn('measureAll(', auto)
         self.assertIn('KotlinInt(int: Int32(value))', root)
         self.assertIn('KotlinInt(int: Int32($0.1))', root)

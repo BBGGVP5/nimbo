@@ -23,6 +23,18 @@ class CoreSelectionContracts(unittest.TestCase):
         self.assertIn('- path: Nimbo', project)
         self.assertIn('- path: PacketTunnel', project)
 
+    def test_gaming_is_captured_per_connection_and_reaches_both_engines(self):
+        controller, root, provider = source(CONTROLLER), source(ROOT), source(PROVIDER)
+        for action in ['toggleVpn(gaming: gaming)', 'connectFastest(gaming: gaming)',
+                       'selectServer(serverID, gaming: gaming)']:
+            self.assertIn('[gaming = selectedTab == .gaming] in await ' + action, root)
+        self.assertIn('try await stageConfiguration(data: configuration, gaming: gaming)', controller)
+        self.assertIn('"gaming": gaming', controller)
+        self.assertIn('gaming ? IosComposeControllerKt.NimboIosGamingRoutingProfileJson()', controller)
+        self.assertIn('gaming: tunnelProtocol.providerConfiguration?["gaming"] as? Bool ?? false', provider)
+        self.assertIn('XrayConfigurationBuilder.gaming = tunnelProtocol.providerConfiguration?["gaming"] as? Bool ?? false', provider)
+        self.assertIn('if gaming { options["gaming"] = true }', source('PacketTunnel/MihomoPacketBridge.swift'))
+
     def test_strict_wire_preference_and_legacy_default(self):
         body = function(POLICY, 'decode')
         self.assertIn('guard let value else { return .auto }', body)
@@ -33,7 +45,7 @@ class CoreSelectionContracts(unittest.TestCase):
     def test_staging_admits_before_any_ne_write_and_preserves_data(self):
         body = function(CONTROLLER, 'stageConfiguration')
         # First overload forwards JSON; inspect the Data overload directly.
-        body = source(CONTROLLER).split('func stageConfiguration(data: Data)', 1)[1].split('func clearConfiguration', 1)[0]
+        body = source(CONTROLLER).split('func stageConfiguration(data: Data, gaming: Bool = false)', 1)[1].split('func clearConfiguration', 1)[0]
         self.assertLess(body.index('try await validatePreparedProfile(data: data)'), body.index('loadOrCreateManager()'))
         self.assertIn('"configData": data', body)
         self.assertIn('NimboCorePreference.providerKey: preference.rawValue', body)
@@ -45,7 +57,7 @@ class CoreSelectionContracts(unittest.TestCase):
         self.assertLess(reading.index('loadFullConfiguration()'), reading.index('loadProfile('))
         self.assertLess(body.index('try await readConnectionConfiguration('), body.index('try await stageConfiguration'))
         self.assertLess(body.index('try await stageConfiguration'), body.index('try await loadOrCreateManager()'))
-        staging = source(CONTROLLER).split('func stageConfiguration(data: Data)', 1)[1].split('func clearConfiguration', 1)[0]
+        staging = source(CONTROLLER).split('func stageConfiguration(data: Data, gaming: Bool = false)', 1)[1].split('func clearConfiguration', 1)[0]
         self.assertLess(staging.index('try await validatePreparedProfile('), staging.index('loadOrCreateManager()'))
         validation = function('Nimbo/NimboVpnProfilePreparation.swift', 'prepare')
         self.assertIn('declaredEngine: full?.coreId', validation)
@@ -62,7 +74,7 @@ class CoreSelectionContracts(unittest.TestCase):
         self.assertLess(admission, body.index('await vpn.disconnect()'))
         self.assertLess(admission, body.index('NimboSubscriptionRepository.shared.select('))
         selection = function(ROOT, 'selectServer')
-        self.assertIn('try await vpn.selectServer(serverID)', selection)
+        self.assertIn('try await vpn.selectServer(serverID, gaming: gaming)', selection)
         central = function(CONTROLLER, 'selectServer')
         self.assertLess(central.index('try await validateCore(data:'), central.index('disconnect(invalidateSelection: false)'))
 

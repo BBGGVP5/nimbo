@@ -75,6 +75,7 @@ import java.util.concurrent.ConcurrentHashMap
 class MyVpnService : VpnService() {
 
     companion object {
+        const val EXTRA_GAMING = "com.danila.nimbo.vpn.GAMING"
         const val ACTION_CONNECT = "com.danila.nimbo.vpn.CONNECT"
         const val ACTION_DISCONNECT = "com.danila.nimbo.vpn.DISCONNECT"
         const val ACTION_PAUSE = "com.danila.nimbo.vpn.PAUSE"
@@ -319,6 +320,7 @@ class MyVpnService : VpnService() {
     }
     // Saved preferences apply to the next manual start, never to a live recovery cycle.
     private var sessionCoreId: String = "auto"
+    private var sessionGaming = false
     private var lastConnectedServer: Server? = null
     private val candidateFailedAtMs = ConcurrentHashMap<String, Long>()
 
@@ -337,6 +339,7 @@ class MyVpnService : VpnService() {
         preferencesManager = PreferencesManager(this)
         enforceSoftMemoryLimitIfNeeded()
         preferencesManager.sharedPreferences.registerOnSharedPreferenceChangeListener(liveUpdatePreferencesListener)
+        sessionGaming = preferencesManager.vpnConnectionDesired && preferencesManager.activeGamingRoute
         sessionCoreId = if (preferencesManager.vpnConnectionDesired) preferencesManager.activeVpnCore
             else preferencesManager.vpnCore
         VpnManager.restoreConnectionMode(this)
@@ -405,7 +408,8 @@ class MyVpnService : VpnService() {
                     rejectCoreRequest(rejection, startId)
                     return START_NOT_STICKY
                 }
-                if (admittedServer != null && !admitMihomo(admittedServer)) {
+                val requestedGaming = intent.getBooleanExtra(EXTRA_GAMING, false)
+                if (admittedServer != null && !admitMihomo(admittedServer, requestedGaming)) {
                     if (!isConnected && !isConnecting && !preferencesManager.vpnConnectionDesired) stopSelf(startId)
                     return START_NOT_STICKY
                 }
@@ -453,6 +457,9 @@ class MyVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
 
+                val previousGaming = sessionGaming
+                sessionGaming = requestedGaming
+                preferencesManager.activeGamingRoute = sessionGaming
                 preferencesManager.vpnConnectionDesired = true
                 autoAvoidCandidateKey = null
                 preferencesManager.vpnPausedByScreen = false
@@ -514,7 +521,7 @@ class MyVpnService : VpnService() {
                     // Обычное подключение из отключённого состояния.
                     !wasActive -> connect(target)
                     // Повторный выбор Auto не должен рвать уже проверенное соединение.
-                    isConnected && autoCandidateKeys.isNotEmpty() &&
+                    isConnected && previousGaming == sessionGaming && autoCandidateKeys.isNotEmpty() &&
                         previousServer != null &&
                         AutoSelectionPolicy.candidateKey(previousServer) in autoCandidateKeys -> {
                         currentServer = previousServer
@@ -527,7 +534,7 @@ class MyVpnService : VpnService() {
                         Logger.i(TAG, "Auto selection already uses a verified active route")
                     }
                     // Тот же сервер уже активен — переподключаться незачем.
-                    isConnected && autoCandidateKeys.isEmpty() && previousServer != null &&
+                    isConnected && previousGaming == sessionGaming && autoCandidateKeys.isEmpty() && previousServer != null &&
                         connectionCandidateKey(previousServer) == connectionCandidateKey(target) ->
                         {
                             if (VpnCorePolicy.isMihomo(target)) startMihomoHealthMonitoring(target)
@@ -1191,14 +1198,15 @@ class MyVpnService : VpnService() {
     }
 
     /** Admission is shared by intents, configuration reload, network handoff and sticky recovery. */
-    private fun admitMihomo(server: Server): Boolean {
+    private fun admitMihomo(server: Server, gaming: Boolean = sessionGaming): Boolean {
         if (!VpnCorePolicy.isMihomo(server)) return true
         return try {
-            MihomoManager.prepare(this, server)
+            MihomoManager.prepare(this, server, gaming)
             true
         } catch (error: Exception) {
             val english = preferencesManager.appLanguage == "en"
             val admissionFailure = (error as? MihomoRoutingConflict)?.failure(english)
+                ?: mihomoGamingFailure(error, english)
                 ?: mihomoAdBlockingModeFailure(error, english)
             if (admissionFailure != null) {
                 VpnManager.lastConnectionError.value = admissionFailure
@@ -2354,7 +2362,7 @@ class MyVpnService : VpnService() {
         }
         if (VpnCorePolicy.isMihomo(candidate)) {
             // Re-admit the exact source/settings immediately before touching the old live engine.
-            val yaml = MihomoManager.prepare(this, candidate)
+            val yaml = MihomoManager.prepare(this, candidate, gaming = sessionGaming && !probeMode)
             val network = findUsableUnderlyingNetwork(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager)
                 ?: return false
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -2365,7 +2373,7 @@ class MyVpnService : VpnService() {
                 return false
             }
             val started = withTimeoutOrNull(budget) {
-                MihomoManager.connect(this@MyVpnService, yaml, this@MyVpnService, network)
+                MihomoManager.connect(this@MyVpnService, yaml, this@MyVpnService, network, gaming = sessionGaming && !probeMode)
             }
             if (started == null) MihomoManager.markStartupTimedOut()
             return started == true
@@ -2513,7 +2521,8 @@ class MyVpnService : VpnService() {
                             getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
                         ),
                         overrideConfig = lastTriedConfig,
-                        proxyServers = balancerProxyServers
+                        proxyServers = balancerProxyServers,
+                        gaming = sessionGaming && !probeMode
                     )
                 }.onFailure {
                     Logger.e(TAG, "Не удалось запустить ${candidate.protocol} для ${candidate.name}", it)

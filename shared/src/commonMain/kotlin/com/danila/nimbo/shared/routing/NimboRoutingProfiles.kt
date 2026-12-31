@@ -184,8 +184,18 @@ object NimboBuiltinRoutingProfiles {
 }
 
 /** Раскладывает профиль в правила Xray в том же порядке, что и Android. */
+/** Applied to a Gaming connection only. Do not select or edit a saved profile. */
+object NimboGamingRouting {
+    val domains = listOf(
+        "domain:ru", "domain:su", "domain:xn--p1ai", "domain:vk.com", "domain:vkuser.net",
+        "domain:userapi.com", "domain:yandex.net", "domain:yastatic.net", "domain:yandex.com",
+        "domain:ozonusercontent.com", "domain:wbstatic.net", "domain:tinkoff.com"
+    )
+    val ips = listOf("geoip:ru")
+}
+
 object NimboRoutingProfileRules {
-    fun rules(profile: NimboRoutingProfile): List<NimboRoutingRule> {
+    fun rules(profile: NimboRoutingProfile, gaming: Boolean = false): List<NimboRoutingRule> {
         val result = mutableListOf<NimboRoutingRule>()
         val order = when (profile.ruleOrder.trim().lowercase()) {
             "block-direct-proxy" -> listOf("block", "direct", "proxy")
@@ -200,6 +210,9 @@ object NimboRoutingProfileRules {
         }
         if (profile.bypassLocalIp) {
             result += NimboRoutingRule(ips = listOf("geoip:private"), outboundTag = "direct")
+        }
+        if (gaming) {
+            result += rule(NimboGamingRouting.domains, NimboGamingRouting.ips, "direct")
         }
         // Поведение по умолчанию: без этого правила весь неопознанный трафик
         // ушёл бы в первый исходящий, и выбор «напрямую» ничего бы не значил.

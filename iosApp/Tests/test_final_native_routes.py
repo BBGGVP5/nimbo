@@ -48,7 +48,7 @@ class FinalNativeRoutes(unittest.TestCase):
                               'SecItemAdd(', 'SecItemUpdate(', 'AVCaptureSession()']:
                 self.assertNotIn(forbidden, code, name)
         self.assertIn('try await vpn.selectServer(server.id)', functions(read('Nimbo/ProfilesContainerView.swift'))['select'])
-        self.assertIn('await vpn.connect()', functions(read('Nimbo/RootView.swift'))['toggleVpn'])
+        self.assertIn('await vpn.connect(gaming: gaming)', functions(read('Nimbo/RootView.swift'))['toggleVpn'])
 
     def test_all_named_and_literal_notifications_match_compose_actions(self):
         root = read('Nimbo/RootView.swift')

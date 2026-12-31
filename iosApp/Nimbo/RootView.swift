@@ -296,14 +296,14 @@ struct RootView: View {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboToggleVpn)) { _ in
-                Task { await toggleVpn() }
+                Task { [gaming = selectedTab == .gaming] in await toggleVpn(gaming: gaming) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboRefreshProfile)) { _ in
                 Task { await refreshSubscription() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboSelectServer)) { notification in
                 guard let serverID = notification.object as? String else { return }
-                Task { await selectServer(serverID) }
+                Task { [gaming = selectedTab == .gaming] in await selectServer(serverID, gaming: gaming) }
             }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.benchmark"))) {
                 if let payload = $0.object as? String { startBenchmark(payload) }
@@ -322,7 +322,7 @@ struct RootView: View {
                 togglePing(serverID: nil)
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboConnectFastest)) { _ in
-                Task { await connectFastest() }
+                Task { [gaming = selectedTab == .gaming] in await connectFastest(gaming: gaming) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .nimboCopyText)) { notification in
                 guard let text = notification.object as? String, !text.isEmpty else { return }
@@ -772,7 +772,7 @@ struct RootView: View {
     }
 
     /// Переключение туннеля вынесено из тела: там оно раздувало выражение.
-    private func toggleVpn() async {
+    private func toggleVpn(gaming: Bool) async {
         switch vpn.state {
         case .connected, .connecting, .preparing:
             await vpn.disconnect()
@@ -781,13 +781,13 @@ struct RootView: View {
                 notify("info", "Дождитесь завершения обновления подписки")
                 return
             }
-            await vpn.connect()
+            await vpn.connect(gaming: gaming)
         }
     }
 
     /// Select a persistent Xray leastPing balancer. The Packet Tunnel owns its
     /// observations, so it can change the outbound while the app is closed.
-    private func connectFastest() async {
+    private func connectFastest(gaming: Bool) async {
         guard !isRefreshingSubscription, !NimboSubscriptionRepository.shared.isWorking,
               let profile = try? await NimboSubscriptionRepository.shared.readProfile(),
               let candidate = NimboStagingPayload.automaticServer(in: profile) else {
@@ -828,7 +828,7 @@ struct RootView: View {
                 data: NimboSubscriptionRepository.shared.stagingData(for: automatic)
             )
             synchronizeComposeState()
-            await vpn.connect()
+            await vpn.connect(gaming: gaming)
             notify("info", "Авто выбрано · узлы будут переключаться в фоне")
         } catch {
             notify("error", NimboRedactor.redact(error.localizedDescription))
@@ -914,9 +914,9 @@ struct RootView: View {
         }
     }
 
-    private func selectServer(_ serverID: String) async {
+    private func selectServer(_ serverID: String, gaming: Bool) async {
         do {
-            _ = try await vpn.selectServer(serverID)
+            _ = try await vpn.selectServer(serverID, gaming: gaming)
             synchronizeComposeState()
         } catch {
             notify("error", NimboRedactor.redact(error.localizedDescription))

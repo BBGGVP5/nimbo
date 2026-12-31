@@ -32,12 +32,17 @@ func applyAdBlocking(cfg *config.Config, enabled bool) error {
 		rules = append(rules, RC.NewDomainSuffix(domain, "REJECT"))
 	}
 	cfg.Rules = append(rules, cfg.Rules...)
+	return enableRouteSniffing(cfg)
+}
+
+func enableRouteSniffing(cfg *config.Config) error {
 	// TUN packets may contain only IP destinations. Enable domain visibility
 	// in the effective config, without replacing stored YAML, DNS or explicit
 	// sniff exclusions. Never override the actual dial destination.
 	if cfg.Sniffer == nil {
 		cfg.Sniffer = &sniffer.Config{}
 	}
+	cfg.General.Sniffing = true
 	cfg.Sniffer.Enable = true
 	cfg.Sniffer.ParsePureIp = true
 	if cfg.Sniffer.Sniffers == nil {

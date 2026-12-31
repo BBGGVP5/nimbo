@@ -5631,6 +5631,15 @@ pub async fn connect_server(
     state: &AppState,
     server_id: String,
 ) -> Result<PersistedState, String> {
+    connect_server_with_gaming(app, state, server_id, false).await
+}
+
+pub async fn connect_server_with_gaming(
+    app: AppHandle,
+    state: &AppState,
+    server_id: String,
+    gaming: bool,
+) -> Result<PersistedState, String> {
     preflight_server_connection(&app, &state.snapshot(), &server_id)?;
     let ticket = CONNECTION_INTENT.fetch_add(1, Ordering::SeqCst) + 1;
     let _operation = CONNECTION_OPERATION.lock().await;
@@ -5644,7 +5653,7 @@ pub async fn connect_server(
     // A format/core mismatch is not a failed runtime start: do not tear down an
     // existing Mihomo session just because legacy UI invoked the wrong command.
     let preference = state.snapshot().core_profiles.preferred_core;
-    let result = connect_server_inner(app, state, server_id, preference).await;
+    let result = start_server_session(app, state, server_id, preference, gaming).await;
     if result.is_ok() {
         crate::on_demand::manual_connected(state, ticket)?;
     }
@@ -5703,7 +5712,19 @@ pub(crate) async fn connect_server_inner(
     server_id: String,
     preference: Option<nimbo_mihomo::CoreKind>,
 ) -> Result<PersistedState, String> {
+    let gaming = state.snapshot().session_gaming;
+    start_server_session(app, state, server_id, preference, gaming).await
+}
+
+pub(crate) async fn start_server_session(
+    app: AppHandle,
+    state: &AppState,
+    server_id: String,
+    preference: Option<nimbo_mihomo::CoreKind>,
+    gaming: bool,
+) -> Result<PersistedState, String> {
     let mut snap = state.snapshot();
+    snap.session_gaming = gaming;
     snap.core_profiles.preferred_core = preference;
     let Some((subscription_url, server)) = find_server_with_subscription(&snap, &server_id) else {
         return Err("Сервер не найден в подписках".into());
@@ -5742,6 +5763,7 @@ pub(crate) async fn connect_server_inner(
     state
         .mutate(|s| {
             s.active_server_id = Some(server_id);
+            s.session_gaming = gaming;
             s.session_core_preference =
                 Some(nimbo_mihomo::selection::CorePreference::from(preference));
             s.core_profiles.active_profile_id = None;
@@ -7622,6 +7644,63 @@ async fn resolve_ipv4s_via_doh(host: &str) -> Vec<Ipv4Addr> {
     ips
 }
 
+// Apply after the provider template merge. An overlap with one template
+// matcher must not discard the rest of the Gaming destinations. Keep
+// explicit user, block and service rules ahead of these defaults.
+fn apply_gaming_routing(config: &mut serde_json::Value) -> Result<(), String> {
+    for inbound in config
+        .get_mut("inbounds")
+        .and_then(|v| v.as_array_mut())
+        .into_iter()
+        .flatten()
+    {
+        if matches!(inbound["protocol"].as_str(), Some("socks" | "http"))
+            && inbound["sniffing"]["enabled"] != true
+        {
+            inbound["sniffing"] = serde_json::json!({
+                "enabled":true, "routeOnly":true, "destOverride":["http","tls","quic"]
+            });
+        }
+    }
+    let rules = config
+        .pointer_mut("/routing/rules")
+        .and_then(serde_json::Value::as_array_mut)
+        .ok_or("В конфигурации Gaming нет правил маршрутизации")?;
+    let at = rules
+        .iter()
+        .position(|rule| {
+            let Some(fields) = rule.as_object() else {
+                return false;
+            };
+            (fields.contains_key("balancerTag") || fields.contains_key("outboundTag"))
+                && fields.keys().all(|key| {
+                    matches!(
+                        key.as_str(),
+                        "type" | "network" | "port" | "outboundTag" | "balancerTag" | "ruleTag"
+                    )
+                })
+                && fields
+                    .get("port")
+                    .is_none_or(|v| v == "0-65535" || v == "1-65535")
+                && fields
+                    .get("outboundTag")
+                    .is_none_or(|v| v != "block" && v != "reject")
+        })
+        .unwrap_or(rules.len());
+    rules.splice(
+        at..at,
+        [
+            serde_json::json!({"type":"field","domain":[
+            "domain:ru","domain:su","domain:xn--p1ai","domain:vk.com","domain:vkuser.net",
+            "domain:userapi.com","domain:yandex.net","domain:yastatic.net","domain:yandex.com",
+            "domain:ozonusercontent.com","domain:wbstatic.net","domain:tinkoff.com"
+        ],"outboundTag":"direct"}),
+            serde_json::json!({"type":"field","ip":["geoip:ru"],"outboundTag":"direct"}),
+        ],
+    );
+    Ok(())
+}
+
 fn build_runtime_xray_config(
     server: &Server,
     snapshot: &PersistedState,
@@ -7681,6 +7760,9 @@ fn build_runtime_xray_config(
         &snapshot.preferences,
         owning_subscription.and_then(|subscription| subscription.meta.tls_fragment.as_ref()),
     );
+    if snapshot.session_gaming {
+        apply_gaming_routing(&mut config)?;
+    }
     crate::dpi_bypass::apply_runtime_bypass_and_gemini(&mut config, &snapshot.preferences);
     if matches!(&server.protocol, nimbo_subscription::Protocol::Awg(_)) {
         let outbound = nimbo_xray_config::outbound::server_to_outbound(server, XRAY_PROXY_TAG);
@@ -11302,6 +11384,48 @@ mod tests {
         }
         assert_eq!(normalize_latency_timeout_ms(0), 500);
         assert_eq!(normalize_latency_timeout_ms(u32::MAX), 60_000);
+    }
+
+    #[test]
+    fn gaming_routes_only_this_session_before_fallback() {
+        let mut state = PersistedState::default();
+        state.active_routing_profile = "global".into();
+        let server = test_server();
+        let build = |s: &PersistedState| {
+            build_runtime_xray_config(&server, s, ProxyPorts::default()).unwrap()["routing"]
+                ["rules"]
+                .clone()
+        };
+        let ordinary = build(&state);
+        state.session_gaming = true;
+        let gaming = build(&state);
+        let rules = gaming.as_array().unwrap();
+        let end = rules.iter().position(is_xray_proxy_fallback_rule).unwrap();
+        assert_eq!(rules.len(), ordinary.as_array().unwrap().len() + 2);
+        assert!(rules[end - 2]["domain"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "domain:ru"));
+        assert_eq!(rules[end - 2]["outboundTag"], "direct");
+        assert_eq!(rules[end - 1]["ip"][0], "geoip:ru");
+        assert_eq!(rules[end - 1]["outboundTag"], "direct");
+        state.session_gaming = false;
+        assert_eq!(build(&state), ordinary);
+    }
+
+    #[test]
+    fn gaming_preserves_block_and_provider_balancer() {
+        let mut config = serde_json::json!({"routing":{"rules":[
+            {"domain":["domain:blocked.ru"],"outboundTag":"block"},
+            {"ip":["geoip:private"],"outboundTag":"direct"},
+            {"network":"tcp,udp","balancerTag":"auto"}
+        ]}});
+        apply_gaming_routing(&mut config).unwrap();
+        let rules = &config["routing"]["rules"];
+        assert_eq!(rules[0]["outboundTag"], "block");
+        assert_eq!(rules[2]["outboundTag"], "direct");
+        assert_eq!(rules[4]["balancerTag"], "auto");
     }
 
     fn test_server() -> Server {

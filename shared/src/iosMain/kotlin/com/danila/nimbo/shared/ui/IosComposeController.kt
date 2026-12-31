@@ -572,10 +572,14 @@ private fun lightenedForExtension(values: List<String>): List<String> =
  * всей маршрутизации, а не к отдельному правилу, поэтому её нельзя положить в
  * массив.
  */
-fun NimboIosRoutingProfileJson(): String {
+fun NimboIosRoutingProfileJson(): String = iosRoutingProfileJson(gaming = false)
+
+fun NimboIosGamingRoutingProfileJson(): String = iosRoutingProfileJson(gaming = true)
+
+private fun iosRoutingProfileJson(gaming: Boolean): String {
     val profile = loadRoutingProfiles().firstOrNull { it.id == activeRoutingProfileId() }
         ?: NimboBuiltinRoutingProfiles.defaults().first()
-    val rules = NimboRoutingProfileRules.rules(profile).mapNotNull { rule ->
+    val rules = NimboRoutingProfileRules.rules(profile, gaming = gaming).mapNotNull { rule ->
         val domains = lightenedForExtension(rule.domains)
         val ips = lightenedForExtension(rule.ips)
         // Правило, от которого после замены ничего не осталось, Xray отвергнет:

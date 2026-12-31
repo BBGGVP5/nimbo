@@ -586,11 +586,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         )
         if engine == .mihomo {
             try await startMihomo(generation: generation, data: data, options: routingOptions,
+                gaming: tunnelProtocol.providerConfiguration?["gaming"] as? Bool ?? false,
                 selections: tunnelProtocol.providerConfiguration?["mihomoSelections"] as? [String: String] ?? [:])
             return
         }
         XrayConfigurationBuilder.moduleRulesJSON =
             tunnelProtocol.providerConfiguration?["modules"] as? String ?? ""
+        XrayConfigurationBuilder.gaming = tunnelProtocol.providerConfiguration?["gaming"] as? Bool ?? false
         XrayConfigurationBuilder.routingProfileJSON =
             tunnelProtocol.providerConfiguration?["routingProfile"] as? String ?? ""
         // Наборы geo видно в журнале: именно они упираются в предел памяти
@@ -661,7 +663,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
-    private func startMihomo(generation: UInt64, data: Data, options: NimboRoutingOptions,
+    private func startMihomo(generation: UInt64, data: Data, options: NimboRoutingOptions, gaming: Bool,
                              selections: [String: String]) async throws {
         let binding = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<MihomoPhysicalBinding, Error>) in
             lifecycleQueue.async {
@@ -720,7 +722,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         }
                     }
                     try self.mihomo.start(source: data, directory: directory, flow: self.packetFlow, selections: selections,
-                                          adBlocking: options.adBlockingEnabled)
+                                          adBlocking: options.adBlockingEnabled, gaming: gaming)
                     guard self.mihomo.isRunning else { throw MihomoPacketError.packetFlow }
                     self.activeAdBlockingEnabled = options.adBlockingEnabled
                     self.outboundCount = 0; self.tunnelInterfaceName = nil

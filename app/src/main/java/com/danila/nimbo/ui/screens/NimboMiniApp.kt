@@ -582,6 +582,7 @@ fun NimboMiniApp(
     mainViewModel: MainViewModel,
     profiles: List<SubscriptionProfile>,
     onConnect: (Server) -> Unit,
+    onGamingConnect: (Server) -> Unit,
     onAutoConnect: (List<Server>) -> Unit,
     onDisconnect: () -> Unit,
     onSubscriptionAdded: (String) -> Unit,
@@ -910,7 +911,7 @@ fun NimboMiniApp(
         selectedAutoProfile?.let { currentProfileUrl = it }
     }
 
-    fun selectServer(server: Server) {
+    fun selectServer(server: Server, gaming: Boolean = false) {
         // IMPORTANT: store the exact same Server instance we received from the list.
         // We used to copy(profileUrl=…) here, which produced a Server with a different
         // selectionKey than the one rendered in ProxyList — so matchesSelection() never
@@ -935,7 +936,7 @@ fun NimboMiniApp(
         val displayName = serverUiTitle(preferencesManager, server)
         if (com.danila.nimbo.utils.ServerSwitchPolicy.shouldSwitch(vpnActive, preferencesManager.allowServerSwitchWhileConnected, isDifferentServer)) {
             mainViewModel.showTopNotification(loc("Переключение на $displayName…", "Switching to $displayName…"))
-            onConnect(server)
+            if (gaming) onGamingConnect(server) else onConnect(server)
         }
     }
 
@@ -1151,13 +1152,13 @@ fun NimboMiniApp(
                         onToggle = {
                             if (connected) onDisconnect() else target?.let {
                                 selectServer(it)
-                                onConnectRemembered(it)
+                                onGamingConnect(it)
                             }
                         },
                         onSelect = { key ->
                             if (connected && !preferencesManager.allowServerSwitchWhileConnected) {
                                 mainViewModel.showTopNotification(loc("Для смены сервера отключите VPN", "Disconnect VPN before switching"))
-                            } else candidates.getOrNull(key.toInt())?.let { selectServer(it) }
+                            } else candidates.getOrNull(key.toInt())?.let { selectServer(it, gaming = true) }
                         },
                         onTest = { mainViewModel.pingServers(candidates) },
                         onOpenServers = { navigateTo(MiniDestination.Subscription) },
@@ -1166,12 +1167,13 @@ fun NimboMiniApp(
                                 if (destination == MiniDestination.Gaming && VpnManager.state.value == VpnState.DISCONNECTED) {
                                     if (fastest != null) {
                                         selectServer(fastest)
-                                        onConnectRemembered(fastest)
+                                        onGamingConnect(fastest)
                                     } else mainViewModel.showTopNotification(loc("Нет свежих замеров. Выберите сервер вручную", "No fresh samples. Select a server manually"))
                                 }
                             }
                         },
                         modifier = Modifier.statusBarsPadding(),
+                        directRussiaAvailable = target?.usesAwgEngine() != true,
                         extra = { GamingHudControl() }
                     )
                 }

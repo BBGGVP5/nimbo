@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var preferencesManager: PreferencesManager
     private var pendingSubscriptionUrl by mutableStateOf<String?>(null)
-    private var pendingVpnServer: Server? = null
+    private var pendingVpnServer: Pair<Server, Boolean>? = null
     private var pendingConnectionOperation: Long? = null
     private var pendingPingTrigger by mutableStateOf(0)
 
@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
         val operation = pendingConnectionOperation
         if (operation != null && VpnManager.connectionOperations.isCurrent(operation)) {
             if (result.resultCode == RESULT_OK) {
-                pendingVpnServer?.let(::startVpnService)
+                pendingVpnServer?.let { (server, gaming) -> startVpnService(server, gaming) }
             } else {
                 VpnManager.restoreConnectionMode(this)
             }
@@ -228,6 +228,7 @@ class MainActivity : ComponentActivity() {
                     MainScreen(
                         initialScreen = intent.getStringExtra("OPEN_SCREEN"),
                         onConnect = { server -> connectWithPermission(server, viewModel) },
+                        onGamingConnect = { server -> connectWithPermission(server, viewModel, gaming = true) },
                         onAutoConnect = { servers ->
                             // Compatibility callback: selecting Auto is passive while disconnected.
                             val profile = viewModel.profilesState.value.firstOrNull { profile ->
@@ -284,7 +285,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun connectWithPermission(server: Server, viewModel: MainViewModel) {
+    private fun connectWithPermission(server: Server, viewModel: MainViewModel, gaming: Boolean = false) {
         if (!hasUsableVpnOnlySelection()) {
             pendingVpnServer = null
             val isEnglish = resources.configuration.locales[0].language == "en"
@@ -322,7 +323,7 @@ class MainActivity : ComponentActivity() {
         // Consent belongs to this exact selection, not to a later manual pick/disconnect.
         if (pendingConnectionOperation != null) return
         pendingConnectionOperation = VpnManager.connectionOperations.invalidate()
-        pendingVpnServer = target
+        pendingVpnServer = target to gaming
         if (!com.danila.nimbo.vpn.DpiBypassOverlay.isLocalBypassServer(target)) {
             VpnManager.selectedServer = target
             if (!preferencesManager.autoServerSelectionDesired) {
@@ -334,7 +335,7 @@ class MainActivity : ComponentActivity() {
         if (permissionIntent != null) {
             vpnPermissionLauncher.launch(permissionIntent)
         } else {
-            startVpnService(target)
+            startVpnService(target, gaming)
             pendingVpnServer = null
             pendingConnectionOperation = null
         }
@@ -353,8 +354,8 @@ class MainActivity : ComponentActivity() {
             }
         )
 
-    private fun startVpnService(server: Server) {
-        val intent = MyVpnService.createConnectIntent(this, server)
+    private fun startVpnService(server: Server, gaming: Boolean) {
+        val intent = MyVpnService.createConnectIntent(this, server).putExtra(MyVpnService.EXTRA_GAMING, gaming)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
         } else {

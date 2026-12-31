@@ -24,6 +24,9 @@ pub struct PersistedState {
     /// when settings change. None is a legacy state without a session snapshot.
     #[serde(default)]
     pub session_core_preference: Option<nimbo_mihomo::selection::CorePreference>,
+    /// Session option, never written into the user's routing profile.
+    #[serde(default)]
+    pub session_gaming: bool,
     #[serde(default)]
     pub pending_mihomo_proxy_port: Option<u16>,
     /// A requested external policy may remain after native/helper failure.

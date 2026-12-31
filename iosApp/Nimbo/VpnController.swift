@@ -276,7 +276,7 @@ final class VpnController: ObservableObject {
         try await stageConfiguration(data: data)
     }
 
-    func stageConfiguration(data: Data) async throws {
+    func stageConfiguration(data: Data, gaming: Bool = false) async throws {
         guard !data.isEmpty else { throw VpnControllerError.emptyConfiguration }
         guard data.count <= 15 * 1_024 * 1_024 else { throw VpnControllerError.configurationTooLarge }
         await refreshObservedSystemStatus(force: true)
@@ -326,7 +326,9 @@ final class VpnController: ObservableObject {
             // Kotlin — расширение получает готовый массив, потому что общих
             // NSUserDefaults у приложения и расширения нет.
             "modules": IosComposeControllerKt.NimboIosModuleRulesJson(),
-            "routingProfile": IosComposeControllerKt.NimboIosRoutingProfileJson()
+            "gaming": gaming,
+            "routingProfile": gaming ? IosComposeControllerKt.NimboIosGamingRoutingProfileJson()
+                                     : IosComposeControllerKt.NimboIosRoutingProfileJson()
         ]
         manager.protocolConfiguration = tunnelProtocol
         try await manager.saveToPreferences()
@@ -437,7 +439,7 @@ final class VpnController: ObservableObject {
         return NimboTunnelReport.decode(response)
     }
 
-    func connect(selectionOwner: UUID? = nil) async {
+    func connect(selectionOwner: UUID? = nil, gaming: Bool = false) async {
         guard !NimboSubscriptionRepository.shared.isWorking else {
             fail(code: "IOS_SUBSCRIPTION_BUSY", error: NimboSubscriptionOperationGate.GateError.busy)
             return
@@ -489,7 +491,7 @@ final class VpnController: ObservableObject {
                 throw VpnControllerError.missingConfiguration
             }
             guard startAttempt.isCurrent(attempt) else { return }
-            try await stageConfiguration(data: configuration)
+            try await stageConfiguration(data: configuration, gaming: gaming)
             await recordConnectStep("configuration_stage_returned")
             guard startAttempt.isCurrent(attempt) else { return }
             if manager == nil {
@@ -610,7 +612,7 @@ final class VpnController: ObservableObject {
 
     /// One owner for native rows and Compose actions. Never start until the old
     /// provider has actually stopped; manual disconnect revokes this intent.
-    func selectServer(_ serverID: String) async throws -> (server: NimboSubscriptionServer, reconnecting: Bool) {
+    func selectServer(_ serverID: String, gaming: Bool = false) async throws -> (server: NimboSubscriptionServer, reconnecting: Bool) {
         guard switchingServerID == nil, !isStartingConnection, !isSavingCorePreference, !isStagingConfiguration,
               !isSavingOnDemand, state != .preparing, state != .disconnecting else {
             throw NimboCoreSelectionError.busy
@@ -630,6 +632,7 @@ final class VpnController: ObservableObject {
             observedSystemStatus == .reasserting
         if wasActive, NimboConfigurationStore.shared.activeServerID == serverID, profile.selectedServer?.id == candidate.id,
            let proto = manager?.protocolConfiguration as? NETunnelProviderProtocol,
+           (proto.providerConfiguration?["gaming"] as? Bool ?? false) == gaming,
            proto.providerConfiguration?["configData"] as? Data == data {
             return (candidate, false)
         }
@@ -663,7 +666,7 @@ final class VpnController: ObservableObject {
                 guard wasActive else { return }
                 guard self.selectionIntent == intent, !Task.isCancelled else { throw CancellationError() }
                 // connect publishes .connecting before its first suspension.
-                await self.connect(selectionOwner: intent)
+                await self.connect(selectionOwner: intent, gaming: gaming)
                 if case let .failed(_, message) = self.state { throw VpnControllerError.switchFailed(message) }
                 guard self.state == .connected || self.state == .connecting else { throw NimboCoreSelectionError.busy }
             }

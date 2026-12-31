@@ -52,8 +52,8 @@ enum XrayConfigurationBuilder {
         )
         configuration["inbounds"] = [
             tunnelInbound(interfaceName: tunnelInterfaceName,
-                          sniffing: options.sniffingEnabled || options.adBlockingEnabled,
-                          routeOnly: options.adBlockingEnabled, mtu: tunnelMTU)
+                          sniffing: options.sniffingEnabled || options.adBlockingEnabled || gaming,
+                          routeOnly: options.adBlockingEnabled || gaming, mtu: tunnelMTU)
         ]
         let sanitized = sanitizedOutbounds(outbounds, balanced: source.balanced)
         configuration["outbounds"] = appendUtilityOutbounds(to: sanitized)
@@ -396,6 +396,7 @@ enum XrayConfigurationBuilder {
     /// Их собирает общий модуль на Kotlin: набор правил обязан совпадать с
     /// андроидным, иначе один и тот же профиль вёл бы себя по-разному.
     static var routingProfileJSON: String = ""
+    static var gaming = false
 
     /// Наборы `geoip:`/`geosite:`, которые ядро загрузит при старте.
     ///

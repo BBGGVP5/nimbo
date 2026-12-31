@@ -187,6 +187,7 @@ impl NimboApp {
             settings.tun_message = tun.message;
         }
         let mut view = AppView::new(lang, theme.clone(), settings);
+        view.gaming.session_active = snapshot.connected && snapshot.session_gaming;
         view.screen = Screen::from_route(&persisted.screen).unwrap_or(Screen::Home);
         if let Some(route) = initial_route.as_deref().and_then(Screen::from_route) {
             view.screen = route;
@@ -296,6 +297,7 @@ impl NimboApp {
         self.last_state_revision = state.revision();
         let status = commands::get_status(state);
         let snapshot = state.snapshot();
+        self.view.gaming.session_active = snapshot.connected && snapshot.session_gaming;
         let next_status = status_view(&status, &snapshot, self.view.lang);
         if next_status.state != self.view.status.state
             || next_status.server_id != self.view.status.server_id
@@ -1018,6 +1020,10 @@ impl NimboApp {
     }
 
     fn connect(&mut self, id: String, ctx: &egui::Context) {
+        self.connect_with_gaming(id, ctx, false);
+    }
+
+    fn connect_with_gaming(&mut self, id: String, ctx: &egui::Context, gaming: bool) {
         self.failover_failures = 0;
         screens::profiles::record_recent_server(ctx, &id);
         if let Some(row) = self.view.servers.iter().find(|row| row.id == id) {
@@ -1030,7 +1036,9 @@ impl NimboApp {
         let lang = self.view.lang;
         let handle = self.handle.clone();
         self.spawn(ctx, async move {
-            let result = commands::connect_server(handle.clone(), handle.state(), id).await;
+            let result =
+                commands::connect_server_with_gaming(handle.clone(), handle.state(), id, gaming)
+                    .await;
             match result {
                 Ok(_) => Msg::Done(Ok(Some(Toast::success(lang.tr("Подключено", "Connected"))))),
                 Err(error) => Msg::Done(Err(error)),
@@ -1166,7 +1174,7 @@ impl NimboApp {
         }
         #[cfg(windows)]
         if let Some(id) = screens::gaming::auto_route(&mut self.view, ctx, now) {
-            self.connect(id, ctx);
+            self.connect_with_gaming(id, ctx, true);
         }
         self.poll_stats(now, ctx);
         let gaming = &mut self.view.gaming;
@@ -1467,7 +1475,7 @@ impl NimboApp {
                     self.view.push_toast(msg.clone(), ToastKind::Info);
                     self.view
                         .notify(NotificationKind::Activity, msg, news::now_epoch_millis());
-                    self.connect(next_id, ctx);
+                    self.connect_with_gaming(next_id, ctx, self.view.gaming.session_active);
                 }
             }
             Msg::SyncSession(result) => {
@@ -2693,6 +2701,7 @@ impl NimboApp {
             }
             Action::ToggleConnection => self.toggle_connection(ctx),
             Action::ConnectServer(id) => self.connect(id, ctx),
+            Action::ConnectGaming(id) => self.connect_with_gaming(id, ctx, true),
             Action::GamingTest(ids) => {
                 if self.view.gaming.cancel.is_some()
                     || self.view.busy.is_some()

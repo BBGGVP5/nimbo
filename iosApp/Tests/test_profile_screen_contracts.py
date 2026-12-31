@@ -40,10 +40,10 @@ class ProfileScreenContracts(unittest.TestCase):
         central = controller.split("func selectServer(_ serverID:", 1)[1].split("/// Reading settings", 1)[0]
         self.assertLess(central.index("try await validateCore(data:"), central.index("disconnect(invalidateSelection: false)"))
         for token in ["switchingServerID == nil", "selectionIntent == intent", "status != .disconnected",
-                      "switchStopTimeout", "restart:", "await self.connect(selectionOwner: intent)"]:
+                      "switchStopTimeout", "restart:", "await self.connect(selectionOwner: intent, gaming: gaming)"]:
             self.assertIn(token, central)
         root = (ROOT / "iosApp/Nimbo/RootView.swift").read_text(encoding="utf-8")
-        self.assertIn("try await vpn.selectServer(serverID)", root)
+        self.assertIn("try await vpn.selectServer(serverID, gaming: gaming)", root)
         self.assertIn("Button { Task { await select(server) } }", source)
         self.assertIn(".disabled(isWorking)", source)
 

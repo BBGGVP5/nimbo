@@ -14,6 +14,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MihomoManagerTest {
+    @Test fun gamingRejectsLegacyCoresAndGlobalProfilesBeforeStarting() {
+        val rule = JsonParser.parseString("""{"declaredGraph":{"mode":"rule"}}""").asJsonObject
+        val global = JsonParser.parseString("""{"declaredGraph":{"mode":"global"}}""").asJsonObject
+        requireGamingMode(true) { rule }
+        val legacy = runCatching { requireGamingMode(false) { error("must not inspect") } }.exceptionOrNull()
+        assertEquals("GAMING_UPDATE_REQUIRED", (legacy as MihomoException).code)
+        val unsupported = runCatching { requireGamingMode(true) { global } }.exceptionOrNull()
+        assertEquals("GAMING_REQUIRES_RULE_MODE", (unsupported as MihomoException).code)
+        val opts = com.danila.nimbo.mihomo.MihomoBridge.androidStartFields("tmp", false, emptyList(), gaming = true)
+        assertTrue(opts.getAsJsonObject("options").get("gaming").asBoolean)
+    }
+
     @Test fun adBlockingOffDoesNotInspectOrRestrictProviderMode() {
         mihomoRequireAdBlockingRuleMode(false) { error("Off must not require mode inspection") }
     }

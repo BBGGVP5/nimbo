@@ -43,6 +43,7 @@ const coreVersion = "v1.19.36"
 const coreCommit = "d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0"
 
 type startOptions struct {
+	Gaming            bool     `json:"gaming,omitempty"`
 	AdBlocking        bool     `json:"adBlocking,omitempty"`
 	DesktopIPv6       bool     `json:"desktopIPv6,omitempty"`
 	DataDir           string   `json:"dataDir"`
@@ -95,22 +96,23 @@ type runtimeStatus struct {
 }
 
 type capabilitySet struct {
-	DesktopTun   bool `json:"desktopTun"`
-	DesktopProxy bool `json:"desktopProxy"`
-	AndroidVPN   bool `json:"androidVpn"`
-	IOSVPN       bool `json:"iosVpn"`
-	RuleRouting  bool `json:"ruleRouting"`
-	IPv4         bool `json:"ipv4"`
-	IPv6         bool `json:"ipv6"`
-	TCP          bool `json:"tcp"`
-	UDP          bool `json:"udp"`
-	DNS          bool `json:"dns"`
-	Providers    bool `json:"providers"`
-	ProviderAuto bool `json:"providerAutoRefresh"`
-	GroupSelect  bool `json:"groupSelection"`
-	GroupAuto    bool `json:"automaticGroups"`
-	HealthChecks bool `json:"healthChecks"`
-	Counters     bool `json:"counters"`
+	DesktopTun    bool `json:"desktopTun"`
+	DesktopProxy  bool `json:"desktopProxy"`
+	AndroidVPN    bool `json:"androidVpn"`
+	IOSVPN        bool `json:"iosVpn"`
+	RuleRouting   bool `json:"ruleRouting"`
+	GamingRouting bool `json:"gamingRouting,omitempty"`
+	IPv4          bool `json:"ipv4"`
+	IPv6          bool `json:"ipv6"`
+	TCP           bool `json:"tcp"`
+	UDP           bool `json:"udp"`
+	DNS           bool `json:"dns"`
+	Providers     bool `json:"providers"`
+	ProviderAuto  bool `json:"providerAutoRefresh"`
+	GroupSelect   bool `json:"groupSelection"`
+	GroupAuto     bool `json:"automaticGroups"`
+	HealthChecks  bool `json:"healthChecks"`
+	Counters      bool `json:"counters"`
 }
 type session struct {
 	trafficBase        trafficBaseline
@@ -159,22 +161,23 @@ var singleton = manager{state: "stopped"}
 func capabilities() capabilitySet {
 	mobileFeatures := androidTunCompiled || (packetFlowCompiled && runtime.GOOS == "ios")
 	return capabilitySet{
-		DesktopProxy: true,
-		DesktopTun:   desktopTunCompiled,
-		AndroidVPN:   androidTunCompiled,
-		IOSVPN:       packetFlowCompiled && runtime.GOOS == "ios",
-		RuleRouting:  mobileFeatures,
-		IPv4:         true,
-		IPv6:         mobileFeatures, // The Android Builder and Mihomo TUN share an explicit dual-stack opt-in.
-		TCP:          true,
-		UDP:          mobileFeatures,
-		DNS:          mobileFeatures,
-		Providers:    true,
-		ProviderAuto: true,
-		GroupSelect:  true,
-		GroupAuto:    true,
-		HealthChecks: true,
-		Counters:     false,
+		DesktopProxy:  true,
+		DesktopTun:    desktopTunCompiled,
+		AndroidVPN:    androidTunCompiled,
+		IOSVPN:        packetFlowCompiled && runtime.GOOS == "ios",
+		RuleRouting:   mobileFeatures,
+		GamingRouting: mobileFeatures,
+		IPv4:          true,
+		IPv6:          mobileFeatures, // The Android Builder and Mihomo TUN share an explicit dual-stack opt-in.
+		TCP:           true,
+		UDP:           mobileFeatures,
+		DNS:           mobileFeatures,
+		Providers:     true,
+		ProviderAuto:  true,
+		GroupSelect:   true,
+		GroupAuto:     true,
+		HealthChecks:  true,
+		Counters:      false,
 	}
 }
 
@@ -967,6 +970,11 @@ func (m *manager) start(r request) (result any, err error) {
 		return nil, err
 	}
 	log.SetLevel(s.cfg.General.LogLevel)
+	if o.Gaming && (android || packet) {
+		if err = applyGamingRouting(s.cfg); err != nil {
+			return nil, err
+		}
+	}
 	if err = applyAdBlocking(s.cfg, o.AdBlocking); err != nil {
 		return nil, err
 	}

@@ -530,6 +530,15 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             l.tr("Сервер выбран вручную", "Manual selection").to_owned()
         };
         put(ui, row(96., 24.), &status, 14., p.text_secondary);
+        if !connected || g.session_active {
+            put(
+                ui,
+                row(123., 20.),
+                l.tr("Сервисы РФ напрямую", "Russian services go direct"),
+                13.,
+                p.text_secondary,
+            );
+        }
         let bar = row(h.height() - 72., 48.);
         let first = Rect::from_min_size(bar.min, vec2(bar.width() * 0.54, bar.height()));
         let action = if app.status.state == ConnState::Connecting {
@@ -553,7 +562,7 @@ pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
             if connected {
                 actions.push(Action::ToggleConnection)
             } else if let Some(server) = choice {
-                actions.push(Action::ConnectServer(server.id.clone()))
+                actions.push(Action::ConnectGaming(server.id.clone()))
             } else {
                 actions.push(Action::Navigate(Screen::Profiles))
             }

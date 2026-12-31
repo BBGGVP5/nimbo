@@ -43,7 +43,8 @@ object XrayManager {
         vpnService: VpnService,
         underlyingNetwork: Network? = null,
         overrideConfig: String? = null,
-        proxyServers: List<Server> = emptyList()
+        proxyServers: List<Server> = emptyList(),
+        gaming: Boolean = false
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             disconnect()
@@ -87,6 +88,7 @@ object XrayManager {
             }
             // Apply after health-route authentication and every provider/profile rewrite.
             // Both individual servers and full templates enter this common final path.
+            if (gaming && !isStandaloneBypass) GamingRouting.applyTo(authenticatedConfig)
             val bypassConfig = DpiBypassOverlay.applyOverlay(
                 config = authenticatedConfig,
                 prefs = prefs,

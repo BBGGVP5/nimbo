@@ -1142,6 +1142,7 @@ pub struct UpdateView {
 
 #[derive(Debug, Clone, Default)]
 pub struct GamingView {
+    pub session_active: bool,
     pub selected: Option<String>,
     pub query: String,
     pub samples: std::collections::HashMap<String, Option<nimbo_desktop_core::gaming::Sample>>,
@@ -1492,6 +1493,7 @@ pub enum Action {
     Copy(String),
     DismissHint,
     ConnectServer(String),
+    ConnectGaming(String),
     ToggleTheme,
     InstallTun,
     ActivateRouting(String),

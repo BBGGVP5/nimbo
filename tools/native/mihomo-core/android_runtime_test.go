@@ -2,6 +2,7 @@ package mihomocore
 
 import (
 	"io"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,4 +157,37 @@ func TestAndroidBundledGeoAssetsParseWithPinnedMihomo(t *testing.T) {
 	if _, err := geodata.LoadGeoIPMatcher("cn"); err != nil {
 		t.Fatalf("bundled Xray GeoIP data is not readable by pinned Mihomo: %v", err)
 	}
+	d, err := inspect("mode: rule\nproxies: [{name: chosen, type: direct}]\nrules: [\"DOMAIN-SUFFIX,blocked.ru,REJECT\",\"MATCH,chosen\"]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.android = true
+	cfg, err := nativeParseAndroid(d, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = applyGamingRouting(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.General.Sniffing || !cfg.Sniffer.Enable || cfg.Rules[0].Adapter() != "REJECT" {
+		t.Fatal("user policy lost")
+	}
+	for host, want := range map[string]string{"blocked.ru": "REJECT", "www.ozon.ru": "DIRECT", "vk.com": "DIRECT", "ya.xn--p1ai": "DIRECT", "ru.example.org": "chosen", "notru.com": "chosen"} {
+		matched := ""
+		for _, r := range cfg.Rules {
+			if ok, route := r.Match(&C.Metadata{Host: host}, C.RuleMatchHelper{}); ok {
+				matched = route
+				break
+			}
+		}
+		if matched != want {
+			t.Errorf("%s matched %s, expected %s", host, matched, want)
+		}
+	}
+	if r := cfg.Rules[len(cfg.Rules)-2]; r.RuleType() != C.GEOIP || r.Adapter() != "DIRECT" {
+		t.Fatal("missing RU IP rule")
+	} else if ok, _ := r.Match(&C.Metadata{DstIP: netip.MustParseAddr("77.88.8.8")}, C.RuleMatchHelper{}); !ok {
+		t.Fatal("bundled country table did not route Russian address")
+	}
+
 }
