@@ -64,7 +64,8 @@ class FinalNativeRoutes(unittest.TestCase):
                     'connect-fastest', 'copy-text', 'export-module', 'ping-server', 'ping-all',
                     'import-subscription', 'import-clipboard', 'import-file', 'scan-qr', 'open-url',
                     'routing', 'open-screen', 'open-update', 'check-update', 'download-update',
-                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings', 'flow-visible', 'gaming-baseline'}
+                    'export-backup', 'import-backup', 'open-sync', 'on-demand-settings', 'flow-visible', 'gaming-baseline',
+                    'create-warp', 'benchmark', 'benchmark-cancel'}
         expected = {'com.nimbo.action.' + name for name in expected}
         self.assertEqual(set(constants.values()) | literal, expected)
         self.assertEqual(set(handlers), expected)
@@ -94,13 +95,14 @@ class FinalNativeRoutes(unittest.TestCase):
     def test_reachable_presentations_and_dormant_exclusions(self):
         root = read('Nimbo/RootView.swift')
         sheet_bindings = set(re.findall(r'\.sheet\((?:isPresented|item): \$(\w+)', root))
-        self.assertEqual(sheet_bindings, {'showQrScanner','showProfiles','showDiagnostics','showNetworkCheck','showAbout','showSync',
+        self.assertEqual(sheet_bindings, {'showQrScanner','showWarp','showProfiles','showDiagnostics','showNetworkCheck','showAbout','showSync',
                                         'backupUrl','showUpdateDownload','showBackupPicker','showCoreSettings','showOnDemandSettings'})
         self.assertNotIn('showReadiness', root, 'Readiness is pushed from Diagnostics, not presented over startup')
         for binding, destination in [('showCoreSettings', 'NimboCoreSettingsView()'),
                                      ('showOnDemandSettings', 'NimboOnDemandSettingsView()')]:
             sheet = root.split('.sheet(isPresented: $' + binding + ')', 1)[1].split('.sheet(', 1)[0]
             self.assertIn(destination, sheet)
+        self.assertIn('NimboWarpSheet', root.split('.sheet(isPresented: $showWarp', 1)[1].split('.sheet(', 1)[0])
         self.assertIn('.fileImporter(', root)
         self.assertIn('NimboProfileInfoView(', read('Nimbo/ProfilesContainerView.swift'))
         self.assertIn('NimboQrScannerView(purpose: .sync)', read('Nimbo/NimboSyncView.swift'))

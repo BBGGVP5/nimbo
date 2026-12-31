@@ -72,7 +72,8 @@ class NimboFlowState {
 
 internal data class FlowConfig(
     val state: NimboFlowState, val colors: FlowColors, val glass: Boolean, val motion: String,
-    val backdrop: GraphicsLayer?, val english: Boolean, val onImport: (Int) -> Unit
+    val backdrop: GraphicsLayer?, val english: Boolean, val onImport: (Int) -> Unit,
+    val onCreateWarp: (() -> Unit)? = null
 ) {
     fun tr(ru: String, en: String) = if (english) en else ru
     fun select(index: Int) {
@@ -96,7 +97,7 @@ val LocalNimboFlowState: NimboFlowState?
 fun NimboFlowHost(
     state: NimboFlowState, colors: FlowColors, style: String, motion: String,
     animate: Boolean, english: Boolean = false, reduceTransparency: Boolean = false, blurSupported: Boolean = true,
-    onImport: (Int) -> Unit, content: @Composable () -> Unit
+    onCreateWarp: (() -> Unit)? = null, onImport: (Int) -> Unit, content: @Composable () -> Unit
 ) {
     val glass = style == "glass" && !reduceTransparency && blurSupported
     val preset = when {
@@ -107,7 +108,7 @@ fun NimboFlowHost(
         else -> "smooth"
     }
     val layer = if (glass && (state.sheetVisible || state.visible && preset != "cascade")) rememberGraphicsLayer() else null
-    val config = FlowConfig(state, colors, glass, preset, layer, english, onImport)
+    val config = FlowConfig(state, colors, glass, preset, layer, english, onImport, onCreateWarp)
     val lens = if (style == "glass" && !reduceTransparency)
         LensStyle(colors.accent, colors.surface.luminance() < .5f, preset) else null
     CompositionLocalProvider(LocalFlow provides config, LocalLensStyle provides lens) {
@@ -144,7 +145,9 @@ fun NimboFlowAdd(modifier: Modifier = Modifier, fallback: () -> Unit) {
         FlowItem(c.tr("Из буфера", "Paste"), Icons.Default.ContentPaste) { c.onImport(1) },
         FlowItem(c.tr("Из файла", "Open file"), Icons.Default.FileUpload) { c.onImport(2) },
         FlowItem(c.tr("QR-код", "Scan QR code"), Icons.Default.QrCodeScanner) { c.onImport(3) }
-    ), add = true)
+    ) + listOfNotNull(c.onCreateWarp?.let { create ->
+        FlowItem("Cloudflare WARP", Icons.Default.Cloud, onClick = create)
+    }), add = true)
 }
 
 @Composable

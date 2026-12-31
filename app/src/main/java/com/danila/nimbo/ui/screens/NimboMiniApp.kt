@@ -1409,6 +1409,11 @@ fun NimboMiniApp(
 
         if (showAddDialog) {
             NimboAddSubscriptionDialog(
+                onWarpAdded = {
+                    showAddDialog = false
+                    pendingAddAction = AddProfileAction.Open
+                    onOpenMihomoProfilesRemembered()
+                },
                 initialAction = pendingAddAction,
                 onDismiss = {
                     showAddDialog = false
@@ -3468,6 +3473,7 @@ private fun NimboSubscriptionScreen(
             val context = LocalContext.current
             var deleteProfile by remember { mutableStateOf<SubscriptionProfile?>(null) }
             WindowsProfilesList(
+                configForTest = mainViewModel::nimboConfigForServer,
                 profiles = profiles,
                 query = normalizedQuery,
                 quickFilter = quickFilter,
@@ -4281,6 +4287,7 @@ private fun MiniPingBadge(
 
 @Composable
 private fun WindowsProfilesList(
+    configForTest: (Server) -> String?,
     profiles: List<SubscriptionProfile>,
     query: String,
     quickFilter: AndroidQuickFilter,
@@ -4379,7 +4386,17 @@ private fun WindowsProfilesList(
                 pingInProgress = isPinging && srv.pingMeasurementKey() in activePingKeys)
         }
     }
-    val explorer = com.danila.nimbo.shared.ui.rememberServerExplorer(entries)
+    val testContext = LocalContext.current.applicationContext
+    val explorer = com.danila.nimbo.shared.ui.rememberServerExplorer(entries) { key ->
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val config = indexed[key]?.let(configForTest)
+            if (config == null) com.danila.nimbo.shared.ui.ServerBenchmark(null, null, unavailable = true)
+            else {
+                val (latency, rate) = com.danila.nimbo.network.NimboNodePing.speed(testContext, config)
+                com.danila.nimbo.shared.ui.ServerBenchmark(latency, rate)
+            }
+        }
+    }
     if (entries.isNotEmpty()) {
         com.danila.nimbo.shared.ui.ServerExplorerTabs(explorer, Modifier.padding(bottom = 10.dp))
         if (explorer.mode != 0) {
@@ -11651,6 +11668,7 @@ private fun EmptyPane(title: String, subtitle: String, modifier: Modifier = Modi
 
 @Composable
 private fun NimboAddSubscriptionDialog(
+    onWarpAdded: () -> Unit,
     onDismiss: () -> Unit,
     onAdd: (String) -> Unit,
     onQr: () -> Unit,
@@ -11660,6 +11678,11 @@ private fun NimboAddSubscriptionDialog(
     val context = LocalContext.current
     val nebulaColors = LocalNebulaColors.current
     var url by rememberSaveable { mutableStateOf("") }
+    var warp by remember { mutableStateOf(false) }
+    if (warp) {
+        WarpSetup(onClose = { warp = false }, onAdded = onWarpAdded)
+        return
+    }
     val fileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -11720,6 +11743,10 @@ private fun NimboAddSubscriptionDialog(
             NimboAction(Icons.Default.FolderOpen, t("Файл", "File"),
                 { fileLauncher.launch(arrayOf("text/*", "application/json", "application/octet-stream", "*/*")) }, Modifier.weight(1f))
             NimboAction(Icons.Default.QrCodeScanner, t("QR-код", "QR code"), onQr, Modifier.weight(1f))
+        }
+        OutlinedButton(onClick = { warp = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(10.dp)) {
+            Text(t("Создать профиль WARP", "Create WARP profile"))
         }
     }
 }

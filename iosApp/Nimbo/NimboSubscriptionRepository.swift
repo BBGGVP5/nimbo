@@ -54,6 +54,16 @@ final class NimboSubscriptionRepository: @unchecked Sendable {
             }
         }
     }
+    func importWarp(_ configuration: NimboFullConfiguration, replacing expected: NimboFullConfiguration?) async throws {
+        _ = try await runOperation { lease in
+            try await Self.workQueue.perform(lease: lease) {
+                guard try NimboConfigurationStore.shared.loadFullConfiguration() == expected else {
+                    throw NimboFullConfigurationError.staleRefresh
+                }
+                return try self.importFullConfiguration(configuration, lease: lease)
+            }
+        }
+    }
     private let maximumInputBytes = 15 * 1_024 * 1_024
 
     private init() {}

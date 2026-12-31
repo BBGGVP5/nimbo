@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,8 +23,11 @@ import (
 )
 
 const diagnosticMaxRequest = 2 * 1024 * 1024
+const speedURL = "https://speed.cloudflare.com/__down?bytes=2000000"
+const speedBytes = 2_000_000
 
 type diagnosticRequest struct {
+	Download   bool   `json:"download,omitempty"`
 	APIVersion int    `json:"apiVersion"`
 	RequestID  string `json:"requestID"`
 	ServerID   string `json:"serverID"`
@@ -35,11 +39,12 @@ type diagnosticRequest struct {
 }
 
 type diagnosticResult struct {
-	OK        bool   `json:"ok"`
-	RequestID string `json:"requestID"`
-	ServerID  string `json:"serverID"`
-	Latency   int64  `json:"latency"`
-	Error     string `json:"error,omitempty"`
+	Mbps      float64 `json:"mbps,omitempty"`
+	OK        bool    `json:"ok"`
+	RequestID string  `json:"requestID"`
+	ServerID  string  `json:"serverID"`
+	Latency   int64   `json:"latency"`
+	Error     string  `json:"error,omitempty"`
 }
 
 type diagnosticCancelResult struct {
@@ -127,6 +132,10 @@ func runDiagnosticJSON(text string, extension bool) (result diagnosticResult) {
 		return
 	}
 	key := diagnosticKey(request.RequestID)
+	if request.Download && (request.URL != speedURL || request.Method != "GET") {
+		result.Error = "DIAGNOSTIC_REQUEST"
+		return
+	}
 	if request.APIVersion != 1 || key == "" || len(request.ServerID) == 0 || len(request.ServerID) > 512 ||
 		len(request.Config) == 0 || len(request.Config) > 1024*1024 || request.TimeoutMs < 1 || request.TimeoutMs > 60000 ||
 		(request.Method != "GET" && request.Method != "HEAD") || len(request.URL) > 4096 {
@@ -170,7 +179,7 @@ func runDiagnosticJSON(text string, extension bool) (result diagnosticResult) {
 		result.Error = "DIAGNOSTIC_MANAGED_ACTIVE"
 		return
 	}
-	result.Latency, result.Error = executeDiagnostic(ctx, request)
+	result.Latency, result.Error = executeDiagnosticSample(ctx, request, &result.Mbps)
 	if ctx.Err() != nil {
 		result.Error = "DIAGNOSTIC_CANCELLED"
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -180,6 +189,7 @@ func runDiagnosticJSON(text string, extension bool) (result diagnosticResult) {
 	if result.Error == "" {
 		result.OK = true
 	} else {
+		result.Mbps = 0
 		result.Latency = -1
 	}
 	return
@@ -347,6 +357,10 @@ func (c *diagnosticConnections) close() {
 var prepareDiagnosticTransport func(context.Context, diagnosticRequest) (diagnosticRequest, func(), string)
 
 func executeDiagnostic(ctx context.Context, request diagnosticRequest) (int64, string) {
+	return executeDiagnosticSample(ctx, request, nil)
+}
+
+func executeDiagnosticSample(ctx context.Context, request diagnosticRequest, mbps *float64) (int64, string) {
 	if prepareDiagnosticTransport != nil {
 		prepared, cleanup, code := prepareDiagnosticTransport(ctx, request)
 		if cleanup != nil {
@@ -434,6 +448,12 @@ func executeDiagnostic(ctx context.Context, request diagnosticRequest) (int64, s
 		return -1, "DIAGNOSTIC_REQUEST"
 	}
 	httpRequest.Header.Set("User-Agent", "Nimbo-Diagnostic/1")
+	if request.Download {
+		if request.URL != speedURL || request.Method != "GET" || mbps == nil {
+			return -1, "DIAGNOSTIC_REQUEST"
+		}
+		httpRequest.Header.Set("Accept-Encoding", "identity")
+	}
 	requestStarted := time.Now()
 	response, err := client.Do(httpRequest)
 	latency := time.Since(requestStarted).Milliseconds()
@@ -444,6 +464,24 @@ func executeDiagnostic(ctx context.Context, request diagnosticRequest) (int64, s
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return -1, "DIAGNOSTIC_HTTP_STATUS"
 	}
-	// Measure response headers; do not buffer or follow a response body.
+	// Ping only reads headers. A benchmark explicitly requests one bounded transfer.
+	if request.Download {
+		rate, err := readBenchmark(response, requestStarted)
+		if err != nil {
+			return -1, "DIAGNOSTIC_DOWNLOAD"
+		}
+		*mbps = rate
+	}
 	return latency, ""
+}
+
+func readBenchmark(response *http.Response, started time.Time) (float64, error) {
+	if response.StatusCode != http.StatusOK || (response.ContentLength != -1 && response.ContentLength != speedBytes) {
+		return 0, errors.New("invalid benchmark response")
+	}
+	if _, err := io.CopyN(io.Discard, response.Body, speedBytes); err != nil {
+		return 0, err
+	}
+	elapsed := max(time.Since(started), time.Millisecond)
+	return float64(speedBytes*8) / elapsed.Seconds() / 1e6, nil
 }

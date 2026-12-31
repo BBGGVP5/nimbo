@@ -27,16 +27,35 @@ enum NimboDiagnosticProbe {
     }
 
     static func measure(serverID: String, configuration: String, url: URL, timeout: TimeInterval, transport: Transport) async -> Int {
+        let result = await sample(serverID: serverID, configuration: configuration, url: url, timeout: timeout,
+                                  transport: transport, download: false)
+        return result.latency
+    }
+
+    struct Sample: Sendable {
+        let latency: Int
+        let mbps: Double
+        static let failed = Sample(latency: -1, mbps: 0)
+    }
+
+    static func benchmark(serverID: String, configuration: String) async -> Sample {
+        guard let url = URL(string: "https://speed.cloudflare.com/__down?bytes=2000000") else { return .failed }
+        return await sample(serverID: serverID, configuration: configuration, url: url, timeout: 15,
+                            transport: live, download: true)
+    }
+
+    private static func sample(serverID: String, configuration: String, url: URL, timeout: TimeInterval,
+                               transport: Transport, download: Bool) async -> Sample {
         guard !Task.isCancelled, timeout.isFinite, timeout > 0, timeout <= 60,
               !serverID.isEmpty, serverID.utf8.count <= 512,
               !configuration.isEmpty, configuration.utf8.count <= maximumConfigBytes,
-              NimboPingPolicy.checkedURL(url.absoluteString) != nil else { return -1 }
+              NimboPingPolicy.checkedURL(url.absoluteString) != nil else { return .failed }
         let requestID = UUID().uuidString
         let source = configuration.trimmingCharacters(in: .whitespacesAndNewlines)
         let format = source.hasPrefix("{") ? "xray" : (source.contains("[Interface]") && source.contains("[Peer]") ? "awg" : "share")
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         let diagnosticConfiguration = format == "xray" ? migratingLegacyLabels(configuration) : configuration
-        guard diagnosticConfiguration.utf8.count <= maximumConfigBytes else { return -1 }
+        guard diagnosticConfiguration.utf8.count <= maximumConfigBytes else { return .failed }
         let cancelData = try! JSONSerialization.data(withJSONObject: ["apiVersion": 1, "requestID": requestID])
         let state = Cancellation(transport: transport, request: cancelData)
         return await withTaskCancellationHandler(operation: {
@@ -51,8 +70,8 @@ enum NimboDiagnosticProbe {
                           let request = try? JSONSerialization.data(withJSONObject: [
                             "apiVersion": 1, "requestID": requestID, "serverID": serverID,
                             "config": diagnosticConfiguration, "format": format, "url": url.absoluteString,
-                            "method": "GET", "timeoutMs": max(1, Int(remaining * 1000))
-                          ]) else { continuation.resume(returning: -1); return }
+                            "method": "GET", "download": download, "timeoutMs": max(1, Int(remaining * 1000))
+                          ]) else { continuation.resume(returning: .failed); return }
                     // Run returns only after its HTTP connections and temporary core close.
                     // Cancellation calls a separate native entry; never runXray/stopXray.
                     let response = transport.run(request)
@@ -64,9 +83,13 @@ enum NimboDiagnosticProbe {
                           object["serverID"] as? String == serverID,
                           let latency = object["latency"] as? Int, latency >= 0,
                           Double(latency) <= timeout * 1000 else {
-                        continuation.resume(returning: -1); return
+                        continuation.resume(returning: .failed); return
                     }
-                    continuation.resume(returning: latency)
+                    let rate = object["mbps"] as? Double ?? 0
+                    guard !download || (rate.isFinite && rate > 0) else {
+                        continuation.resume(returning: .failed); return
+                    }
+                    continuation.resume(returning: Sample(latency: latency, mbps: rate))
                 }
             }
         }, onCancel: { state.cancel() })

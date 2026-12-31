@@ -60,7 +60,10 @@ internal class NimboPingService : Service() {
                         // Parent STOP/unbind owns teardown; watchdog still handles parent loss.
                         runCatching {
                             response?.send(Message.obtain(null, RESULT, value, 0).apply {
-                                data = Bundle().apply { putString("reason", diagnosticReason) }
+                                data = Bundle().apply {
+                                    putString("reason", diagnosticReason)
+                                    putDouble("mbps", request.getDouble("mbps"))
+                                }
                             })
                         }
                     }
@@ -185,7 +188,9 @@ internal class NimboPingService : Service() {
             if (remaining < 250) -1 else {
                 diagnostics.stage(NimboPingPhase.TARGET_GET_STARTED)
                 ActiveProxyPing.measure(url, remaining.toInt(), session,
-                    { scope.isActive && SystemClock.elapsedRealtime() < deadline }, proxyPort = port)
+                    { scope.isActive && SystemClock.elapsedRealtime() < deadline }, proxyPort = port,
+                    onDownload = if (request.getBoolean("download") && url == ActiveProxyPing.SPEED_URL)
+                        ({ speed -> request.putDouble("mbps", speed) }) else null)
             }
         })
     }

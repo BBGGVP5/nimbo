@@ -224,6 +224,7 @@ dependencies {
     // Per-app language switching via AppCompatDelegate.setApplicationLocales
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation(files("libs/libxray.aar"))
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80.2")
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     // CameraX
     implementation("androidx.camera:camera-core:1.5.3")

@@ -1172,6 +1172,17 @@ pub struct ServerLibrary {
     pub recent: bool,
     pub comparing: bool,
     pub compared: Vec<String>,
+    pub speed_all: bool,
+    pub speed_by_delay: bool,
+    pub speed_total: usize,
+    pub speed_run: u64,
+    pub speed_pending: Vec<String>,
+    pub measurements:
+        std::collections::HashMap<String, nimbo_desktop_core::network_check::ServerInspectReport>,
+    pub warp_dialog: bool,
+    pub warp_consent: bool,
+    pub warp_masque: bool,
+    pub warp_busy: bool,
     pub history: std::collections::HashMap<String, Vec<Option<u64>>>,
 }
 
@@ -1185,6 +1196,11 @@ impl ServerLibrary {
     }
 
     pub fn toggle(&mut self, id: &str) {
+        if !self.speed_pending.is_empty() {
+            return;
+        }
+        self.speed_all = false;
+        self.measurements.remove(id);
         if self.compared.iter().any(|key| key == id) {
             self.compared.retain(|key| key != id);
         } else if self.compared.len() < 3 {
@@ -1560,6 +1576,9 @@ pub enum Action {
     SwitchHomeMihomoGroup(i32),
     InspectServer(String),
     RunServerSpeedTest(String),
+    CompareSpeed(Vec<String>),
+    StopComparison,
+    CreateWarp,
     CloseServerInspector,
     Quit,
 }

@@ -599,6 +599,42 @@ fn desktop_servers_empty() {
 }
 
 #[test]
+fn desktop_warp_and_speed() {
+    use egui_kittest::kittest::Queryable;
+    let save = |h: &mut Harness<'static, Fixture>, name: &str| {
+        if let Some(dir) = std::env::var_os("NIMBO_FLOW_QA") {
+            h.render()
+                .unwrap()
+                .save(PathBuf::from(dir).join(format!("{name}.png")))
+                .unwrap();
+        }
+    };
+    let mut f = shell_fixture(Screen::Profiles, false);
+    f.view.library.speed_all = true;
+    for (i, s) in f.view.servers.iter().enumerate() {
+        let r = nimbo_desktop_core::network_check::ServerInspectReport {
+            server_id: s.id.clone(),
+            ttfb_ms: Some(38 + i as u64 * 5),
+            download_mbps: Some(321.5 / (i + 1) as f64),
+            ..Default::default()
+        };
+        f.view.library.measurements.insert(s.id.clone(), r);
+    }
+    let mut h = shell_harness(f);
+    h.run_steps(5);
+    save(&mut h, "Server-Speed");
+    h.get_by_role_and_label(egui::Role::Button, "Добавить подписку")
+        .click();
+    h.run_steps(14);
+    h.get_by_role_and_label(egui::Role::Button, "Cloudflare WARP")
+        .click();
+    h.run_steps(6);
+    assert!(h.state().view.library.warp_dialog);
+    assert!(!h.state().view.library.warp_consent);
+    save(&mut h, "Create-Warp");
+}
+
+#[test]
 fn desktop_profiles_list() {
     let mut f = fixture(ThemeMode::Dark, Lang::Ru, Screen::Profiles, false);
     populated(&mut f.view);

@@ -231,6 +231,19 @@ pub struct ImportResult {
     pub profile: ProfileSummary,
     pub inspection_error: Option<String>,
 }
+/// Generated profiles are usable immediately or not committed at all.
+pub async fn import_warp_profile(app: AppHandle, state: &AppState, name: String, source: String) -> Result<(), String> {
+    let mut profile = FullProfile::new(name, ProfileKind::MihomoYaml, source).map_err(String::from)?;
+    let inspection = nimbo_mihomo::process::inspect(&binary(&app)?, &profile).await
+        .map_err(|_| "Mihomo не принял профиль WARP".to_owned())?;
+    profile.attach_inspection(inspection).map_err(String::from)?;
+    state.transaction(|s| {
+        if s.core_profiles.profiles.len() >= 1024 { return Err("TOO_MANY_PROFILES".into()); }
+        s.core_profiles.profiles.push(profile);
+        Ok(())
+    })
+}
+
 pub async fn import_mihomo_profile(
     app: AppHandle,
     state: &AppState,

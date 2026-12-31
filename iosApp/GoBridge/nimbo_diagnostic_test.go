@@ -4,13 +4,16 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/xtls/xray-core/infra/conf"
@@ -20,6 +23,23 @@ func diagnosticFixture() diagnosticRequest {
 	return diagnosticRequest{APIVersion: 1, RequestID: uuid.NewString(), ServerID: "fixture",
 		Config: `{"outbounds":[{"protocol":"http","settings":{"address":"127.0.0.1","port":9}}]}`,
 		Format: "xray", URL: "https://example.invalid/", Method: "GET", TimeoutMs: 1000}
+}
+
+func TestBoundedSpeedDiagnostic(t *testing.T) {
+	r := diagnosticFixture()
+	r.Download = true
+	if got := runDiagnosticJSON(diagnosticJSON(r), false); got.OK || got.Error != "DIAGNOSTIC_REQUEST" {
+		t.Fatal("arbitrary download URL accepted")
+	}
+	for _, size := range []int{200, speedBytes} {
+		resp := &http.Response{StatusCode: 200, ContentLength: -1,
+			Body: io.NopCloser(strings.NewReader(strings.Repeat("x", size)))}
+		rate, err := readBenchmark(resp, time.Now().Add(-time.Second))
+		if (size == speedBytes) != (err == nil && rate > 0) {
+			t.Fatal("invalid speed measurement")
+		}
+		resp.Body.Close()
+	}
 }
 
 func TestDiagnosticProjection(t *testing.T) {

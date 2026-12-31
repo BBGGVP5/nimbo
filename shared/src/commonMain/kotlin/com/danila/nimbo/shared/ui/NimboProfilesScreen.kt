@@ -76,7 +76,7 @@ internal fun NimboProfilesScreen(state: NimboUiState, actions: NimboUiActions, o
         sections.size >= 2 ||
             sections.any { it.category == NimboServerCategory.FAVORITES || it.category == NimboServerCategory.MIHOMO }
         )
-    val explorer = rememberServerExplorer(state.servers)
+    val explorer = rememberServerExplorer(state.servers, actions.onServerBenchmark)
     val showServers = expanded || query.isNotBlank() || quickFilter != NimboQuickFilter.ALL
     var searchFocused by remember { mutableStateOf(false) }
     NimboPullRefresh(state.profileRefreshing, state.profileCount > 0 && !searchFocused,

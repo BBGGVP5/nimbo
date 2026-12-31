@@ -25,6 +25,13 @@ internal object NimboNodePing {
         runCatching { activeRemote?.send(Message.obtain(null, NimboPingService.STOP)) }
     }
 
+    /** Same isolated process and verified outbound as node ping. No system-route fallback. */
+    suspend fun speed(context: Context, config: String): Pair<Int?, Double?> {
+        val rate = AtomicReference<Double?>(null)
+        val ms = measureIsolated(context, config, ActiveProxyPing.SPEED_URL, 10_000, false, null, null, rate)
+        return ms.takeIf { it >= 0 } to rate.get().takeIf { ms >= 0 }
+    }
+
     suspend fun measure(context: Context, config: String?, url: String, timeoutMs: Int): Int {
         return measureIsolated(context, config, url, timeoutMs, false, null, null)
     }
@@ -68,7 +75,8 @@ internal object NimboNodePing {
     }
 
     private suspend fun measureIsolated(context: Context, config: String?, url: String, timeoutMs: Int,
-                                        mihomo: Boolean, node: String?, reason: AtomicReference<MihomoPingFailure?>?): Int {
+                                        mihomo: Boolean, node: String?, reason: AtomicReference<MihomoPingFailure?>?,
+                                        speed: AtomicReference<Double?>? = null): Int {
         val timeout = timeoutMs.coerceIn(1000, 10_000)
         // Deadline begins before queueing: another caller cannot make waiting unbounded.
         val deadline = SystemClock.elapsedRealtime() + timeout + STARTUP_ALLOWANCE_MS
@@ -93,7 +101,7 @@ internal object NimboNodePing {
                 if (!NimboPingDeadline.awaitRetirement(deadline, SystemClock::elapsedRealtime,
                         { retiringProcess?.isBinderAlive == true })) -1 else {
                     retiringProcess = null
-                    probe(context.applicationContext, config, url, timeout, deadline, trace, mihomo, node, reason)
+                    probe(context.applicationContext, config, url, timeout, deadline, trace, mihomo, node, reason, speed)
                 }
             }
             trace.measurementEnded()
@@ -109,7 +117,8 @@ internal object NimboNodePing {
     }
 
     private suspend fun probe(context: Context, config: String, url: String, timeout: Int, deadline: Long,
-                              trace: NimboPingTrace, mihomo: Boolean, node: String?, reason: AtomicReference<MihomoPingFailure?>?): Int = coroutineScope {
+                              trace: NimboPingTrace, mihomo: Boolean, node: String?, reason: AtomicReference<MihomoPingFailure?>?,
+                              speed: AtomicReference<Double?>?): Int = coroutineScope {
         val connected = CompletableDeferred<IBinder>()
         val result = CompletableDeferred<Int>()
         val died = CompletableDeferred<Unit>()
@@ -134,6 +143,7 @@ internal object NimboNodePing {
                     val failure = MihomoPingFailure.fromWire(message.data.getString("reason"))
                     trace.recordResult(failure)
                     reason?.set(failure)
+                    speed?.set(message.data.getDouble("mbps").takeIf { it.isFinite() && it > 0 })
                     result.complete(message.arg1)
                 }
                 NimboPingService.STAGE -> trace.child(message.arg1)
@@ -157,6 +167,7 @@ internal object NimboNodePing {
                     data = Bundle().apply {
                         putParcelable("config", descriptors[0]); putString("url", url)
                         putInt("timeout", timeout); putLong("deadline", deadline)
+                        if (speed != null) putBoolean("download", true)
                         if (mihomo) { putString("mode", "mihomo"); putString("node", node) }
                         putBinder("protect", DiagnosticSocketProtection.bridge(context))
                     }

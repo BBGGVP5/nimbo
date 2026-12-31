@@ -9,6 +9,9 @@ struct RootView: View {
     @EnvironmentObject private var vpn: VpnController
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showProfiles = false
+    @State private var showWarp = false
+    @State private var benchmarkID: String?
+    @State private var benchmarkTask: Task<Void, Never>?
     @State private var expandServersOnOpen = false
     @ObservedObject private var quickAction = NimboQuickAction.shared
     @State private var bottomBarHeight: CGFloat = 74
@@ -302,6 +305,12 @@ struct RootView: View {
                 guard let serverID = notification.object as? String else { return }
                 Task { await selectServer(serverID) }
             }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.benchmark"))) {
+                if let payload = $0.object as? String { startBenchmark(payload) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.benchmark-cancel"))) {
+                if let id = $0.object as? String, benchmarkID == id { benchmarkTask?.cancel() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .nimboPingServer)) { notification in
                 guard let serverID = notification.object as? String else { return }
                 togglePing(serverID: serverID)
@@ -363,6 +372,15 @@ struct RootView: View {
 
     private var sheetsLayer: some View {
         screen
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("com.nimbo.action.create-warp"))) { _ in
+                showWarp = true
+            }
+            .sheet(isPresented: $showWarp, onDismiss: { synchronizeComposeState() }) {
+                NimboWarpSheet {
+                    synchronizeComposeState()
+                    notify("success", "Профиль WARP добавлен. Выберите порт в группе WARP.")
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .nimboAddProfile)) { _ in
                 showProfiles = true
             }
@@ -452,6 +470,30 @@ struct RootView: View {
 
     /// Nimbo проверяет каждый сервер отдельным маршрутом, не меняя подключённый VPN.
     /// Only explicit repeated actions cancel. Automatic refresh never interrupts a user check.
+    @MainActor private func startBenchmark(_ payload: String) {
+        let parts = payload.split(separator: "\n", maxSplits: 1)
+        guard parts.count == 2, UUID(uuidString: String(parts[0])) != nil else { return }
+        let id = String(parts[0]), serverID = String(parts[1])
+        benchmarkTask?.cancel()
+        benchmarkID = id
+        benchmarkTask = Task { @MainActor in
+            var result = NimboDiagnosticProbe.Sample.failed
+            var unavailable = true
+            defer {
+                if benchmarkID == id { benchmarkTask = nil; benchmarkID = nil }
+                IosComposeControllerKt.NimboCompleteIosBenchmark(requestId: id, latencyMs: Int32(result.latency),
+                    mbps: result.mbps, unavailable: unavailable)
+            }
+            guard !isRefreshingSubscription, !Task.isCancelled,
+                  let profile = try? await NimboSubscriptionRepository.shared.readProfile(),
+                  let server = profile.servers.first(where: { $0.id == serverID }),
+                  !Task.isCancelled, !server.rawConfiguration.isEmpty else { return }
+            unavailable = false
+            result = await NimboDiagnosticProbe.benchmark(serverID: serverID, configuration: server.rawConfiguration)
+            if Task.isCancelled { result = .failed }
+        }
+    }
+
     @MainActor private func togglePing(serverID: String?) {
         if pingTask != nil && (pingTargetID == serverID || pingTargetID == nil) {
             pingRunID = nil
@@ -1244,6 +1286,7 @@ struct RootView: View {
     /// No native call or task.value wait on MainActor. A stuck probe keeps real
     /// ownership and produces a bounded busy error instead of a UI deadlock.
     private func retirePingsForSubscriptionChange() async throws {
+        benchmarkTask?.cancel()
         let previous = pingTask ?? retiringPingTask
         pingRunID = nil
         pingTargetID = nil

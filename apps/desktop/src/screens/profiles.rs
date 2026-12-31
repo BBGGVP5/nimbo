@@ -36,6 +36,60 @@ const ICON_SERVER_STAR: &str = "e0ccecbd";
 pub fn show(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
     scroll_page(ui, "profiles", |ui| body(ui, app, actions));
     sub_dialogs(ui, app, actions);
+    if app.library.warp_dialog {
+        warp_dialog(ui, app, actions);
+    }
+}
+
+fn warp_dialog(ui: &Ui, app: &mut AppView, actions: &mut Vec<Action>) {
+    let l = app.lang;
+    let lib = &mut app.library;
+    let mut close = false;
+    let p = app.theme.palette;
+    let modal = egui::Modal::new(egui::Id::unique("warp-setup"))
+        .backdrop_color(Color32::from_black_alpha(158))
+        .frame(egui::Frame::new().fill(p.surface).inner_margin(22)
+            .stroke(Stroke::new(1.0, p.border)).corner_radius(CornerRadius::same(20)))
+        .show(ui.ctx(), |ui| {
+        ui.set_width(420.0_f32.min(ui.ctx().content_rect().width() - 76.0));
+        ui.spacing_mut().item_spacing.y = 12.;
+        ui.label(egui::RichText::new("Cloudflare WARP").font(theme::display(23.,700)).color(p.text));
+        ui.label(l.tr("Локальный профиль Mihomo. Выберите транспорт и затем порт в группе WARP.",
+            "Local Mihomo profile. Choose a transport, then select a port in the WARP group."));
+        ui.add_enabled_ui(!lib.warp_busy, |ui| {
+            ui.horizontal(|ui| {
+                let w = (ui.available_width()-ui.spacing().item_spacing.x)/2.;
+                for (value, label) in [(false,"AmneziaWG · 3"),(true,"MASQUE · 2")] {
+                    let chosen = lib.warp_masque == value;
+                    let fill = if chosen {p.accent} else {p.control};
+                    let button = egui::Button::new(egui::RichText::new(label)
+                        .color(if chosen {p.on_accent()} else {p.text}).strong())
+                        .fill(fill).stroke(Stroke::NONE).corner_radius(10);
+                    if ui.add_sized([w,40.],button).clicked(){lib.warp_masque=value;}
+                }
+            });
+            ui.weak(if lib.warp_masque { "UDP 443  /  500" } else { "UDP 2408  /  500  /  4500" });
+            ui.label(l.tr("Cloudflare получит публичные ключи и случайный идентификатор регистрации. Приватный ключ сохранится в профиле.",
+                "Cloudflare receives public keys and a random registration ID. The private key stays in the profile."));
+            ui.hyperlink_to(egui::RichText::new(l.tr("Условия Cloudflare", "Cloudflare terms")).underline().color(p.accent),
+                nimbo_desktop_core::warp::TERMS);
+            ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.5,p.text_secondary);
+            ui.spacing_mut().icon_width = 19.;
+            ui.checkbox(&mut lib.warp_consent, l.tr("Я принимаю условия WARP", "I accept the WARP terms"));
+        });
+        ui.horizontal_wrapped(|ui| {
+            if crate::widgets::primary_button(ui, &app.theme,
+                if lib.warp_busy { l.tr("Создаём…","Creating…") } else { l.tr("Создать профиль","Create profile") },
+                lib.warp_consent && !lib.warp_busy).clicked() {
+                actions.push(Action::CreateWarp);
+            }
+            close = ui.button(l.tr("Закрыть","Close")).clicked();
+        });
+    });
+    if close || modal.should_close() {
+        lib.warp_dialog = false;
+        lib.warp_consent = false;
+    }
 }
 
 fn library_mode(ctx: &egui::Context) -> usize {
@@ -62,6 +116,7 @@ fn library_toolbar(
     let known: HashSet<_> = app.servers.iter().map(|s| s.id.as_str()).collect();
     lib.compared.retain(|id| known.contains(id.as_str()));
     lib.history.retain(|id, _| known.contains(id.as_str()));
+    lib.measurements.retain(|id, _| known.contains(id.as_str()));
     if lib
         .region
         .as_ref()
@@ -109,78 +164,354 @@ fn library_toolbar(
                 });
         }
         ui.toggle_value(&mut lib.recent, l.tr("Недавние", "Recent"));
-        ui.toggle_value(
-            &mut lib.comparing,
-            format!("{}  {}/3", l.tr("Сравнить", "Compare"), lib.compared.len()),
-        );
+        ui.add_enabled_ui(lib.speed_pending.is_empty(), |ui| {
+            if ui
+                .toggle_value(
+                    &mut lib.comparing,
+                    format!("{}  {}/3", l.tr("Сравнить", "Compare"), lib.compared.len()),
+                )
+                .changed()
+            {
+                lib.speed_all = false;
+            }
+            if ui
+                .toggle_value(&mut lib.speed_all, l.tr("Скорость", "Speed"))
+                .changed()
+            {
+                lib.comparing = false;
+            }
+        });
     });
-    if lib.comparing {
-        bar.label(
-            egui::RichText::new(l.tr(
-                "Выберите до трёх карточек. График показывает последние 12 замеров.",
-                "Pick up to three cards. Charts show the last 12 measurements.",
-            ))
-            .color(p.text_secondary),
-        );
-        for id in lib.compared.clone() {
-            if let Some(s) = app.servers.iter().find(|s| s.id == id) {
-                bar.horizontal_wrapped(|ui| {
-                    if ui
-                        .button("×")
-                        .on_hover_text(l.tr("Убрать", "Remove"))
+    let all = lib.speed_all;
+    let comparing = lib.comparing;
+    if all || comparing {
+        let ids = if all {
+            let recent = recent_servers(ui.ctx());
+            let favorites = favorites(ui.ctx());
+            let needle = app.search.trim().to_lowercase();
+            let mut seen = HashSet::new();
+            app.subscriptions
+                .iter()
+                .flat_map(|sub| {
+                    filter_and_sort_servers(app, sub, &favorites, app.server_quick_filter, &needle)
+                        .1
+                })
+                .filter(|s| {
+                    app.library
+                        .region
+                        .as_deref()
+                        .is_none_or(|region| flags::country_code(&s.name) == Some(region))
+                        && (!app.library.recent || recent.contains(&s.id))
+                        && seen.insert(s.id.clone())
+                })
+                .map(|s| s.id)
+                .collect()
+        } else {
+            app.library.compared.clone()
+        };
+        speed_table(&mut bar, app, actions, ids, width);
+    }
+    bar.min_rect().bottom() + 16.
+}
+
+fn speed_table(
+    ui: &mut Ui,
+    app: &mut AppView,
+    actions: &mut Vec<Action>,
+    mut ids: Vec<String>,
+    width: f32,
+) {
+    let l = app.lang;
+    let p = app.theme.palette;
+    let lib = &mut app.library;
+    let pending = lib.speed_pending.len();
+    let count = ids.len();
+    let all = lib.speed_all;
+    let running = pending > 0;
+    let best = ids
+        .iter()
+        .filter_map(|id| lib.measurements.get(id)?.download_mbps)
+        .fold(0., f64::max);
+    if !all {
+        ui.weak(l.tr(
+            "Выберите до трёх серверов ниже.",
+            "Choose up to three servers below.",
+        ));
+    }
+    if count == 0 && !running {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        if running {
+            ui.spinner();
+            ui.label(format!(
+                "{}  {}/{}",
+                l.tr("Замер", "Test"),
+                lib.measurements.len() + 1,
+                lib.speed_total
+            ));
+            if pending > 1
+                && ui
+                    .button(l.tr("Остановить после замера", "Stop after this test"))
+                    .clicked()
+            {
+                actions.push(Action::StopComparison);
+            }
+        } else {
+            let label = if all {
+                l.tr("Проверить список", "Test list")
+            } else {
+                l.tr("Пинг и скорость", "Latency & speed")
+            };
+            if crate::widgets::primary_button(
+                ui,
+                &app.theme,
+                label,
+                app.busy.is_none() && count > 0,
+            )
+            .clicked()
+            {
+                actions.push(Action::CompareSpeed(ids.clone()));
+            }
+            ui.weak(format!(
+                "Cloudflare  ·  {} {} {}  ·  {} {}",
+                l.tr("до", "up to"),
+                count * 2,
+                l.tr("МБ", "MB"),
+                count,
+                if l.is_ru() {
+                    ru_plural(count as u64, "узел", "узла", "узлов")
+                } else {
+                    "nodes"
+                }
+            ));
+            if all {
+                ui.selectable_value(&mut lib.speed_by_delay, false, l.tr("По скорости", "Speed"));
+                ui.selectable_value(
+                    &mut lib.speed_by_delay,
+                    true,
+                    l.tr("По задержке", "Latency"),
+                );
+            }
+        }
+    });
+    if all && !running {
+        if lib.speed_by_delay {
+            ids.sort_by_key(|id| {
+                lib.measurements
+                    .get(id)
+                    .and_then(|r| r.ttfb_ms)
+                    .unwrap_or(u64::MAX)
+            });
+        } else {
+            ids.sort_by(|x, y| {
+                let speed = |id: &String| {
+                    lib.measurements
+                        .get(id)
+                        .and_then(|r| r.download_mbps)
+                        .unwrap_or(-1.)
+                };
+                speed(y).total_cmp(&speed(x))
+            });
+        }
+    }
+    let servers: std::collections::HashMap<_, _> =
+        app.servers.iter().map(|s| (s.id.as_str(), s)).collect();
+    let queued: HashSet<_> = lib.speed_pending.iter().cloned().collect();
+    let row_h = if width < 640. { 70. } else { 46. };
+    let compact = width < 640.;
+    let table_h = (count.min(5) as f32 * (row_h + 8.)).min(274.);
+    if count == 0 {
+        return;
+    }
+    let rect = ui.allocate_space(Vec2::new(width, table_h)).1;
+    let mut list = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    egui::ScrollArea::vertical()
+        .id_salt("network-rank")
+        .max_height(table_h)
+        .show_rows(&mut list, row_h, count, |ui, range| {
+            for idx in range {
+                let id = &ids[idx];
+                let Some(s) = servers.get(id.as_str()) else {
+                    continue;
+                };
+                let w = ui.available_width() - 6.;
+                let (r, _) = ui.allocate_exact_size(Vec2::new(w, row_h), Sense::hover());
+                let snapshot = lib.measurements.get(id).cloned();
+                let report = snapshot.as_ref();
+                let mbps = report.and_then(|m| m.download_mbps);
+                let ms = report.and_then(|m| m.ttfb_ms);
+                let main = if compact { r.top() + 18. } else { r.center().y };
+                let detail = if compact { r.bottom() - 17. } else { main };
+                let value_w = if compact {
+                    w - 30.
+                } else {
+                    (w * 0.47).min(450.)
+                };
+                let value_x = if compact {
+                    r.left() + 14.
+                } else {
+                    r.right() - value_w - 108.
+                };
+                let flag_left = r.left() + if all { 14. } else { 44. };
+                let start = flag_left + 36.;
+                let active = mbps == Some(best) && best > 0.;
+                ui.painter().rect_filled(
+                    r,
+                    10.,
+                    if active {
+                        alpha(p.accent, 0.10)
+                    } else {
+                        p.surface
+                    },
+                );
+                paint_flag(
+                    ui,
+                    Rect::from_center_size(Pos2::new(flag_left + 12., main), Vec2::new(24., 18.)),
+                    &s.name,
+                    3,
+                    p.text_secondary,
+                );
+                let pick =
+                    Rect::from_center_size(Pos2::new(r.right() - 51., main), Vec2::new(88., 30.));
+                if !all
+                    && ui
+                        .put(
+                            Rect::from_center_size(
+                                Pos2::new(r.left() + 21., main),
+                                Vec2::splat(28.),
+                            ),
+                            egui::Button::new("×").sense(if running {
+                                Sense::hover()
+                            } else {
+                                Sense::click()
+                            }),
+                        )
                         .clicked()
-                    {
-                        lib.toggle(&id);
-                    }
-                    ui.add_sized(
-                        [(width * 0.35).min(280.), 30.],
-                        egui::Label::new(egui::RichText::new(&s.name).strong().color(p.text)).truncate(),
-                    );
-                    ui.label(&s.protocol);
-                    if let Some(series) = lib.history.get(&id).filter(|v| v.len() > 1) {
-                        let (r, _) = ui.allocate_exact_size(Vec2::new(88., 25.), Sense::hover());
-                        let max = series.iter().flatten().copied().max().unwrap_or(1).max(1);
-                        let mut last = None;
-                        for (i, &sample) in series.iter().enumerate() {
-                            let point = Pos2::new(
-                                r.left() + r.width() * i as f32 / (series.len() - 1) as f32,
-                                r.bottom() - r.height() * sample.unwrap_or(0) as f32 / max as f32,
-                            );
-                            if let Some(prev) = last.filter(|_| sample.is_some()) {
-                                ui.painter()
-                                    .line_segment([prev, point], Stroke::new(1.5, p.accent));
-                            }
-                            ui.painter().circle_filled(
-                                point,
-                                2.,
-                                if sample.is_some() { p.accent } else { p.red },
-                            );
-                            last = sample.map(|_| point);
+                {
+                    lib.toggle(id);
+                }
+                let end = if compact { pick.left() } else { value_x };
+                let series = lib
+                    .history
+                    .get(id)
+                    .filter(|v| !all && v.len() > 1 && end - start > 220.);
+                let padding = if series.is_some() { 112. } else { 8. };
+                text(
+                    ui,
+                    start,
+                    main - 12.,
+                    24.,
+                    &flags::title(&s.name),
+                    theme::sans(14., 650),
+                    p.text,
+                    0.,
+                    (end - start - padding).max(10.),
+                );
+                if let Some(history) = series {
+                    let max = history.iter().flatten().copied().max().unwrap_or(1).max(1);
+                    let mut last = None;
+                    for (i, sample) in history.iter().enumerate() {
+                        let x = end - 100. + 82. * i as f32 / (history.len() - 1) as f32;
+                        let point = Pos2::new(
+                            x,
+                            main + 10. - 20. * sample.unwrap_or_default() as f32 / max as f32,
+                        );
+                        if let Some(prev) = last.filter(|_| sample.is_some()) {
+                            ui.painter()
+                                .line_segment([prev, point], Stroke::new(1.5, p.accent));
                         }
+                        ui.painter().circle_filled(
+                            point,
+                            2.,
+                            if sample.is_some() { p.accent } else { p.red },
+                        );
+                        last = sample.map(|_| point);
                     }
-                    if ui
-                        .add_enabled(
-                            app.busy.is_none(),
-                            egui::Button::new(latency_label_for(
-                                s.ping_ms,
-                                &app.settings.latency_protocol,
-                                &app.settings.prefs.latency_display_format,
-                            )),
+                }
+                let latency = ms
+                    .map(|v| format!("HTTP {v} {}", l.tr("мс", "ms")))
+                    .unwrap_or_else(|| latency_label(s.ping_ms));
+                let latency_box = text(
+                    ui,
+                    value_x,
+                    detail - 11.,
+                    22.,
+                    &latency,
+                    theme::sans(12., 500),
+                    p.text_secondary,
+                    0.,
+                    105.,
+                );
+                if !running
+                    && ms.is_none()
+                    && app.busy.is_none()
+                    && ui
+                        .interact(
+                            latency_box.expand(3.),
+                            ui.scope_id().with(("bench-ping", id)),
+                            Sense::click(),
                         )
                         .on_hover_text(l.tr("Проверить пинг", "Ping"))
                         .clicked()
-                    {
-                        actions.push(Action::PingServer(id.clone()));
+                {
+                    actions.push(Action::PingServer(id.clone()));
+                }
+                let color = if active { p.accent } else { p.text };
+                let label = if let Some(rate) = mbps {
+                    let len = value_w - 250.;
+                    if len > 20. {
+                        let track = Rect::from_min_size(
+                            Pos2::new(value_x + 110., detail - 2.5),
+                            Vec2::new(len, 5.),
+                        );
+                        ui.painter().rect_filled(track, 3., p.border);
+                        ui.painter().rect_filled(
+                            Rect::from_min_size(
+                                track.min,
+                                Vec2::new(len * (rate / best.max(0.1)) as f32, 5.),
+                            ),
+                            3.,
+                            p.accent,
+                        );
                     }
-                    if ui.button(l.tr("Выбрать", "Select")).clicked() {
-                        actions.push(Action::SelectServer(id.clone()));
-                        lib.comparing = false;
-                    }
-                });
+                    format!("{rate:.1} {}", l.tr("Мбит/с", "Mbps"))
+                } else if lib.speed_pending.first() == Some(id) {
+                    l.tr("Замер…", "Testing…").into()
+                } else if queued.contains(id) {
+                    l.tr("В очереди", "Queued").into()
+                } else if report.is_some() {
+                    l.tr("Нет замера", "Unavailable").into()
+                } else {
+                    s.protocol.clone()
+                };
+                let end = value_x + value_w;
+                let info = Rect::from_min_max(
+                    Pos2::new(end - 133., detail - 15.),
+                    Pos2::new(end, detail + 15.),
+                );
+                ui.painter().text(
+                    Pos2::new(end, detail),
+                    Align2::RIGHT_CENTER,
+                    label,
+                    theme::sans(13., 600),
+                    color,
+                );
+                if let Some(message) = report.and_then(|m| m.error.as_deref()) {
+                    ui.interact(info, ui.scope_id().with(("bench-err", id)), Sense::hover())
+                        .on_hover_text(message);
+                }
+                if !running
+                    && ui
+                        .put(pick, egui::Button::new(l.tr("Выбрать", "Select")))
+                        .clicked()
+                {
+                    actions.push(Action::SelectServer(id.clone()));
+                    lib.comparing = false;
+                    lib.speed_all = false;
+                }
             }
-        }
-    }
-    bar.min_rect().bottom() + 16.
+        });
 }
 
 fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
@@ -308,10 +639,18 @@ fn body(ui: &mut Ui, app: &mut AppView, actions: &mut Vec<Action>) {
         &[
             lang.tr("Ввести ссылку", "Enter link"),
             lang.tr("Вставить из буфера", "Paste from clipboard"),
+            "Cloudflare WARP",
+            lang.tr("Профили Mihomo", "Mihomo profiles"),
         ],
         false,
     ) {
-        app.show_add_sub = true;
+        app.show_add_sub = method < 2;
+        if method == 2 {
+            app.library.warp_dialog = true;
+            app.library.warp_consent = false;
+        } else if method == 3 {
+            actions.push(Action::Navigate(Screen::Mihomo));
+        }
         if method == 1 {
             actions.push(Action::PasteSubscription);
         }
@@ -1296,7 +1635,7 @@ fn server_row(
         }
         if ui
             .add_enabled(
-                marked || app.library.compared.len() < 3,
+                app.library.speed_pending.is_empty() && (marked || app.library.compared.len() < 3),
                 egui::Button::new(if marked {
                     lang.tr("Убрать из сравнения", "Remove from comparison")
                 } else {

@@ -16,14 +16,44 @@ enum NimboSubscriptionImporter {
         case http(Int)
         case invalidSize
         case emptySource
+        case protectedLink
+        case invalidWrapper
 
         var errorDescription: String? {
             switch self {
             case let .http(code): NimboSubscriptionHTTPMessage.text(code)
             case .invalidSize: "Ответ подписки пуст или слишком велик (IOS_SUBSCRIPTION_SIZE)."
+            case .protectedLink: "Ссылка зашифрована. Запросите у провайдера открытую ссылку подписки."
+            case .invalidWrapper: "Не удалось прочитать ссылку импорта. Проверьте её формат."
             case .emptySource: "Пустая ссылка или конфигурация (IOS_SUBSCRIPTION_EMPTY)."
             }
         }
+    }
+
+    // Only unwrap explicit import actions. Signed query strings must keep their original escapes.
+    static func unwrap(_ input: String) throws -> String {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let separator = text.range(of: "://"),
+              ["happ", "incy", "v2raytun"].contains(text[..<separator.lowerBound].lowercased()) else { return input }
+        let rest = String(text[separator.upperBound...])
+        if rest.lowercased().hasPrefix("crypt") { throw ImportError.protectedLink }
+        guard let prefix = ["add/", "import/", "add?url=", "import?url="].first(where: {
+            rest.lowercased().hasPrefix($0)
+        }) else { throw ImportError.invalidWrapper }
+        let inner = String(rest.dropFirst(prefix.count))
+        let plain = inner.range(of: "^[a-zA-Z0-9+-]+://", options: .regularExpression) != nil
+        guard let value = plain ? Optional(inner) : inner.removingPercentEncoding,
+              value.rangeOfCharacter(from: .controlCharacters) == nil,
+              let schemeEnd = value.range(of: "://") else { throw ImportError.invalidWrapper }
+        switch value[..<schemeEnd.lowerBound].lowercased() {
+        case "http", "https":
+            guard let url = URL(string: value), url.host?.isEmpty == false,
+                  url.user == nil, url.password == nil else { throw ImportError.invalidWrapper }
+        case "vless", "vmess", "ss", "trojan", "hy2", "hysteria2", "wg", "wireguard",
+             "awg", "amneziawg", "tt", "naive", "naive+https", "naive+quic": break
+        default: throw ImportError.invalidWrapper
+        }
+        return value
     }
 
     /// Скачивает подписку по ссылке либо принимает готовую конфигурацию как
@@ -51,7 +81,8 @@ enum NimboSubscriptionImporter {
     /// Импорт не требует прав системного VPN. VpnController передаёт
     /// сохранённую конфигурацию расширению непосредственно перед запуском.
     @discardableResult
-    static func importProfile(_ source: String) async throws -> NimboSubscriptionProfile {
+    static func importProfile(_ input: String) async throws -> NimboSubscriptionProfile {
+        let source = try unwrap(input)
         var trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         // A TrustTunnel v2 deep link may carry the endpoint's own HTTPS
         // subscription; it becomes the refreshable source.

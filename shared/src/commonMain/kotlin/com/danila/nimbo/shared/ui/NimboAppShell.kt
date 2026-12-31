@@ -251,6 +251,8 @@ data class NimboUiActions(
     val onSetAdBlocking: (Boolean) -> Unit = {},
     val onToggleVpn: () -> Unit = {},
     val onAddProfile: () -> Unit = {},
+    val onCreateWarp: (() -> Unit)? = null,
+    val onServerBenchmark: (suspend (String) -> ServerBenchmark)? = null,
     val onRefreshProfile: () -> Unit = {},
     val onOpenProfileSettings: () -> Unit = {},
     val onSelectServer: (String) -> Unit = {},
@@ -397,7 +399,7 @@ fun NimboAppShell(
         }
         NimboFlowHost(flow, FlowColors(NimboPalette.Surface, NimboPalette.Text, NimboPalette.Accent, NimboPalette.Border),
             appearance.interfaceStyle, appearance.glassMotion, state.navIconMotion,
-            reduceTransparency = appearance.reduceTransparency, onImport = { index ->
+            reduceTransparency = appearance.reduceTransparency, onCreateWarp = actions.onCreateWarp, onImport = { index ->
                 when (index) {
                     0 -> link = true
                     1 -> actions.onImportClipboard()

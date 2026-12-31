@@ -34,6 +34,7 @@ struct ProfilesContainerView: View {
     @AppStorage("com.nimbo.appearance.textScale") private var textScale = 1.0
     @AppStorage("com.nimbo.appearance.groupServersByCategory") private var groupServersByCategory = false
     @State private var importText = ""
+    @State private var showWarp = false
     @State private var fullConfiguration = try? NimboConfigurationStore.shared.loadFullConfiguration()
     @State private var activeProfile = try? NimboSubscriptionRepository.shared.loadProfile()
     @State private var isImporting = false
@@ -86,6 +87,9 @@ struct ProfilesContainerView: View {
                                 tint: resultIsError ? NimboNative.error : NimboNative.secondary,
                                 busy: isWorking).nimboCard()
                 }
+                Button { showWarp = true } label: {
+                    Label("Создать профиль WARP", systemImage: "cloud")
+                }.buttonStyle(NimboActionStyle()).disabled(isWorking)
                 importCard
                 if bottomInset > 0 { Color.clear.frame(height: bottomInset).accessibilityHidden(true) }
             }
@@ -97,6 +101,13 @@ struct ProfilesContainerView: View {
                 if openServerList { serversExpanded = true }
             }
             .interactiveDismissDisabled(isWorking)
+            .sheet(isPresented: $showWarp) {
+                NimboWarpSheet {
+                    fullConfiguration = try? NimboConfigurationStore.shared.loadFullConfiguration()
+                    resultIsError = false
+                    resultMessage = "Профиль WARP добавлен."
+                }
+            }
             .navigationTitle("Серверы")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

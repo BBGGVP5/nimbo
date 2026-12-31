@@ -95,6 +95,8 @@ enum Msg {
     PickedApp(Result<Option<String>, String>),
     ImportedAppRules(Result<Option<Vec<nimbo_desktop_core::state::AppProxyRule>>, String>),
     SyncSession(Result<cross_sync::SyncSessionView, String>),
+    WarpDone(Result<(), String>),
+    ComparisonMeasured(u64, nimbo_desktop_core::network_check::ServerInspectReport),
     ServerInspected(
         String,
         Result<nimbo_desktop_core::network_check::ServerInspectReport, String>,
@@ -1351,6 +1353,37 @@ impl NimboApp {
                     }
                 }
             }
+            Msg::WarpDone(result) => {
+                self.view.library.warp_busy = false;
+                self.view.library.warp_consent = false;
+                self.reload_mihomo();
+                match result {
+                    Ok(()) => {
+                        self.view.library.warp_dialog = false;
+                        self.view.show_add_sub = false;
+                        if self.view.screen == Screen::Profiles
+                            || self.view.screen == Screen::Servers
+                        {
+                            self.handle_action(Action::Navigate(Screen::Mihomo), ctx);
+                        }
+                        let msg = self.view.lang.tr(
+                            "WARP добавлен в профили Mihomo",
+                            "WARP added to Mihomo profiles",
+                        );
+                        self.view.push_toast(msg, model::ToastKind::Success);
+                    }
+                    Err(error) => screens::backend_error(&mut self.view, error),
+                }
+            }
+            Msg::ComparisonMeasured(run, mut report) => {
+                let lib = &mut self.view.library;
+                if run == lib.speed_run && lib.speed_pending.first() == Some(&report.server_id) {
+                    lib.speed_pending.remove(0);
+                    report.exit_ip = None;
+                    lib.measurements.insert(report.server_id.clone(), report);
+                    self.measure_next_server(ctx);
+                }
+            }
             Msg::ServerInspected(server_id, result) => {
                 if let Some(inspector) = &mut self.view.extras.server_inspector {
                     if inspector.meta.id == server_id {
@@ -2070,9 +2103,32 @@ impl NimboApp {
         }
     }
 
+    fn measure_next_server(&self, ctx: &egui::Context) {
+        let lib = &self.view.library;
+        let Some(id) = lib.speed_pending.first().cloned() else {
+            return;
+        };
+        let run = lib.speed_run;
+        let handle = self.handle.clone();
+        self.spawn(ctx, async move {
+            use nimbo_desktop_core::network_check::{inspect_server_speed, ServerInspectReport};
+            let report = inspect_server_speed(handle.clone(), handle.state(), id.clone())
+                .await
+                .unwrap_or_else(|_| ServerInspectReport {
+                    server_id: id,
+                    error: Some("Замер недоступен".into()),
+                    ..Default::default()
+                });
+            Msg::ComparisonMeasured(run, report)
+        });
+    }
+
     fn handle_action(&mut self, action: Action, ctx: &egui::Context) {
         match action {
             Action::Navigate(screen) => {
+                if self.view.screen == Screen::Profiles && screen != Screen::Profiles {
+                    self.view.library.speed_pending.truncate(1);
+                }
                 if self.view.screen == Screen::Sync && screen != Screen::Sync {
                     // React cancels a QR that is still waiting when the page unmounts.
                     let session = cross_sync::cross_sync_cancel(self.handle.state(), &self.sync);
@@ -2566,6 +2622,49 @@ impl NimboApp {
                         error: None,
                     });
                 }
+            }
+            Action::StopComparison => {
+                self.view.library.speed_pending.truncate(1);
+            }
+            Action::CompareSpeed(ids) => {
+                let lib = &mut self.view.library;
+                if !lib.speed_pending.is_empty() || ids.is_empty() {
+                    return;
+                }
+                lib.speed_run = lib.speed_run.wrapping_add(1);
+                lib.measurements.clear();
+                lib.speed_total = ids.len();
+                lib.speed_pending = ids;
+                self.measure_next_server(ctx);
+            }
+            Action::CreateWarp => {
+                use nimbo_desktop_core::{mihomo_runtime, warp};
+                let lib = &mut self.view.library;
+                if !lib.warp_consent || lib.warp_busy {
+                    return;
+                }
+                let transport = if lib.warp_masque {
+                    warp::Transport::Masque
+                } else {
+                    warp::Transport::AmneziaWg
+                };
+                let consent = std::mem::take(&mut lib.warp_consent);
+                lib.warp_busy = true;
+                let handle = self.handle.clone();
+                self.spawn(ctx, async move {
+                    let result = async {
+                        let source = warp::create(transport, consent).await?;
+                        mihomo_runtime::import_warp_profile(
+                            handle.clone(),
+                            handle.state(),
+                            transport.name(),
+                            source,
+                        )
+                        .await
+                    }
+                    .await;
+                    Msg::WarpDone(result)
+                });
             }
             Action::RunServerSpeedTest(id) => {
                 if let Some(inspector) = &mut self.view.extras.server_inspector {

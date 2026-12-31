@@ -956,6 +956,7 @@ pub async fn add_subscription(
     url: String,
     name: Option<String>,
 ) -> Result<Subscription, String> {
+    let url = crate::import_link::unwrap(url)?;
     if nimbo_mihomo::looks_like_mihomo(&url) {
         return Err(
             "MIHOMO_FULL_PROFILE_REQUIRED: use import_mihomo_profile; source must not be flattened"

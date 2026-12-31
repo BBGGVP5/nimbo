@@ -556,6 +556,7 @@ async fn run_speed_over_route(
         .send()
         .await
         .map_err(|_| "Не удалось получить ответ от узла (trace)".to_string())?;
+    if !trace_resp.status().is_success() { return Err("Узел не ответил на проверку".into()); }
     let ttfb_ms = Some(elapsed(trace_start));
     let trace_text = trace_resp.text().await.unwrap_or_default();
     let (exit_ip, exit_country) = parse_trace_info(&trace_text);
@@ -567,18 +568,19 @@ async fn run_speed_over_route(
         .send()
         .await
     {
-        Ok(mut resp) => {
+        Ok(mut resp) if resp.status().is_success() => {
             let mut total = 0u64;
-            while let Ok(Some(chunk)) = resp.chunk().await {
+            while total < 2_000_000 {
+                let Ok(Some(chunk)) = resp.chunk().await else { break };
                 total += chunk.len() as u64;
             }
-            if total > 0 {
+            if total == 2_000_000 {
                 Some(mbps(total, dl_start))
             } else {
                 None
             }
         }
-        Err(_) => None,
+        _ => None,
     };
 
     Ok(ServerInspectReport {

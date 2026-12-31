@@ -1094,6 +1094,8 @@ fun NimboComposeViewController(screenName: String): UIViewController =
                 },
                 onToggleVpn = { postIosAction(ToggleVpnAction) },
                 onAddProfile = { postIosAction(AddProfileAction) },
+                onCreateWarp = { postIosAction("com.nimbo.action.create-warp") },
+                onServerBenchmark = ::measureIosServer,
                 onRefreshProfile = { postIosAction(RefreshProfileAction) },
                 onOpenProfileSettings = { postIosAction(ProfileSettingsAction) },
                 onSelectServer = { postIosAction(SelectServerAction, it) },
@@ -1146,6 +1148,29 @@ fun NimboComposeViewController(screenName: String): UIViewController =
             )
         )
     }
+
+// Both ends are main-thread UI callbacks. Only IDs and the result cross the bridge.
+private val pendingSpeed = mutableMapOf<String, kotlinx.coroutines.CompletableDeferred<ServerBenchmark>>()
+
+private suspend fun measureIosServer(serverId: String): ServerBenchmark {
+    val id = NSUUID().UUIDString
+    val answer = kotlinx.coroutines.CompletableDeferred<ServerBenchmark>()
+    pendingSpeed[id] = answer
+    try {
+        postIosAction("com.nimbo.action.benchmark", id + "\n" + serverId)
+        return kotlinx.coroutines.withTimeoutOrNull(18_000L) { answer.await() }
+            ?: ServerBenchmark(null, null)
+    } finally {
+        pendingSpeed.remove(id)
+        if (!answer.isCompleted) postIosAction("com.nimbo.action.benchmark-cancel", id)
+        answer.cancel()
+    }
+}
+
+fun NimboCompleteIosBenchmark(requestId: String, latencyMs: Int, mbps: Double, unavailable: Boolean) {
+    val speed = if (mbps.isFinite() && mbps > 0) (kotlin.math.round(mbps * 10) / 10).coerceAtLeast(.1) else null
+    pendingSpeed.remove(requestId)?.complete(ServerBenchmark(latencyMs.takeIf { it >= 0 }, speed, unavailable))
+}
 
 private fun postIosAction(name: String, payload: String? = null) {
     NSNotificationCenter.defaultCenter.postNotificationName(name, payload)

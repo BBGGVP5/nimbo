@@ -261,6 +261,8 @@ func proxyIssues(p map[string]any, path string) []issue {
 		option = outbound.TuicOption{}
 	case "wireguard":
 		option = outbound.WireGuardOption{}
+	case "masque":
+		option = outbound.MasqueOption{}
 	case "mieru":
 		option = outbound.MieruOption{}
 	case "anytls":

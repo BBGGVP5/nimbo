@@ -1716,7 +1716,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Log.d("MainViewModel", "=== addSubscription ===")
         // A TrustTunnel v2 deep link may carry the endpoint's own HTTPS
         // subscription; that URL becomes the refreshable profile source.
-        val rawUrl = com.danila.nimbo.shared.subscription.TrustTunnelLink.subscriptionUrl(rawInput.trim()) ?: rawInput.trim()
+        val input = try {
+            com.danila.nimbo.network.ImportLink.unwrap(rawInput).trim()
+        } catch (e: com.danila.nimbo.network.ImportLink.Invalid) {
+            showTopNotification(if (e.encrypted) userText(
+                "Ссылка зашифрована. Запросите у провайдера обычную HTTPS-ссылку на подписку.",
+                "Encrypted link. Ask your provider for a standard HTTPS subscription URL."
+            ) else userText("Некорректная ссылка импорта", "Invalid import link"),
+                com.danila.nimbo.ui.components.NotificationType.ERROR)
+            return
+        }
+        val rawUrl = com.danila.nimbo.shared.subscription.TrustTunnelLink.subscriptionUrl(input) ?: input
         if (!rawUrl.startsWith("https://", true) && !rawUrl.startsWith("http://", true)) {
             addLocalServers(rawUrl)
             return
